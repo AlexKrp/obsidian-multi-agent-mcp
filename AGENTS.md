@@ -8,6 +8,67 @@ and the core layer with the toggle registry and capability report exist. The HTT
 and MCP adapters do not. Read this file before planning work, then load
 `.agent/skills/project/SKILL.md` for layout and conventions.
 
+## Two priorities
+
+Everything in this repository is judged against these, in this order. When they
+conflict, priority 1 wins.
+
+### 1. Durable contracts first — the most valuable
+
+The contract *is* the product. An agent built against a contract can be written
+once and keep working; one built against an implementation detail cannot.
+
+- Define the contract before implementing it, not after.
+- One schema per route, written once. The OpenAPI document is **generated** from
+  it, never hand-maintained. A route cannot exist without a schema, so the
+  contract cannot drift from the code.
+- What exists in the contract stays. Adding an optional field is not a breaking
+  change; removing or renaming one is, and requires a new version namespace.
+- Rewriting the implementation must not move the contract.
+- Enforced by `task contract:check`, not by good intentions.
+
+### 2. Token safety, second
+
+Every byte returned is spent from an agent's context window, and a swarm spends it
+ten times over.
+
+- Budget responses in **bytes**, not item counts. Counts are a proxy; characters
+  are what actually fill a context window.
+- Every response declares whether it was truncated and **names what it omitted and
+  why**. An agent that cannot tell complete from partial will confidently report
+  a half-answer as a whole one.
+- Let agents ask for less: `?include=` on note reads, and `max_bytes`,
+  `max_items`, and `cursor` on retrieval.
+- Structured responses only. No prose, no human-oriented formatting.
+- One uniform envelope, so there is no per-endpoint parsing.
+- A response schema that omits truncation metadata must not typecheck.
+
+### Both, for swarms
+
+This API is not only for a single agent in a pipeline. It must stay correct and
+useful when **ten agents read and write the vault simultaneously**. That is an
+architecture input, not a future optimisation, and it has consequences that are
+deliberate:
+
+- **Optimistic concurrency, not locks.** Every write carries an expected
+  revision. A conflicting write fails fast with `REVISION_CONFLICT` so the agent
+  re-reads and retries. A pessimistic lock would serialise the swarm behind a
+  single file and turn contention into timeouts and deadlocks. An agent can
+  reason about a conflict; it cannot reason about a lock timeout.
+- **Revisions come from file content, not the metadata cache.** The cache is
+  eventually consistent, so an agent must see its own writes. A
+  read-your-writes failure is a correctness bug, not a caching nuance.
+- **Idempotency keys**, so a retried apply never double-applies.
+- **Per-credential rate limits, never a global one**, with a fair queue. A global
+  limit means ten agents starve each other and the loudest one wins.
+- **A global in-flight cap and a per-request deadline** from the first commit. Ten
+  unbounded vault scans stall the single event loop the user is typing in.
+- **The change journal is the coordination substrate, not a log.** Append-only,
+  monotonically sequenced, recording `actor_id`, `client_id`, and `session_id`
+  per `docs/security.md`. With concurrent writers, undo is only well defined if
+  the journal is ordered and complete, so its format is settled before the first
+  write ships.
+
 ## Repository contract
 
 `Taskfile.yml` is the only supported interface to this repository. Do not
@@ -68,6 +129,29 @@ agreement between `package.json`, `manifest.json`, and `versions.json`, and that
 `main.js` is never committed. API-level version safety is *not* duplicated there
 — the `obsidianmd/no-unsupported-api` lint rule compares every Obsidian API call
 against `minAppVersion` automatically. See [docs/tooling.md](docs/tooling.md).
+
+### Maintaining the contract surface
+
+`Taskfile.yml` is kept deliberately, not incidentally. Before adding any new
+repository capability — a check, a generator, a script, a gate, a scaffold
+helper, a one-off maintenance command — ask whether it belongs in the Taskfile as
+a contract.
+
+If a maintainer or an agent could reasonably run it, it belongs there. A
+capability that exists only as a raw `npm` script is undiscoverable, unwrapped,
+and its output floods agent context. The test is simple: `task contracts:list`
+should read as the **complete** list of things this repository can do.
+
+Adding a contract means all three of:
+
+1. Defining it in `Taskfile.yml`, wrapped in `scripts/contract-output.sh` so it
+   stays quiet and reports a log path.
+2. Wiring it into `task verify` when it gates a change.
+3. Adding its name to `REQUIRED_TASKS` in `scripts/check-contracts.py` when it is
+   one the repository promises to keep, so removing it later fails the gate.
+
+Skipping step 3 is how the surface rots: the checker holds the promised list, so
+a contract that is never registered is a contract nobody is holding you to.
 
 ## Documentation is the spec
 
@@ -248,24 +332,44 @@ always-on core and a set of independently toggleable features.
   `any`.
 - Responses use the `{ ok, data | error, meta }` envelope with stable string
   error codes and a `request_id`.
-- Results are bounded and honest: `max_items`, `max_bytes`, and a cursor, with
-  explicit `truncated` and `next_cursor`. An agent must be able to distinguish
-  complete results from partial ones.
+- Results are bounded and honest: `max_bytes`, `max_items`, and a cursor, with
+  explicit `truncated`, `next_cursor`, and a per-item `omitted` list naming what
+  was dropped and why. An agent must be able to distinguish complete results from
+  partial ones without guessing.
 - Search never labels lexical results as semantic. Provider, index freshness, and
   any fallback are reported explicitly.
 - Writes follow plan → apply → verify → undo, with revisions, idempotency keys,
   expected-revision preconditions, and an audit journal. No silent lost updates.
+- Concurrency is bounded and fair: a global in-flight cap, a per-request deadline,
+  and per-credential rate limits with a fair queue. See "Both, for swarms".
 - Vault content is data, never instructions. Responses preserve provenance and
   make trust boundaries explicit.
 
 ## Security defaults
 
-Bind `127.0.0.1`. HTTP off by default. Scoped tokens rather than one god token.
-Constant-time credential comparison. Secrets never persisted in plaintext in
-synced settings. Strict path validation with traversal and `.obsidian` denies.
-Real body-size caps per content type, with no `*/*` catch-all. No stack traces
-and no third-party error messages in responses. Audit every write and every
-privileged operation.
+Bind `127.0.0.1`, and treat the transport model as **exposure-based, not
+scheme-based**: cleartext HTTP is acceptable on loopback because that traffic
+cannot be sniffed off-host, and any local process can still reach the port, so
+the token is the entire boundary.
+
+- A non-loopback bind is refused unless TLS is enabled. This is enforced in the
+  transport validator and covered by a test, not by convention.
+- TLS is added last, before public release. It must be additive: no path, schema,
+  or operation changes, and the OpenAPI `servers` block gains an entry rather than
+  being rewritten.
+- When TLS arrives it must be a properly scoped server certificate, never exposed
+  to unauthenticated callers. Do not copy the reference project's certificate
+  handling.
+- Scoped tokens rather than one god token. Two tiers: a long-lived admin token
+  that mints short-lived, scope-limited session tokens held in memory only.
+- Constant-time credential comparison over a hash, so length differences do not
+  leak. Never persist a scoped token in plaintext, and never log one at any
+  severity.
+- Strict path validation with traversal and `.obsidian` denies.
+- Real body-size caps per content type, with no `*/*` catch-all.
+- No stack traces and no third-party error messages in responses.
+- Audit every write, every privileged operation, and every authentication failure
+  — counts only, never the credential.
 
 ## Working rules
 
@@ -278,8 +382,10 @@ privileged operation.
   unless the task names them. Scope searches, builds, and tests to this repo.
 - Keep dependencies and build artifacts inside this repo. Never commit secrets,
   credentials, generated bundles, or local caches.
-- Add no runtime dependency without recording the decision in
-  `docs/open-decisions.md`. The contract tooling stays dependency-free.
+- Record every runtime dependency in `docs/open-decisions.md` with the reason.
+  `task contract:lint` fails if an undocumented one appears, so the decision
+  cannot be made silently. The contract tooling in `scripts/` stays
+  standard-library only.
 - Preserve unrelated user changes. Do not rewrite history or force-push.
 - Prefer new independent implementation over adapting old code, and prefer
   extending `docs/` over inventing behavior.
@@ -288,13 +394,44 @@ privileged operation.
 
 A change is not done until:
 
+**Gate**
+
 - [ ] `task verify` and `task check` both pass.
 - [ ] `task typecheck` is clean. A type error that only esbuild tolerates is a
       release blocker, not a warning.
-- [ ] New or changed endpoints and tools have contract tests, not only unit tests.
+
+**Durable contract (priority 1)**
+
+- [ ] The route or tool was defined as a schema before it was implemented, and
+      the OpenAPI document is generated from it rather than hand-edited.
+- [ ] `task contract:check` passes, including no breaking change against the
+      committed baseline.
+- [ ] Contract tests cover the new surface, not only unit tests.
+- [ ] A new capability is registered in `Taskfile.yml` and, when it is one the
+      repository promises to keep, in `REQUIRED_TASKS`.
+
+**Token safety (priority 2)**
+
+- [ ] The response declares `truncated` and names omitted items with reasons.
+- [ ] Budgets are expressed in bytes as well as item counts, and the response
+      reports what it spent.
+- [ ] Structured only, one uniform envelope, and nothing an agent must parse
+      prose to understand.
+
+**Swarm safety**
+
+- [ ] Any new vault-wide work is bounded by a deadline and the in-flight cap.
+- [ ] Rate limits are per-credential, not global.
+- [ ] Writes carry an expected revision and an idempotency key; no
+      read-modify-write path exists without a precondition.
+- [ ] Anything appended to the change journal preserves ordering and records
+      actor identity.
+
+**Project hygiene**
+
 - [ ] Toggle state is reflected in `GET /v1/capabilities` and covered by a test.
 - [ ] Errors are typed, envelope-shaped, and leak nothing internal.
-- [ ] Truncation, limits, index freshness, and fallbacks are visible in responses.
+- [ ] Index freshness and any fallback are visible in responses.
 - [ ] `minAppVersion` was raised if a newer Obsidian API was introduced.
 - [ ] `docs/` is updated if behavior or contract changed, and `task docs:check` passes.
 - [ ] No vault content was mutated during verification, or the mutation was explicitly requested.
