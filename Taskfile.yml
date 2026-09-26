@@ -1,0 +1,133 @@
+version: '3'
+silent: true
+
+# Taskfile.yml is the only supported interface to this repository. Every contract
+# wraps its command in scripts/contract-output.sh, so a run reports PASS or FAIL,
+# the exit status, and a private log path instead of dumping a transcript into
+# agent context. Discover the surface with `task contracts:list`.
+
+tasks:
+  default:
+    desc: List the repository's executable contracts
+    cmds:
+      - task: contracts:list
+
+  contracts:list:
+    desc: List available repository contracts
+    cmds:
+      - task --list --sort none
+
+  hooks:install:
+    desc: Install Husky's Git hook integration
+    cmds:
+      - sh scripts/contract-output.sh hooks:install npm run prepare
+
+  deps:node:
+    desc: Install the locked Node dependencies required by commitlint
+    cmds:
+      - sh scripts/contract-output.sh deps:node npm ci
+
+  contract:lint:
+    desc: Check the contract surface itself (hooks, scripts, Taskfile, skills)
+    cmds:
+      - sh scripts/contract-output.sh contract:lint python3 -B scripts/check-contracts.py
+
+  docs:check:
+    desc: Check that docs/ is complete, cross-linked, and resolvable
+    cmds:
+      - sh scripts/contract-output.sh docs:check python3 -B scripts/check-docs.py
+
+  secrets:staged:
+    desc: Scan staged additions for obvious exposed secrets
+    cmds:
+      - sh scripts/contract-output.sh secrets:staged sh scripts/secret-scan.sh staged
+
+  secrets:history:
+    desc: Scan the complete Git history for obvious exposed secrets
+    cmds:
+      - sh scripts/contract-output.sh secrets:history sh scripts/secret-scan.sh history
+
+  verify:
+    desc: Run every local validation applicable before a commit
+    cmds:
+      - sh scripts/contract-output.sh verify sh scripts/verify.sh
+
+  git:stage:
+    desc: Stage all repository changes for review
+    cmds:
+      - sh scripts/contract-output.sh git:stage git add --all
+
+  git:commit:
+    desc: Commit the validated staged change set
+    requires:
+      vars: [MESSAGE]
+    cmds:
+      - sh scripts/contract-output.sh git:commit sh scripts/git-commit.sh '{{.MESSAGE}}'
+
+  git:push:
+    desc: Push a branch and set its upstream
+    vars:
+      REMOTE: '{{default "origin" .REMOTE}}'
+      BRANCH: '{{default "main" .BRANCH}}'
+    cmds:
+      - sh scripts/contract-output.sh git:push git push --set-upstream '{{.REMOTE}}' '{{.BRANCH}}'
+
+  commit:check:
+    desc: Check one commit message file against the commit convention
+    requires:
+      vars: [COMMIT_MSG_FILE]
+    cmds:
+      - sh scripts/contract-output.sh commit:check ./node_modules/.bin/commitlint --edit '{{.COMMIT_MSG_FILE}}'
+
+  commit:range:
+    desc: Check commit messages between two commits
+    requires:
+      vars: [BASE_SHA, HEAD_SHA]
+    cmds:
+      - sh scripts/contract-output.sh commit:range ./node_modules/.bin/commitlint --from '{{.BASE_SHA}}' --to '{{.HEAD_SHA}}'
+
+  commit:history:
+    desc: Check every commit in a revision or revision range
+    requires:
+      vars: [COMMIT_RANGE]
+    cmds:
+      - sh scripts/contract-output.sh commit:history sh scripts/commit-history.sh '{{.COMMIT_RANGE}}'
+
+  push:check:
+    desc: Check outgoing commits and contract state before a push
+    requires:
+      vars: [LOCAL_SHA, REMOTE_SHA]
+    cmds:
+      - sh scripts/contract-output.sh push:check sh scripts/push-check.sh '{{.LOCAL_SHA}}' '{{.REMOTE_SHA}}'
+
+  # The contracts below arrive with the plugin scaffold. `task contract:lint`
+  # fails if src/ exists while any of them is missing, so the gate cannot be
+  # skipped silently once the build exists.
+
+  typecheck:
+    desc: Type-check the plugin with no emit
+    cmds:
+      - sh scripts/contract-output.sh typecheck npm run typecheck
+
+  lint:
+    desc: Lint the plugin sources
+    cmds:
+      - sh scripts/contract-output.sh lint npm run lint
+
+  test:
+    desc: Run the test suite
+    cmds:
+      - sh scripts/contract-output.sh test npm test
+
+  build:
+    desc: Produce the production bundle
+    cmds:
+      - sh scripts/contract-output.sh build npm run build
+
+  check:
+    desc: 'Run the full plugin gate: typecheck, lint, test, build'
+    cmds:
+      - task: typecheck
+      - task: lint
+      - task: test
+      - task: build

@@ -1,0 +1,350 @@
+# AGENTS — Agentic Obsidian API
+
+A new AI-first Obsidian plugin. AI agents are the primary users; HTTP and MCP are
+thin adapters over one shared core.
+
+This repo currently contains documentation and agent skills only — there is no
+`src/` yet. Read this file before planning work, then load
+`.agent/skills/project/SKILL.md` for layout and conventions.
+
+## Repository contract
+
+`Taskfile.yml` is the only supported interface to this repository. Do not
+recursively scan, inventory, or infer the layout before beginning work, and do
+not reach for `npm`, `git commit`, or `pytest` directly. Discover the surface
+instead:
+
+```sh
+task contracts:list
+```
+
+Every contract wraps its command in `scripts/contract-output.sh` and reports only
+`PASS` or `FAIL`, the exit status, and a private temporary log path. Inspect that
+log only when an outcome needs diagnosis or evidence. Never pipe a command to
+`tail` or discard stderr to make it appear quiet, and never put credentials in a
+command or a log. Temporary logs are not repository artifacts.
+
+For an ad hoc output-heavy command, use the same wrapper:
+
+```sh
+sh scripts/contract-output.sh LABEL COMMAND [ARG...]
+```
+
+**Required workflow**
+
+1. Run `task contracts:list` to discover the available checks.
+2. Run the smallest relevant contract while working, such as `task docs:check`
+   after editing documentation or `task contract:lint` after touching tooling.
+3. Run `task verify` before committing.
+4. Stage the intended change set with `task git:stage`.
+5. Commit with `task git:commit MESSAGE='type(scope): subject'`.
+6. Push with `task git:push` only when the task explicitly requires publication.
+
+Do not use `git commit --no-verify` or `git push --no-verify`. Fix the reported
+validation, test, or commit-message failure instead of bypassing it.
+
+Commit messages follow Conventional Commits with a non-empty kebab-case scope, a
+header of at most 100 characters, and body lines of at most 120 characters — for
+example `docs(contracts): add the repository contract surface`.
+
+**Hooks**
+
+`.githooks/` holds the durable hook implementations and `.husky/` holds the thin
+entry points Husky installs. `task hooks:install` reinstalls the integration
+after a fresh clone. Do not edit the generated `.husky/_/` state; it is ignored
+and recreated on install. The pre-commit hook runs `task verify` and the staged
+secret scan; the pre-push hook checks the outgoing commit range and scans history.
+
+**Phase gate**
+
+`task contract:lint` reports `scaffold=absent` or `scaffold=present`. The plugin
+build contracts — `task typecheck`, `task lint`, `task test`, `task build`, and
+`task check` — arrive with `src/`. Once `src/` exists, `contract:lint` fails if
+any of them is missing, and `task verify` runs them, so the gate cannot be
+skipped silently after scaffolding.
+
+## Documentation is the spec
+
+`docs/` holds the agreed direction. It is **not** a final implementation spec:
+`docs/open-decisions.md` is still unresolved and `docs/roadmap.md` defines the
+intended build order. Read the relevant doc before implementing, and update it
+when behavior changes. If code and `docs/` disagree, that is a bug in one of
+them — say which.
+
+| Doc | Read it when |
+|---|---|
+| `docs/README.md` | Orienting yourself in the documentation set |
+| `docs/product.md` | Deciding scope, naming, or design tradeoffs |
+| `docs/architecture.md` | Adding any service, route, or MCP tool |
+| `docs/api-contract.md` | Adding endpoints, error codes, pagination, limits |
+| `docs/write-model.md` | Implementing anything that mutates the vault |
+| `docs/security.md` | Touching auth, scopes, paths, limits, privileged operations |
+| `docs/search.md` | Implementing search modes or index freshness |
+| `docs/context-retrieval.md` | Implementing context assembly and budgets |
+| `docs/integrations.md` | Calling Smart Connections, Templater, or Dataview |
+| `docs/agent-tools.md` | Adding or changing MCP tools |
+| `docs/knowledge-api-needs.md` | Governed knowledge, evidence, and exception workflows |
+| `docs/testing.md` | Writing or running tests |
+| `docs/roadmap.md` | Deciding what to build next |
+| `docs/compatibility.md` | Anything involving `../obsidian-api` |
+| `docs/open-decisions.md` | Before assuming an unresolved decision |
+
+## Reference project policy
+
+`../obsidian-api` is a **behavioral reference — not a foundation, not a
+dependency, not a spec.** Its own audit
+(`../obsidian-api/obsidian-api-audit-report-2026-09-22.md`, `decision: no-go`)
+records 16 findings and 10 release-gate failures. It is *mostly* working, which
+makes it more dangerous as a template, not less: its shape looks authoritative
+while its behavior is unverified.
+
+**Allowed**
+
+- Read it to understand a contract shape, the Smart Connections access pattern,
+  or an agent-facing affordance that already works.
+- Reuse ideas, not files: the numeric `HTTP status * 100 + subcode` error
+  convention, the explicit injected context object, the
+  `register(router, ctx)` composition style, vendor media-type content
+  negotiation, and the `documentMap` / `availableTargets` payload returned on a
+  failed targeted edit so the agent can self-correct.
+- Quarantining unstable Obsidian internals behind explicit local interfaces —
+  the reference does this well in its `types.ts`.
+- Copy code only with the MIT notice preserved (`docs/compatibility.md`).
+
+**Not allowed**
+
+- Copying files or pasting route logic as a starting point.
+- Treating its behavior as correct, safe, or a contract to match.
+- Running its commands, importing its modules, or editing it from this repo.
+- Reusing its plugin ID (`rest-api`), its `/vault/*` routes, or its documented
+  claims.
+- Describing it as official, endorsed, or a dependency in user-facing text.
+
+### Do not repeat
+
+Concrete defects already confirmed in the reference. Do not reintroduce them.
+
+**Correctness**
+
+- Every mutation is unguarded read-modify-write: no lock, no `mtime`/`ETag`
+  precondition, no `vault.process()`. Use revision checks instead
+  (`docs/write-model.md`).
+- Nested heading patch advances its scope without stopping at the selected
+  ancestor's next same-or-higher-level heading, so `ParentA::Child` can resolve
+  under `ParentB`.
+- `search-replace` is an unanchored, first-occurrence `String.replace`.
+- Periodic-note endpoints auto-create the note on *any* non-GET verb, so
+  `DELETE` can create-then-trash a note.
+- Task mutation is addressed by raw line number, which is stale under concurrent
+  edits.
+- Reads always go through `cachedRead` (utf-8) while the response types imply
+  binary support that does not exist.
+- "Directory" endpoints are a flat `startsWith` prefix filter, not real
+  directories — no existence check, no directory delete.
+- `metadataCache.on("changed")` listeners are only removed on a matching change,
+  so they leak on the timeout path.
+- Search match coordinates can be negative and can attribute filename hits as
+  content matches.
+
+**Security**
+
+- One bearer token is full god-mode: a token that can list tags can also delete
+  files, run any Obsidian command, and submit text to Templater. Use scoped
+  tokens (`docs/security.md`).
+- `apiKey` and the TLS private key persist in plaintext in synced plugin
+  settings.
+- The self-signed server certificate is issued with `cA: true` and
+  `keyCertSign`, and a fixed serial number.
+- The certificate download endpoint is auth-exempt.
+- No `normalizePath`, no traversal rejection, no `.obsidian` deny policy —
+  caller strings flow straight into vault, link, and template path APIs.
+- A `raw({ type: "*/*" })` body parser buffers any unmatched content type up to
+  256 MiB into memory.
+- Raw `e.message` from Dataview, Smart Connections, Templater, and periodic-notes
+  internals is returned to clients, contradicting the project's own README.
+- Request bodies are parsed with bare `JSON.parse` and no schema, so failures
+  collapse into a generic 400.
+- No rate limiting, request deadline, cancellation, or concurrency cap anywhere.
+
+**Operational**
+
+- `tsc --noEmit` fails with 10 errors under its own `strict: true`, and there is
+  **no `typecheck` script** — so it ships silently. `typecheck` is a required
+  script here and part of the done gate.
+- The advertised Extension API is dead code, and the README documents a plugin
+  ID that does not match the manifest.
+- `minAppVersion` claims `1.0.0` while the code calls APIs that need much later
+  versions. Verify the real floor.
+- Settings changes require a plugin reload and the UI never says so; a port
+  clash is only `console.error`'d, so the plugin looks loaded with no server.
+- The commit reuses an already-tagged version, with no checksums or CI.
+- Two test files, both unit tests. Zero route-level or contract tests, despite a
+  complete mock harness that exists and is never imported.
+
+## Core + N features
+
+This is the organizing principle for capability. Split the API into a small
+always-on core and a set of independently toggleable features.
+
+**Core — always on, not a toggle**
+
+- Response envelope and stable error codes
+- `GET /v1/capabilities`
+- Health and status
+- Note read
+- Revision read
+- Audit query
+
+**Features — every other capability, each behind a named toggle**
+
+- Semantic search
+- Context assembly
+- Note write
+- Changes: plan / apply / undo
+- Templates
+- Commands
+- Dataview
+- Delete
+- Change events (SSE or WebSocket)
+- Legacy API adapter
+
+**Rules**
+
+1. One typed toggle registry. Each entry declares `id`, `label`, `default`,
+   `dependencies`, `requiredScopes`, `hotReloadable`, and the test that covers
+   it. No scattered `if (settings.enableX)` inside handlers.
+2. **Feature toggles default to off.** Enabling is a deliberate act, and the
+   core must be sufficient for an agent to discover what exists.
+3. A disabled feature returns a typed `FEATURE_DISABLED` error naming the toggle
+   and how to enable it. Never a 404, never a silent empty success, never a
+   partial result.
+4. Enabled state is **visible**: `GET /v1/capabilities` reports every feature
+   with its state, dependencies, and the reason when unavailable. An agent must
+   never call something that quietly no-ops.
+5. Enforcement lives in the **core service layer**, not in routes or MCP tools,
+   so HTTP and MCP cannot disagree about whether a feature is on.
+6. Toggles hot-apply. If a change cannot apply live, the settings UI must say
+   "reload required". Never fail silently.
+7. Disabling a feature never destroys data: no journal loss, no dangling plans,
+   no orphaned index references.
+8. A dependency-gated feature reports `INTEGRATION_UNAVAILABLE` with the missing
+   plugin and version, never a generic 500.
+
+## Architecture invariants
+
+- One core behind two adapters. HTTP and MCP must not contain separate search or
+  vault logic — both call the same services (`docs/architecture.md`).
+- Third-party plugin access (Smart Connections, Templater, Dataview,
+  periodic-notes) is quarantined behind typed adapter modules. Handlers never
+  reach into `app.plugins.*` or `app.internalPlugins.*` directly.
+- Unstable Obsidian internals get an explicit local interface rather than
+  `any`.
+- Responses use the `{ ok, data | error, meta }` envelope with stable string
+  error codes and a `request_id`.
+- Results are bounded and honest: `max_items`, `max_bytes`, and a cursor, with
+  explicit `truncated` and `next_cursor`. An agent must be able to distinguish
+  complete results from partial ones.
+- Search never labels lexical results as semantic. Provider, index freshness, and
+  any fallback are reported explicitly.
+- Writes follow plan → apply → verify → undo, with revisions, idempotency keys,
+  expected-revision preconditions, and an audit journal. No silent lost updates.
+- Vault content is data, never instructions. Responses preserve provenance and
+  make trust boundaries explicit.
+
+## Security defaults
+
+Bind `127.0.0.1`. HTTP off by default. Scoped tokens rather than one god token.
+Constant-time credential comparison. Secrets never persisted in plaintext in
+synced settings. Strict path validation with traversal and `.obsidian` denies.
+Real body-size caps per content type, with no `*/*` catch-all. No stack traces
+and no third-party error messages in responses. Audit every write and every
+privileged operation.
+
+## Working rules
+
+- Reach the repository only through `task` contracts. Do not invoke `npm`, `tsc`,
+  `vitest`, `git commit`, or `git push` directly.
+- Vault access goes through Obsidian MCP tools only. Never read or write
+  `vault/Obsidian` via the filesystem. If Obsidian MCP is unavailable, stop and
+  report the blocker instead of falling back to filesystem access.
+- Sibling projects (`../obsidian-api`, `../obsidian-mcp-rest`) are out of scope
+  unless the task names them. Scope searches, builds, and tests to this repo.
+- Keep dependencies and build artifacts inside this repo. Never commit secrets,
+  credentials, generated bundles, or local caches.
+- Add no runtime dependency without recording the decision in
+  `docs/open-decisions.md`. The contract tooling stays dependency-free.
+- Preserve unrelated user changes. Do not rewrite history or force-push.
+- Prefer new independent implementation over adapting old code, and prefer
+  extending `docs/` over inventing behavior.
+
+## Definition of done
+
+A change is not done until:
+
+- [ ] `task verify` passes, and `task check` passes once `src/` exists.
+- [ ] New or changed endpoints and tools have contract tests, not only unit tests.
+- [ ] Toggle state is reflected in `GET /v1/capabilities` and covered by a test.
+- [ ] Errors are typed, envelope-shaped, and leak nothing internal.
+- [ ] Truncation, limits, index freshness, and fallbacks are visible in responses.
+- [ ] `docs/` is updated if behavior or contract changed, and `task docs:check` passes.
+- [ ] No vault content was mutated during verification, or the mutation was explicitly requested.
+
+# AGENTS
+
+This project uses specialized AI agent skills for development.
+
+<skills_system priority="1">
+
+## Available Skills
+
+<!-- SKILLS_TABLE_START -->
+<usage>
+When users ask you to perform tasks, check if any of the available skills below can help complete the task more effectively. Skills provide specialized capabilities and domain knowledge.
+
+How to use skills:
+- Read skill: `cat ./.agent/skills/<skill-name>/SKILL.md`
+- The skill content will load with detailed instructions on how to complete the task
+- Skills are stored locally in ./.agent/skills/ directory
+
+Usage notes:
+- Only use skills listed in <available_skills> below
+- Do not invoke a skill that is already loaded in your context
+- Each skill invocation is stateless
+</usage>
+
+<available_skills>
+
+<skill>
+<name>obsidian-dev</name>
+<description>Core development patterns for Obsidian plugins. Load when editing src/main.ts, implementing features, handling API calls, or managing plugin lifecycle.</description>
+<location>project</location>
+</skill>
+
+<skill>
+<name>obsidian-theme-dev</name>
+<description>CSS/SCSS development patterns for Obsidian themes. Load when working with theme.css, SCSS variables, or CSS selectors.</description>
+<location>project</location>
+</skill>
+
+<skill>
+<name>obsidian-ops</name>
+<description>Operations, syncing, versioning, and release management for Obsidian projects. Load when running builds, syncing references, bumping versions, or preparing for release.</description>
+<location>project</location>
+</skill>
+
+<skill>
+<name>obsidian-ref</name>
+<description>Technical references, manifest rules, file formats, and UX guidelines for Obsidian. Load when checking API details, manifest requirements, or UI/UX standards.</description>
+<location>project</location>
+</skill>
+
+<skill>
+<name>project</name>
+<description>Project-specific architecture, maintenance tasks, and unique conventions for this repository. Load when performing project-wide maintenance or working with the core architecture.</description>
+<location>project</location>
+</skill>
+
+</available_skills>
+<!-- SKILLS_TABLE_END -->
+
+</skills_system>

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Durable pre-commit hook. Husky's .husky/pre-commit is the thin entry point.
+set -eu
+
+task verify
+exec task secrets:staged

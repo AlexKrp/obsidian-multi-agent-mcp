@@ -1,0 +1,2 @@
+#!/bin/sh
+exec task commit:check COMMIT_MSG_FILE="$1"

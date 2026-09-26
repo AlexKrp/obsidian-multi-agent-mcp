@@ -1,0 +1,9 @@
+module.exports = {
+  extends: ["@commitlint/config-conventional"],
+  rules: {
+    "scope-empty": [2, "never"],
+    "scope-case": [2, "always", "kebab-case"],
+    "header-max-length": [2, "always", 100],
+    "body-max-line-length": [2, "always", 120]
+  }
+};
