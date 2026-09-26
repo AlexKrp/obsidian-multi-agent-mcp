@@ -34,6 +34,7 @@ SHELL_TARGETS = (
 PYTHON_TARGETS = (
     "scripts/check-contracts.py",
     "scripts/check-docs.py",
+    "scripts/check-manifest.py",
 )
 
 # Contracts the repository promises regardless of build phase.
@@ -42,6 +43,7 @@ REQUIRED_TASKS = (
     "hooks:install",
     "deps:node",
     "docs:check",
+    "manifest:check",
     "contract:lint",
     "secrets:staged",
     "secrets:history",
@@ -53,6 +55,7 @@ REQUIRED_TASKS = (
     "commit:range",
     "commit:history",
     "push:check",
+    "dev",
 )
 
 # Contracts that only make sense once src/ exists.
@@ -256,8 +259,11 @@ def check_phase() -> str:
     if not scaffolded:
         return "absent"
 
-    if not (ROOT / "manifest.json").is_file():
-        fail("src/ exists but manifest.json is missing")
+    # The files Obsidian and the toolchain both need. check-manifest.py validates
+    # the manifest's contents; this only asserts the toolchain is complete.
+    for required in ("manifest.json", "versions.json", "styles.css", "esbuild.config.mjs", "tsconfig.json"):
+        if not (ROOT / required).is_file():
+            fail(f"src/ exists but {required} is missing")
 
     package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     scripts = package.get("scripts", {})

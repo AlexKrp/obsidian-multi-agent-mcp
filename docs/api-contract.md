@@ -66,6 +66,7 @@ Error:
 ```text
 AUTH_REQUIRED
 PERMISSION_DENIED
+FEATURE_DISABLED
 NOTE_NOT_FOUND
 INVALID_PATH
 INVALID_ARGUMENT
@@ -82,6 +83,41 @@ FILE_TOO_LARGE
 UNSUPPORTED_MEDIA_TYPE
 INTERNAL_ERROR
 ```
+
+## Feature availability
+
+Capability is split into an always-on core and toggleable features. A capability
+that is not part of the core is a feature, and every feature starts disabled.
+
+`GET /v1/capabilities` is the discovery endpoint. It reports the core surface and
+every feature with its state, required scopes, dependencies, and — when the
+feature cannot be used — a reason of either `FEATURE_DISABLED` or
+`INTEGRATION_UNAVAILABLE` plus the missing plugins.
+
+Calling a disabled feature returns `FEATURE_DISABLED` with a recovery hint naming
+the feature. It never returns 404, an empty result, or a partial response.
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "FEATURE_DISABLED",
+    "message": "The \"Semantic search\" feature is disabled.",
+    "retryable": false,
+    "recovery": {
+      "action": "enable_feature",
+      "tool": "capabilities",
+      "parameters": { "feature": "search" }
+    }
+  },
+  "meta": { "request_id": "req_123", "api_version": "v1", "warnings": [] }
+}
+```
+
+The two reasons are deliberately distinct. `FEATURE_DISABLED` means the user has
+not opted in and can fix it. `INTEGRATION_UNAVAILABLE` means a required plugin is
+not installed or not ready, and the response names which one. Neither is ever
+reported as a generic server error.
 
 ## Pagination and limits
 

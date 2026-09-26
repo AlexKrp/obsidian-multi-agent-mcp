@@ -15,6 +15,7 @@ This directory contains the initial product and technical documentation for the 
 - [Knowledge API needs](knowledge-api-needs.md) — governed knowledge contracts, template preparation, evidence, exceptions, and P2 retrieval
 - [Security](security.md) — permissions, trust boundaries, and safety
 - [Testing](testing.md) — API/MCP and integration test strategy
+- [Tooling](tooling.md) — build, lint, test, manifest, and contract toolchain
 - [Roadmap](roadmap.md) — implementation phases
 - [Compatibility](compatibility.md) — relationship to the existing projects
 - [Open decisions](open-decisions.md) — items to confirm before implementation

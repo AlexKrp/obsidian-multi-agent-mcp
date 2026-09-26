@@ -16,6 +16,7 @@ Discussion summary for the new AI-first Obsidian API and MCP project.
 - [Knowledge API needs](docs/knowledge-api-needs.md)
 - [Security](docs/security.md)
 - [Testing](docs/testing.md)
+- [Tooling](docs/tooling.md)
 - [Roadmap](docs/roadmap.md)
 - [Compatibility](docs/compatibility.md)
 - [Open decisions](docs/open-decisions.md)

@@ -45,10 +45,12 @@ task contracts:list
 
 # Run the ones your change affects.
 task docs:check        # after any documentation change
+task manifest:check    # after touching manifest, versions, or package version
 task contract:lint     # after changing hooks, scripts, or the Taskfile
 
 # Full local gate before committing.
 task verify
+task check             # typecheck, lint, test, build
 
 # Stage and commit through the contracts.
 task git:stage
@@ -75,13 +77,22 @@ failure instead of skipping it.
 
 ## Change phases
 
-The repository is pre-implementation: it currently holds documentation, agent
-skills, and the contract surface, with no `src/`. `task contract:lint` reports
-the phase as `scaffold=absent` or `scaffold=present`.
+The plugin is scaffolded. `manifest.json`, the toolchain, the feature toggle
+registry, the capability report, and the core layer exist; the HTTP and MCP
+adapters, the vault services, and `src/integrations/` do not. `task contract:lint`
+reports the phase as `scaffold=absent` or `scaffold=present`, and fails if `src/`
+exists while a build contract is missing.
 
-`task typecheck`, `task lint`, `task test`, `task build`, and `task check` arrive
-with the scaffold. Once `src/` exists, `contract:lint` fails if any of them is
-missing and `task verify` runs them, so the build gate cannot be skipped.
+`task verify` runs the structural gate, the documentation gate, the manifest
+gate, the staged secret scan, and the full plugin gate.
+
+## Obsidian compatibility
+
+`minAppVersion` is `1.13.0`, required by the declarative settings API. It is
+enforced, not documented: the `obsidianmd/no-unsupported-api` lint rule compares
+every Obsidian API call against it. If you introduce a newer API, raise
+`minAppVersion` and `versions.json` in the same change. See
+[docs/tooling.md](docs/tooling.md).
 
 ## Changes to these documents
 

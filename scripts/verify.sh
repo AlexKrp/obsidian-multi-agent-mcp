@@ -5,6 +5,7 @@ set -eu
 
 task contract:lint
 task docs:check
+task manifest:check
 task secrets:staged
 
 # The build and test gate only exists once the plugin is scaffolded. check-contracts

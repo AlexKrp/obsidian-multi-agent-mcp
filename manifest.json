@@ -1,0 +1,9 @@
+{
+	"id": "agentic-obsidian-api",
+	"name": "Agentic Obsidian",
+	"version": "0.0.0",
+	"minAppVersion": "1.13.0",
+	"description": "An AI-first semantic vault API for Obsidian, with HTTP and MCP interfaces for search, retrieval, and safe vault changes.",
+	"author": "Agentic Obsidian",
+	"isDesktopOnly": false
+}

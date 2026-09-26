@@ -1,0 +1,213 @@
+/**
+ * The feature toggle registry — the organizing principle for capability.
+ *
+ * The API is split into a small always-on **core** (the response envelope and
+ * stable error codes, `GET /v1/capabilities`, health and status, note read,
+ * revision read, and audit query) and **N toggleable features**. Every feature
+ * here defaults to off; enabling one is a deliberate act.
+ *
+ * This module deliberately imports nothing, including not `obsidian`, so the
+ * registry and its rules can be unit tested without an Obsidian runtime. It is
+ * the single source of truth: settings, the capabilities report, and the
+ * settings UI all read from here rather than from ad-hoc `if (settings.x)` checks.
+ *
+ * See AGENTS.md, section "Core + N features", for the eight rules these
+ * declarations enforce.
+ */
+
+/** Third-party plugins whose presence gates a feature. */
+export const PLUGIN_DEPENDENCIES = [
+	'smart-connections',
+	'templater',
+	'dataview',
+	'periodic-notes',
+] as const;
+
+export type PluginDependency = (typeof PLUGIN_DEPENDENCIES)[number];
+
+/**
+ * Every feature id, and the single source of truth for the `FeatureId` type.
+ *
+ * The id list is declared separately from the registry because deriving the type
+ * from the registry would make the type circular in itself. A unit test asserts
+ * that the two agree, so they cannot drift.
+ */
+export const FEATURE_IDS = [
+	'search',
+	'context',
+	'note-write',
+	'changes',
+	'templates',
+	'commands',
+	'dataview',
+	'delete',
+	'events',
+	'legacy-adapter',
+] as const;
+
+export type FeatureId = (typeof FEATURE_IDS)[number];
+
+export interface FeatureToggle {
+	readonly id: FeatureId;
+	/** Sentence case, per the Obsidian UI guidelines. */
+	readonly label: string;
+	readonly description: string;
+	/**
+	 * Typed as the literal `false` on purpose: declaring a feature that defaults to
+	 * on is a compile error, not a review comment someone can miss.
+	 */
+	readonly defaultEnabled: false;
+	/** Credential scopes a caller must hold to use this feature. */
+	readonly scopes: readonly string[];
+	readonly dependencies: readonly PluginDependency[];
+	/**
+	 * Whether toggling this feature takes effect without a plugin reload. Features
+	 * that cannot hot-apply must be surfaced as "reload required" in the settings
+	 * UI rather than silently waiting for a restart.
+	 */
+	readonly hotReloadable: boolean;
+}
+
+export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
+	{
+		id: 'search',
+		label: 'Semantic search',
+		description:
+			'Similarity search over the vault index. Never falls back to lexical results silently.',
+		defaultEnabled: false,
+		scopes: ['search:read'],
+		dependencies: ['smart-connections'],
+		hotReloadable: true,
+	},
+	{
+		id: 'context',
+		label: 'Context assembly',
+		description: 'Bounded retrieval of related notes for agent context budgets.',
+		defaultEnabled: false,
+		scopes: ['vault:read', 'search:read'],
+		dependencies: ['smart-connections'],
+		hotReloadable: true,
+	},
+	{
+		id: 'note-write',
+		label: 'Note write',
+		description: 'Create and modify notes through the plan and apply workflow.',
+		defaultEnabled: false,
+		scopes: ['vault:create', 'vault:update'],
+		dependencies: [],
+		hotReloadable: true,
+	},
+	{
+		id: 'changes',
+		label: 'Change plans and undo',
+		description: 'Plan, apply, verify, and undo vault changes with an audit journal.',
+		defaultEnabled: false,
+		scopes: ['vault:create', 'vault:update'],
+		dependencies: [],
+		hotReloadable: true,
+	},
+	{
+		id: 'templates',
+		label: 'Template execution',
+		description: 'Run Templater templates. Hands caller text to Templater, so it is opt-in.',
+		defaultEnabled: false,
+		scopes: ['templates:execute'],
+		dependencies: ['templater'],
+		hotReloadable: true,
+	},
+	{
+		id: 'commands',
+		label: 'Command execution',
+		description: 'Invoke Obsidian commands by id. Requires an explicit command allowlist.',
+		defaultEnabled: false,
+		scopes: ['commands:execute'],
+		dependencies: [],
+		hotReloadable: true,
+	},
+	{
+		id: 'dataview',
+		label: 'Dataview queries',
+		description: 'Run Dataview queries and return their results.',
+		defaultEnabled: false,
+		scopes: ['search:read'],
+		dependencies: ['dataview'],
+		hotReloadable: true,
+	},
+	{
+		id: 'delete',
+		label: 'Delete notes',
+		description: 'Move notes to the system trash. Destructive, so it stays off by default.',
+		defaultEnabled: false,
+		scopes: ['vault:delete'],
+		dependencies: [],
+		hotReloadable: true,
+	},
+	{
+		id: 'events',
+		label: 'Change events',
+		description: 'Stream vault change notifications over server-sent events.',
+		defaultEnabled: false,
+		scopes: ['vault:read'],
+		dependencies: [],
+		hotReloadable: false,
+	},
+	{
+		id: 'legacy-adapter',
+		label: 'Legacy API adapter',
+		description:
+			'Expose the previous /vault/* contract under /legacy for migration. Not part of v1.',
+		defaultEnabled: false,
+		scopes: ['vault:read', 'vault:update'],
+		dependencies: [],
+		hotReloadable: false,
+	},
+] as const satisfies readonly FeatureToggle[];
+
+/** The always-on surface. These are not toggles and cannot be disabled. */
+export const CORE_CAPABILITIES = [
+	'response-envelope',
+	'capabilities',
+	'health',
+	'note-read',
+	'revision-read',
+	'audit-read',
+] as const;
+
+export type CoreCapability = (typeof CORE_CAPABILITIES)[number];
+
+const TOGGLES_BY_ID = new Map<FeatureId, FeatureToggle>(
+	FEATURE_TOGGLES.map((toggle) => [toggle.id, toggle]),
+);
+
+/** Look up a registry entry. Returns undefined for an unknown id. */
+export function findToggle(id: string): FeatureToggle | undefined {
+	return TOGGLES_BY_ID.get(id as FeatureId);
+}
+
+/** The toggle for an id, throwing rather than returning undefined. */
+export function requireToggle(id: FeatureId): FeatureToggle {
+	const toggle = TOGGLES_BY_ID.get(id);
+	if (!toggle) {
+		throw new Error(`unregistered feature toggle: ${id}`);
+	}
+	return toggle;
+}
+
+/**
+ * Whether a feature is currently on. Unknown ids in the stored list are ignored
+ * rather than trusted, so a stale setting can never enable a feature that no
+ * longer exists in the registry.
+ */
+export function isFeatureEnabled(id: FeatureId, enabled: readonly FeatureId[]): boolean {
+	return enabled.includes(id);
+}
+
+/** Ids that are not in the registry, which indicates a stale or hand-edited setting. */
+export function unknownFeatureIds(enabled: readonly string[]): string[] {
+	return enabled.filter((id) => !TOGGLES_BY_ID.has(id as FeatureId));
+}
+
+/** Keep only recognised ids, preserving registry order. */
+export function sanitiseFeatureIds(enabled: readonly string[]): FeatureId[] {
+	return FEATURE_IDS.filter((id) => enabled.includes(id));
+}

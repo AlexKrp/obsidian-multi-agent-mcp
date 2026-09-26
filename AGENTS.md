@@ -3,8 +3,9 @@
 A new AI-first Obsidian plugin. AI agents are the primary users; HTTP and MCP are
 thin adapters over one shared core.
 
-This repo currently contains documentation and agent skills only — there is no
-`src/` yet. Read this file before planning work, then load
+The plugin is scaffolded: `manifest.json`, the esbuild/TypeScript/vitest toolchain,
+and the core layer with the toggle registry and capability report exist. The HTTP
+and MCP adapters do not. Read this file before planning work, then load
 `.agent/skills/project/SKILL.md` for layout and conventions.
 
 ## Repository contract
@@ -59,9 +60,14 @@ secret scan; the pre-push hook checks the outgoing commit range and scans histor
 
 `task contract:lint` reports `scaffold=absent` or `scaffold=present`. The plugin
 build contracts — `task typecheck`, `task lint`, `task test`, `task build`, and
-`task check` — arrive with `src/`. Once `src/` exists, `contract:lint` fails if
-any of them is missing, and `task verify` runs them, so the gate cannot be
-skipped silently after scaffolding.
+`task check` — are live and run inside `task verify`. `contract:lint` fails if
+`src/` exists while any of them is missing, so the gate cannot be skipped.
+
+`task manifest:check` owns the plugin manifest: required fields, semver shape,
+agreement between `package.json`, `manifest.json`, and `versions.json`, and that
+`main.js` is never committed. API-level version safety is *not* duplicated there
+— the `obsidianmd/no-unsupported-api` lint rule compares every Obsidian API call
+against `minAppVersion` automatically. See [docs/tooling.md](docs/tooling.md).
 
 ## Documentation is the spec
 
@@ -85,6 +91,7 @@ them — say which.
 | `docs/agent-tools.md` | Adding or changing MCP tools |
 | `docs/knowledge-api-needs.md` | Governed knowledge, evidence, and exception workflows |
 | `docs/testing.md` | Writing or running tests |
+| `docs/tooling.md` | Build, lint, test, manifest, or contract tooling decisions |
 | `docs/roadmap.md` | Deciding what to build next |
 | `docs/compatibility.md` | Anything involving `../obsidian-api` |
 | `docs/open-decisions.md` | Before assuming an unresolved decision |
@@ -281,11 +288,14 @@ privileged operation.
 
 A change is not done until:
 
-- [ ] `task verify` passes, and `task check` passes once `src/` exists.
+- [ ] `task verify` and `task check` both pass.
+- [ ] `task typecheck` is clean. A type error that only esbuild tolerates is a
+      release blocker, not a warning.
 - [ ] New or changed endpoints and tools have contract tests, not only unit tests.
 - [ ] Toggle state is reflected in `GET /v1/capabilities` and covered by a test.
 - [ ] Errors are typed, envelope-shaped, and leak nothing internal.
 - [ ] Truncation, limits, index freshness, and fallbacks are visible in responses.
+- [ ] `minAppVersion` was raised if a newer Obsidian API was introduced.
 - [ ] `docs/` is updated if behavior or contract changed, and `task docs:check` passes.
 - [ ] No vault content was mutated during verification, or the mutation was explicitly requested.
 

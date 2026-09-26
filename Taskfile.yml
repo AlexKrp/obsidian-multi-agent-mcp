@@ -37,6 +37,11 @@ tasks:
     cmds:
       - sh scripts/contract-output.sh docs:check python3 -B scripts/check-docs.py
 
+  manifest:check:
+    desc: Check manifest.json, version agreement, and build-artifact hygiene
+    cmds:
+      - sh scripts/contract-output.sh manifest:check python3 -B scripts/check-manifest.py
+
   secrets:staged:
     desc: Scan staged additions for obvious exposed secrets
     cmds:
@@ -100,9 +105,14 @@ tasks:
     cmds:
       - sh scripts/contract-output.sh push:check sh scripts/push-check.sh '{{.LOCAL_SHA}}' '{{.REMOTE_SHA}}'
 
-  # The contracts below arrive with the plugin scaffold. `task contract:lint`
+  # The contracts below arrived with the plugin scaffold. `task contract:lint`
   # fails if src/ exists while any of them is missing, so the gate cannot be
   # skipped silently once the build exists.
+
+  dev:
+    desc: Rebuild the bundle on change (esbuild watch, no HMR into Obsidian)
+    cmds:
+      - npm run dev
 
   typecheck:
     desc: Type-check the plugin with no emit

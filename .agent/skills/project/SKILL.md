@@ -28,47 +28,51 @@ general Obsidian development patterns.
 - **Identity**: product `Agentic Obsidian API`, plugin display name
   `Agentic Obsidian`, plugin ID `agentic-obsidian-api`, MCP server
   `agentic-obsidian`, API version `v1`. Never reuse the reference's `rest-api` ID.
-- **Status**: pre-implementation. The repo holds `docs/` and `.agent/skills/`
-  only — there is no `src/`, no `manifest.json`, and no build yet.
-- **Stack**: TypeScript with `strict: true`, esbuild emitting CJS `main.js`,
-  vitest, eslint 9 flat config. Same toolchain *shape* as the reference, chosen
-  deliberately — see the reference audit before copying any of its config.
+- **Status**: scaffolded. `manifest.json`, the toolchain, the toggle registry, the
+  capability report, and the core layer exist. The HTTP and MCP adapters, the
+  vault services, and `src/integrations/` do not.
+- **Stack**: TypeScript `strict` with `noUncheckedIndexedAccess` and
+  `exactOptionalPropertyTypes`, esbuild emitting CJS `main.js`, vitest, and
+  eslint with `eslint-plugin-obsidianmd`. Details in [docs/tooling.md](../../../docs/tooling.md).
+- **Minimum Obsidian version**: `1.13.0`, because the settings tab uses the
+  declarative settings API. Enforced by the `obsidianmd/no-unsupported-api` and
+  `require-display` lint rules, not by convention.
 - **Runtime dependencies are undecided.** The HTTP server, MCP SDK, and auth
   scheme are all open in `docs/open-decisions.md`. Do not add a dependency
   without stating the reason in the change.
-- **Key directories**: `docs/` (the spec), `.agent/skills/` (this skill set),
-  `src/` and `tests/` (to be created).
+- **Key directories**: `src/` (plugin source), `tests/` (test suite), `docs/`
+  (the spec), `scripts/` (contract checkers), `.agent/skills/` (this skill set).
 
 ## Target source layout
 
-Proposed, not yet built — confirm or amend it at scaffolding time rather than
-drifting away from it silently.
+The scaffold established this shape. Extend it rather than inventing a new one.
 
 ```text
 src/
-  main.ts              plugin entry, lifecycle, listener management
-  settings.ts          settings tab and typed settings
-  toggles.ts           the typed feature-toggle registry
-  types.ts             shared types, error codes, and the quarantined
-                       interfaces for unstable Obsidian internals
+  main.ts              plugin entry, lifecycle, settings, commands
+  settings.ts          declarative settings tab (Obsidian 1.13.0+)
+  toggles.ts           the typed feature-toggle registry (imports nothing)
+  types.ts             error codes, ApiError, envelope types, settings shape
   core/                the only place with vault, search, and write logic
-    vault/             read, write, revisions, path policy
-    search/            semantic adapter, lexical fallback, index freshness
-    context/           context assembly and budgets
-    changes/           plan / apply / verify / undo, audit journal
-    audit/
-  features/            one directory per toggleable feature
+    envelope.ts        the shared success/error envelope
+    dependencies.ts    the DependencyProbe port and DependencyStatus
+    capabilities/      the capability report behind GET /v1/capabilities
+    features/          the feature gate — toggle enforcement lives here
+    vault/             read, write, revisions, path policy        [planned]
+    search/            semantic adapter, lexical fallback         [planned]
+    context/           context assembly and budgets               [planned]
+    changes/           plan / apply / verify / undo, audit        [planned]
+  features/            one directory per toggleable feature      [planned]
     <feature>/
       service.ts       feature logic, gated by its own toggle
-      toggle.ts        this feature's registry entry
   adapters/
-    http/              routes, auth, envelope, error mapping, OpenAPI
-    mcp/               tool definitions and argument mapping
-  integrations/        typed adapters for Smart Connections, Templater,
-                       Dataview, periodic-notes
+    http/              routes, auth, envelope, error mapping      [planned]
+    mcp/               tool definitions and argument mapping     [planned]
+  integrations/        typed adapters for Smart Connections,     [planned]
+                       Templater, Dataview, periodic-notes
 tests/
-  contract/            API and MCP contract tests
-  unit/
+  contract/            API and MCP contract tests                 [planned]
+  unit/                registry, gate, and capability tests       [exists]
 ```
 
 **Layering invariants** — enforce these, they are what keep HTTP and MCP honest:
@@ -77,8 +81,11 @@ tests/
 - `features/<f>/service.ts` never imports another feature. Cross-feature work
   goes through `core/`.
 - Only `integrations/` touches `app.plugins.*` or `app.internalPlugins.*`.
+  The core declares the `DependencyProbe` port; `integrations/` implements it.
 - The toggle check lives in the feature service, so both adapters inherit it
   rather than each re-implementing it.
+- `src/toggles.ts`, `src/types.ts`, and everything under `src/core/` import
+  nothing from `obsidian`, which is what makes them testable without a runtime.
 
 ## Core + N features
 
@@ -139,6 +146,12 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
 - `task docs:check` — every `docs/*.md` is indexed by `docs/README.md`,
   `SUMMARY.md`, and `AGENTS.md`, and every reference resolves. Run this after
   any documentation change.
+- `task manifest:check` — manifest structure, semver shape, agreement between
+  `package.json` / `manifest.json` / `versions.json`, and that `main.js` is
+  never committed.
+- `task typecheck` / `task lint` / `task test` / `task build` / `task check` —
+  the plugin gate. `task check` is all four in order.
+- `task dev` — esbuild watch, no HMR into Obsidian. Reload the plugin manually.
 - `task verify` — the full local gate, and the precondition for committing.
 - `task git:stage` / `task git:commit` / `task git:push` — the only supported
   Git path.
@@ -146,39 +159,35 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
 - `task hooks:install` — reinstall Husky after a fresh clone.
 - `task deps:node` — `npm ci` for the locked tooling dependencies.
 
-Contracts that arrive with the scaffold: `task typecheck`, `task lint`,
-`task test`, `task build`, and `task check`. Each is a thin wrapper over the
-matching `package.json` script, so those scripts must exist once `src/` does.
-`task contract:lint` fails if `src/` exists while any is missing, which is what
-stops the gate from being quietly skipped.
+**Toolchain requirements**
 
-**Scaffolding requirements**
-
-- `typecheck` must be `tsc --noEmit` and must be clean. Its absence is
-  release-gate failure #1 in the reference audit, where 10 type errors shipped
-  silently because esbuild transpiles regardless.
-- `build` is esbuild in production mode; `dev` is an esbuild watch with no HMR
-  into Obsidian.
-- `version` must sync `manifest.json` and `versions.json` from the package
-  version.
+- `typecheck` is `tsc --noEmit` and must be clean. Its absence is release-gate
+  failure #1 in the reference audit, where 10 type errors shipped silently
+  because esbuild transpiles regardless. `build` runs `tsc --noEmit` again on
+  purpose, so a bundle can never be produced from code that does not type-check.
+- `lint` uses `eslint-plugin-obsidianmd`, which encodes the official plugin
+  review guidelines as rules. Do not disable its rules to make a build pass;
+  fix the code.
+- `version-bump.mjs` syncs `manifest.json` and `versions.json` from the package
+  version, and never rewrites an existing `versions.json` entry.
 - Keep `package.json` free of runtime `dependencies` until the HTTP server, MCP
   SDK, and auth scheme are decided. `contract:lint` enforces this.
 
 **Version and manifest rules**
 
-- `package.json`, `manifest.json`, and `versions.json` must agree. Never reuse
-  an already-tagged version.
-- Set `minAppVersion` to the real floor for every Obsidian API you call, and
-  verify it. The reference declares `1.0.0` while calling APIs that need much
-  later versions.
-- Pin `obsidian` to a real version rather than `latest`.
+- `package.json`, `manifest.json`, and `versions.json` must agree.
+  `manifest:check` fails otherwise. Never reuse an already-tagged version.
+- Raise `minAppVersion` in the same change that introduces a newer Obsidian API.
+  The `obsidianmd/no-unsupported-api` lint rule will tell you when you must.
+- `obsidian` is pinned to an exact version, never `latest`, so a build is
+  reproducible.
 - Surface bind failures loudly. A port clash must not leave the plugin looking
   loaded with no server.
 
 **Definition of done**
 
-Run `task verify`, and `task check` once `src/` exists. Then confirm: new
-endpoints and tools have contract tests, toggle state is reflected in
-`GET /v1/capabilities` and covered by a test, errors are typed and leak nothing
-internal, truncation and index freshness are visible in responses, and `docs/`
-reflects any behavior change.
+Run `task verify` and `task check`. Then confirm: new endpoints and tools have
+contract tests, toggle state is reflected in `GET /v1/capabilities` and covered by
+a test, errors are typed and leak nothing internal, truncation and index
+freshness are visible in responses, `minAppVersion` was raised if needed, and
+`docs/` reflects any behavior change.
