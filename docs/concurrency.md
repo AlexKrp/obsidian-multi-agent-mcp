@@ -175,6 +175,96 @@ on, so it is stated explicitly rather than left as an implementation detail.
 
 ## Write safety
 
+### The safety boundary
+
+Safety is guaranteed against **writers that reach this API**. Ten agents writing
+concurrently is the supported case.
+
+Concurrent editing of the same note by the user, in Obsidian, or by another
+plugin while an agent writes is out of scope. It is not prevented, merely
+unlikely, and the revision precondition inside `vault.process` is the only thing
+that would catch it — an in-process lock cannot see a change arriving from
+outside the process. This is a stated premise, not a silent assumption.
+
+### The primitive, and one verified detail
+
+```ts
+process(file: TFile, fn: (data: string) => string, options?: DataWriteOptions): Promise<string>
+```
+
+`fn` returns the content **synchronously** and must return a `string`, so it
+cannot signal "no change" by returning nothing. The only way to abort is to
+**throw**, and whether a throw reliably prevents the write is not documented in
+the API typings.
+
+That behaviour is already relied upon in production elsewhere: a vault-local
+Templater integration guards its ADR id ledger with a compare-and-retry
+precondition inside a `vault.process` callback. It works, which makes the
+question empirical rather than theoretical — but it should still be verified
+against the supported Obsidian range rather than assumed, because the whole
+optimistic model depends on it.
+
+There is also a dedicated `append(file, data)` primitive, which is the natural
+choice for the most common agent write and avoids a read-modify-write entirely.
+
+### The unifying rule
+
+> **The precondition and the mutation must sit in the same synchronous block,
+> with no `await` between them.**
+
+The runtime is single-threaded, so with no await between "check" and "write", no
+other agent's code can interleave. Every `await` inserted between them reopens
+the window. This is why the check belongs *inside* the callback:
+
+```ts
+// Wrong — the window between check and write is an await wide.
+const current = await vault.read(file)
+if (sha256(current) !== expected) throw conflict
+await vault.modify(file, next)
+
+// Right — one atomic step, no interleaving possible.
+await vault.process(file, (current) => {
+  if (sha256(current) !== expected) throw new ApiError('REVISION_CONFLICT', …)
+  return next
+})
+```
+
+A consequence worth stating: because the callback must stay synchronous and
+pure, "read the linked note, then write this one" cannot happen inside a single
+`process` call. Cross-file reasoning happens before, against a snapshot.
+
+### Two layers, because they defend against different attackers
+
+| Layer | Defends against | Mechanism |
+| --- | --- | --- |
+| Per-file in-process mutex | **Agent vs agent** | Serialise our own writers per path |
+| Revision check inside `process` | **Agent vs anything outside the process** | Re-read atomically at write time |
+
+Both are needed. The mutex alone is invisible to a change arriving from sync or
+from the user typing in the note.
+
+### Planning is read-only, which shrinks the problem
+
+Ten agents can `plan_changes` **concurrently with no coordination at all.**
+Planning reads and computes; it mutates nothing. So the pressure is not "ten
+agents writing" but "ten agents briefly queueing to commit." A short per-file
+queue is the correct shape — not a distributed transaction.
+
+### Re-runnable versus position-dependent operations
+
+Not all operations are equally sensitive to contention:
+
+- **Re-runnable** — append to a file, append to a section, add a property. Safe
+  under a mutex alone, because re-running against newer content still does the
+  right thing.
+- **Position-dependent** — replace section content, set a property, replace
+  text. The position may have moved, so these need a precondition.
+
+Most agent writes are the first kind, which makes contention rarer than it
+sounds. The operations that need a precondition are exactly the ones an
+unconditioned implementation gets wrong — the reference's unanchored
+first-occurrence `replace_text` is the archetype.
+
 ### Optimistic concurrency, not locks
 
 Every write carries an `expected_revision`. A conflicting write fails fast with
@@ -197,9 +287,61 @@ in turn is what makes optimistic concurrency practical.
 ### Multi-file operations
 
 `Vault.process()` is atomic for a single file and **not** across several. An
-operation touching multiple files is therefore all-or-nothing only if the plan
-records a per-file result, and partial failure is reported explicitly with what
-succeeded, what did not, and the undo reference for each.
+operation touching multiple files therefore reports a per-file result, and
+partial failure is stated explicitly: what succeeded, what did not, and the undo
+reference for each. It is never reported as an unqualified success.
+
+Preflighting every revision first is a cheap way to fail fast, and worth doing.
+It is not a guarantee: a conflict can appear between preflight and apply. That
+is why the journal records the intent before any file is touched, and why each
+file's result is recorded separately.
+
+### Idempotency under concurrency
+
+Checking "have I seen this key?" and then doing the work is itself racy: two
+requests with the same key can both miss and both apply. A key therefore needs a
+promise chain acquired **before** the work, not a set lookup.
+
+The subtler rule concerns partial failure:
+
+- **Single-file failure** — the key is *not* consumed. A retry is a fresh attempt.
+- **Multi-file partial failure** — the key *is* consumed, and a retry returns the
+  **recorded partial result**, not a re-run.
+
+That asymmetry is load-bearing. If a three-file change applied one file and then
+conflicted, a retry that re-ran would apply the same change twice to the file
+that succeeded.
+
+## File locks are advisory
+
+An agent can mark a path as one it is working on, so a peer can *see* the
+contention. Two things it is not:
+
+1. **Not a correctness mechanism.** An agent that ignores a lock still cannot
+   corrupt anything, because the revision precondition is what protects the
+   write. A lock that gated correctness would make any lock bug data loss.
+2. **Not multi-file atomicity.** A path lock does not make a multi-file operation
+   atomic; nothing can.
+
+Its value is that a collision becomes **legible** rather than mysterious, which
+is the one thing swarm agents otherwise cannot perceive about each other. An
+agent learns who holds the path and for how long, and can choose to wait or work
+elsewhere.
+
+When a write meets a held lock, the full holder metadata is returned — see
+[api-contract.md](api-contract.md). It appears in `meta.lock` on success as well
+as on failure, so the field is uniform rather than error-only.
+
+Constraints, if shipped: single path only, so no deadlock and no ordering rule;
+TTL-bounded, default ~60s; released explicitly or on expiry, never implicitly by
+an operation, because an agent may do several writes under one lock.
+
+Expiry is evaluated lazily on read, so an expired lock is simply absent. The TTL
+sweeper is cleanup only, so correctness never depends on the sweeper running — a
+stalled timer cannot wedge a path.
+
+Whether locks ship at all, or only the metadata field, is an open decision; see
+[open-decisions.md](open-decisions.md).
 
 ## The change journal is the coordination substrate
 

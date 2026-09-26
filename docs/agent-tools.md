@@ -37,10 +37,12 @@ shape the HTTP route does not serve.
 
 ## Authentication
 
-MCP uses the same credentials as HTTP and **never the admin token**. An MCP
-client is a third-party tool that holds its credential in a config file on disk,
-so it is the least trusted component in the chain; giving it root inverts the one
-invariant that makes credential tiering worthwhile.
+MCP uses the same `scoped` credentials as HTTP. There is no more privileged
+credential in the system, so there is nothing special to protect MCP from.
+
+An MCP client is a third-party tool holding its credential in a config file on
+disk, which makes it the least trusted component in the chain. It receives the
+narrowest credential that does the job, not a broad one.
 
 The settings tab provides a **Copy MCP client config** action that mints a fresh
 `scoped` token limited to the scopes above and copies a ready-made client

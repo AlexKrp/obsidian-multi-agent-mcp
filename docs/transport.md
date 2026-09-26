@@ -76,6 +76,16 @@ Because a disabled transport is checked before authentication, a
 misconfigured client gets the actionable error rather than a `401` it cannot
 resolve. The full order is in [credentials.md](credentials.md).
 
+## Locking behaviour
+
+An agent may mark a path it is working on, so a peer can see the contention. The
+lock is **advisory**: the revision precondition remains the only enforcement, so a
+lock that gated correctness would turn any lock bug into data loss. Single path
+only, TTL-bounded, never implicitly released by an operation, and lazily expired
+so correctness does not depend on a sweeper. See
+[concurrency.md](concurrency.md) for the model and
+[api-contract.md](api-contract.md) for the response shape.
+
 ## Hot application
 
 Changing a transport setting, a port, or a bind host takes effect immediately.
@@ -154,9 +164,10 @@ MCP must be HTTP-served. Obsidian plugins cannot be spawned as a standalone
 process, so a stdio MCP server is not possible for an in-plugin implementation;
 a desktop MCP client connects to this listener over Streamable HTTP.
 
-MCP is authenticated exactly like REST and uses the same credentials. It does
-**not** use the admin token — see [credentials.md](credentials.md) for why. Tool
-definitions and scope mapping are in [agent-tools.md](agent-tools.md).
+MCP is authenticated exactly like REST and uses the same `scoped` credentials as
+any other client — there is no more privileged credential for it to use. See
+[credentials.md](credentials.md) for the model, and
+[agent-tools.md](agent-tools.md) for tool definitions and scope mapping.
 
 Auth, rate limiting, read budgets, the in-flight cap, and the journal are all in
 **core** and keyed on `credential_id`, so both transports draw from one budget.

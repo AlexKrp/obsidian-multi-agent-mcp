@@ -65,7 +65,11 @@ Do not re-litigate these without a reason; each is recorded with its reasoning i
 - **One plugin, two adapters.** Not two plugins; a second plugin would drift.
 - **Auth, limits, and the journal live in core**, keyed on `credential_id`, so a
   client cannot escape its budget by switching transports.
-- **No token issuance endpoint.** The settings UI mints.
+- **No token issuance endpoint and no admin token.** The settings UI mints;
+  credential management is a local UI capability, not an API operation.
+- **The API is a substrate, not a governance engine.** No knowledge ids, no
+  evidence tables, no publication state. An existing rules layer is a consumer.
+  See `docs/architecture.md` for the `prepare` seam.
 
 ## Target source layout
 

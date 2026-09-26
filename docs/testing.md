@@ -70,12 +70,16 @@ none, because it reads as coverage.
 ## Auth scenarios
 
 - Missing, malformed, unknown, expired, and revoked credentials
-- Insufficient scope returning `PERMISSION_DENIED`
+- Insufficient scope returning `PERMISSION_DENIED` with a `mint_credential`
+  recovery hint naming the missing scopes
 - A disabled feature with a valid token returning `FEATURE_DISABLED`
 - A disabled transport returning `TRANSPORT_DISABLED` **before** authentication
 - Revocation taking effect on the next request
+- `last_used_at` stamped on an authenticated request and absent otherwise
 - No credential value appearing in any log, at any severity
 - Authentication failures journalled as counts
+
+There is no admin-credential scenario, because there is no admin credential.
 
 ## Security scenarios
 
@@ -88,11 +92,30 @@ none, because it reads as coverage.
 ## Write scenarios
 
 - Stale expected revision returning `REVISION_CONFLICT` with nothing written
+- The precondition evaluated **inside** the `vault.process` callback, with no
+  await between check and mutation
+- **Verified empirically**: a throwing callback aborts the write, leaving content
+  and `mtime` untouched. This underpins the whole optimistic model and is
+  currently unverified against the supported Obsidian range.
 - Two concurrent writes to the same file, one rejected
 - Idempotency key replay returning the original result
+- Concurrent requests with the **same** idempotency key serialised, not both applied
+- A single-file failure leaving the key reusable, and a multi-file partial
+  failure consuming it
+- Re-runnable operations tolerated under contention; position-dependent ones
+  rejected
 - Multi-file partial failure reported per file, never as unqualified success
 - Undo from the journal restoring the recorded revision
 - Journal ordering preserved under concurrent writers
+
+## Contention scenarios
+
+- A write meeting a held lock returning `FILE_LOCKED` with full `meta.lock`
+- `meta.lock` present on success as well as failure
+- An expired lock treated as absent, with no dependency on the sweeper
+- A lock ignored by a caller still blocked by the revision check, proving the
+  lock is not the correctness mechanism
+- Single-path only: no deadlock reachable, and no ordering rule required
 
 ## Integration tests
 

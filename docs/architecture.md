@@ -121,6 +121,75 @@ schema, so the contract cannot drift from the code.
 copy, that every route has a schema, and that no committed contract has been
 broken since `HEAD`.
 
+## Scope: substrate, not governance
+
+The API is a **general substrate**: content, revisions, bounded search, context
+assembly, and safe writes with a journal. It is deliberately **not** a
+governance engine.
+
+A vault-local system may already provide validators, a relationship graph, stable
+id allocation, evidence records, and publication gates. That system is a
+**consumer** of this API, not part of it, and the API holds **no governance
+schema at all** — no stable knowledge ids, no evidence tables, no publication
+state.
+
+Two reasons this is the right split:
+
+- **Duplicating those rules in the plugin would create a second implementation
+  that drifts** from the first, which is exactly the failure the knowledge
+  document warns against with *"must not maintain a second hand-written parameter
+  list."*
+- **The rules are domain logic, not substrate.** They change when the governance
+  model changes. The substrate changes when Obsidian's API changes. Coupling them
+  couples two different release cadences.
+
+### The `prepare` seam
+
+The one integration point worth designing deliberately. Governance logic should
+be invocable **without a third-party plugin in the middle**:
+
+```text
+governance layer  →  pure: validate, resolve, preflight, propose a path
+                       allocates nothing permanent, writes nothing
+        ↓  prepared payload
+API               →  applies under a precondition, with an idempotency key
+                       and a journal entry
+```
+
+Why it matters: writes are the only place revisions, idempotency, and the journal
+are load-bearing. If content reaches the vault through a third-party plugin, the
+audit trail has a hole exactly where it claims to be strongest — and for a
+knowledge base whose value is evidence of what was published and when, that hole
+is the product.
+
+So the API exposes a `prepare`-shaped contract. A rules layer already written as a
+pure function — validate, resolve, preflight, return the proposed payload —
+satisfies most of it, and the reusable artifact is the **interface**, not the
+implementation. That is what makes a personal ruleset generally usable.
+
+A `prepare` result is rejected with `PREPARATION_EXPIRED` if the underlying file
+moves in between.
+
+### Retrieval index
+
+A rebuildable cache inside the plugin, using only public Obsidian APIs.
+
+The decisive point is that **owning the index requires zero Obsidian internals**,
+whereas depending on a third-party search plugin's private
+`env.smart_sources.lookup(...)` is exactly the fragility the layering rules exist
+to prevent. Building our own is therefore architecturally *cleaner* than the
+alternative, not a compromise.
+
+The database is **never** a source of truth. Obsidian will not write to it, and
+sync changes files behind Obsidian's back, so a watcher cannot be trusted to
+invalidate it. Every read validates against `mtime + size + hash` and reindexes on
+mismatch, with staleness reported in the response. Whole-revision invalidation is
+the simplest correct version; per-path is finer and not yet worth it.
+
+The build itself is the user-visible risk: background, incremental, cancellable,
+resumable, observable. A vault that freezes on first run is the worst outcome
+available.
+
 ## Transports
 
 Both adapters are served by one listener, at `/v1` and `/mcp`, with independent

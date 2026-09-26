@@ -26,6 +26,23 @@ rather than globals, and a `documentMap` / `availableTargets` payload on a faile
 targeted edit so an agent can self-correct. Structured content negotiation is
 preserved as a principle.
 
+### A pattern worth citing from elsewhere
+
+A vault-local Templater integration — a personal extension, not part of any API —
+already guards its ADR id ledger with a compare-and-retry precondition **inside** a
+`vault.process` callback, and creates notes with `vault.create` carrying the
+comment *"Never use modify or adapter.write."*
+
+That is the correct write pattern, arrived at independently, and it is the one
+this project most needs to get right. `docs/concurrency.md` adopts it rather than
+inventing a variant, and `docs/testing.md` records that the behaviour it depends
+on — a throwing callback aborting the write — still needs verifying against the
+supported Obsidian range.
+
+It is also a useful shape to copy in general: a mature, tested, read-only rules
+layer that stays *outside* the API and consumes it, rather than being absorbed
+into it. See [architecture.md](architecture.md).
+
 ### What is deliberately not carried forward
 
 Its `/openapi.yaml` was declared in `PUBLIC_PATHS` and then never implemented —

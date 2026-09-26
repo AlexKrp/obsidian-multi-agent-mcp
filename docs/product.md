@@ -93,14 +93,32 @@ capabilities → search → context → propose → inspect diff → apply → v
 11. Never present a degraded result as a complete one
 12. The URL guarantees what you get: no mode parameters that can surprise
 
+## What this is
+
+A **general substrate** for an agent-first knowledge base: read content, search
+it semantically or lexically, assemble bounded context, and write safely with
+revisions and an audit trail.
+
+It is deliberately **not a governance engine**. Validators, relationship graphs,
+stable identifiers, evidence records, and publication gates are a layer built *on*
+this API, not part of it. A vault that already has such a system keeps it and
+gains a proper write path; a vault that has none still gets a complete API.
+
+The test: remove any rules layer and the API should still be complete and useful.
+
 ## What this is not
 
 - Not a general-purpose Obsidian automation API. Command execution and template
   execution are gated behind their own toggles and scopes precisely because they
   are dangerous.
+- Not a governance engine, and not a reimplementation of one. See "What this is"
+  above.
 - Not a replacement for Obsidian's UI. Every operation is expressible without
   one, and no API call ever opens a picker or prompt.
 - Not dependent on third-party plugins for its core value. Everything in the
   first release works with zero integrations installed.
 - Not multi-tenant. It is a local, single-user plugin, and the security model
   reflects that honestly rather than pretending otherwise.
+- Not a distributed system. Safety is guaranteed against writers that reach this
+  API; a human editing the same note in Obsidian at the same moment is out of
+  scope, and that boundary is stated rather than assumed.

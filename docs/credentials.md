@@ -29,39 +29,72 @@ interface Credential {
   token_hash: string;    // sha256 of the secret. The secret is shown once
   prefix: string;        // "aic_7f3a" — display only, cannot authenticate
   label: string;         // "research agent", "claude code"
-  tier: 'admin' | 'scoped' | 'session';
+  tier: 'scoped' | 'session';
   scopes: Scope[];       // subset of the toggle registry's scopes
   issued_at: number;
+  last_used_at: number | null;  // drives the "unused credential" cleanup view
   expires_at: number | null;
   revoked_at: number | null;
 }
 ```
 
+`last_used_at` is stamped on every authenticated request. It is cheap, and it
+makes the settings list actionable: a credential unused for forty days is a
+credential to revoke. It also gives the "expiring this week" view teeth.
+
 Only `token_hash` is persisted. The plaintext token exists once, at creation,
 in the response that mints it. `prefix` exists so a human can tell two tokens
 apart in the settings list without being able to use either.
 
-## Three tiers
+## Two tiers
 
 | Tier | Lifetime | Storage | Who holds it |
 | --- | --- | --- | --- |
-| `admin` | Long-lived | Hashed in plugin data | The human, only |
-| `scoped` | Default 30 days, user-chosen | Hashed in plugin data | **Agents** |
+| `scoped` | Default 30 days, user-chosen | Hashed in plugin data | **Agents.** The only kind of API credential |
 | `session` | Default 1 hour | Memory only, gone on reload | Users who refuse agent tokens on disk |
 
-**The invariant: an agent never holds the admin token.**
+`scoped` is the primary credential. `session` exists for users who will not put
+an agent token on disk at all; those users re-mint after every Obsidian restart,
+which is a real cost and an acceptable one for them.
 
-`scoped` is the primary agent credential. `session` exists for users who will not
-put an agent token on disk at all; those users re-mint after every Obsidian
-restart, which is a real cost and an acceptable one for them.
+A user who needs every scope mints a `scoped` token and selects all of them.
+That is explicit, labelled in the credentials list, and revocable — better than
+a hidden tier with more power.
 
-### Why the admin token is not the agent credential
+## There is no admin token
 
-An earlier draft specified two tiers — a long-lived admin token that mints
-short-lived session tokens held only in memory. That was wrong in practice: it
-means every agent must re-authenticate after every Obsidian restart, so the admin
-token ends up pasted into agent configuration files. That defeats the entire
-purpose of the tiering. Three tiers removes the pressure to leak the root.
+**There is no admin credential, and no credential can create, revoke, or modify
+another credential over the API.** Credential management is a capability of the
+local settings UI, not an API operation.
+
+An earlier draft specified a long-lived admin token that minted short-lived
+scoped tokens. It was removed for two reasons, in order:
+
+1. **It had no job.** Once the token issuance endpoint was removed, the admin
+   token's remaining powers were minting, revoking, and calling the API with all
+   scopes. The first two happen in the settings UI. The third is *worse* than a
+   scoped token, not better, because it adds no capability to the API surface.
+2. **The guarantee it provided was behavioural, not structural.** "The admin
+   token never leaves the human's hands" is a rule someone has to keep. "There
+   is no admin token to leak" is a property of the design.
+
+The settings UI runs inside Obsidian and reads plugin state directly; it does not
+need a credential to manage credentials, because it is not talking to the API. And
+no route reaches the settings UI, so an agent has no path to it either.
+
+### Why there is no `credentials:write` scope
+
+A scope permitting credential creation would be self-escalating: an agent
+holding it could mint itself a wider token and continue. That is the reference
+project's god-token failure in a different costume. Since the settings UI is the
+only minting path, the escalation hole does not exist rather than being
+restricted.
+
+## There is no token issuance endpoint
+
+An agent **cannot** obtain a credential at runtime. Not over HTTP, not over MCP.
+If self-registration were possible, a compromised agent would simply mint itself
+`vault:delete`, and access control would be decorative.
 
 ## There is no token issuance endpoint
 
@@ -77,6 +110,9 @@ tab:
 3. Click create
 4. The token is displayed **once** and copied into the agent's own configuration
 5. It can be revoked at any time, immediately
+
+The scope picker groups scopes by the feature they unlock, so it is visible what
+each one buys rather than presenting a flat list of strings.
 
 ### Copy MCP client config
 
@@ -218,6 +254,7 @@ request is authenticated it additionally reports a `caller` block:
   "label": "research agent",
   "tier": "scoped",
   "scopes": ["vault:read", "search:read"],
+  "last_used_at": "2026-09-26T14:02:58Z",
   "expires_at": "2026-10-26T12:00:00Z"
 }
 ```
@@ -225,15 +262,44 @@ request is authenticated it additionally reports a `caller` block:
 An agent therefore learns what it may do and what things cost in **one round
 trip**, instead of discovering its own permissions by trial and error.
 
-## Provisional decisions
+## Credential-label disclosure
 
-Two points were not settled and are recorded here as provisional so they stay
-visible rather than buried:
+An agent that probes paths can learn that a credential labelled *research agent*
+exists, because `caller` and the settings list are both visible. Labels and
+identifiers are not secrets and the user curated them, so this is accepted — but
+it is a deliberate disclosure rather than an accident, and it would need
+revisiting in any multi-user deployment.
 
-- **`scoped` default expiry** is 30 days. A user may explicitly choose no expiry,
-  which the settings UI presents with a warning. A leaked non-expiring token is
-  a permanent liability, so the safe default wins.
-- **The admin token may serve API traffic**, not only mint. This keeps `curl`
-  debugging possible. It is documented as mint-first, and the invariant that
-  matters — the admin token never leaves the human's hands — is unaffected
-  either way.
+## Scope escalation
+
+An agent that hits `PERMISSION_DENIED` cannot widen its own access. The recovery
+hint tells it what to ask the user for, in human terms:
+
+```json
+"recovery": {
+  "action": "mint_credential",
+  "scopes": ["vault:update"],
+  "instructions": "Ask the user to create a credential with these scopes in Obsidian settings → Agentic Obsidian → Credentials."
+}
+```
+
+The agent can then report precisely what is missing rather than a bare denial.
+
+An in-app escalation prompt — a modal raised when an agent requests a wider
+scope — is an open decision, not a commitment. It would be a pending-approval
+state machine, and at the current scale a manual mint covers the case. See
+[open-decisions.md](open-decisions.md).
+
+## When credential management returns
+
+Post-MVP, if automation genuinely needs it, the answer is **not** a bearer token
+in the same store. A `credentials:write` scope is self-escalating by
+construction, and an admin token reintroduces the exact defect the two-tier model
+removed.
+
+The viable anchors are a local transport trust anchor — a Unix socket or named
+pipe that never crosses the network — or a single-use pairing code shown in the
+UI that exchanges for a short-lived management token.
+
+Programmatic credential management is a recorded rejected option for now; see
+[open-decisions.md](open-decisions.md).

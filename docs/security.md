@@ -42,9 +42,10 @@ default, giving that protection away for free.
 
 ## Credentials
 
-Full model in [credentials.md](credentials.md). In summary: three tiers, only
-`sha256(token)` persisted, no issuance endpoint, and **the admin token never
-leaves the human's hands**.
+Full model in [credentials.md](credentials.md). In summary: two tiers, only
+`sha256(token)` persisted, no issuance endpoint, and **no admin credential at
+all** — credential management is a local settings-UI capability, so there is no
+root secret to leak.
 
 - Comparison is `timingSafeEqual` over a hash, so a length difference is not
   observable.
@@ -53,6 +54,23 @@ leaves the human's hands**.
 - Authentication failures are journalled as counts only.
 - Scoped tokens are revocable, and revocation takes effect on the next request
   because the credential is read live rather than cached at startup.
+- Credential labels are visible to other credentials. Accepted deliberately,
+  since they are user-curated and not secret, and recorded so it is not an
+  accident if the deployment model ever changes.
+
+## Safety boundary
+
+Safety is guaranteed against **writers that reach this API**. Ten agents writing
+concurrently through the API is the supported case, and the model in
+[concurrency.md](concurrency.md) is designed for it.
+
+Concurrent editing of the same note by the user, in Obsidian, or by another
+plugin while an agent writes is **out of scope and not protected against.** The
+revision precondition inside `vault.process` is the only defence there, because
+an in-process lock cannot see a change arriving from outside the process.
+
+This is stated rather than assumed. It is a load-bearing premise, and a silently
+assumed one becomes data loss the day it stops being true.
 
 ## Privileged operations
 
@@ -113,9 +131,10 @@ the user syncs `.obsidian`. So:
 - The `PluginSettings` type contains no secret field, so adding one is a visible
   type change rather than a quiet one.
 
-The residual, unavoidable fact: an admin token's hash and the label of each
-credential do live in a synced file. This is documented rather than hidden, and
-it is the reason scoped tokens exist — revoking one is cheap and immediate.
+The residual, unavoidable fact: each credential's hash and label do live in a
+synced file. This is documented rather than hidden, and it is the reason scoped
+tokens exist — revoking one is cheap and immediate, and 30-day expiry bounds the
+exposure of one that leaks.
 
 ## Multi-agent identity
 

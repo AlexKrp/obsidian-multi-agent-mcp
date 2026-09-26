@@ -1,69 +1,190 @@
 # Open decisions
 
+Every decision that shapes the contract, with its reasoning. An entry is not
+finished until the reasoning survives without the conversation that produced it.
+
+Status values:
+
+- **Settled** — decided and binding. Changing it is a contract change.
+- **Provisional** — a working default, safe to reverse, not load-bearing.
+- **Open** — genuinely undecided, with the trigger that would close it.
+- **Rejected** — considered and declined. Recorded so it is not re-litigated.
+
 ## Settled
 
-Recorded so the reasoning survives, not just the outcome.
+### Identity and platform
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| Product name and plugin ID | Agentic Obsidian / `agentic-obsidian-api` | Distinct from `rest-api`; no implied affiliation |
-| `isDesktopOnly` | `true` | Mobile is Capacitor with no Node; a listener cannot exist there |
-| HTTP stack | Hono + `@hono/node-server` | Already in the official MCP SDK's dependency tree, so the MCP adapter later shares the stack rather than introducing a second framework |
-| Contract source | Zod schemas via `@hono/zod-openapi` | The spec is generated from the routes, so it cannot drift; also gives runtime validation and handler types |
-| Exported contract | Generated OpenAPI 3.1, served authenticated, written to a checked-in `api/openapi.json` | Postman and Bruno import it natively; the reference project declared `/openapi.yaml` but shipped no spec and no route |
-| Vault path addressing | Query parameter, `GET /v1/note?path=` | Unambiguous in Hono, valid in OpenAPI, and no percent-encoding judgement for the client |
-| Search surface | Separate paths, `/v1/search/text\|metadata\|semantic` | Makes the guarantee structural: an agent cannot get lexical results when it asked for semantic, because the URL differs. A `mode` parameter defaulted to the unavailable option and trapped the common call |
-| Frontmatter naming | `properties` | Obsidian's own term, and what the reference project used |
-| Links and backlinks | One resource, `?direction=out\|in\|both` | A link graph has a direction, not two kinds of links; one round trip instead of two, and truncation becomes meaningful |
-| Unresolved links | Exposed as a first-class field | Broken references are often exactly what an agent is looking for |
+| Product name and plugin ID | Agentic Obsidian / `agentic-obsidian-api` | Distinct from `rest-api`; no implied affiliation with Obsidian or the original project |
+| `isDesktopOnly` | `true` | Mobile Obsidian runs on Capacitor with no Node runtime, so a listener cannot exist there. A desktop-only manifest is honest; the alternative is a plugin that loads on mobile and silently does nothing |
+
+### Contract
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| HTTP stack | Hono + `@hono/node-server` | Already in the official MCP SDK's dependency tree, so the MCP adapter shares the stack instead of introducing a second framework |
+| Contract source | Zod schemas via `@hono/zod-openapi` | The document is generated from the routes, so it cannot drift. Also yields runtime validation and handler types from one definition |
+| Exported contract | Generated OpenAPI 3.1, served authenticated, written to a checked-in `api/openapi.json` | Postman and Bruno import it natively. The reference project declared `/openapi.yaml` and shipped neither spec nor route |
+| Contract enforcement | `task contract:check` — every route has a schema, no drift from the committed copy, no breaking change since `HEAD` | Priority 1 is durable contracts. A rule nobody checks is a preference |
+| Dependencies recorded here | Enforced by `task contract:lint` | A runtime dependency is a product decision and must not be made silently |
+
+### Addressing and naming
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Vault path addressing | Query parameter, `GET /v1/note?path=` | Unambiguous in Hono, valid in OpenAPI, and no percent-encoding judgement for the client. Multi-segment paths in a path segment are ambiguous in all three |
+| Trailing slashes | Never | Inconsistent trailing slashes are a reliable source of unexplained 404s |
+| Frontmatter naming | `properties` | Obsidian's own user-facing term, and what the reference project used. Carried forward from the reference as one of its four genuinely good decisions |
+| Links and backlinks | One resource, `?direction=out\|in\|both`, default `out` | A link graph has a direction, not two kinds of links. One round trip instead of two, and truncation becomes meaningful when it is one response |
+| Unresolved links | Exposed as a first-class field | Broken references are frequently exactly what an agent is looking for, and nearly free to expose |
+
+### Capability
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Capability model | Small always-on core plus N toggleable features, all defaulting to off | Enabling is a deliberate act. The core is sufficient for an agent to discover what exists |
+| Semantic search availability | The `search` feature toggle, not core | It requires a third-party integration, and depending on one for a core capability would be fragile. Declared and gated from the first release rather than absent |
 | Context endpoint | `POST /v1/context`, core, in the first release | The highest-leverage agent primitive, needs no plugin, and is what makes the API usable rather than merely queryable |
-| Backlinks source | `metadataCache.resolvedLinks`, snapshotted | Obsidian exposes no backlink helper; the object is live and must be copied before iterating |
-| CORS | Omitted entirely | Agents are not browsers; absence stops a hostile page reading cross-origin responses |
-| TLS | Deferred to the last step before public release, additive | The transport model is exposure-based; loopback cleartext is acceptable, a LAN listener is not |
-| Credential tiers | Three: `admin`, `scoped`, `session` | Corrects an earlier two-tier draft that would have forced the admin token into agent config files after every restart |
-| Token issuance | No endpoint; settings UI mints | Self-registration would let a compromised agent mint itself `vault:delete` |
-| MCP credentials | `scoped`, never admin | MCP clients hold credentials in third-party config files; that is the least trusted component |
-| MCP transport | Same listener, `/mcp`, own enable switch | Network isolation is not needed on loopback; a second port would double the surface and the TLS story |
-| Attribution | `actor_id` from the credential, never from the request | Otherwise "which agent changed this" is unanswerable and revocation is meaningless |
-| Write concurrency | Optimistic with expected revisions, not locks | A lock serialises a swarm behind one file and converts contention into timeouts. An agent can reason about a conflict but not a lock timeout |
+| Search surface | Separate paths: `/v1/search/text\|metadata\|semantic` | Makes the guarantee structural — an agent cannot get lexical results when it asked for semantic, because the URL differs. A `mode` parameter defaulted to the unavailable option and trapped the most common call |
+| Backlinks source | `metadataCache.resolvedLinks`, snapshotted before iterating | Obsidian exposes no backlink helper, and the object is live and mutable |
+| Metadata cache role | Search index and graph store, never a source of truth for content | `getFileCache` and `cachedRead` are not atomic, so mixing them yields content and structure from different revisions. Note reads parse structure from the bytes they return |
+| Third-party internals | Reachable only from `src/integrations/` | Unstable internals quarantined behind typed adapters, so a third-party update is a one-file change and the core stays testable without a runtime |
+
+### Transport and security
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Transport model | Exposure-based, not scheme-based | Cleartext on loopback is acceptable because that traffic cannot be sniffed off-host. A non-loopback listener is not, so it is refused unless TLS is on |
+| Non-loopback bind | Refused without TLS, enforced in the transport validator | Convention does not survive contact with a settings UI |
+| CORS | Omitted entirely | Agents are not browsers. Absence stops a hostile page reading cross-origin responses even if it obtained a token. The reference shipped `corsOrigin: "*"`, giving that away |
+| TLS | Last step before public release, additive | No path, schema, or operation changes; the `servers` block gains an entry. The reference's certificate was over-privileged and its certificate download was unauthenticated — none of that carries forward |
+| Path policy | `normalizePath`, then reject absolute, `..`, `.obsidian`, and empty | The reference had no path policy at all, and caller strings flowed straight into vault, link, and template APIs |
+| Body limits | Strict content type and a real per-route cap | The reference registered a catch-all that buffered any content type up to 256 MiB |
+| Error hygiene | No stacks, no raw third-party messages | The reference forwarded raw `e.message` from four plugins while its README claimed otherwise |
+
+### Credentials
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Credential tiers | Two: `scoped` and `session` | Corrects an earlier three-tier draft. There is no admin token |
+| Admin token | **None exists** | Once the issuance endpoint was removed, every remaining function of an admin tier was either dead or better served by a scoped token. Credential management is a local settings-UI capability, not an API operation — so there is no admin credential to leak, which is a structural property rather than a behavioural rule |
+| Token issuance | No endpoint, ever, at present | Self-registration would let a compromised agent mint itself `vault:delete`. The settings UI mints; a compromised agent cannot reach the UI because no route touches it |
+| `scoped` default expiry | 30 days, with an explicit no-expiry opt-in shown with a warning | A leaked non-expiring token is a permanent liability |
+| Credential storage | Only `sha256(token)` persisted, shown once, prefix for display | Plugin data is in the sync path, so nothing sensitive is stored. Revocation is read live, never cached at startup |
+| Comparison | `timingSafeEqual` over a hash | Hashing first means a length difference is not observable |
+| Attribution | `actor_id` from the credential; `client_id` and `session_id` are untrusted agent hints | If an agent could set `actor_id`, "which agent changed this" would be unanswerable and revocation meaningless |
+| Check order | transport → auth → feature gate → scope | Each step's remedy belongs to a different actor. Transport first so a misconfigured client is not sent to fix a 401; feature before scope so an agent is not told to obtain a wider token when the real fix is enabling a toggle |
+| Swarm isolation | `credential_id` is the key every control buckets by | With no credential id there is no unit to divide by, so ten agents compete for one global limit and the loudest wins |
+
+### Concurrency
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Write concurrency | Optimistic with expected revisions, not locks | A lock serialises a swarm behind one file and converts contention into timeouts. An agent can reason about a conflict; it cannot reason about a lock timeout |
+| Revision source | Content hash, never the metadata cache | The cache is eventually consistent, so an agent must see its own writes. Read-your-writes failure is a correctness bug |
+| Idempotency | Required on every mutation, per-key serialised | Retry after an ambiguous failure must be safe, which is what makes optimistic concurrency practical |
+| Multi-file operations | Not atomic. Preflight, journal the intent, report per file, never unqualified success | `vault.process` is per-file and Obsidian offers nothing wider. A commit-marker note would be theatre |
+| `replace_text` | Explicit occurrence count, refuses ambiguous matches | The reference implemented it as an unanchored first-occurrence `String.replace` — close to the worst primitive to hand a language model |
 | Read cost metric | File reads, not requests | One search touches thousands of files; one health check touches none |
-| Rate limiting | Per-credential buckets plus a global circuit breaker | Per-credential alone permits ten agents to burst past the point where the editor stays responsive |
-| Metadata cache role | Search index and graph store, never a source of truth for content | `getFileCache` and `cachedRead` are not atomic, so mixing them yields content and structure from different revisions |
-| Dependencies | Recorded in this file, enforced by `task contract:lint` | A runtime dependency is a product decision and must not be made silently |
+| Rate limiting | Per-credential buckets plus a global circuit breaker | Per-credential alone permits ten agents to burst past the point where the editor stays responsive. The global bucket is the anti-freeze guarantee |
+| Rate behaviour | Reject at admission; truncate honestly mid-flight | A partial answer labelled `truncated` with a named omission beats discarding useful work with a 429 |
+| Fairness | Fair queue keyed on `credential_id` | First-come-first-served lets the first agent take every slot |
+| Search pre-filter | Metadata cache, before any file read | The single highest-value control, and it costs nothing. A query with a path or tag filter can cut 5,000 candidates to a few dozen |
+| Result cache | LRU keyed on `(query, filters, budget, vault_revision)` | Swarm agents ask overlapping questions. Whole-revision invalidation is simpler and correct; per-path is not worth it yet |
+| Concurrency limits | In core, not per adapter | If limiting were per-adapter a client could escape its budget by switching transports |
 
-## Still open
+### Adapters
 
-1. **GitHub organization and repository location.** Needed before the first
-   release, not before the first commit.
-2. **Supported versions of Smart Connections and Templater.** Required before
-   the corresponding features ship, since compatibility is asserted in the
-   capability report.
-3. **Which MCP clients are the first compatibility targets.** Affects the
-   Copy-MCP-client-config output format.
-4. **Whether a legacy `/legacy` adapter is warranted.** Deferred until real
-   migration demand exists; building it speculatively would be a second contract
-   to maintain.
-5. **Whether an in-app escalation prompt is wanted** — an agent requesting a wider
-   scope triggers a modal, rather than the user minting a second token by hand.
-   Useful, but it adds a pending-approval state machine.
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Plugin shape | One plugin, HTTP and MCP adapters | Two plugins would version independently and drift. One plugin makes skew structurally impossible and gives one settings tab, credential store, and journal |
+| MCP transport | Same listener, `/mcp`, own enable switch | Network isolation is not needed on loopback, and a second port doubles the surface and the TLS story |
+| MCP credentials | `scoped`, like every credential | MCP clients hold credentials in third-party config files. That is the least trusted component in the chain |
+| stdio MCP | Not supported | A plugin cannot be spawned as a process. Only a sidecar could offer it, and that would reintroduce the version skew we rejected. Recorded as a consequence, not a preference |
+| Transports vs capabilities | Two independent axes | A transport is a surface choice, a capability is what the surface can do. Conflating them is the most common mistake in this kind of API |
+| Disabled transport or feature | A typed error with a recovery hint, never a 404 | A recoverable condition with a named remedy is not nonexistence |
+
+### Scope and layering
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| API scope | General substrate: content, revisions, bounded search, context, safe writes, journal | Not a governance engine. The vault's own validators, relationship graph, ID allocation, and evidence system are a consumer of this API, not part of it |
+| Governance schema in the API | **None** | The existing system is read-only, tested, and Git-backed. Duplicating its rules in the plugin would be exactly the second-implementation drift the knowledge document warns about |
+| `prepare` seam | Expose a `prepare`-shaped contract so rules can be invoked without Templater in the middle | The write path is the only place revisions, idempotency, and the journal matter. Leaving it to a third-party plugin means the audit trail has a hole where it claims to be strongest |
+| Retrieval index | In-plugin SQLite, a rebuildable cache validated on read | Requires zero Obsidian internals, unlike depending on Smart Connections, so it is architecturally cleaner than the alternative. Never a source of truth, because Obsidian will not write to it and sync changes files behind its back |
+| Index build | Background, incremental, cancellable, observable | First impressions are formed here. A frozen vault on first run is the worst outcome available |
+| Legacy `/legacy` adapter | Not built | Speculative second contract. Deferred until real migration demand exists |
 
 ## Provisional
 
-Recorded here so they stay visible rather than buried in a design document.
+Working defaults, safe to reverse, not load-bearing.
 
-- **`scoped` default expiry is 30 days**, with an explicit opt-in for no expiry
-  that the UI presents with a warning. A leaked non-expiring token is a permanent
-  liability, so the safe default wins.
-- **The admin token may serve API traffic**, not only mint, which keeps `curl`
-  debugging possible. The invariant that matters — it never leaves the human's
-  hands — holds either way.
+- **Request-scoped in-process mutex as the primary write guard**, with the
+  revision precondition inside `vault.process` as the second layer. The
+  first covers agent-versus-agent; the second covers a write racing a change
+  arriving from sync, which no in-process lock can see.
+- **File locks are advisory only.** They surface contended paths and their
+  holder so a collision is legible, but the revision check remains the only
+  enforcement. A lock that gates correctness would make any lock bug data loss.
+- **Single-path locks only, TTL-bounded.** No multi-path locks, therefore no
+  deadlock and no ordering rule.
+- **Switch behaviour under contention** — reject once with full lock metadata,
+  then let the normal re-read-and-retry flow through. No explicit `ignore_lock`
+  flag, because re-reading is already the bypass a correct agent performs.
 
-Both are cheap to reverse and neither is load-bearing for the architecture.
+## Open
+
+Each with the trigger that closes it.
+
+1. **GitHub organization and repository location.** Closes before the first
+   release, not the first commit.
+2. **Supported versions of Smart Connections and Templater.** Closes before the
+   corresponding features ship, since compatibility is asserted in the
+   capability report.
+3. **First MCP client compatibility targets.** Closes when the
+   Copy-MCP-client-config output format is written. The format differs
+   materially between clients.
+4. **Embedding strategy for first-party semantic search.** Local model in
+   process, versus an explicit opt-in API call. Closes when the provider and its
+   privacy posture are chosen. Both have real costs: a local model competes with
+   the editor for the event loop, and an API call sends vault content to a third
+   party. This is the heaviest unresolved decision in the project.
+5. **Whether `retrieval/` is exposed through the API as-is or behind an
+   adapter.** Its role, domain, status, and authority filtering with an
+   eligibility boundary maps closely onto context assembly. Closes when the
+   first consumer is identified.
+6. **Whether file locks ship at all, or only the metadata field.** Closes on
+   observed contention in real use. The visibility half is nearly free and
+   useful; the gate half is an optimisation.
+7. **In-app scope escalation.** Whether an agent hitting `PERMISSION_DENIED`
+   can raise a modal, or the user mints a wider token by hand. Closes when the
+   swarm scale makes the manual step a bottleneck.
+
+## Rejected
+
+Recorded so they are not re-proposed without new information.
+
+| Option | Why rejected |
+| --- | --- |
+| A database as the source of truth | Obsidian would not write to it, and sync changes files behind its back. Two stores diverge silently |
+| A sidecar process | The governance layer is read-only and tested, so there is nothing to gain; and it reintroduces the plugin-versus-sidecar version skew that one-plugin-two-adapters exists to prevent |
+| Wrapping or reimplementing the vault's Python governance | Not applicable. Inspection found it read-only in production code, with 149 passing tests. It is a consumer of the API, not a candidate implementation of it |
+| An admin token or `credentials:write` scope | An agent holding it could escalate its own privileges. The settings UI is the only minting path and no route reaches it |
+| Programmatic credential management | Post-MVP and not currently needed. If it returns, the answer is a local transport trust anchor or a pairing code, not a bearer token in the same store |
+| A single `/v1/search` with a `mode` parameter | Conflates retrieval strategy with filtering style, and defaulted to the option that is usually unavailable |
+| A self-signed HTTPS certificate on loopback | Scheme-based security. Loopback cleartext is acceptable; a LAN listener is not, and that distinction is the real control |
+| An MCP plugin as a separate project | Independent versioning guarantees drift between the tool definitions and the endpoints they call |
+| Hand-written OpenAPI | A declared-but-absent contract is worse than none. The reference shipped `/openapi.yaml` in `PUBLIC_PATHS` and never implemented it |
+| An in-app escalation prompt as the primary mechanism | Adds a pending-approval state machine for a case a manual mint already covers at current scale |
 
 ## Principles for closing these
 
-- Each decision is recorded in this file with its reasoning, not only its outcome.
-- A decision that changes the contract requires a schema change in the same
-  change, and a breaking one requires a version namespace.
-- A decision that adds a runtime dependency requires a row in the table above,
-  because `task contract:lint` fails without one.
+- Record the reasoning, not only the outcome. The next reader cannot ask why.
+- A decision that changes the contract needs a schema change in the same change.
+  A breaking one needs a new version namespace.
+- A decision that adds a runtime dependency needs a row above, because
+  `task contract:lint` fails without one.
+- A rejected option is re-opened by new information, not by preference.
+- An open item states the trigger that closes it, so it cannot be forgotten or
+  argued indefinitely.

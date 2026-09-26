@@ -105,6 +105,42 @@ A plugin that is installed and enabled but still indexing reports
 whether to wait, continue with a warning, or report stale results. The API never
 substitutes lexical results for semantic ones.
 
+## Templates
+
+`knowledge-api-needs.md` frames the template requirement better than the
+Templater integration does, and the plugin should follow it: **contract →
+prepare → create**, where `prepare` validates with no side effects and returns a
+structured error list.
+
+That is what an agent needs — a machine-readable contract it can satisfy *before*
+it writes. Executing Templater means handing caller text to a JS engine, which is
+why it is a dangerous gated feature here. A first-party declarative template
+contract is both safer and more agent-friendly, and it is cheap.
+
+**If we own one thing first-party, make it the template contract.** Embeddings are
+expensive and privacy-weighted. The contract is neither.
+
+## A pre-existing rules layer is a consumer, not a dependency
+
+A vault may already contain its own validators, relationship graph, id
+allocation, and evidence producers. If so, they are a **consumer** of this API,
+and the correct relationship is:
+
+- The rules layer reads through the API, computes a prepared payload, and returns
+  it.
+- The API applies it, under a revision precondition, with an idempotency key and a
+  journal entry.
+
+**The API holds no governance schema and reimplements no rules.** Two reasons: a
+second implementation drifts from the first, and rules change on a different
+cadence than the substrate does.
+
+The practical test: if the rules layer were removed, the API should still be a
+complete, useful vault API. If instead the API could not validate or publish
+anything without it, the boundary has been drawn in the wrong place.
+
+See [architecture.md](architecture.md) for the `prepare` seam.
+
 ## Adding an integration
 
 1. Declare the dependency in the toggle registry.

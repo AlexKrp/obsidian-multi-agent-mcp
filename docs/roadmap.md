@@ -42,14 +42,17 @@ Some of this lands with Phase 1; this phase completes and hardens it.
 - Fair per-credential scheduling
 - Shared result cache keyed on vault revision
 - Provenance and snapshot guarantees verified by test
+- Verify empirically that a throwing `vault.process` callback aborts the write,
+  which the whole optimistic model depends on
 
 ## Phase 3 — Credentials and the HTTP surface
 
-- Three credential tiers, hashed at rest, revocable
-- Settings-UI token creation, shown once
+- Two credential tiers, `scoped` and `session`, hashed at rest and revocable
+- Settings-UI token creation, shown once, with `last_used_at` for cleanup
 - The four-step check order on every route
 - Hot-applied listener with visible bind failures
 - `GET /v1/capabilities` with `limits` and `caller`
+- Contention metadata: `meta.lock` on read, write, and failure paths
 
 ## Phase 4 — Safe writes
 
@@ -66,11 +69,17 @@ Some of this lands with Phase 1; this phase completes and hardens it.
 - Copy-MCP-client-config action minting a scoped token
 - Shared budget, limits, and error codes with HTTP
 
-## Phase 6 — Templater and other integrations
+## Phase 6 — Retrieval index and integrations
 
+- In-plugin SQLite index: FTS5 plus vectors, validated on read against
+  `mtime + size + hash`
+- Background, incremental, cancellable, resumable index build with job status
+- First-party semantic search behind the `search` toggle, with a declared
+  provider and honest index-freshness reporting
 - Template capability detection and `execute_template`
 - Dataview behind its toggle
-- Semantic search live against Smart Connections
+- The `prepare` seam, so an external rules layer can be applied under a
+  precondition and journalled
 - Each integration as a typed adapter in `src/integrations/`
 
 ## Phase 7 — Release hardening
@@ -85,4 +94,7 @@ Some of this lands with Phase 1; this phase completes and hardens it.
 - Remote or LAN access beyond loopback
 - A CLI or SDK adapter
 - Multi-tenant or shared-vault operation
+- Programmatic credential management; if it returns, it needs a local transport
+  trust anchor or a pairing code, not a bearer token
+- File-lock acquisition, as distinct from lock metadata
 - Streaming change events, beyond what MCP already needs

@@ -115,6 +115,7 @@ AUTH_REQUIRED
 PERMISSION_DENIED
 TRANSPORT_DISABLED
 FEATURE_DISABLED
+FILE_LOCKED
 NOTE_NOT_FOUND
 INVALID_PATH
 INVALID_ARGUMENT
@@ -136,9 +137,56 @@ A code is added here in the same change that introduces it.
 
 Codes that name a recoverable condition with a distinct remedy are never
 collapsed into a generic one. `TRANSPORT_DISABLED` (turn on the listener),
-`FEATURE_DISABLED` (user enables the feature), and `PERMISSION_DENIED` (mint a
-wider token) each point somewhere different, so they stay distinct. A bare 404 is
-never used for a thing that exists but is switched off.
+`FEATURE_DISABLED` (user enables the feature), `PERMISSION_DENIED` (ask the user
+to mint a credential with the named scopes), and `FILE_LOCKED` (a peer is working
+here) each point somewhere different, so they stay distinct. A bare 404 is never
+used for a thing that exists but is switched off.
+
+`PERMISSION_DENIED` names its remedy in human terms, because no API endpoint
+mints credentials:
+
+```json
+"recovery": {
+  "action": "mint_credential",
+  "scopes": ["vault:update"],
+  "instructions": "Ask the user to create a credential with these scopes in Obsidian settings → Agentic Obsidian → Credentials."
+}
+```
+
+## Contention metadata
+
+`meta.lock` reports who holds a contended path, so a collision is legible rather
+than mysterious. It appears on success and on failure alike, which keeps the
+field uniform:
+
+```json
+"lock": {
+  "path": "Projects/Roadmap.md",
+  "holder": {
+    "credential_id": "cred_7f3a",
+    "label": "research agent",
+    "tier": "scoped"
+  },
+  "acquired_at": "2026-09-26T14:03:11Z",
+  "expires_at": "2026-09-26T14:04:11Z",
+  "age_ms": 19000,
+  "ttl_ms": 60000,
+  "wait_ms": 41000
+}
+```
+
+`tier` is included because it changes how long a peer should wait: an interactive
+agent and a long-lived automation warrant different patience. `wait_ms` is
+precomputed so the caller does no arithmetic, matching `retry_after` on
+`RATE_LIMITED`.
+
+A write meeting a held lock returns `FILE_LOCKED` with `retryable: true` and a
+`wait_for_lock` recovery hint. **A lock never gates correctness** — the revision
+precondition remains the only enforcement, so re-reading and retrying is both the
+bypass and the correct response. See [concurrency.md](concurrency.md).
+
+Credential labels are therefore visible to other credentials. That is a
+deliberate disclosure, recorded rather than incidental.
 
 ## Pagination, limits, and truncation
 

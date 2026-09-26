@@ -51,10 +51,13 @@ architecture input, not a future optimisation, and it has consequences that are
 deliberate:
 
 - **Optimistic concurrency, not locks.** Every write carries an expected
-  revision. A conflicting write fails fast with `REVISION_CONFLICT` so the agent
-  re-reads and retries. A pessimistic lock would serialise the swarm behind a
-  single file and turn contention into timeouts and deadlocks. An agent can
-  reason about a conflict; it cannot reason about a lock timeout.
+  revision, checked *inside* the `vault.process` callback so the check and the
+  mutation share one synchronous block. A conflicting write fails fast with
+  `REVISION_CONFLICT` so the agent re-reads and retries. A pessimistic lock would
+  serialise the swarm behind a single file and turn contention into timeouts. An
+  agent can reason about a conflict; it cannot reason about a lock timeout.
+- **File locks are advisory, never the correctness mechanism.** They make a
+  collision legible; the revision check is what prevents corruption.
 - **Revisions come from file content, not the metadata cache.** The cache is
   eventually consistent, so an agent must see its own writes. A
   read-your-writes failure is a correctness bug, not a caching nuance.
@@ -68,6 +71,10 @@ deliberate:
   per `docs/security.md`. With concurrent writers, undo is only well defined if
   the journal is ordered and complete, so its format is settled before the first
   write ships.
+- **Safety covers writers that reach this API.** Ten agents writing concurrently
+  is the supported case. A human editing the same note in Obsidian at the same
+  moment is out of scope and not prevented — only the revision check would catch
+  it. Stated, never assumed.
 
 ## Repository contract
 
@@ -363,8 +370,10 @@ the token is the entire boundary.
 - When TLS arrives it must be a properly scoped server certificate, never exposed
   to unauthenticated callers. Do not copy the reference project's certificate
   handling.
-- Scoped tokens rather than one god token. Two tiers: a long-lived admin token
-  that mints short-lived, scope-limited session tokens held in memory only.
+- Scoped tokens rather than one god token. Two tiers, `scoped` and `session`, and
+  **no admin credential at all** — credential management is a local settings-UI
+  capability, so there is no root secret to leak. See
+  [docs/credentials.md](docs/credentials.md).
 - Constant-time credential comparison over a hash, so length differences do not
   leak. Never persist a scoped token in plaintext, and never log one at any
   severity.
