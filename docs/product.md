@@ -1,25 +1,28 @@
 # Product
 
-## Recommended identity
+## Identity
 
 - Product: **Agentic Obsidian API**
 - Plugin display name: **Agentic Obsidian**
-- Repository/package: `agentic-obsidian-api`
 - Plugin ID: `agentic-obsidian-api`
 - MCP server: `agentic-obsidian`
 - API version: `v1`
 
-Suggested description:
+> An AI-first semantic vault API for Obsidian, with HTTP and MCP interfaces for
+> search, retrieval, and safe vault changes.
 
-> An AI-first semantic vault API for Obsidian, with HTTP and MCP interfaces for search, retrieval, and safe vault changes.
+The name does not imply official affiliation with Obsidian or with the original
+Obsidian API project.
 
-The name must not imply official affiliation with Obsidian or the original Obsidian API project.
+`isDesktopOnly` is `true`: mobile Obsidian runs on Capacitor with no Node
+runtime, so a listener cannot exist there.
 
 ## Target users
 
-Approximately 95% of usage is expected to come from AI agents rather than human-operated clients.
+Approximately 95% of usage is expected to come from AI agents rather than
+human-operated clients.
 
-The product should optimize for:
+The product optimizes for:
 
 - Reliable tool calls
 - Low ambiguity
@@ -31,10 +34,48 @@ The product should optimize for:
 - Auditability
 - Multi-agent coordination
 
+## Two priorities
+
+Everything is judged against these, in order. When they conflict, the first
+wins.
+
+### 1. Durable contracts first
+
+The contract **is** the product. An agent built against a contract can be written
+once and keep working; one built against an implementation detail cannot.
+
+- Define the contract before implementing it.
+- One schema per route, written once; the OpenAPI document is generated from it.
+- What exists in the contract stays. Removing or renaming a field is a breaking
+  change and requires a new version namespace.
+- Rewriting the implementation must not move the contract.
+- Enforced mechanically by `task contract:check`.
+
+### 2. Token safety
+
+Every byte returned is spent from an agent's context window, and a swarm spends it
+ten times over.
+
+- Budget in bytes, not item counts.
+- Every response declares truncation and **names what it omitted and why**.
+- Let agents ask for less.
+- Structured responses only; no prose an agent must parse.
+- One uniform envelope.
+- A response schema that omits truncation metadata must not typecheck.
+
+## Built for swarms
+
+This is not only for one agent in a pipeline. It must stay correct and useful
+when **ten agents read and write the vault simultaneously** — see
+[concurrency.md](concurrency.md) for what that forces: optimistic concurrency
+rather than locks, per-credential budgets with a global circuit breaker, an
+in-flight cap, and a change journal designed as a coordination substrate rather
+than a log.
+
 ## Main workflow
 
 ```text
-search → retrieve context → propose changes → inspect diff → apply → verify → undo if needed
+capabilities → search → context → propose → inspect diff → apply → verify → undo
 ```
 
 ## Design principles
@@ -43,9 +84,23 @@ search → retrieve context → propose changes → inspect diff → apply → v
 2. Explicit operations over ambiguous commands
 3. Plan/apply writes
 4. Revision-based conflict detection
-5. Scoped permissions
-6. Bounded results and context budgets
+5. Scoped, revocable, least-privilege credentials
+6. Bounded results and context budgets, with omissions declared
 7. Provenance and auditability
 8. Provider-independent retrieval
 9. HTTP and MCP backed by one core implementation
 10. Clear trust boundaries for vault content
+11. Never present a degraded result as a complete one
+12. The URL guarantees what you get: no mode parameters that can surprise
+
+## What this is not
+
+- Not a general-purpose Obsidian automation API. Command execution and template
+  execution are gated behind their own toggles and scopes precisely because they
+  are dangerous.
+- Not a replacement for Obsidian's UI. Every operation is expressible without
+  one, and no API call ever opens a picker or prompt.
+- Not dependent on third-party plugins for its core value. Everything in the
+  first release works with zero integrations installed.
+- Not multi-tenant. It is a local, single-user plugin, and the security model
+  reflects that honestly rather than pretending otherwise.

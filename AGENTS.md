@@ -164,20 +164,23 @@ them — say which.
 | Doc | Read it when |
 |---|---|
 | `docs/README.md` | Orienting yourself in the documentation set |
-| `docs/product.md` | Deciding scope, naming, or design tradeoffs |
-| `docs/architecture.md` | Adding any service, route, or MCP tool |
-| `docs/api-contract.md` | Adding endpoints, error codes, pagination, limits |
+| `docs/product.md` | Deciding scope, naming, or the two priorities |
+| `docs/architecture.md` | Adding any service, route, adapter, or MCP tool |
+| `docs/api-contract.md` | Adding endpoints, error codes, limits, pagination |
 | `docs/write-model.md` | Implementing anything that mutates the vault |
-| `docs/security.md` | Touching auth, scopes, paths, limits, privileged operations |
-| `docs/search.md` | Implementing search modes or index freshness |
-| `docs/context-retrieval.md` | Implementing context assembly and budgets |
+| `docs/context-retrieval.md` | Assembling a note bundle for an agent |
+| `docs/search.md` | Search endpoints, budgets, or index freshness |
+| `docs/agent-tools.md` | Adding or changing MCP tools and their scopes |
+| `docs/credentials.md` | Authentication, authorization, tiers, attribution |
+| `docs/security.md` | Threat model, path policy, secrets, trust boundary |
+| `docs/concurrency.md` | Anything contending: budgets, caps, caching, writes |
+| `docs/transport.md` | Listeners, CORS, TLS, desktop-only constraint |
 | `docs/integrations.md` | Calling Smart Connections, Templater, or Dataview |
-| `docs/agent-tools.md` | Adding or changing MCP tools |
-| `docs/knowledge-api-needs.md` | Governed knowledge, evidence, and exception workflows |
 | `docs/testing.md` | Writing or running tests |
-| `docs/tooling.md` | Build, lint, test, manifest, or contract tooling decisions |
+| `docs/tooling.md` | Build, lint, dependency, or contract tooling decisions |
 | `docs/roadmap.md` | Deciding what to build next |
 | `docs/compatibility.md` | Anything involving `../obsidian-api` |
+| `docs/knowledge-api-needs.md` | Governed knowledge, evidence, and exception workflows |
 | `docs/open-decisions.md` | Before assuming an unresolved decision |
 
 ## Reference project policy

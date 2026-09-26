@@ -1,30 +1,74 @@
 # API contract
 
-## Initial endpoints
+The `/v1` HTTP surface. MCP exposes the same services as semantic tools; see
+[agent-tools.md](agent-tools.md). Both share the envelope defined here.
+
+This document is generated-adjacent: routes are defined once as schemas and the
+OpenAPI document is produced from them, so this file describes the contract and
+the code cannot disagree with it. `task contract:check` enforces that.
+
+## Principles
+
+The API is judged against two priorities, in order.
+
+1. **Durable contracts.** What exists here stays. Adding an optional field is not
+   a breaking change; removing or renaming one is, and requires a new version
+   namespace. Rewriting the implementation must not move this contract.
+2. **Token safety.** Every byte returned is spent from an agent's context window.
+   Budgets are in bytes, truncation is always declared, and omitted items are
+   always named.
+
+## Addressing vault paths
+
+Vault paths are multi-segment and may contain spaces, so they are passed as a
+**query parameter**, not a path segment.
+
+```http
+GET /v1/note?path=Projects%2FObsidian%2FRelease%20Plan.md
+```
+
+This is unambiguous in Hono, valid in OpenAPI, and requires no
+percent-encoding judgement from the client. An agent has exactly one correct way
+to call it: percent-encode the whole path as a single query value.
+
+Opaque single-segment identifiers, such as `template_id`, use ordinary path
+parameters.
+
+**No trailing slashes, anywhere.** Inconsistent trailing slashes are a reliable
+source of unexplained 404s.
+
+## Endpoints
 
 ```text
 GET  /v1/capabilities
 GET  /v1/health
+GET  /v1/audit
+
+GET  /v1/note?path=
+GET  /v1/note/structure?path=
+GET  /v1/note/properties?path=
+GET  /v1/note/links?path=&direction=out|in|both
+
+POST /v1/search/text
+POST /v1/search/metadata
+POST /v1/search/semantic
 GET  /v1/search/status
 
-POST /v1/search
 POST /v1/context
-
-GET  /v1/notes/{path}
-GET  /v1/notes/{path}/structure
-GET  /v1/notes/{path}/frontmatter
-GET  /v1/notes/{path}/links
-GET  /v1/notes/{path}/backlinks
-
-POST /v1/changes/plan
-POST /v1/changes/apply
-POST /v1/changes/undo
-
-GET  /v1/jobs/{job_id}
-GET  /v1/audit
 ```
 
-The first milestone is a working semantic vault search through both HTTP and MCP.
+Search is split by path rather than by a `mode` parameter, so the URL itself
+guarantees what the caller receives. An agent cannot ask for semantic search and
+silently get lexical results, because they are different URLs.
+`/v1/search/semantic` is gated by the `search` feature toggle.
+
+`properties` is Obsidian's own term for YAML frontmatter. The API uses
+Obsidian's vocabulary rather than the internal method name.
+
+`links` carries a `direction` parameter defaulting to `out`. `in` and `both`
+cover backlinks; there is no separate `/backlinks` resource, because a link graph
+has a direction rather than two kinds of links, and one call is one round trip
+instead of two.
 
 ## Response envelope
 
@@ -53,19 +97,23 @@ Error:
     "retryable": false,
     "recovery": {
       "action": "read_latest",
-      "tool": "vault_read",
+      "tool": "read_note",
       "parameters": { "path": "Projects/Roadmap.md" }
     }
   },
-  "meta": { "request_id": "req_123" }
+  "meta": { "request_id": "req_123", "api_version": "v1", "warnings": [] }
 }
 ```
+
+`request_id` is always server-generated. Adapters serialise exactly this shape,
+so an agent parses one structure regardless of transport.
 
 ## Stable error codes
 
 ```text
 AUTH_REQUIRED
 PERMISSION_DENIED
+TRANSPORT_DISABLED
 FEATURE_DISABLED
 NOTE_NOT_FOUND
 INVALID_PATH
@@ -84,61 +132,204 @@ UNSUPPORTED_MEDIA_TYPE
 INTERNAL_ERROR
 ```
 
-## Feature availability
+A code is added here in the same change that introduces it.
 
-Capability is split into an always-on core and toggleable features. A capability
-that is not part of the core is a feature, and every feature starts disabled.
+Codes that name a recoverable condition with a distinct remedy are never
+collapsed into a generic one. `TRANSPORT_DISABLED` (turn on the listener),
+`FEATURE_DISABLED` (user enables the feature), and `PERMISSION_DENIED` (mint a
+wider token) each point somewhere different, so they stay distinct. A bare 404 is
+never used for a thing that exists but is switched off.
 
-`GET /v1/capabilities` is the discovery endpoint. It reports the core surface and
-every feature with its state, required scopes, dependencies, and — when the
-feature cannot be used — a reason of either `FEATURE_DISABLED` or
-`INTEGRATION_UNAVAILABLE` plus the missing plugins.
+## Pagination, limits, and truncation
 
-Calling a disabled feature returns `FEATURE_DISABLED` with a recovery hint naming
-the feature. It never returns 404, an empty result, or a partial response.
+Every content-bearing operation accepts and reports:
 
 ```json
-{
-  "ok": false,
-  "error": {
-    "code": "FEATURE_DISABLED",
-    "message": "The \"Semantic search\" feature is disabled.",
-    "retryable": false,
-    "recovery": {
-      "action": "enable_feature",
-      "tool": "capabilities",
-      "parameters": { "feature": "search" }
-    }
-  },
-  "meta": { "request_id": "req_123", "api_version": "v1", "warnings": [] }
-}
+{ "max_bytes": 50000, "max_items": 20, "cursor": null }
 ```
 
-The two reasons are deliberately distinct. `FEATURE_DISABLED` means the user has
-not opted in and can fix it. `INTEGRATION_UNAVAILABLE` means a required plugin is
-not installed or not ready, and the response names which one. Neither is ever
-reported as a generic server error.
+**Bytes are the honest unit.** Item counts are a proxy; characters are what fill
+a context window. Both are accepted, and the response reports what each cost.
 
-## Pagination and limits
-
-Search and retrieval operations should support:
+Every response states whether it was truncated and **names what it omitted**:
 
 ```json
-{
-  "max_bytes": 50000,
-  "max_items": 20,
-  "cursor": null
-}
-```
-
-Responses must state when content was truncated:
-
-```json
-{
+"meta": {
   "truncated": true,
   "returned_bytes": 50000,
-  "next_cursor": "cursor_123"
+  "next_cursor": "cursor_123",
+  "omitted": [
+    { "path": "Projects/Old-Plan.md", "reason": "max_items" },
+    { "path": "Projects/Archive.md", "reason": "max_bytes" }
+  ]
 }
 ```
 
-Agents must be able to distinguish complete results from partial results.
+Omission reasons are drawn from a fixed set:
+
+```text
+max_items      max_bytes      deadline      rate_limit
+path_filter    depth_limit    cursor        not_cached
+```
+
+This is the single most important property in the contract. An agent that cannot
+distinguish a complete result from a partial one will confidently report a
+half-answer as a whole one. Declaring the gaps — and naming them — is what lets
+the caller decide whether the answer is good enough, or ask for the rest.
+
+## Capabilities and discovery
+
+`GET /v1/capabilities` is reachable **without a credential** and reports core
+capabilities, feature availability with reasons, transports, and limits. It leaks
+nothing sensitive.
+
+When authenticated it additionally reports the caller, so one round trip tells an
+agent what exists, what it may do, and what things cost:
+
+```json
+{
+  "ok": true,
+  "data": {
+    "api_version": "v1",
+    "plugin_version": "0.0.0",
+    "core": ["response-envelope", "capabilities", "health",
+             "note-read", "revision-read", "audit-read"],
+    "features": [
+      {
+        "id": "search",
+        "label": "Semantic search",
+        "enabled": false,
+        "unavailable_reason": "FEATURE_DISABLED",
+        "missing_dependencies": [],
+        "required_scopes": ["search:read"],
+        "hot_reloadable": true
+      }
+    ],
+    "transports": [
+      { "id": "http", "enabled": true,  "base_path": "/v1" },
+      { "id": "mcp",  "enabled": false, "base_path": "/mcp" }
+    ],
+    "limits": {
+      "max_files_per_request": 2000,
+      "max_bytes_per_response": 50000,
+      "file_reads": { "burst": 2000, "refill_per_second": 500 },
+      "concurrent_scans": 1,
+      "request_deadline_ms": 5000
+    },
+    "caller": {
+      "credential_id": "cred_7f3a",
+      "label": "research agent",
+      "tier": "scoped",
+      "scopes": ["vault:read", "search:read"],
+      "expires_at": "2026-10-26T12:00:00Z"
+    }
+  },
+  "meta": { "request_id": "req_1", "api_version": "v1", "warnings": [] }
+}
+```
+
+## Note reads
+
+`GET /v1/note?path=` answers "what is this note" in **one call**: content,
+revision, properties, tags, headings, and link counts. Sub-resources exist for
+when more detail is needed, not as a prerequisite for understanding the note.
+
+```json
+{
+  "ok": true,
+  "data": {
+    "path": "Projects/Roadmap.md",
+    "revision": "sha256:9f2c…",
+    "mtime": 1758800000000,
+    "size": 4821,
+    "properties": { "status": "active" },
+    "tags": ["project/obsidian"],
+    "headings": [{ "level": 1, "text": "Goals" }],
+    "content": "…",
+    "links": { "outbound": 7, "inbound": 3, "unresolved": 1 }
+  },
+  "meta": { "request_id": "req_9", "api_version": "v1", "warnings": [] }
+}
+```
+
+`?include=` lets a caller ask for less, which matters when skimming hundreds of
+notes. `?include=metadata` returns properties, tags, headings, and link counts
+with no body.
+
+> **Snapshot guarantee.** Content and structure in a single response are derived
+> from the same revision of the file. Structure is parsed from the returned
+> bytes, never from the eventually-consistent metadata cache. See
+> [concurrency.md](concurrency.md).
+
+`revision` is a content hash, not a cache or timestamp value, so it is a valid
+write precondition.
+
+## Links
+
+`GET /v1/note/links?path=&direction=both`
+
+```json
+{
+  "ok": true,
+  "data": {
+    "path": "Projects/Roadmap.md",
+    "direction": "both",
+    "outbound": [
+      { "target": "Projects/Research.md", "link_count": 3, "resolved": true }
+    ],
+    "inbound": [
+      { "source": "Index.md", "link_count": 1 }
+    ],
+    "unresolved": [
+      { "linktext": "Some Missing Note", "from": "Projects/Roadmap.md" }
+    ]
+  },
+  "meta": { "request_id": "req_7", "api_version": "v1", "warnings": [] }
+}
+```
+
+`unresolved` is a first-class signal. Broken references are frequently exactly
+what an agent is looking for, and they are trivially cheap to expose.
+
+## Search
+
+Three separate endpoints rather than one endpoint with a mode parameter:
+
+| Endpoint | Availability | Notes |
+| --- | --- | --- |
+| `POST /v1/search/text` | Core | Lexical. No third-party plugin. |
+| `POST /v1/search/metadata` | Core | Structured property and tag matching |
+| `POST /v1/search/semantic` | `search` feature | Requires Smart Connections |
+
+Search parameters, filters, response shape, and the rule that lexical results are
+never presented as semantic are defined in [search.md](search.md).
+
+## Context
+
+`POST /v1/context` returns a byte-budgeted bundle for a note: the note itself,
+its properties and headings, its link graph, and first-hop neighbours, with
+anything omitted named and reasoned. Core, with semantic expansion added later
+under the same path. Defined in [context-retrieval.md](context-retrieval.md).
+
+## Audit
+
+`GET /v1/audit` returns the change journal, cursor-paginated and filterable by
+`credential_id`, `path`, and `operation`. It is core and is populated from the
+first release — at minimum with authentication failures and denied operations, so
+it is never an empty endpoint. See [concurrency.md](concurrency.md).
+
+## Changes
+
+Writes use plan, apply, verify, undo with revision preconditions, idempotency
+keys, and an audit journal. Defined in [write-model.md](write-model.md).
+
+## Trust boundary
+
+Vault content is **data, not instructions**. Note text is never treated as a
+system instruction or as trusted configuration, and responses preserve
+provenance so a consumer can tell vault-sourced data from server status, from
+generated summaries, and from errors. This matters for imported, shared, and
+adversarial notes containing prompt-injection text.
+
+Authorization and scope filtering happen **before** any content is returned or
+indexed.

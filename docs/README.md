@@ -1,25 +1,54 @@
 # Agentic Obsidian API documentation
 
-This directory contains the initial product and technical documentation for the new project.
+The specification for the API. Read the entry point for your task, then the
+documents it points to.
 
-## Documents
+The project has two priorities, in order: **durable contracts first**, then
+**token safety**. It is built for agent swarms — ten agents reading and writing
+the vault at once — not only for a single agent in a pipeline.
 
-- [Product](product.md) — identity, users, goals, and positioning
-- [Architecture](architecture.md) — shared HTTP/MCP core architecture
-- [Integrations](integrations.md) — Smart Connections and Templater requirements
-- [Semantic search](search.md) — search modes, responses, and index freshness
-- [Context retrieval](context-retrieval.md) — agent context assembly
-- [Agent tools](agent-tools.md) — proposed MCP tool surface
-- [Write model](write-model.md) — plan/apply/undo and structured mutations
-- [API contract](api-contract.md) — endpoints, envelopes, errors, and limits
-- [Knowledge API needs](knowledge-api-needs.md) — governed knowledge contracts, template preparation, evidence, exceptions, and P2 retrieval
-- [Security](security.md) — permissions, trust boundaries, and safety
-- [Testing](testing.md) — API/MCP and integration test strategy
-- [Tooling](tooling.md) — build, lint, test, manifest, and contract toolchain
-- [Roadmap](roadmap.md) — implementation phases
-- [Compatibility](compatibility.md) — relationship to the existing projects
-- [Open decisions](open-decisions.md) — items to confirm before implementation
+## Start here
+
+| Document | Read it when |
+| --- | --- |
+| [Product](product.md) | Scope, identity, the two priorities, and what this is not |
+| [Architecture](architecture.md) | Adding a service, route, adapter, or tool |
+| [Roadmap](roadmap.md) | Deciding what to build next |
+
+## The contract
+
+| Document | Read it when |
+| --- | --- |
+| [API contract](api-contract.md) | Any endpoint, error code, envelope, limit, or pagination change |
+| [Write model](write-model.md) | Implementing anything that mutates the vault |
+| [Context retrieval](context-retrieval.md) | Assembling a note bundle for an agent |
+| [Search](search.md) | Search endpoints, budgets, and index freshness |
+| [Agent tools](agent-tools.md) | The MCP surface and tool scope mapping |
+
+## Operating safely
+
+| Document | Read it when |
+| --- | --- |
+| [Credentials](credentials.md) | Authentication, authorization, tiers, and attribution |
+| [Security](security.md) | Threat model, path policy, limits, secrets, trust boundary |
+| [Concurrency](concurrency.md) | Anything contending — budgets, caps, caching, writes |
+| [Transport](transport.md) | Listeners, CORS, TLS, and the desktop-only constraint |
+| [Integrations](integrations.md) | Smart Connections, Templater, Dataview, periodic-notes |
+
+## Governance
+
+| Document | Read it when |
+| --- | --- |
+| [Testing](testing.md) | Writing or running tests |
+| [Tooling](tooling.md) | Build, lint, dependencies, or contract tooling |
+| [Compatibility](compatibility.md) | Anything involving `../obsidian-api` |
+| [Knowledge API needs](knowledge-api-needs.md) | Governed knowledge, evidence, and exception workflows |
+| [Open decisions](open-decisions.md) | Before assuming an unresolved decision |
 
 ## Status
 
-These documents describe the agreed direction and are not yet a final implementation specification. API details should be converted into executable contract tests before implementation is considered complete.
+These documents describe the agreed design. Phases 0 is complete and phase 1 is
+next; see the roadmap. API details become executable contract tests as they are
+implemented, and an endpoint is not complete until its contract test passes.
+
+Where code and these documents disagree, one of them is wrong. Say which.

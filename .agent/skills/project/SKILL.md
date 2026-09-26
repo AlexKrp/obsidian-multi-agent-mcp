@@ -28,20 +28,44 @@ general Obsidian development patterns.
 - **Identity**: product `Agentic Obsidian API`, plugin display name
   `Agentic Obsidian`, plugin ID `agentic-obsidian-api`, MCP server
   `agentic-obsidian`, API version `v1`. Never reuse the reference's `rest-api` ID.
-- **Status**: scaffolded. `manifest.json`, the toolchain, the toggle registry, the
-  capability report, and the core layer exist. The HTTP and MCP adapters, the
-  vault services, and `src/integrations/` do not.
+- **Status**: scaffolded and documented. `manifest.json`, the toolchain, the
+  toggle registry, the capability report, and the core primitives exist. The
+  HTTP adapter, MCP adapter, vault services, and `src/integrations/` do not.
+  Phase 1 is the core read path; see `docs/roadmap.md`.
 - **Stack**: TypeScript `strict` with `noUncheckedIndexedAccess` and
-  `exactOptionalPropertyTypes`, esbuild emitting CJS `main.js`, vitest, and
-  eslint with `eslint-plugin-obsidianmd`. Details in [docs/tooling.md](../../../docs/tooling.md).
+  `exactOptionalPropertyTypes`, esbuild emitting CJS `main.js`, vitest, and eslint
+  with `eslint-plugin-obsidianmd`. Details in `docs/tooling.md`.
+- **Runtime dependencies**: `hono`, `@hono/node-server`, `zod`,
+  `@hono/zod-openapi`. All recorded in `docs/open-decisions.md`; `contract:lint`
+  fails on an unrecorded one.
 - **Minimum Obsidian version**: `1.13.0`, because the settings tab uses the
   declarative settings API. Enforced by the `obsidianmd/no-unsupported-api` and
   `require-display` lint rules, not by convention.
-- **Runtime dependencies are undecided.** The HTTP server, MCP SDK, and auth
-  scheme are all open in `docs/open-decisions.md`. Do not add a dependency
-  without stating the reason in the change.
 - **Key directories**: `src/` (plugin source), `tests/` (test suite), `docs/`
   (the spec), `scripts/` (contract checkers), `.agent/skills/` (this skill set).
+
+## Load-bearing design decisions
+
+Do not re-litigate these without a reason; each is recorded with its reasoning in
+`docs/open-decisions.md`.
+
+- **Contract before code.** Routes are defined once as Zod schemas; the OpenAPI
+  document is generated from them. Never hand-write or hand-edit a spec.
+- **Core + N features.** A small always-on core, plus toggleable features that all
+  default off. See AGENTS.md.
+- **Query-parameter addressing for vault paths.** `GET /v1/note?path=…`. Not a
+  path segment: vault paths are multi-segment and this is the only form
+  unambiguous in Hono, OpenAPI, Postman, and Bruno alike.
+- **`properties`, not `frontmatter`.** Obsidian's own term.
+- **Search split by path**, not by a `mode` parameter, so the URL guarantees
+  what the caller gets.
+- **Metadata cache is an index and graph store, never a source of truth for
+  content.** Note reads parse structure from the bytes they return.
+- **Optimistic concurrency, not locks.** See `docs/concurrency.md`.
+- **One plugin, two adapters.** Not two plugins; a second plugin would drift.
+- **Auth, limits, and the journal live in core**, keyed on `credential_id`, so a
+  client cannot escape its budget by switching transports.
+- **No token issuance endpoint.** The settings UI mints.
 
 ## Target source layout
 

@@ -1,47 +1,88 @@
 # Roadmap
 
-## Phase 1 — Semantic read path
+Phases are ordered so that the durable contract exists before the capability it
+describes, and so that the swarm-safety machinery is in place before anything
+that can contend.
 
-- Project scaffolding
-- Dependency detection
-- Capability reporting
-- Health/status endpoints
-- Smart Connections adapter
-- Semantic search
-- HTTP `/v1/search`
-- MCP `search_vault`
-- API/MCP contract tests
+## Phase 0 — Foundation (complete)
 
-## Phase 2 — Context and note reads
+- Repository contracts: Taskfile, Husky, commitlint, secret scanning
+- Documentation set and the two priorities
+- Plugin scaffold: manifest, esbuild, TypeScript, vitest, eslint with the
+  official Obsidian rules
+- Toggle registry, capability report, feature gate
+- Response envelope and the shared error type
 
-- `read_note`
-- `get_note_context`
-- Structure and properties
-- Links and backlinks
-- Pagination and context budgets
+## Phase 1 — Core read path
 
-## Phase 3 — Safe writes
+Everything here works with **zero third-party plugins**.
 
-- Change plans
-- Diffs
-- Revisions
-- Idempotency
-- Atomic operations
-- Undo
-- Audit journal
+- Path policy: `normalizePath`, traversal and `.obsidian` denial
+- Content-hash revisions
+- Note read returning content, properties, headings, and link counts in one call,
+  with `?include=` to narrow
+- Structure, properties, links with `direction`
+- Bounded lexical search with cache-based pre-filtering
+- Metadata search served entirely from the cache
+- Context assembly with a byte budget and declared omissions
+- Change journal, populated from the first release
+- Contract generation from schemas, plus `task contract:check`
+- Route contract tests and the generated OpenAPI document
 
-## Phase 4 — Templater workflows
+The semantic endpoint ships as a **declared, gated** surface from the start: it
+exists in the contract, returns `FEATURE_DISABLED`, and starts working when the
+toggle and the integration are both present.
 
-- Template capability detection
-- `execute_template`
-- Dry-run and plan/apply behavior
-- Template output limits
-- Explicit template permissions
+## Phase 2 — Swarm controls
 
-## Phase 5 — Optional integrations and events
+Some of this lands with Phase 1; this phase completes and hardens it.
 
-- Dataview
-- Command permissions
-- WebSocket or SSE change notifications
-- Additional integrations
-- Optional legacy API adapter
+- Per-credential file-read budgets with a global circuit breaker
+- Global in-flight cap, per-request deadline, cooperative yielding
+- Fair per-credential scheduling
+- Shared result cache keyed on vault revision
+- Provenance and snapshot guarantees verified by test
+
+## Phase 3 — Credentials and the HTTP surface
+
+- Three credential tiers, hashed at rest, revocable
+- Settings-UI token creation, shown once
+- The four-step check order on every route
+- Hot-applied listener with visible bind failures
+- `GET /v1/capabilities` with `limits` and `caller`
+
+## Phase 4 — Safe writes
+
+- `plan_changes` with dry-run and diff
+- `apply_changes` with expected revisions and idempotency keys
+- `verify` with per-file results and new revisions
+- `undo_changes` from the journal
+- Journal format frozen before the first write ships
+
+## Phase 5 — MCP adapter
+
+- Semantic tools over the same services and the same schemas
+- `/mcp` on the existing listener, behind its own enable switch
+- Copy-MCP-client-config action minting a scoped token
+- Shared budget, limits, and error codes with HTTP
+
+## Phase 6 — Templater and other integrations
+
+- Template capability detection and `execute_template`
+- Dataview behind its toggle
+- Semantic search live against Smart Connections
+- Each integration as a typed adapter in `src/integrations/`
+
+## Phase 7 — Release hardening
+
+- TLS, additive to the existing contract
+- Optional LAN bind, refused until TLS is enabled
+- Optional legacy `/legacy` adapter, only if migration demand is real
+- Compatibility matrix against minimum and current Obsidian versions
+
+## Explicitly deferred
+
+- Remote or LAN access beyond loopback
+- A CLI or SDK adapter
+- Multi-tenant or shared-vault operation
+- Streaming change events, beyond what MCP already needs

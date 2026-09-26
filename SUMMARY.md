@@ -1,33 +1,56 @@
 # Agentic Obsidian API
 
-Discussion summary for the new AI-first Obsidian API and MCP project.
+An AI-first semantic vault API for Obsidian, with HTTP and MCP interfaces over
+one shared core. AI agents are the primary users, and the API is built for agent
+swarms — ten agents reading and writing the vault at once — not only for a single
+agent in a pipeline.
+
+Two priorities, in order: **durable contracts first**, then **token safety**.
 
 ## Documentation index
 
 - [Documentation index](docs/README.md)
 - [Product](docs/product.md)
 - [Architecture](docs/architecture.md)
-- [Integrations](docs/integrations.md)
-- [Semantic search](docs/search.md)
-- [Context retrieval](docs/context-retrieval.md)
-- [Agent tools](docs/agent-tools.md)
-- [Write model](docs/write-model.md)
 - [API contract](docs/api-contract.md)
-- [Knowledge API needs](docs/knowledge-api-needs.md)
+- [Write model](docs/write-model.md)
+- [Context retrieval](docs/context-retrieval.md)
+- [Search](docs/search.md)
+- [Agent tools](docs/agent-tools.md)
+- [Credentials](docs/credentials.md)
 - [Security](docs/security.md)
+- [Concurrency](docs/concurrency.md)
+- [Transport](docs/transport.md)
+- [Integrations](docs/integrations.md)
 - [Testing](docs/testing.md)
 - [Tooling](docs/tooling.md)
 - [Roadmap](docs/roadmap.md)
 - [Compatibility](docs/compatibility.md)
+- [Knowledge API needs](docs/knowledge-api-needs.md)
 - [Open decisions](docs/open-decisions.md)
-
 
 ## Current direction
 
-The project is an AI-first semantic vault API for Obsidian. AI agents are the primary users. HTTP and MCP should share one core implementation.
+A small always-on **core** — the response envelope and stable error codes,
+capabilities, health, note read, revision read, and audit — plus **N toggleable
+features**, every one of them off by default. Enabling one is a deliberate act,
+and a disabled feature returns a typed `FEATURE_DISABLED` naming the toggle
+rather than a 404 or an empty success.
 
-Smart Connections is required for semantic search and context retrieval. Templater is required for template execution and agent-generated note workflows. Dependency and index state must be explicit.
+Everything in the first release works with **zero third-party plugins** installed.
+Smart Connections, Templater, and Dataview gate later features behind typed
+adapters in `src/integrations/`, which are the only code permitted to reach into
+another plugin's internals.
 
-Semantic search is the default and core feature. The API should never silently present lexical results as semantic results. Index freshness, provider information, limits, truncation, and fallback behavior must be visible to the agent.
+Search is split by path — `/v1/search/text`, `/v1/search/metadata`,
+`/v1/search/semantic` — so the URL guarantees what the caller receives. Lexical
+results are never presented as semantic results.
 
-Writes should use a plan/apply/verify/undo workflow with explicit operations, revisions, idempotency, and audit records. New independent development with behavioral references is preferred over copying the old implementation.
+Reads are bounded in **bytes**, and every response declares truncation and **names
+what it omitted and why**, so an agent can always tell a complete answer from a
+partial one. Writes are plan, apply, verify, undo, with content-hash revisions
+and idempotency keys, using optimistic concurrency rather than locks so a swarm
+of writers cannot silently lose an edit.
+
+`Taskfile.yml` is the only supported interface to the repository. Discover the
+contract surface with `task contracts:list`.

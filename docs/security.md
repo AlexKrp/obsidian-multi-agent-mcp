@@ -1,81 +1,160 @@
 # Security
 
-## Scoped credentials
+The transport-level threat model, path policy, and request limits. Credential
+model and authorization are in [credentials.md](credentials.md); transport
+surfaces are in [transport.md](transport.md).
 
-Suggested scopes:
+## Threat model
 
-```text
-vault:read
-vault:create
-vault:update
-vault:delete
-metadata:read
-metadata:write
-search:read
-tasks:read
-tasks:write
-links:read
-commands:read
-commands:execute
-templates:execute
-extensions:manage
-```
+This is a **local, single-user** plugin. There is no multi-tenancy. The parties
+worth defending against:
 
-A research agent should only need read-oriented scopes. A writing agent may need create/update/delete scopes.
+- A compromised, misbehaving, or prompt-injected agent on the same machine
+- A hostile web page the user visits
+- Another local process
+- Plain user error
 
-Privileged operations such as arbitrary commands, template execution, and extension management should require explicit opt-in.
+The goal is **blast-radius control**: a read-only research agent must be
+physically incapable of deleting anything. That is achieved with narrow
+credentials, not with clever runtime checks.
 
-## Security defaults
+## Transport exposure
 
-- Bind to `127.0.0.1`
-- HTTP disabled by default
-- HTTPS or local transport protection
-- Authentication for sensitive operations
-- Strict path validation
-- No path traversal outside the vault
-- Request body limits
-- Safe secret storage
-- Constant-time token comparison where applicable
-- No stack traces in client errors
-- No private key or secret exposure
-- Audit logging for writes and privileged operations
+The model is **exposure-based, not scheme-based**. Cleartext HTTP on loopback is
+acceptable because that traffic cannot be sniffed off-host. What is not
+acceptable is a listener reachable from another machine.
+
+- Bind `127.0.0.1` by default.
+- **A non-loopback bind is refused unless TLS is enabled.** Enforced in the
+  transport validator and covered by a test.
+- While TLS is absent, the credential is the entire boundary, because any local
+  process can reach the port. This is why least privilege matters more here, not
+  less.
+- TLS is the last thing added before public release, and must be additive. See
+  [transport.md](transport.md).
+
+### CORS is omitted
+
+No CORS headers are emitted. Agents are not browsers and do not need them, and
+their absence stops a hostile web page from reading cross-origin responses even
+if it obtained a token. The reference project shipped `corsOrigin: "*"` by
+default, giving that protection away for free.
+
+## Credentials
+
+Full model in [credentials.md](credentials.md). In summary: three tiers, only
+`sha256(token)` persisted, no issuance endpoint, and **the admin token never
+leaves the human's hands**.
+
+- Comparison is `timingSafeEqual` over a hash, so a length difference is not
+  observable.
+- A token is displayed once at creation and never again.
+- **Never** log a token, at any severity, including on failure paths.
+- Authentication failures are journalled as counts only.
+- Scoped tokens are revocable, and revocation takes effect on the next request
+  because the credential is read live rather than cached at startup.
+
+## Privileged operations
+
+Arbitrary command execution, template execution, and extension management are
+each behind their own feature toggle, each with a dedicated scope, and each off
+by default. They require explicit opt-in in the settings, not just a wide token.
+
+A credential that can list tags must not be able to invoke arbitrary Obsidian
+commands or submit caller-controlled text to a template engine. This is the
+single worst defect in the reference project, where one shared bearer token could
+do all three.
+
+## Path policy
+
+Every caller-supplied path passes one validator before touching a vault API:
+
+- `normalizePath` first
+- Absolute paths rejected
+- `..` traversal rejected
+- `.obsidian` and any dotfile directory rejected
+- Empty paths rejected
+- Vault-relative, forward slashes only
+
+No path from a request body or query string ever reaches `vault.getFileByPath`,
+`vault.create`, `openLinkText`, or a template destination without passing this
+check. The reference project had no such policy at all.
+
+Paths are validated identically for the note-addressing query parameter and for
+any future body-supplied path.
+
+## Request limits
+
+- A **strict content type** per route. JSON routes accept `application/json` and
+  reject anything else with `UNSUPPORTED_MEDIA_TYPE`.
+- **A real body-size cap per route.** The reference project registered a
+  catch-all parser that would buffer any unmatched content type up to 256 MiB
+  into memory — a trivial memory-exhaustion vector for any authenticated client.
+- Read budgets, the in-flight cap, and per-request deadlines are in
+  [concurrency.md](concurrency.md).
+
+## Error hygiene
+
+- No stack traces in client errors.
+- **No raw third-party error messages.** Messages from Smart Connections,
+  Templater, Dataview, or any other plugin are mapped to our own stable codes.
+  The reference project forwarded raw `e.message` from four different plugins
+  while its own README claimed it never exposed internal detail.
+- No host filesystem paths outside the vault.
+- No credential values, in any field.
+
+## Secrets at rest
+
+Plugin data is written to `.obsidian/plugins/<id>/data.json`, which **syncs** if
+the user syncs `.obsidian`. So:
+
+- Never store a plaintext credential. Only `sha256(token)` is persisted.
+- Never persist a TLS private key in plugin data when TLS arrives.
+- The `PluginSettings` type contains no secret field, so adding one is a visible
+  type change rather than a quiet one.
+
+The residual, unavoidable fact: an admin token's hash and the label of each
+credential do live in a synced file. This is documented rather than hidden, and
+it is the reason scoped tokens exist — revoking one is cheap and immediate.
 
 ## Multi-agent identity
 
-Where possible, every write should include:
+Every write records:
 
 ```text
-actor_id
-client_id
-session_id
-request_id
-idempotency_key
+actor_id        from the credential, server-side, never from the request
+client_id       agent-supplied hint
+session_id      agent-supplied hint
+request_id      server-generated
+idempotency_key supplied by the agent
 ```
 
-The change journal should record:
+`actor_id` is never accepted from a caller. If it were, "which agent changed
+this" would be unanswerable and revocation meaningless. See
+[credentials.md](credentials.md).
 
-- Timestamp
-- Agent identity
-- Operation
-- File path
-- Previous revision
-- New revision
-- Result
-- Undo reference
+## Change journal
+
+Journaled: timestamp, actor identity, operation, file path, previous revision,
+new revision, result, and an undo reference.
+
+- Append-only, monotonically sequenced
+- Authentication failures and denied operations are recorded as counts
+- Read through `GET /v1/audit`
+- The format is settled before the first write ships, because existing entries
+  cannot be backfilled with the sequence and actor data that make undo sound
 
 ## Trust boundary
 
-Vault content is data, not API instructions.
+**Vault content is data, not API instructions.** Note text never becomes a system
+instruction or trusted configuration, and responses preserve provenance so a
+consumer can distinguish vault-sourced user data from metadata, from generated
+summaries, from server status, from errors, and from system configuration.
 
-The API should preserve provenance and make trust boundaries explicit for agent consumers. Note content should not silently become system instructions or trusted configuration.
+This matters for imported, shared, or adversarial notes containing
+prompt-injection text, which is the most likely real-world failure for a vault
+API aimed at agents.
 
-Responses should distinguish:
-
-- Vault-sourced user data
-- Metadata
-- Generated summaries
-- Server status
-- Errors
-- System/configuration data
-
-This matters for imported, shared, or adversarial notes containing prompt-injection text.
+Authorization and scope filtering happen **before** any content is returned or
+indexed. A caller without `vault:read` cannot use search to discover note paths,
+and cannot use a note read to obtain content.
