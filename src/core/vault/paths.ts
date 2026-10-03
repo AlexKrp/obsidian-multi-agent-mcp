@@ -29,6 +29,15 @@
  * path, then `..` traversal, then a dot-prefixed segment, then an empty path.
  * The accepted result is vault-relative and forward-slashed.
  *
+ * "Normalise" includes Unicode canonicalisation, and it runs first because every
+ * rule below has to be derived from the same string the vault will be asked for.
+ * Without it this module passed both spellings of one filename through, and
+ * since macOS stores and lists filenames in NFD while the vault indexes them in
+ * NFC, that is a `NOTE_NOT_FOUND` for a file that demonstrably exists — the same
+ * silent-wrong-answer class the reference project shipped. See
+ * `normalizeUnicode` for the placement, the invariant that keeps it from
+ * reintroducing a rejected violation, and the collision it deliberately accepts.
+ *
  * Two of those rules only coexist because normalisation *records* what it did
  * rather than hiding it. A `..` that resolves inside the vault — `Projects/../x`
  * — is still refused, because a caller-supplied `..` is a path-confusion
@@ -68,6 +77,17 @@ const SEPARATOR_RUN = /[\\/]+/g;
 const LEADING_SEPARATOR = /^[\\/]/;
 const DRIVE_ROOT = /^[a-zA-Z]:/;
 const PERCENT_ESCAPE = /%([0-9a-fA-F]{2})/g;
+
+/**
+ * U+00A0, and only U+00A0.
+ *
+ * The guideline names "handles non-breaking spaces" without naming a
+ * character, so the set is the one a normaliser demonstrably rewrites: the
+ * no-break space, which a human reads as a space and a filesystem stores as a
+ * filename character. U+2000–U+200A, U+202F, U+205F, and U+3000 are left alone
+ * on purpose — see `normalizeUnicode`.
+ */
+const NO_BREAK_SPACE = /\u00a0/g;
 
 const PARENT_SEGMENT = '..';
 const CURRENT_SEGMENT = '.';
@@ -111,12 +131,87 @@ function percentDecode(input: string): string {
 }
 
 /**
+ * Unicode canonicalisation, the first step of the normal form.
+ *
+ * NFC composes a decomposed sequence, and U+00A0 becomes U+0020. Both come
+ * from the same sentence in the Obsidian plugin guidelines: `normalizePath`
+ * "handles non-breaking spaces, normalizes unicode".
+ *
+ * ## Why it runs before any structural rule, not after
+ *
+ * Everything downstream — `rooted`, `traversal`, `dotfile`, `empty`, and the
+ * string handed to `vault.getFileByPath` — is derived from one form of the
+ * input. If canonicalisation ran last, the policy would have judged one string
+ * while the vault was asked for another, and the gap between them is exactly
+ * where a violation would hide. Canonicalising first also makes the result
+ * idempotent for free, since NFC is a fixed point and U+0020 is not U+00A0.
+ *
+ * ## Why it cannot reintroduce a violation the policy rejected
+ *
+ * NFC never produces an ASCII `/`, `\`, `.`, or `%` from a non-ASCII code
+ * point, and it never consumes one either: canonical composition combines a
+ * base character with a following mark, and an ASCII character is never either
+ * half of a composite that yields ASCII. Checked across all of Unicode in
+ * `tests/unit/paths.test.ts` rather than asserted here, because this is the
+ * claim the whole placement rests on. So a leading separator stays a leading
+ * separator, a `..` segment stays a `..` segment, a dot-prefixed segment keeps
+ * its dot, and the segment count cannot move. The no-break space is a
+ * same-length substitution of one non-separator character for another, so it
+ * moves no boundary either. Normalisation can change *which characters* a
+ * segment holds; it cannot change how many segments there are or what any of
+ * them begins with — which are the only things these rules look at.
+ *
+ * ## Why converting U+00A0 is safe here
+ *
+ * It is a same-length substitution of a space-like character for a space, inside
+ * a segment. It creates no separator, so it cannot split a segment or join two,
+ * and a note named `Café` cannot become `.café` or `../café` because `.` is
+ * untouched. The one thing it does do is that a caller naming a path with a
+ * literal U+00A0 gets the path with a real space — a *different address* when a
+ * note happens to carry a no-break space in its name. That is accepted, for two
+ * reasons. The substitution is visible rather than silent: this function returns
+ * the canonical string rather than the caller's, so a caller can compare the two
+ * and see the rewrite happened. And refusing it instead would make a note with a
+ * no-break space in its name unreachable, which is a worse failure than
+ * addressing a note the caller probably meant.
+ *
+ * The other Unicode spaces — U+2000–U+200A, U+202F, U+205F, U+3000 — are legal
+ * filename characters and are *not* rewritten. A human reads them as spaces, but
+ * a filesystem does not, and nothing documents Obsidian folding them. Rewriting
+ * them here would invent a divergence from the very normaliser this file is
+ * pinned to, and would break a note that legitimately carries one.
+ *
+ * ## The collision this accepts
+ *
+ * NFC is not injective: `Café.md` and `Café.md` are two distinct strings and,
+ * on a filesystem that does not fold them, two distinct files — and this
+ * normaliser can no longer tell them apart. That is deliberate. The vault's own
+ * index is keyed on one of those strings, so a path policy that preserved the
+ * distinction could only ever return a miss for the other spelling; collapsing
+ * them is what lets the note be found at all. On a filesystem that normalises,
+ * the two spellings are already one file and there is nothing to lose. Stated
+ * rather than hidden: a vault holding both spellings has one note this API
+ * cannot address unambiguously, and that note is unreachable either way.
+ *
+ * NFC is also not length-preserving. It shortens `Cafe` + U+0301 to `Café`
+ * and lengthens U+0958, a canonical composition exclusion, to U+0915 + U+093C.
+ * Nothing downstream may assume the returned path is as long as the input.
+ */
+function normalizeUnicode(input: string): string {
+	return input.normalize('NFC').replace(NO_BREAK_SPACE, ' ');
+}
+
+/**
  * Normalise, and report what was seen rather than only what is left.
  *
  * This is the single implementation behind both `toPosixPath` and
  * `normalizeVaultPath`; there is no second copy to drift.
  */
-function analyse(input: string): PathAnalysis {
+function analyse(rawInput: string): PathAnalysis {
+	// Every rule below and the returned path are derived from this one string, so
+	// the policy judges exactly what the vault will be asked for.
+	const input = normalizeUnicode(rawInput);
+
 	// Collapsing first means `.` and `..` are only ever compared as whole
 	// segments, so a filename that merely contains dots is untouched.
 	const collapsed = input.replace(SEPARATOR_RUN, '/');
