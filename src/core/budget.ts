@@ -1,0 +1,257 @@
+/**
+ * Byte and item accounting for every content-bearing response.
+ *
+ * The two priorities of this repository meet in this file. Priority 1 is a
+ * durable contract; priority 2 is token safety, where every byte returned is
+ * spent from an agent's context window. Item counts are a proxy, bytes are the
+ * honest unit, so both are accepted, both are tracked, and a response reports
+ * what each one cost. See AGENTS.md, "Two priorities", and docs/api-contract.md,
+ * "Pagination, limits, and truncation".
+ *
+ * `OMISSION_REASONS` is the most load-bearing declaration here. An agent that
+ * cannot tell a complete result from a partial one will report a half-answer as a
+ * whole one, so the set is closed at exactly eight values: nothing may invent a
+ * ninth, nothing may drop one, and every omission carries one of them. The unit
+ * test asserts both the contents and the length.
+ *
+ * A `Budget` is an immutable value rather than a mutable counter, and every
+ * function here is pure. That is a deliberate choice, not an incidental one: a
+ * reader assembling a response from several sources holds one budget and threads
+ * it through, so a hidden accumulator would make the assembly order-dependent
+ * and untestable. With values, "what did I spend" and "what is left" are pure
+ * functions of the value, and a spend that does not fit is visible as an
+ * unchanged budget rather than as a silently overshot ceiling.
+ *
+ * `spend` never exceeds its ceiling. It refuses the amount and returns the input
+ * unchanged, because an accounting primitive that can overshoot its own limit is
+ * worse than no accounting at all: the caller would believe it was bounded while
+ * filling an agent's context window.
+ *
+ * This module imports nothing from `obsidian`, so it is testable without an
+ * Obsidian runtime.
+ */
+
+import { ApiError } from '../types.js';
+
+/**
+ * Every reason an item may be missing from a response.
+ *
+ * Closed union: exactly the eight values documented in docs/api-contract.md.
+ * Adding one is a contract change, not an implementation detail, and must be
+ * documented in the same change.
+ */
+export const OMISSION_REASONS = [
+	'max_items',
+	'max_bytes',
+	'deadline',
+	'rate_limit',
+	'path_filter',
+	'depth_limit',
+	'cursor',
+	'not_cached',
+] as const;
+
+export type OmissionReason = (typeof OMISSION_REASONS)[number];
+
+/**
+ * The subset of omission reasons that this module itself can decide, i.e. the
+ * ones produced by arithmetic on a `Budget`. Typing it as an `Extract` of the
+ * closed union means it cannot drift out of `OMISSION_REASONS` without failing
+ * to compile.
+ */
+export type BudgetOmissionReason = Extract<OmissionReason, 'max_bytes' | 'max_items'>;
+
+const OMISSION_REASON_SET: ReadonlySet<string> = new Set<string>(OMISSION_REASONS);
+
+/**
+ * Narrow an untrusted value to a documented omission reason.
+ *
+ * Used where a reason crosses a boundary — a cache entry, a decoded response,
+ * a plugin setting — so an undeclared value is rejected instead of being
+ * serialised into a contract field.
+ */
+export function isOmissionReason(value: unknown): value is OmissionReason {
+	return typeof value === 'string' && OMISSION_REASON_SET.has(value);
+}
+
+/**
+ * One item that a response deliberately did not return, and the reason why.
+ *
+ * `omitted[]` is what lets an agent say "I found 6, here are 3, and here are the
+ * 3 I left out", instead of reporting a partial picture as a complete one.
+ */
+export interface OmittedItem {
+	readonly path: string;
+	readonly reason: OmissionReason;
+	/** Why the item was a candidate at all: `inbound`, `outbound`, `similar`. */
+	readonly relation?: string;
+}
+
+/**
+ * Build an `OmittedItem`.
+ *
+ * A relation is omitted from the object rather than set to `undefined`, because
+ * `exactOptionalPropertyTypes` is on and a `relation: undefined` key is not the
+ * same thing to a consumer as an absent key: it serialises, and it appears in
+ * `Object.keys`.
+ */
+export function omitted(path: string, reason: OmissionReason, relation?: string): OmittedItem {
+	return relation === undefined ? { path, reason } : { path, reason, relation };
+}
+
+/**
+ * An immutable snapshot of one response's capacity and consumption.
+ *
+ * `maxBytes` and `maxItems` are what the caller asked for and the ceiling this
+ * response must not exceed; `spentBytes` and `spentItems` are what has actually
+ * been committed so far. Everything else is derived, so there is no way for the
+ * accounting to disagree with itself.
+ */
+export interface Budget {
+	readonly maxBytes: number;
+	readonly maxItems: number;
+	readonly spentBytes: number;
+	readonly spentItems: number;
+}
+
+function requireCount(name: string, value: number): number {
+	if (!Number.isSafeInteger(value) || value < 0) {
+		throw new ApiError(
+			'INVALID_ARGUMENT',
+			`${name} must be a non-negative integer, received ${String(value)}.`,
+			{
+				retryable: false,
+				recovery: {
+					action: 'correct_request_parameters',
+					parameters: { parameter: name, value: String(value) },
+				},
+			},
+		);
+	}
+	return value;
+}
+
+/**
+ * A fresh budget with nothing spent.
+ *
+ * Zero is accepted for either ceiling: a caller that wants a structurally
+ * complete but empty response asks for it explicitly rather than being given a
+ * silent default. Negative, fractional, `NaN`, and infinite ceilings are rejected
+ * at the boundary rather than trusted, because every one of them would make
+ * `wouldFit` return a meaningless answer.
+ */
+export function createBudget(maxBytes: number, maxItems: number): Budget {
+	return Object.freeze({
+		maxBytes: requireCount('max_bytes', maxBytes),
+		maxItems: requireCount('max_items', maxItems),
+		spentBytes: 0,
+		spentItems: 0,
+	});
+}
+
+/** Bytes still available, never negative. */
+export function remainingBytes(budget: Budget): number {
+	return budget.maxBytes - budget.spentBytes;
+}
+
+/** Items still available, never negative. */
+export function remainingItems(budget: Budget): number {
+	return budget.maxItems - budget.spentItems;
+}
+
+/**
+ * Whether nothing further can be spent against this budget.
+ *
+ * True when *either* ceiling is reached: a budget out of items is exhausted even
+ * if bytes remain, because every byte spent by an assembler belongs to an item.
+ */
+export function isExhausted(budget: Budget): boolean {
+	return remainingBytes(budget) <= 0 || remainingItems(budget) <= 0;
+}
+
+/**
+ * Whether `bytes` and `items` still fit, including at the exact boundary.
+ *
+ * `items` defaults to 1 because every byte this module spends belongs to some
+ * item, so the common question is "does this next note still fit?" A spend that
+ * belongs to no item must say so by passing 0 explicitly.
+ *
+ * Nonsense amounts are rejected the same way `spend` rejects them. Returning
+ * `false` for a `NaN` would answer "out of budget" to a caller bug, which is the
+ * kind of quiet confusion this module exists to prevent.
+ */
+export function wouldFit(budget: Budget, bytes: number, items = 1): boolean {
+	return blockingReasons(budget, bytes, items).length === 0;
+}
+
+/**
+ * Which ceilings block `bytes` / `items`, in a fixed order, or an empty array.
+ *
+ * Both reasons are reported when both ceilings are exceeded, because both facts
+ * are true and an agent deciding whether to ask for more with a larger budget
+ * should not have to guess which one to raise. The return type is an `Extract` of
+ * `OmissionReason`, so it cannot produce an undeclared reason.
+ *
+ * This is the single validation point for amounts: `wouldFit` and `spend` both
+ * reach it, so there is one rule and one message for a bad number.
+ */
+export function blockingReasons(
+	budget: Budget,
+	bytes: number,
+	items = 1,
+): readonly BudgetOmissionReason[] {
+	requireCount('bytes', bytes);
+	requireCount('items', items);
+	const blocked: BudgetOmissionReason[] = [];
+	if (budget.spentBytes + bytes > budget.maxBytes) {
+		blocked.push('max_bytes');
+	}
+	if (budget.spentItems + items > budget.maxItems) {
+		blocked.push('max_items');
+	}
+	return blocked;
+}
+
+/**
+ * Commit `bytes` and `items` against the budget, returning a new budget.
+ *
+ * An amount that does not fit is **not** added: the input budget is returned
+ * unchanged, frozen and identical, so a caller that ignores the result cannot
+ * overshoot the ceiling by accident. The caller is expected to check
+ * `wouldFit` first, or to inspect the result; either way the ceiling holds.
+ */
+export function spend(budget: Budget, bytes: number, items = 1): Budget {
+	if (!wouldFit(budget, bytes, items)) {
+		return budget;
+	}
+	return Object.freeze({
+		maxBytes: budget.maxBytes,
+		maxItems: budget.maxItems,
+		spentBytes: budget.spentBytes + bytes,
+		spentItems: budget.spentItems + items,
+	});
+}
+
+/**
+ * What the response reports back: what was requested and what was returned, for
+ * both units.
+ *
+ * This is the `meta.budget` shape in docs/context-retrieval.md, so it is defined
+ * here once rather than re-declared per endpoint. A caller that can see what it
+ * spent can throttle itself instead of discovering the limit by hitting it.
+ */
+export interface BudgetReport {
+	readonly requested_bytes: number;
+	readonly returned_bytes: number;
+	readonly requested_items: number;
+	readonly returned_items: number;
+}
+
+export function budgetReport(budget: Budget): BudgetReport {
+	return {
+		requested_bytes: budget.maxBytes,
+		returned_bytes: budget.spentBytes,
+		requested_items: budget.maxItems,
+		returned_items: budget.spentItems,
+	};
+}
