@@ -6,7 +6,7 @@ contracts run, not how to bypass them.
 
 ## Runtime dependencies
 
-Four, all recorded in [open-decisions.md](open-decisions.md):
+Five, all recorded in [open-decisions.md](open-decisions.md):
 
 | Package | Role |
 | --- | --- |
@@ -14,6 +14,7 @@ Four, all recorded in [open-decisions.md](open-decisions.md):
 | `@hono/node-server` | Node listener for Hono |
 | `zod` | The schema language |
 | `@hono/zod-openapi` | Route definition, runtime validation, generated document |
+| `js-yaml` | Frontmatter parsing for the snapshot guarantee |
 
 `@hono/zod-openapi` is the reason the contract is durable. Defining a route once
 as a schema produces the runtime validation, the handler's types, and the OpenAPI
@@ -28,6 +29,33 @@ from the lockfile and cannot update it; the runtime case additionally needs a
 settled row in [open-decisions.md](open-decisions.md) before the check passes.
 
 Hono ships a CJS build, so the esbuild CJS output is unaffected.
+
+### Bundle size
+
+| Measurement | Bytes | KB |
+| --- | --- | --- |
+| Production `main.js` today | 6,908 | 6.7 |
+| The runtime stack once inlined | 577,691 | 564.2 |
+
+The first row is `wc -c main.js` after `task build`. It is 6.7 KB because
+nothing in `src/` imports these packages yet — the HTTP adapter does not exist.
+The second row is the same esbuild options applied to an entry point that uses
+`zod`, `@hono/zod-openapi`, `@hono/node-server`, and `js-yaml` the way the
+adapter will, minus an empty-entry baseline. A plugin that imports them lands
+near 571 KB.
+
+That is the cost of generating the contract, and it is paid in full. Obsidian
+loads `main.js` and nothing else, so a plugin cannot resolve a package from
+`node_modules` at runtime — every dependency is inlined. Tree-shaking removes
+almost none of it, because these libraries are reflection-based: `zod` derives
+its behaviour from tagged calls at runtime, and the generator walks schema
+objects rather than importing them. `@hono/zod-openapi` with `zod` accounts for
+511 KB of the 564 KB, and the bare `zod` entry carries every error-message
+locale. `hono` is 19 KB and `js-yaml` is 44 KB.
+
+Hand-writing the generation to avoid those bytes was already rejected in
+[open-decisions.md](open-decisions.md): a declared-but-absent contract is worse
+than none. The bytes buy a document that cannot drift from the routes.
 
 ## Build
 
@@ -99,6 +127,7 @@ The durable gate. Checkers are standard-library Python and add no dependency.
 | `docs:check` | Every document indexed in all three places, every reference resolves |
 | `manifest:check` | Manifest structure, version agreement, `main.js` never committed |
 | `deps:add`, `deps:add-dev` | A runtime or development dependency enters the lockfile only through a contract, never a raw `npm` call |
+| `git:stage`, `git:stage-paths` | Staging goes through a contract; the second stages one path set so a commit can be reviewed while unrelated work is in the tree |
 | `secrets:staged`, `secrets:history` | Obvious credential patterns, values never printed |
 
 `contract:check` deliberately does not re-check API version compatibility; the

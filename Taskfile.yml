@@ -74,7 +74,14 @@ tasks:
   git:stage:
     desc: Stage all repository changes for review
     cmds:
-      - sh scripts/contract-output.sh git:stage git add --all
+      - sh scripts/contract-output.sh git:stage sh scripts/git-stage.sh
+
+  git:stage-paths:
+    desc: Stage only the named paths, for one change in a dirty tree
+    requires:
+      vars: [PATHS]
+    cmds:
+      - sh scripts/contract-output.sh git:stage-paths sh scripts/git-stage.sh '{{.PATHS}}'
 
   git:commit:
     desc: Commit the validated staged change set

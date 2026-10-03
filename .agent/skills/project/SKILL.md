@@ -36,8 +36,9 @@ general Obsidian development patterns.
   `exactOptionalPropertyTypes`, esbuild emitting CJS `main.js`, vitest, and eslint
   with `eslint-plugin-obsidianmd`. Details in `docs/tooling.md`.
 - **Runtime dependencies**: `hono`, `@hono/node-server`, `zod`,
-  `@hono/zod-openapi`. All recorded in `docs/open-decisions.md`; `contract:lint`
-  fails on an unrecorded one.
+  `@hono/zod-openapi`, `js-yaml`. All recorded in `docs/open-decisions.md`;
+  `contract:lint` fails on an unrecorded one. Inlining them is the cost of a
+  generated contract; see `docs/tooling.md`.
 - **Minimum Obsidian version**: `1.13.0`, because the settings tab uses the
   declarative settings API. Enforced by the `obsidianmd/no-unsupported-api` and
   `require-display` lint rules, not by convention.
@@ -186,7 +187,8 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
 - `task dev` — esbuild watch, no HMR into Obsidian. Reload the plugin manually.
 - `task verify` — the full local gate, and the precondition for committing.
 - `task git:stage` / `task git:commit` / `task git:push` — the only supported
-  Git path.
+  Git path. `task git:stage-paths PATHS='…'` stages one path set when unrelated
+  work is in the tree.
 - `task secrets:staged` / `task secrets:history` — the secret scans.
 - `task hooks:install` — reinstall Husky after a fresh clone.
 

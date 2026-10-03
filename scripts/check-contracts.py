@@ -27,6 +27,7 @@ SHELL_TARGETS = (
     "scripts/secret-scan.sh",
     "scripts/verify.sh",
     "scripts/git-commit.sh",
+    "scripts/git-stage.sh",
     "scripts/commit-history.sh",
     "scripts/push-check.sh",
 )
@@ -51,6 +52,7 @@ REQUIRED_TASKS = (
     "secrets:history",
     "verify",
     "git:stage",
+    "git:stage-paths",
     "git:commit",
     "git:push",
     "commit:check",
