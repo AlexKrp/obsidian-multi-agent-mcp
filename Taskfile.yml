@@ -56,6 +56,16 @@ tasks:
     cmds:
       - sh scripts/contract-output.sh manifest:check python3 -B scripts/check-manifest.py
 
+  api:spec:
+    desc: Regenerate the committed OpenAPI document from the routes
+    cmds:
+      - sh scripts/contract-output.sh api:spec npm run api:spec
+
+  api:spec:check:
+    desc: Check the committed OpenAPI document is byte-identical to the routes
+    cmds:
+      - sh scripts/contract-output.sh api:spec:check npm run api:spec:check
+
   secrets:staged:
     desc: Scan staged additions for obvious exposed secrets
     cmds:
@@ -153,6 +163,11 @@ tasks:
     desc: Report whether the isolated Obsidian is running and targeting the test vault
     cmds:
       - sh scripts/contract-output.sh e2e:status sh scripts/e2e-status.sh
+
+  e2e:reset:
+    desc: Restore the test vault to its seeded state and record the Obsidian version
+    cmds:
+      - sh scripts/e2e-reset.sh
 
   typecheck:
     desc: Type-check the plugin with no emit

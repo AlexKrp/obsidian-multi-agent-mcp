@@ -30,6 +30,16 @@ SHELL_TARGETS = (
     "scripts/git-stage.sh",
     "scripts/commit-history.sh",
     "scripts/push-check.sh",
+    # The integration harness. These are not part of `verify` — they launch a GUI
+    # application — but they are part of the promised surface, and they carry the
+    # vault safety guard, so a syntax error or a lost executable bit has to fail
+    # the gate rather than surface on someone's machine mid-probe.
+    "scripts/e2e-env.sh",
+    "scripts/e2e-up.sh",
+    "scripts/e2e-down.sh",
+    "scripts/e2e-cli.sh",
+    "scripts/e2e-status.sh",
+    "scripts/e2e-reset.sh",
 )
 
 PYTHON_TARGETS = (
@@ -48,6 +58,11 @@ REQUIRED_TASKS = (
     "docs:check",
     "manifest:check",
     "contract:lint",
+    # The contract generator. Pinned because the staleness check is the only thing
+    # keeping api/openapi.json honest, and a silently missing regeneration command
+    # is exactly how the committed artifact starts drifting from the routes.
+    "api:spec",
+    "api:spec:check",
     "secrets:staged",
     "secrets:history",
     "verify",
@@ -60,6 +75,13 @@ REQUIRED_TASKS = (
     "commit:history",
     "push:check",
     "dev",
+    # The isolated-Obsidian harness. Pinned because the E2E work depends on it and
+    # because a probe handed to an agent is only as safe as its vault guard; a
+    # silent removal would leave that guard unguarded with nothing failing.
+    "e2e:up",
+    "e2e:down",
+    "e2e:status",
+    "e2e:reset",
 )
 
 # Contracts that only make sense once src/ exists.
@@ -282,6 +304,43 @@ def check_skills() -> int:
     return len(directories)
 
 
+MOCK_HARNESS = "tests/mocks/obsidian.ts"
+
+# Any import specifier that reaches the harness, with or without the extension
+# module resolution supplies. Matched loosely on purpose: the rule is about the
+# harness being reached at all, not about how the import was spelled.
+MOCK_HARNESS_IMPORT = re.compile(r"""['"][^'"]*mocks/obsidian(?:\.js|\.ts)?['"]""")
+
+
+def check_mock_harness() -> bool:
+    """The mock harness must be imported by a test, or it is decoration.
+
+    docs/testing.md promises that route and tool tests run against a mock ``App``
+    and that ``task contract:lint`` enforces the harness being imported. The
+    reference project shipped a complete, working mock that no test ever imported
+    while every route went untested, which is worse than shipping none: it reads
+    as coverage. So a harness nothing imports fails the gate here rather than
+    sitting in the tree being admired.
+
+    An absent harness is not a failure. There is nothing to enforce until one
+    exists, and the repository is built in stages.
+    """
+    if not (ROOT / MOCK_HARNESS).is_file():
+        return False
+
+    tests = ROOT / "tests"
+    imported = tests.is_dir() and any(
+        MOCK_HARNESS_IMPORT.search(test.read_text(encoding="utf-8"))
+        for test in sorted(tests.rglob("*.test.ts"))
+    )
+    if not imported:
+        fail(
+            f"{MOCK_HARNESS} exists but no tests/**/*.test.ts imports it; an "
+            "unimported mock harness reads as coverage it does not provide"
+        )
+    return imported
+
+
 def check_phase() -> str:
     """Report the build phase and hold a scaffolded repository to the build gate."""
     scaffolded = (ROOT / "src").is_dir()
@@ -317,6 +376,7 @@ def main() -> int:
     runtime = check_package()
     check_hook_delegation()
     skills = check_skills()
+    harness = check_mock_harness()
     phase = check_phase()
 
     for message in failures:
@@ -326,14 +386,15 @@ def main() -> int:
         print(
             f"contract lint: FAILED checks={len(failures)} "
             f"shell={shell} python={python} tasks={tasks} skills={skills} "
-            f"runtime={runtime}",
+            f"runtime={runtime} harness={'used' if harness else 'absent'}",
             file=sys.stderr,
         )
         return 1
 
     print(
         f"contract lint ok shell={shell} python={python} "
-        f"tasks={tasks} skills={skills} runtime={runtime} scaffold={phase}"
+        f"tasks={tasks} skills={skills} runtime={runtime} "
+        f"harness={'used' if harness else 'absent'} scaffold={phase}"
     )
     return 0
 
