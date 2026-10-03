@@ -8,9 +8,19 @@ set -eu
 
 . "$(dirname "$0")/e2e-env.sh"
 
-printf 'plugin:   %s\n' "$E2E_PLUGIN_ID"
+printf 'plugin:   %s %s\n' "$E2E_PLUGIN_ID" "$E2E_PLUGIN_VERSION"
 printf 'vault:    %s\n' "$E2E_VAULT"
 printf 'userdata: %s\n' "$E2E_USERDATA"
+
+# Report the build the vault was last probed against, which is not necessarily the
+# build running now. A probe answer carries the marker from when it ran, so the two
+# are only comparable when this matches.
+if [ -f "$E2E_ENV_MARKER" ]; then
+	printf 'recorded: %s\n' "$(tr -d ' \n' <"$E2E_ENV_MARKER")"
+else
+	printf 'recorded: <none> (run task e2e:reset)\n'
+fi
+printf 'current:  app %s, installer %s\n' "$E2E_APP_VERSION" "$E2E_INSTALLER_VERSION"
 
 if ! pid=$(e2e_pid); then
 	printf 'instance: not recorded (run scripts/e2e-up.sh)\n'

@@ -37,17 +37,38 @@ done
 # required before the plugin can be enabled; see docs/testing.md.
 printf '["%s"]' "$E2E_PLUGIN_ID" >"$E2E_VAULT/.obsidian/community-plugins.json"
 
+# Keep a delete probe's evidence inside the vault and off the delete-confirmation
+# dialog, so neither escapes into the user's trash or blocks on a modal.
+e2e_pin_vault_config
+
+# Read by e2e_write_env_marker.
+export E2E_APP_VERSION E2E_INSTALLER_VERSION E2E_APP_ASAR E2E_PLUGIN_ID E2E_PLUGIN_VERSION
+
+# Record the build before launching, so the marker describes what is about to run
+# rather than what ran last. A probe answer is only reproducible against a known
+# Obsidian version.
+e2e_write_env_marker
+
 # Seed the instance home. Obsidian downloads its app payload into userData on
 # first run, so a fresh directory would pull ~25 MB over the network; copying the
 # one the user's install already has keeps the harness offline and fast.
 mkdir -p "$E2E_USERDATA"
-asar=$(ls -t "$E2E_LIVE_USERDATA"/obsidian-*.asar 2>/dev/null | head -n 1) ||
-	asar=''
-if [ -n "$asar" ]; then
-	cp -p "$asar" "$E2E_USERDATA/" || e2e_die "could not stage the Obsidian payload" 1
-else
+if [ "$E2E_APP_VERSION" = unknown ]; then
 	printf 'e2e: warning: no obsidian-*.asar in %s; first launch may download it\n' \
 		"$E2E_LIVE_USERDATA" >&2
+else
+	# Any other payload left from an earlier run is removed. Letting Obsidian keep
+	# or fetch a different build would make the marker a lie: a probe answer
+	# recorded against 1.13.7 would silently be a 1.14 answer.
+	for stale in "$E2E_USERDATA"/obsidian-*.asar; do
+		[ -f "$stale" ] || continue
+		if [ "$(basename "$stale")" != "$E2E_APP_ASAR" ]; then
+			rm -f "$stale"
+			printf 'e2e: removed stale payload %s\n' "$(basename "$stale")"
+		fi
+	done
+	cp -p "$E2E_LIVE_USERDATA/$E2E_APP_ASAR" "$E2E_USERDATA/" ||
+		e2e_die "could not stage the Obsidian payload" 1
 fi
 [ -f "$E2E_LIVE_USERDATA/id" ] && cp -p "$E2E_LIVE_USERDATA/id" "$E2E_USERDATA/"
 
@@ -57,14 +78,16 @@ fi
 #
 # `open: true` makes the vault open on launch instead of presenting the vault
 # picker, so a headless run never blocks on a chooser.
-python3 -B - "$E2E_USERDATA/obsidian.json" "$E2E_VAULT" "$E2E_VAULT_KEY" <<-'PY'
-	import json, sys, time
-	path, vault, key = sys.argv[1:4]
-	json.dump(
-	    {"cli": True, "vaults": {key: {"path": vault, "ts": int(time.time() * 1000), "open": True}}},
-	    open(path, "w"),
-	)
-	PY
+# Flush-left body, plain `<<`: `<<-` strips leading tabs and would flatten the
+# Python nesting along with this script's own indentation.
+python3 -B - "$E2E_USERDATA/obsidian.json" "$E2E_VAULT" "$E2E_VAULT_KEY" <<'PY'
+import json, sys, time
+path, vault, key = sys.argv[1:4]
+json.dump(
+    {"cli": True, "vaults": {key: {"path": vault, "ts": int(time.time() * 1000), "open": True}}},
+    open(path, "w"),
+)
+PY
 
 rm -f "$E2E_SOCKET"
 
@@ -116,7 +139,9 @@ if e2e_wait_plugin_loaded; then
 	printf 'e2e: up pid=%s socket=%s\n' "$(e2e_pid)" "$E2E_SOCKET"
 	printf 'e2e: vault=%s\n' "$E2E_VAULT"
 	printf 'e2e: plugin %s loaded\n' "$E2E_PLUGIN_ID"
-	printf 'e2e: drive it with scripts/e2e-cli.sh, stop it with scripts/e2e-down.sh\n'
+	printf 'e2e: obsidian %s (installer %s), recorded in %s\n' \
+		"$E2E_APP_VERSION" "$E2E_INSTALLER_VERSION" "${E2E_ENV_MARKER#"$E2E_VAULT"/}"
+	printf 'e2e: drive it with scripts/e2e-cli.sh, reset the vault with task e2e:reset, stop it with scripts/e2e-down.sh\n'
 else
 	e2e_die "plugin $E2E_PLUGIN_ID did not load in 30s; inspect with scripts/e2e-cli.sh dev:errors" 69
 fi

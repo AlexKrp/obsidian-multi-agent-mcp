@@ -180,9 +180,10 @@ that Obsidian refuses to load, a feature toggle that does not hot-apply, or a
 listener that fails to bind.
 
 ```shell
-task e2e:up       # build, install, launch, wait until the plugin is loaded
-task e2e:status   # confirm which instance and which vault are being driven
-task e2e:down     # stop only that instance
+task e2e:reset     # restore the vault to its seeded state, record the version
+task e2e:up        # build, install, launch, wait until the plugin is loaded
+task e2e:status    # confirm which instance, which vault, and which build
+task e2e:down      # stop only that instance
 ```
 
 Drive the running instance through `scripts/e2e-cli.sh`, which forwards to
@@ -195,7 +196,69 @@ scripts/e2e-cli.sh eval code="app.vault.getFiles().length"
 ```
 
 This harness is **opt-in and outside `task verify`**. It launches a GUI
-application, so it cannot run headless or inside a commit hook.
+application, so it cannot run headless or inside a commit hook. Its *policy* is
+not exempt: `tests/unit/e2e-harness.test.ts` asserts the guard, the reset, and the
+recorded environment on every `task test` run.
+
+#### The guard, and why it is this shape
+
+Every `e2e-*.sh` sources `scripts/e2e-env.sh`, and the vault policy runs while it
+is sourced — before any script can act on the target. A probe contract refuses to
+run when the target is under a `vault/` directory, or when the vault's own name
+does not contain `test`. Both checks are needed, and they fail differently:
+
+- The `vault/` check is the precise one. It is evaluated on the path as written
+  **and** after symlink resolution, because the live vault is reached through
+  `vault/Obsidian` and a link into that tree need not spell it.
+- The name check is the backstop. It survives a symlink the path check cannot see,
+  and it is the one an agent reading a directory listing will actually notice.
+
+This is deliberately hard to satisfy by accident and cheap to satisfy on purpose.
+The harness deletes and overwrites freely, and its intended reader is an agent
+choosing the target, so the refusal has to hold when that choice is made by
+something that does not know what a live vault is. A refusal names the path and
+says what to do; it is never a silent no-op.
+
+#### Reset, and what "known state" means
+
+`task e2e:reset` deletes everything outside `.obsidian` and restores the seed from
+`tests/fixtures/test-vault/`, which is version-controlled so the known state is
+reviewable in a diff rather than being whatever the folder contained. It reports
+every removed path individually, because "what did this leave behind" is only
+answerable if the paths are named. It is idempotent, and it restores plugin
+enablement, so an interrupted install cannot silently persist into the next run.
+
+Two vault settings are pinned rather than left at their defaults:
+
+- `trashOption: local`, so a delete through Obsidian's own UI leaves its evidence
+  in the vault where reset can account for it, instead of in the user's Finder
+  trash. The CLI's `delete` command hardcodes the system flag and ignores this
+  setting; it is covered instead by the isolated `$HOME`, so it reaches neither the
+  vault nor the user's trash.
+- `promptDelete: false`, because the delete confirmation is a modal dialog that
+  would block an automated run exactly as the trust prompt did.
+
+The seed includes a deliberately NFD-decomposed filename. macOS returns that
+spelling from a directory listing while Obsidian indexes the composed one, which is
+the whole subject of the path normalisation work; reset must not "fix" it, and a
+test asserts the form survives.
+
+#### The recorded version
+
+`task e2e:reset` and `task e2e:up` write `.obsidian/e2e-environment.json` into the
+vault, recording the Obsidian app version, the installer version, the payload
+filename, and the plugin version.
+
+A probe answer is not reproducible without it. The 1.13.5 NFD regression is the
+reason: the same question has different answers either side of that build, so an
+answer with no version attached is an anecdote rather than a floor. Both Obsidian
+versions are recorded because they are not the same thing — the installer version
+ships in the bundle and gates the CLI, while the app version is the payload
+downloaded into `userData` and is the code that actually runs. A machine where the
+two disagree is normal, and is exactly when a bare "Obsidian 1.12.7" misleads.
+
+`task e2e:status` prints the recorded version beside the current one, so a stale
+marker is visible rather than silently wrong.
 
 #### Why a second process is possible
 
@@ -222,13 +285,16 @@ The plugin is installed by **symlink**, so `task build` followed by
 
 #### What the harness refuses to do
 
-- It refuses to run against `vault/Obsidian`.
+- It refuses to run against anything under a `vault/` directory, or any vault whose
+  name lacks `test`.
 - It identifies its instance by the PID in its own `SingletonLock` and verifies
   that PID's command line before sending any signal, so a stale or recycled PID
   cannot terminate the developer's Obsidian. It never matches on process name.
 - It reads the developer's Obsidian directory only to copy the app payload, and
   never writes there. `cli: true` is set in the harness's own `obsidian.json`, so
   enabling automation for tests does not enable it for the real instance.
+- It launches with `--use-mock-keychain`, so it cannot reach the login keychain
+  even if a future feature wants real secret storage.
 
 ## Toolchain constraints
 
