@@ -2,13 +2,28 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	isWithinPrefix,
+	nfcNormalise,
 	normalizeVaultPath,
 	PATH_RECOVERY_ACTION,
 	pathSegments,
 	toPosixPath,
+	type PathNormaliser,
 	type PathRejectionReason,
 } from '../../src/core/vault/paths.js';
 import { ApiError } from '../../src/types.js';
+
+/**
+ * The normal form every test below runs under.
+ *
+ * The normal form is injected rather than defaulted, so a test is explicit about
+ * which one it exercises. These cases pin the POLICY — what is refused and why —
+ * and they hold under any normal form, because the policy only reasons about
+ * segment count and what a segment starts with. The normal form's own behaviour
+ * is a separate question, owned by `nfcNormalise` here and by
+ * `src/integrations/obsidian-path.ts` in production, and verified against a real
+ * Obsidian by a pending spike rather than assumed here.
+ */
+const normalise: PathNormaliser = nfcNormalise;
 
 /**
  * Run a call that must be refused, and hand back the `ApiError` so the caller
@@ -32,21 +47,21 @@ function expectRejected(run: () => unknown, expected: PathRejectionReason): ApiE
 
 describe('normalizeVaultPath — accepted paths', () => {
 	it('accepts a normal nested path unchanged', () => {
-		expect(normalizeVaultPath('Projects/Obsidian/Release Plan.md')).toBe(
+		expect(normalizeVaultPath('Projects/Obsidian/Release Plan.md', normalise)).toBe(
 			'Projects/Obsidian/Release Plan.md',
 		);
 	});
 
 	it('accepts a single-segment path at the vault root', () => {
-		expect(normalizeVaultPath('Inbox.md')).toBe('Inbox.md');
+		expect(normalizeVaultPath('Inbox.md', normalise)).toBe('Inbox.md');
 	});
 
 	it('accepts an already-composed Unicode filename unchanged', () => {
 		// The fixture is NFC as written, so this row cannot tell a correct
 		// normaliser from no normaliser at all. That is precisely why the
 		// decomposed row below was missing; the two must be asserted separately.
-		expect(normalizeVaultPath('メモ/日本語のノート.md')).toBe('メモ/日本語のノート.md');
-		expect(normalizeVaultPath('メモ/日本語のノート.md')).toBe(
+		expect(normalizeVaultPath('メモ/日本語のノート.md', normalise)).toBe('メモ/日本語のノート.md');
+		expect(normalizeVaultPath('メモ/日本語のノート.md', normalise)).toBe(
 			'メモ/日本語のノート.md'.normalize('NFC'),
 		);
 	});
@@ -56,13 +71,13 @@ describe('normalizeVaultPath — accepted paths', () => {
 		// from a directory listing sends the decomposed spelling of a note
 		// Obsidian indexes in NFC. Passing that through untouched is a
 		// NOTE_NOT_FOUND for a file that demonstrably exists.
-		expect(normalizeVaultPath('Cafe\u0301/Caf\u00e9 notes.md')).toBe(
+		expect(normalizeVaultPath('Cafe\u0301/Caf\u00e9 notes.md', normalise)).toBe(
 			'Caf\u00e9/Caf\u00e9 notes.md',
 		);
 	});
 
 	it('converts a non-breaking space to a space', () => {
-		expect(normalizeVaultPath('Projects/Release\u00a0Plan.md')).toBe(
+		expect(normalizeVaultPath('Projects/Release\u00a0Plan.md', normalise)).toBe(
 			'Projects/Release Plan.md',
 		);
 	});
@@ -70,32 +85,32 @@ describe('normalizeVaultPath — accepted paths', () => {
 	it('leaves the other Unicode space characters alone', () => {
 		// They are legal filename characters that nothing documents as rewritten,
 		// so folding them would address a different note than the caller named.
-		expect(normalizeVaultPath('Projects/Release\u3000Plan.md')).toBe(
+		expect(normalizeVaultPath('Projects/Release\u3000Plan.md', normalise)).toBe(
 			'Projects/Release\u3000Plan.md',
 		);
 	});
 
 	it('collapses repeated slashes and drops the trailing slash', () => {
-		expect(normalizeVaultPath('Projects//Alpha///notes.md/')).toBe('Projects/Alpha/notes.md');
+		expect(normalizeVaultPath('Projects//Alpha///notes.md/', normalise)).toBe('Projects/Alpha/notes.md');
 	});
 
 	it('resolves a "." segment away rather than refusing it', () => {
-		expect(normalizeVaultPath('Projects/./Alpha/./notes.md')).toBe('Projects/Alpha/notes.md');
+		expect(normalizeVaultPath('Projects/./Alpha/./notes.md', normalise)).toBe('Projects/Alpha/notes.md');
 	});
 
 	it('accepts a Windows-style path and rewrites the separators', () => {
 		// Refusing this would only teach an agent to double-encode its own paths.
 		// The separators are collapsed before any rule runs, so `..\` cannot slip
 		// through as a literal filename.
-		expect(normalizeVaultPath('Projects\\Alpha\\notes.md')).toBe('Projects/Alpha/notes.md');
+		expect(normalizeVaultPath('Projects\\Alpha\\notes.md', normalise)).toBe('Projects/Alpha/notes.md');
 	});
 
 	it('accepts a dot-prefixed *file* name in the middle of a path segment', () => {
-		expect(normalizeVaultPath('Projects/v2.0/Release..md')).toBe('Projects/v2.0/Release..md');
+		expect(normalizeVaultPath('Projects/v2.0/Release..md', normalise)).toBe('Projects/v2.0/Release..md');
 	});
 
 	it('accepts a path with a trailing slash and returns it without one', () => {
-		expect(normalizeVaultPath('Projects/Alpha/')).toBe('Projects/Alpha');
+		expect(normalizeVaultPath('Projects/Alpha/', normalise)).toBe('Projects/Alpha');
 	});
 });
 
@@ -127,7 +142,7 @@ describe('normalizeVaultPath — Unicode normalisation', () => {
 
 	for (const [input, expected] of CANONICAL) {
 		it(`normalises ${JSON.stringify(input)} to ${JSON.stringify(expected)}`, () => {
-			expect(normalizeVaultPath(input)).toBe(expected);
+			expect(normalizeVaultPath(input, normalise)).toBe(expected);
 		});
 	}
 
@@ -136,7 +151,7 @@ describe('normalizeVaultPath — Unicode normalisation', () => {
 		// regex over code units, or a byte budget counted in UTF-16 — would show up
 		// here as a mangled name rather than as a clean miss.
 		const path = 'Projects/\u{1F4C1} Roadmap \u{1F525}.md';
-		const normalized = normalizeVaultPath(path);
+		const normalized = normalizeVaultPath(path, normalise);
 		expect(normalized).toBe(path);
 		expect(normalized.length).toBe(path.length);
 	});
@@ -146,12 +161,14 @@ describe('normalizeVaultPath — Unicode normalisation', () => {
 		// `Cafe\u0301.md` and `Caf\u00e9.md` are two strings and, on a
 		// normalisation-sensitive volume, two files. Telling them apart here could
 		// only produce a miss, because the vault index is keyed on one of them.
-		expect(normalizeVaultPath('Cafe\u0301.md')).toBe(normalizeVaultPath('Caf\u00e9.md'));
+		expect(normalizeVaultPath('Cafe\u0301.md', normalise)).toBe(normalizeVaultPath('Caf\u00e9.md', normalise));
 	});
 
 	it('is idempotent, so a normalised path survives a second pass', () => {
 		for (const [input, expected] of CANONICAL) {
-			expect(normalizeVaultPath(normalizeVaultPath(input))).toBe(expected);
+			expect(normalizeVaultPath(normalizeVaultPath(input, normalise), normalise)).toBe(
+				expected,
+			);
 		}
 	});
 
@@ -178,20 +195,20 @@ describe('normalizeVaultPath — Unicode normalisation', () => {
 		// Normalisation runs first, so a decomposed spelling must not be a way to
 		// smuggle a violation past the rules that follow it, nor a way to hide one
 		// the composed spelling would have been caught by.
-		expectRejected(() => normalizeVaultPath('Cafe\u0301/../Secret.md'), 'traversal');
-		expectRejected(() => normalizeVaultPath('Cafe\u0301/..'), 'traversal');
-		expectRejected(() => normalizeVaultPath('/Cafe\u0301/Alpha.md'), 'absolute');
-		expectRejected(() => normalizeVaultPath('Cafe\u0301/.obsidian/app.json'), 'dotfile');
-		expectRejected(() => normalizeVaultPath('Cafe\u0301/.\u002egit/config'), 'dotfile');
-		expectRejected(() => normalizeVaultPath('Cafe\u0301/\u002e\u002e/Secret.md'), 'traversal');
-		expectRejected(() => normalizeVaultPath('\u00a0\u00a0'), 'empty');
+		expectRejected(() => normalizeVaultPath('Cafe\u0301/../Secret.md', normalise), 'traversal');
+		expectRejected(() => normalizeVaultPath('Cafe\u0301/..', normalise), 'traversal');
+		expectRejected(() => normalizeVaultPath('/Cafe\u0301/Alpha.md', normalise), 'absolute');
+		expectRejected(() => normalizeVaultPath('Cafe\u0301/.obsidian/app.json', normalise), 'dotfile');
+		expectRejected(() => normalizeVaultPath('Cafe\u0301/.\u002egit/config', normalise), 'dotfile');
+		expectRejected(() => normalizeVaultPath('Cafe\u0301/\u002e\u002e/Secret.md', normalise), 'traversal');
+		expectRejected(() => normalizeVaultPath('\u00a0\u00a0', normalise), 'empty');
 	});
 
 	it('keeps the segment structure of a decomposed path intact', () => {
 		// If normalisation could introduce or erase a separator the segment count
 		// would move, and a caller-supplied path could name a folder it did not
 		// name.
-		expect(pathSegments(toPosixPath('Cafe\u0301/\u30ab\u3099/Release\u00a0Plan.md'))).toEqual([
+		expect(pathSegments(toPosixPath('Cafe\u0301/\u30ab\u3099/Release\u00a0Plan.md', normalise))).toEqual([
 			'Caf\u00e9',
 			'\u30ac',
 			'Release Plan.md',
@@ -201,45 +218,45 @@ describe('normalizeVaultPath — Unicode normalisation', () => {
 	it('matches a decomposed path against its composed prefix, and the reverse', () => {
 		// The search pre-filter and the link graph compare segments, so a note
 		// listed in NFC must still match a prefix the caller spelled in NFD.
-		expect(isWithinPrefix('Cafe\u0301/Alpha/notes.md', 'Caf\u00e9')).toBe(true);
-		expect(isWithinPrefix('Caf\u00e9/Alpha/notes.md', 'Cafe\u0301')).toBe(true);
-		expect(isWithinPrefix('Caf\u00e9/Alpha/notes.md', 'Caf\u00e9/Alpha')).toBe(true);
+		expect(isWithinPrefix('Cafe\u0301/Alpha/notes.md', 'Caf\u00e9', normalise)).toBe(true);
+		expect(isWithinPrefix('Caf\u00e9/Alpha/notes.md', 'Cafe\u0301', normalise)).toBe(true);
+		expect(isWithinPrefix('Caf\u00e9/Alpha/notes.md', 'Caf\u00e9/Alpha', normalise)).toBe(true);
 	});
 });
 
 describe('normalizeVaultPath — refused paths', () => {
 	it('refuses a leading slash as an absolute path', () => {
-		expectRejected(() => normalizeVaultPath('/Projects/Alpha.md'), 'absolute');
+		expectRejected(() => normalizeVaultPath('/Projects/Alpha.md', normalise), 'absolute');
 	});
 
 	it('refuses a Windows drive root as an absolute path', () => {
-		expectRejected(() => normalizeVaultPath('C:\\Users\\someone\\Vault\\note.md'), 'absolute');
+		expectRejected(() => normalizeVaultPath('C:\\Users\\someone\\Vault\\note.md', normalise), 'absolute');
 	});
 
 	it('refuses a UNC root as an absolute path', () => {
-		expectRejected(() => normalizeVaultPath('\\\\server\\share\\note.md'), 'absolute');
+		expectRejected(() => normalizeVaultPath('\\\\server\\share\\note.md', normalise), 'absolute');
 	});
 
 	it('refuses a path that is only "/"', () => {
 		// Rooting wins over emptiness: the caller's mistake is that this is
 		// rooted, not merely that it names nothing.
-		expectRejected(() => normalizeVaultPath('/'), 'absolute');
+		expectRejected(() => normalizeVaultPath('/', normalise), 'absolute');
 	});
 
 	it('refuses ".." as an embedded segment even when it resolves inside the vault', () => {
-		expectRejected(() => normalizeVaultPath('Projects/../Secret.md'), 'traversal');
+		expectRejected(() => normalizeVaultPath('Projects/../Secret.md', normalise), 'traversal');
 	});
 
 	it('refuses ".." as the final segment', () => {
-		expectRejected(() => normalizeVaultPath('Projects/Alpha/..'), 'traversal');
+		expectRejected(() => normalizeVaultPath('Projects/Alpha/..', normalise), 'traversal');
 	});
 
 	it('refuses a leading ".." that would climb out of the vault', () => {
-		expectRejected(() => normalizeVaultPath('../../etc/passwd'), 'traversal');
+		expectRejected(() => normalizeVaultPath('../../etc/passwd', normalise), 'traversal');
 	});
 
 	it('refuses a backslash-separated traversal', () => {
-		expectRejected(() => normalizeVaultPath('Projects\\..\\..\\Secret.md'), 'traversal');
+		expectRejected(() => normalizeVaultPath('Projects\\..\\..\\Secret.md', normalise), 'traversal');
 	});
 
 	it('refuses an embedded .obsidian segment, at the root and nested', () => {
@@ -248,68 +265,68 @@ describe('normalizeVaultPath — refused paths', () => {
 		// segment, which covers the renamed case too. See the deny rule in
 		// `normalizeVaultPath`.
 		expectRejected(
-			() => normalizeVaultPath('.obsidian/plugins/agentic-obsidian-api/data.json'),
+			() => normalizeVaultPath('.obsidian/plugins/agentic-obsidian-api/data.json', normalise),
 			'dotfile',
 		);
-		expectRejected(() => normalizeVaultPath('Projects/.obsidian/app.json'), 'dotfile');
+		expectRejected(() => normalizeVaultPath('Projects/.obsidian/app.json', normalise), 'dotfile');
 	});
 
 	it('refuses an embedded dotfile directory such as .git', () => {
-		expectRejected(() => normalizeVaultPath('Projects/.git/config'), 'dotfile');
+		expectRejected(() => normalizeVaultPath('Projects/.git/config', normalise), 'dotfile');
 	});
 
 	it('refuses a dot-prefixed segment in any position', () => {
-		expectRejected(() => normalizeVaultPath('.trash/Old.md'), 'dotfile');
+		expectRejected(() => normalizeVaultPath('.trash/Old.md', normalise), 'dotfile');
 	});
 
 	it('refuses an empty string', () => {
-		expectRejected(() => normalizeVaultPath(''), 'empty');
+		expectRejected(() => normalizeVaultPath('', normalise), 'empty');
 	});
 
 	it('refuses a whitespace-only string', () => {
-		expectRejected(() => normalizeVaultPath('   '), 'empty');
+		expectRejected(() => normalizeVaultPath('   ', normalise), 'empty');
 	});
 
 	it('refuses a tab-only string', () => {
-		expectRejected(() => normalizeVaultPath('\t'), 'empty');
+		expectRejected(() => normalizeVaultPath('\t', normalise), 'empty');
 	});
 
 	it('refuses a path of nothing but separators and "."', () => {
-		expectRejected(() => normalizeVaultPath('./'), 'empty');
+		expectRejected(() => normalizeVaultPath('./', normalise), 'empty');
 	});
 
 	it('refuses a percent-encoded traversal', () => {
-		expectRejected(() => normalizeVaultPath('Projects/%2e%2e/Secret.md'), 'traversal');
+		expectRejected(() => normalizeVaultPath('Projects/%2e%2e/Secret.md', normalise), 'traversal');
 	});
 
 	it('refuses an uppercase percent-encoded traversal', () => {
-		expectRejected(() => normalizeVaultPath('Projects/%2E%2E/Secret.md'), 'traversal');
+		expectRejected(() => normalizeVaultPath('Projects/%2E%2E/Secret.md', normalise), 'traversal');
 	});
 
 	it('refuses a double-encoded traversal', () => {
-		expectRejected(() => normalizeVaultPath('Projects/%252e%252e/Secret.md'), 'traversal');
+		expectRejected(() => normalizeVaultPath('Projects/%252e%252e/Secret.md', normalise), 'traversal');
 	});
 
 	it('refuses an encoded separator that turns a path absolute', () => {
-		expectRejected(() => normalizeVaultPath('%2fetc%2fpasswd'), 'absolute');
+		expectRejected(() => normalizeVaultPath('%2fetc%2fpasswd', normalise), 'absolute');
 	});
 
 	it('refuses an encoded dotfile directory', () => {
-		expectRejected(() => normalizeVaultPath('Projects/%2egit/config'), 'dotfile');
+		expectRejected(() => normalizeVaultPath('Projects/%2egit/config', normalise), 'dotfile');
 	});
 
 	it('refuses a non-string path rather than coercing it', () => {
-		expectRejected(() => normalizeVaultPath(undefined), 'not_a_string');
-		expectRejected(() => normalizeVaultPath(null), 'not_a_string');
-		expectRejected(() => normalizeVaultPath(42), 'not_a_string');
-		expectRejected(() => normalizeVaultPath({ path: 'Inbox.md' }), 'not_a_string');
-		expectRejected(() => normalizeVaultPath(['Inbox.md']), 'not_a_string');
+		expectRejected(() => normalizeVaultPath(undefined, normalise), 'not_a_string');
+		expectRejected(() => normalizeVaultPath(null, normalise), 'not_a_string');
+		expectRejected(() => normalizeVaultPath(42, normalise), 'not_a_string');
+		expectRejected(() => normalizeVaultPath({ path: 'Inbox.md' }, normalise), 'not_a_string');
+		expectRejected(() => normalizeVaultPath(['Inbox.md'], normalise), 'not_a_string');
 	});
 
 	it('never lets a percent escape rename a legitimate note', () => {
 		// The validator must not decode: a note really named `Release%20Plan.md`
 		// has to survive the round trip with its name intact.
-		expect(normalizeVaultPath('Projects/Release%20Plan.md')).toBe('Projects/Release%20Plan.md');
+		expect(normalizeVaultPath('Projects/Release%20Plan.md', normalise)).toBe('Projects/Release%20Plan.md');
 	});
 });
 
@@ -317,7 +334,7 @@ describe('normalizeVaultPath — the error itself', () => {
 	it('never throws a bare Error or returns a sentinel', () => {
 		let thrown: unknown;
 		try {
-			normalizeVaultPath('../escape.md');
+			normalizeVaultPath('../escape.md', normalise);
 		} catch (error) {
 			thrown = error;
 		}
@@ -328,7 +345,7 @@ describe('normalizeVaultPath — the error itself', () => {
 
 	it('does not echo the rejected path back into the response', () => {
 		const api = expectRejected(
-			() => normalizeVaultPath('/Users/someone/Vault/Projects/Alpha.md'),
+			() => normalizeVaultPath('/Users/someone/Vault/Projects/Alpha.md', normalise),
 			'absolute',
 		);
 		const serialized = JSON.stringify({
@@ -345,7 +362,7 @@ describe('normalizeVaultPath — the error itself', () => {
 
 	it('offers a recovery hint naming the operation and the accepted shape', () => {
 		const api = expectRejected(
-			() => normalizeVaultPath('../escape.md', 'read_note'),
+			() => normalizeVaultPath('../escape.md', normalise, 'read_note'),
 			'traversal',
 		);
 		expect(api.recovery?.action).toBe(PATH_RECOVERY_ACTION);
@@ -355,7 +372,7 @@ describe('normalizeVaultPath — the error itself', () => {
 	});
 
 	it('omits tool rather than inventing one when the operation is unknown', () => {
-		const api = expectRejected(() => normalizeVaultPath('../escape.md'), 'traversal');
+		const api = expectRejected(() => normalizeVaultPath('../escape.md', normalise), 'traversal');
 		expect(api.recovery?.action).toBe(PATH_RECOVERY_ACTION);
 		expect(api.recovery).not.toHaveProperty('tool');
 		expect(api.details?.['operation']).toBeNull();
@@ -442,13 +459,13 @@ describe('toPosixPath — parity with the documented Obsidian behaviour', () => 
 
 	for (const [input, expected] of PARITY) {
 		it(`normalises ${JSON.stringify(input)} to ${JSON.stringify(expected)}`, () => {
-			expect(toPosixPath(input)).toBe(expected);
+			expect(toPosixPath(input, normalise)).toBe(expected);
 		});
 	}
 
 	it('is idempotent, so a validated path survives a second pass unchanged', () => {
 		for (const [input, expected] of PARITY) {
-			expect(toPosixPath(toPosixPath(input))).toBe(expected);
+			expect(toPosixPath(toPosixPath(input, normalise), normalise)).toBe(expected);
 		}
 	});
 });
@@ -473,71 +490,71 @@ describe('pathSegments', () => {
 
 describe('isWithinPrefix', () => {
 	it('matches a directory against itself', () => {
-		expect(isWithinPrefix('Projects', 'Projects')).toBe(true);
+		expect(isWithinPrefix('Projects', 'Projects', normalise)).toBe(true);
 	});
 
 	it('matches a note directly beneath the prefix', () => {
-		expect(isWithinPrefix('Projects/Alpha.md', 'Projects')).toBe(true);
+		expect(isWithinPrefix('Projects/Alpha.md', 'Projects', normalise)).toBe(true);
 	});
 
 	it('matches a note at any depth beneath the prefix', () => {
-		expect(isWithinPrefix('Projects/Alpha/deep/notes.md', 'Projects')).toBe(true);
+		expect(isWithinPrefix('Projects/Alpha/deep/notes.md', 'Projects', normalise)).toBe(true);
 	});
 
 	// The case that separates a segment-wise test from a string test. `Alpha` and
 	// `Alphabet` are two different folders, and a `startsWith` filter over the
 	// prefix `Projects/Alpha` would return every note in `Projects/Alphabet`.
 	it('does not match a sibling folder that merely shares a name prefix', () => {
-		expect(isWithinPrefix('Projects/Alphabet', 'Projects/Alpha')).toBe(false);
-		expect(isWithinPrefix('Projects/Alphabet/notes.md', 'Projects/Alpha')).toBe(false);
+		expect(isWithinPrefix('Projects/Alphabet', 'Projects/Alpha', normalise)).toBe(false);
+		expect(isWithinPrefix('Projects/Alphabet/notes.md', 'Projects/Alpha', normalise)).toBe(false);
 	});
 
 	it('still matches the prefix directory and everything under it', () => {
-		expect(isWithinPrefix('Projects/Alpha', 'Projects/Alpha')).toBe(true);
-		expect(isWithinPrefix('Projects/Alpha/notes.md', 'Projects/Alpha')).toBe(true);
-		expect(isWithinPrefix('Projects/Alpha/deep/notes.md', 'Projects/Alpha')).toBe(true);
+		expect(isWithinPrefix('Projects/Alpha', 'Projects/Alpha', normalise)).toBe(true);
+		expect(isWithinPrefix('Projects/Alpha/notes.md', 'Projects/Alpha', normalise)).toBe(true);
+		expect(isWithinPrefix('Projects/Alpha/deep/notes.md', 'Projects/Alpha', normalise)).toBe(true);
 	});
 
 	it('does not match a deeper prefix than the candidate', () => {
-		expect(isWithinPrefix('Projects', 'Projects/Alpha')).toBe(false);
-		expect(isWithinPrefix('Projects/Alpha.md', 'Projects/Alpha')).toBe(false);
+		expect(isWithinPrefix('Projects', 'Projects/Alpha', normalise)).toBe(false);
+		expect(isWithinPrefix('Projects/Alpha.md', 'Projects/Alpha', normalise)).toBe(false);
 	});
 
 	it('does not match a candidate that only differs in an earlier segment', () => {
-		expect(isWithinPrefix('Archive/Alpha/notes.md', 'Projects/Alpha')).toBe(false);
+		expect(isWithinPrefix('Archive/Alpha/notes.md', 'Projects/Alpha', normalise)).toBe(false);
 	});
 
 	it('treats a one-segment prefix as containing every folder beneath it', () => {
 		// Both of these are inside `Projects`. A filter that dropped
 		// `Projects/Alphabet` would silently hide a sibling project, which is
 		// worse than returning one extra note an agent can ignore.
-		expect(isWithinPrefix('Projects/Alpha', 'Projects')).toBe(true);
-		expect(isWithinPrefix('Projects/Alphabet', 'Projects')).toBe(true);
+		expect(isWithinPrefix('Projects/Alpha', 'Projects', normalise)).toBe(true);
+		expect(isWithinPrefix('Projects/Alphabet', 'Projects', normalise)).toBe(true);
 	});
 
 	it('matches a root-level note against a root-level prefix', () => {
-		expect(isWithinPrefix('Inbox.md', 'Inbox.md')).toBe(true);
-		expect(isWithinPrefix('Inbox/One.md', 'Inbox')).toBe(true);
-		expect(isWithinPrefix('Inbox-archive/One.md', 'Inbox')).toBe(false);
+		expect(isWithinPrefix('Inbox.md', 'Inbox.md', normalise)).toBe(true);
+		expect(isWithinPrefix('Inbox/One.md', 'Inbox', normalise)).toBe(true);
+		expect(isWithinPrefix('Inbox-archive/One.md', 'Inbox', normalise)).toBe(false);
 	});
 
 	it('tolerates the trailing slash in a documented path_prefix', () => {
-		expect(isWithinPrefix('Projects/Obsidian/Release Plan.md', 'Projects/')).toBe(true);
-		expect(isWithinPrefix('Projects', 'Projects/')).toBe(true);
+		expect(isWithinPrefix('Projects/Obsidian/Release Plan.md', 'Projects/', normalise)).toBe(true);
+		expect(isWithinPrefix('Projects', 'Projects/', normalise)).toBe(true);
 	});
 
 	it('normalises a Windows-style prefix and candidate', () => {
-		expect(isWithinPrefix('Projects\\Alpha\\notes.md', 'Projects\\Alpha')).toBe(true);
+		expect(isWithinPrefix('Projects\\Alpha\\notes.md', 'Projects\\Alpha', normalise)).toBe(true);
 	});
 
 	it('treats an empty prefix as the vault root, which contains everything', () => {
-		expect(isWithinPrefix('Inbox.md', '')).toBe(true);
-		expect(isWithinPrefix('Projects/Alpha/notes.md', '')).toBe(true);
-		expect(isWithinPrefix('', '')).toBe(true);
-		expect(isWithinPrefix('/', '')).toBe(true);
+		expect(isWithinPrefix('Inbox.md', '', normalise)).toBe(true);
+		expect(isWithinPrefix('Projects/Alpha/notes.md', '', normalise)).toBe(true);
+		expect(isWithinPrefix('', '', normalise)).toBe(true);
+		expect(isWithinPrefix('/', '', normalise)).toBe(true);
 	});
 
 	it('never matches a non-empty candidate against an empty candidate', () => {
-		expect(isWithinPrefix('', 'Projects')).toBe(false);
+		expect(isWithinPrefix('', 'Projects', normalise)).toBe(false);
 	});
 });

@@ -97,8 +97,9 @@ src/
   adapters/
     http/              routes, auth, envelope, error mapping      [planned]
     mcp/               tool definitions and argument mapping     [planned]
-  integrations/        typed adapters for Smart Connections,     [planned]
-                       Templater, Dataview, periodic-notes
+  integrations/        the only place that may import `obsidian`   [exists]
+                       obsidian-path.ts; adapters for Smart
+                       Connections, Templater, Dataview follow
 tests/
   contract/            API and MCP contract tests                 [planned]
   unit/                registry, gate, and capability tests       [exists]

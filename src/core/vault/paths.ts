@@ -221,15 +221,48 @@ function normalizeUnicode(input: string): string {
 }
 
 /**
+ * The normal form, delegated.
+ *
+ * Obsidian owns this question and we do not. `normalizePath` is a closed-source
+ * function whose behaviour `obsidian.d.ts` does not document, so every rule
+ * written here is a prediction about it — and a security policy should not rest
+ * on a prediction. The port exists so the prediction is made once, in one place,
+ * and can be replaced by the real thing when it is verified.
+ *
+ * `src/integrations/` supplies the implementation backed by Obsidian's own
+ * function. This module's own NFC normaliser is the default until a vault spike
+ * confirms Obsidian's behaviour; see docs/open-decisions.md, "Path normalisation
+ * form" and "Path normalisation port".
+ *
+ * ## What is deliberately NOT delegated
+ *
+ * The normal form is Obsidian's. The POLICY is ours and never leaves this file:
+ * rejecting `..`, rejecting a dot-prefixed segment, rejecting an absolute path,
+ * rejecting an empty one. Obsidian has no opinion about whether a caller-supplied
+ * traversal segment is acceptable, and delegating that judgement would hand a
+ * security decision to a third party that never agreed to make it.
+ */
+export type PathNormaliser = (raw: string) => string;
+
+/**
+ * The default normal form, used until Obsidian's is verified against a real vault.
+ *
+ * NFC plus U+00A0, on the evidence recorded in docs/open-decisions.md. It is
+ * exported rather than kept private because tests inject it explicitly, and
+ * because a future service that composes a policy needs to be able to name it.
+ */
+export const nfcNormalise: PathNormaliser = normalizeUnicode;
+
+/**
  * Normalise, and report what was seen rather than only what is left.
  *
- * This is the single implementation behind both `toPosixPath` and
- * `normalizeVaultPath`; there is no second copy to drift.
+ * `normalise` is the delegated normal form, so every rule below and the returned
+ * path are derived from the same string the vault will be asked for. Deriving them
+ * from one string is what makes the analysis trustworthy: if the policy judged a
+ * different string than the one returned, a violation could hide in the gap.
  */
-function analyse(rawInput: string): PathAnalysis {
-	// Every rule below and the returned path are derived from this one string, so
-	// the policy judges exactly what the vault will be asked for.
-	const input = normalizeUnicode(rawInput);
+function analyse(rawInput: string, normalise: PathNormaliser): PathAnalysis {
+	const input = normalise(rawInput);
 
 	// Collapsing first means `.` and `..` are only ever compared as whole
 	// segments, so a filename that merely contains dots is untouched.
@@ -287,9 +320,14 @@ function analyse(rawInput: string): PathAnalysis {
  * Exported for the search pre-filter and the link graph, which only need the
  * string form of a path. It performs no policy check, so nothing that reaches a
  * vault API may call it in place of `normalizeVaultPath`.
+ *
+ * `normalise` is required rather than defaulted. A caller here is comparing
+ * against `TFile.path`, which is whatever form Obsidian settled on, so defaulting
+ * would let a caller silently compare in a different form from the vault and get
+ * a systematically wrong answer instead of a compile error.
  */
-export function toPosixPath(input: string): string {
-	return analyse(input).normalized;
+export function toPosixPath(input: string, normalise: PathNormaliser): string {
+	return analyse(input, normalise).normalized;
 }
 
 const EMPTY_SEGMENTS: readonly string[] = Object.freeze([]);
@@ -324,10 +362,19 @@ export function pathSegments(normalized: string): readonly string[] {
  * matches every candidate. That is the documented "drop the filters" behaviour.
  * The opposite choice would silently narrow a search to nothing, which is the
  * worse of the two failure modes.
+ *
+ * Both sides go through the SAME `normalise`, because both are compared against
+ * `TFile.path`. If the caller's prefix and the vault's paths were put in
+ * different forms, a decomposed prefix would silently match nothing — the exact
+ * class of wrong answer that is invisible on screen.
  */
-export function isWithinPrefix(candidate: string, prefix: string): boolean {
-	const candidateSegments = pathSegments(toPosixPath(candidate));
-	const prefixSegments = pathSegments(toPosixPath(prefix));
+export function isWithinPrefix(
+	candidate: string,
+	prefix: string,
+	normalise: PathNormaliser,
+): boolean {
+	const candidateSegments = pathSegments(toPosixPath(candidate, normalise));
+	const prefixSegments = pathSegments(toPosixPath(prefix, normalise));
 
 	if (prefixSegments.length === 0) {
 		return true;
@@ -420,16 +467,27 @@ function violation(
  * caller may not have a name yet; the hint then omits `tool` rather than
  * inventing one.
  *
+ * `normalise` is the delegated normal form. It is REQUIRED, not defaulted, so
+ * that the normal form in force is visible at every call site and TypeScript
+ * refuses a caller who has not decided which one they mean. That matters most
+ * once `src/integrations/` supplies Obsidian's own function: a caller silently
+ * defaulting to the NFC fallback next to a vault indexed in some other form
+ * would produce a wrong answer rather than a build failure.
+ *
  * @throws ApiError `INVALID_PATH` on any violation. Never a bare `Error`, never
  * a returned sentinel: a caller cannot forget to check a return value it is not
  * expecting.
  */
-export function normalizeVaultPath(input: unknown, operation?: string): string {
+export function normalizeVaultPath(
+	input: unknown,
+	normalise: PathNormaliser,
+	operation?: string,
+): string {
 	if (typeof input !== 'string') {
 		throw invalidPath('not_a_string', false, operation);
 	}
 
-	const analysis = analyse(input);
+	const analysis = analyse(input, normalise);
 	const direct = violation(analysis, false);
 	if (direct !== null) {
 		throw invalidPath(direct.reason, direct.encoded, operation);
@@ -440,7 +498,8 @@ export function normalizeVaultPath(input: unknown, operation?: string): string {
 	// than after some downstream layer has decoded it into a real traversal.
 	// The returned path stays the caller's own string, because this API never
 	// percent-decodes: a note legitimately named `Release%20Plan.md` must not be
-	// renamed by the validator.
+	// renamed by the validator. The probe is analysed through the same
+	// `normalise`, so a violation cannot hide in the difference between forms.
 	let decoded = input;
 	for (let round = 0; round < ENCODED_PROBE_ROUNDS; round += 1) {
 		const next = percentDecode(decoded);
@@ -448,7 +507,7 @@ export function normalizeVaultPath(input: unknown, operation?: string): string {
 			break;
 		}
 		decoded = next;
-		const hidden = violation(analyse(decoded), true);
+		const hidden = violation(analyse(decoded, normalise), true);
 		if (hidden !== null) {
 			throw invalidPath(hidden.reason, hidden.encoded, operation);
 		}
