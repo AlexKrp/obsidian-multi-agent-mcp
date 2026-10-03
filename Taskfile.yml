@@ -27,6 +27,20 @@ tasks:
     cmds:
       - sh scripts/contract-output.sh deps:node npm ci
 
+  deps:add:
+    desc: Add runtime dependencies and update the lockfile
+    requires:
+      vars: [PACKAGES]
+    cmds:
+      - sh scripts/contract-output.sh deps:add npm install {{.PACKAGES}}
+
+  deps:add-dev:
+    desc: Add development dependencies and update the lockfile
+    requires:
+      vars: [PACKAGES]
+    cmds:
+      - sh scripts/contract-output.sh deps:add-dev npm install --save-dev {{.PACKAGES}}
+
   contract:lint:
     desc: Check the contract surface itself (hooks, scripts, Taskfile, skills)
     cmds:

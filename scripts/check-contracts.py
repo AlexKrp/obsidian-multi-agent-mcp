@@ -42,6 +42,8 @@ REQUIRED_TASKS = (
     "contracts:list",
     "hooks:install",
     "deps:node",
+    "deps:add",
+    "deps:add-dev",
     "docs:check",
     "manifest:check",
     "contract:lint",
@@ -142,11 +144,41 @@ def check_taskfile() -> int:
     return len(names)
 
 
-def check_package() -> None:
+def check_runtime_dependencies(runtime: dict[str, str]) -> None:
+    """A runtime dependency is a product decision, so it must be a recorded one.
+
+    The contract tooling itself stays standard-library only, which is why the
+    checker files have no runtime dependency of their own. A plugin that pulls in
+    a framework is a different matter: the choice belongs in
+    docs/open-decisions.md, and this is the gate that says so. The match is
+    exact, not a prefix — the lookarounds stop ``hono`` being satisfied by
+    ``@hono/zod-openapi`` and ``zod`` being satisfied by ``zod-openapi``, so a
+    substring hit cannot stand in for a decision nobody made.
+    """
+    if not runtime:
+        return
+    decisions = ROOT / "docs" / "open-decisions.md"
+    if not decisions.is_file():
+        fail(
+            "missing docs/open-decisions.md; a runtime dependency must be recorded "
+            "there and cannot be checked without it"
+        )
+        return
+    text = decisions.read_text(encoding="utf-8")
+    for name in sorted(runtime):
+        if not re.search(rf"(?<![\w@/.-]){re.escape(name)}(?![\w/.-])", text):
+            fail(
+                f"package.json declares the runtime dependency {name!r}, which is not "
+                "recorded in docs/open-decisions.md; a runtime dependency is a product "
+                "decision, so record it there first"
+            )
+
+
+def check_package() -> int:
     path = ROOT / "package.json"
     if not path.is_file():
         fail("missing package.json")
-        return
+        return 0
     package = json.loads(path.read_text(encoding="utf-8"))
 
     scripts = package.get("scripts", {})
@@ -159,18 +191,13 @@ def check_package() -> None:
         if required not in dev_deps:
             fail(f"package.json is missing the {required!r} dev dependency")
 
-    # The contract tooling is local developer tooling. A runtime dependency here
-    # would be a real product decision and belongs in docs/open-decisions.md.
     runtime = package.get("dependencies", {})
-    if runtime:
-        listed = ", ".join(sorted(runtime))
-        fail(
-            "package.json declares runtime dependencies "
-            f"({listed}); the contract surface must stay dependency-free"
-        )
+    check_runtime_dependencies(runtime)
 
     if not any((ROOT / name).is_file() for name in COMMITLINT_CONFIGS):
         fail("no commitlint config found at the repository root")
+
+    return len(runtime)
 
 
 def check_hook_delegation() -> None:
@@ -285,7 +312,7 @@ def main() -> int:
     shell = check_shell()
     python = check_python()
     tasks = check_taskfile()
-    check_package()
+    runtime = check_package()
     check_hook_delegation()
     skills = check_skills()
     phase = check_phase()
@@ -296,14 +323,15 @@ def main() -> int:
     if failures:
         print(
             f"contract lint: FAILED checks={len(failures)} "
-            f"shell={shell} python={python} tasks={tasks} skills={skills}",
+            f"shell={shell} python={python} tasks={tasks} skills={skills} "
+            f"runtime={runtime}",
             file=sys.stderr,
         )
         return 1
 
     print(
         f"contract lint ok shell={shell} python={python} "
-        f"tasks={tasks} skills={skills} scaffold={phase}"
+        f"tasks={tasks} skills={skills} runtime={runtime} scaffold={phase}"
     )
     return 0
 

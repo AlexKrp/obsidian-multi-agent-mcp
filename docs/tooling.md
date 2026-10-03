@@ -21,7 +21,11 @@ document — so a route cannot exist without a schema and the document cannot
 disagree with the code. `@hono/zod-validator` arrives transitively.
 
 `task contract:lint` fails if `package.json` gains a runtime dependency that is
-not recorded in `open-decisions.md`. The decision cannot be made silently.
+not recorded in `open-decisions.md`. The decision cannot be made silently. A
+runtime dependency is added with `task deps:add PACKAGES='…'` and a development
+dependency with `task deps:add-dev PACKAGES='…'`, because `deps:node` installs
+from the lockfile and cannot update it; the runtime case additionally needs a
+settled row in [open-decisions.md](open-decisions.md) before the check passes.
 
 Hono ships a CJS build, so the esbuild CJS output is unaffected.
 
@@ -94,6 +98,7 @@ The durable gate. Checkers are standard-library Python and add no dependency.
 | `contract:check` | Every route has a schema, generated document is not stale, no breaking change since `HEAD`, error codes and scopes exist |
 | `docs:check` | Every document indexed in all three places, every reference resolves |
 | `manifest:check` | Manifest structure, version agreement, `main.js` never committed |
+| `deps:add`, `deps:add-dev` | A runtime or development dependency enters the lockfile only through a contract, never a raw `npm` call |
 | `secrets:staged`, `secrets:history` | Obvious credential patterns, values never printed |
 
 `contract:check` deliberately does not re-check API version compatibility; the

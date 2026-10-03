@@ -177,6 +177,10 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
 - `task manifest:check` — manifest structure, semver shape, agreement between
   `package.json` / `manifest.json` / `versions.json`, and that `main.js` is
   never committed.
+- `task deps:node` — `npm ci` for the locked tooling dependencies.
+- `task deps:add` / `task deps:add-dev` — the only path to a raw `npm install`.
+  A runtime dependency additionally needs a settled row in
+  `docs/open-decisions.md`, which `contract:lint` enforces.
 - `task typecheck` / `task lint` / `task test` / `task build` / `task check` —
   the plugin gate. `task check` is all four in order.
 - `task dev` — esbuild watch, no HMR into Obsidian. Reload the plugin manually.
@@ -185,7 +189,6 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
   Git path.
 - `task secrets:staged` / `task secrets:history` — the secret scans.
 - `task hooks:install` — reinstall Husky after a fresh clone.
-- `task deps:node` — `npm ci` for the locked tooling dependencies.
 
 **Toolchain requirements**
 
@@ -198,8 +201,9 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
   fix the code.
 - `version-bump.mjs` syncs `manifest.json` and `versions.json` from the package
   version, and never rewrites an existing `versions.json` entry.
-- Keep `package.json` free of runtime `dependencies` until the HTTP server, MCP
-  SDK, and auth scheme are decided. `contract:lint` enforces this.
+- Keep every runtime dependency recorded in `docs/open-decisions.md`.
+  `contract:lint` fails on an unrecorded one, so the decision cannot be made
+  silently.
 
 **Version and manifest rules**
 
