@@ -39,6 +39,15 @@ REQUIRED_FIELDS = (
 # was copied from the wrong template.
 THEME_ONLY_FIELDS = ("modes", "css")
 
+# A listener needs a Node runtime, and mobile Obsidian runs on Capacitor without
+# one, so this plugin cannot function on mobile. Three documents record the
+# decision — docs/product.md, docs/transport.md, and the settled
+# "Identity and platform" table in docs/open-decisions.md. The manifest
+# disagreed with all three for one commit, which is exactly why it is a gate
+# rather than a convention: a false value here would ship a plugin that loads on
+# mobile and silently does nothing, the outcome the decision exists to prevent.
+REQUIRED_DESKTOP_ONLY = True
+
 failures: list[str] = []
 
 
@@ -75,8 +84,16 @@ def check_manifest(manifest: dict, package: dict) -> None:
     if isinstance(min_app, str) and not SEMVER.match(min_app):
         fail(f"manifest.json minAppVersion {min_app!r} is not x.y.z semver")
 
-    if not isinstance(manifest.get("isDesktopOnly"), bool):
+    desktop_only = manifest.get("isDesktopOnly")
+    if not isinstance(desktop_only, bool):
         fail("manifest.json isDesktopOnly must be a boolean")
+    elif desktop_only is not REQUIRED_DESKTOP_ONLY:
+        fail(
+            f"manifest.json isDesktopOnly is {desktop_only!r}; "
+            f"docs/open-decisions.md, docs/product.md and docs/transport.md all "
+            f"record it as {REQUIRED_DESKTOP_ONLY!r}. A listener needs a Node "
+            f"runtime, which mobile Obsidian does not provide"
+        )
 
     # The plugin id is the folder name Obsidian installs under, so it must match
     # the package name and stay kebab-case.
