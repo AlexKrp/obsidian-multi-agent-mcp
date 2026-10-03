@@ -29,6 +29,7 @@
     "@commitlint/config-conventional": "^21.2.3",
     "@davidvkimball/obsidian-dev-skills": "^1.3.1",
     "@eslint/js": "^9.39.4",
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.20.4",
     "@vitest/coverage-v8": "^4.1.11",
     "esbuild": "^0.28.2",
@@ -41,5 +42,12 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.70.1",
     "vitest": "^4.1.11"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.3",
+    "@hono/zod-openapi": "^1.6.3",
+    "hono": "^4.13.12",
+    "js-yaml": "^4.3.2",
+    "zod": "^4.6.5"
   }
 }

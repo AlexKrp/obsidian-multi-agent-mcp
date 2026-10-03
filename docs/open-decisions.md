@@ -23,8 +23,9 @@ Status values:
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| HTTP stack | Hono + `@hono/node-server` | Already in the official MCP SDK's dependency tree, so the MCP adapter shares the stack instead of introducing a second framework |
-| Contract source | Zod schemas via `@hono/zod-openapi` | The document is generated from the routes, so it cannot drift. Also yields runtime validation and handler types from one definition |
+| HTTP stack | `hono` + `@hono/node-server` | Already in the official MCP SDK's dependency tree, so the MCP adapter shares the stack instead of introducing a second framework |
+| Contract source | `zod` schemas via `@hono/zod-openapi` | The document is generated from the routes, so it cannot drift. Also yields runtime validation and handler types from one definition |
+| Frontmatter parsing | `js-yaml` | Obsidian's own frontmatter semantics are js-yaml-shaped: dates, booleans, and numbers coerce the way the Properties UI shows them. The snapshot guarantee requires properties to be parsed from the bytes a response returns, never from the eventually-consistent metadata cache, so the API needs its own parser — and a parser that disagrees with the app is a silent contract violation. `yaml` was rejected because its stricter YAML 1.2 coercion rules would report some property values differently from what the user sees |
 | Exported contract | Generated OpenAPI 3.1, served authenticated, written to a checked-in `api/openapi.json` | Postman and Bruno import it natively. The reference project declared `/openapi.yaml` and shipped neither spec nor route |
 | Contract enforcement | `task contract:check` — every route has a schema, no drift from the committed copy, no breaking change since `HEAD` | Priority 1 is durable contracts. A rule nobody checks is a preference |
 | Dependencies recorded here | Enforced by `task contract:lint` | A runtime dependency is a product decision and must not be made silently |
