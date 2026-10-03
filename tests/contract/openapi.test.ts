@@ -282,8 +282,8 @@ describe('the modes', () => {
 		expect(CHECK_EXIT_CODES.missing).toBe(1);
 	});
 
-	it('publishes the modes it actually has, and not the auditor that is still to come', () => {
-		expect([...SPEC_MODES]).toEqual(['write', 'check']);
+	it('publishes every mode it has, including the auditor', () => {
+		expect([...SPEC_MODES]).toEqual(['write', 'check', 'contract']);
 	});
 });
 
@@ -340,17 +340,20 @@ describe('the runner', () => {
 	}, 60_000);
 
 	it('rejects a mode it does not have, rather than writing something', async () => {
-		const result = await runRunner(['contract', ARTIFACT]);
+		// `publish` is deliberately not a mode: the auditor is `contract`, and a mode
+		// that is one keystroke away from a real one is the one worth refusing.
+		const result = await runRunner(['publish', ARTIFACT]);
 
 		expect(result.code).toBe(2);
-		expect(result.stderr).toContain("unknown mode 'contract'");
+		expect(result.stderr).toContain("unknown mode 'publish'");
+		expect(result.stderr).toContain('expected write or check or contract');
 	});
 
 	it('reports a usage error when a mode or path is missing', async () => {
 		const result = await runRunner(['check']);
 
 		expect(result.code).toBe(2);
-		expect(result.stderr).toContain('usage: <openapi-spec> <write|check> <path>');
+		expect(result.stderr).toContain('usage: <openapi-spec> <write|check|contract> <path>');
 		expect(result.stdout).toBe('');
 	});
 

@@ -8,11 +8,12 @@ task docs:check
 task manifest:check
 task secrets:staged
 
-# The committed contract artifact must match the routes it is generated from.
-# `task contract:check` (coming with the auditor) subsumes this and adds the
-# breaking-change baseline, but until that lands this is the only thing stopping a
-# route being added while api/openapi.json silently goes stale.
-task api:spec:check
+# The contract gate: every route has a schema, the committed document is not stale,
+# no contract broke against the baseline at HEAD, and every error code and scope it
+# names exists. This subsumes `api:spec:check` — its byte comparison is check 2 of
+# this run, through the same function — so running both would spend a second bundle
+# and a second process to reach the same answer.
+task contract:check
 
 # The build and test gate only exists once the plugin is scaffolded. check-contracts
 # fails contract:lint if src/ exists without these scripts, so this branch cannot

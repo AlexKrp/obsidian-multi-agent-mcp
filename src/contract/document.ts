@@ -70,9 +70,44 @@ export const OPENAPI_TITLE = 'Agentic Obsidian API';
  * reproducible across installations.
  */
 export function buildOpenApiDocument(services: AppServices = {}): OpenApiDocument {
-	const app = createApp(services);
+	return buildContract(services).document;
+}
 
-	return app.getOpenAPI31Document(
+/** A route Hono knows about, independent of whether the document describes it. */
+export interface RegisteredRoute {
+	readonly method: string;
+	readonly path: string;
+}
+
+/**
+ * The document and the app's own route table, from one app.
+ *
+ * Two functions that each built an app would compare two apps, and a check that
+ * compares the document against a *different* app's routes is not the check it
+ * claims to be. One app, both views.
+ *
+ * The route table is needed because a route added through `app.get(...)` rather
+ * than `app.openapi(...)` is real, reachable, and absent from the document — the
+ * route table is the only place in the system that knows it exists.
+ */
+export interface Contract {
+	readonly document: OpenApiDocument;
+	readonly routes: readonly RegisteredRoute[];
+}
+
+/**
+ * Build both views of the contract from a single app.
+ *
+ * Byte-stable for the same reason the document is: `registeredRoutes` sorts and
+ * de-duplicates, so the report of a given app is identical on every run and can be
+ * asserted in a test rather than eyeballed. Hono's table can hold the same
+ * `METHOD path` more than once — `@hono/zod-openapi` registers a schema'd route
+ * through more than one path — and a de-duplicated list is the honest answer to
+ * "which routes does this app serve".
+ */
+export function buildContract(services: AppServices = {}): Contract {
+	const app = createApp(services);
+	const document = app.getOpenAPI31Document(
 		{
 			openapi: OPENAPI_VERSION,
 			info: { title: OPENAPI_TITLE, version: API_VERSION },
@@ -81,6 +116,32 @@ export function buildOpenApiDocument(services: AppServices = {}): OpenApiDocumen
 			unionPreferredType: 'oneOf',
 			sortComponents: 'alphabetically',
 		},
+	);
+
+	return { document, routes: registeredRoutes(app) };
+}
+
+/**
+ * The app's routes as `METHOD path`, sorted and de-duplicated.
+ *
+ * Hono stores a route as a `basePath` plus a `path`, and a mounted sub-app
+ * contributes a `basePath` that already ends in `/`, so the two are joined without
+ * doubling the slash. The comparison against the document is on method and path
+ * together: a path that lost its `POST` while keeping its `GET` is a removed
+ * operation, not a path that still exists.
+ */
+function registeredRoutes(app: OpenAPIHono): readonly RegisteredRoute[] {
+	const routes = new Map<string, RegisteredRoute>();
+
+	for (const route of app.routes) {
+		const base = route.basePath.endsWith('/') ? route.basePath.slice(0, -1) : route.basePath;
+		const method = route.method.toUpperCase();
+		const path = `${base}${route.path}`;
+		routes.set(`${method} ${path}`, { method, path });
+	}
+
+	return [...routes.values()].sort((left, right) =>
+		`${left.method} ${left.path}`.localeCompare(`${right.method} ${right.path}`),
 	);
 }
 

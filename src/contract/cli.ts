@@ -1,12 +1,10 @@
 /**
- * The generation CLI.
+ * The generation and audit CLI.
  *
- * Two modes today, each a function over injected parameters so both are unit
- * testable with no filesystem and no process: `write` regenerates the artifact,
- * `check` regenerates and compares it byte-for-byte. The third mode, `contract`
- * — the auditor that refuses a route without a schema, a stale document, a
- * breaking change, or an unknown error code or scope — is T4 and is deliberately
- * absent rather than stubbed.
+ * Three modes, each a function over injected parameters so all are unit testable
+ * with no filesystem and no process: `write` regenerates the artifact, `check`
+ * regenerates and compares it byte-for-byte, and `contract` runs the five
+ * contract checks in `src/contract/audit.ts`.
  *
  * Nothing here imports a filesystem or a process. Both live one layer out, in
  * `src/contract/main.ts`, so the comparison that decides whether the contract has
@@ -17,12 +15,16 @@
  * per installation. See `src/contract/document.ts`.
  */
 
-import { buildOpenApiDocument, renderOpenApiDocument } from './document.js';
+import { auditContract, parseDocument, type AuditReport } from './audit.js';
+import { SCOPES } from '../core/auth/scopes.js';
+import { buildContract, renderOpenApiDocument } from './document.js';
+import { FEATURE_TOGGLES } from '../toggles.js';
+import { ERROR_CODES } from '../types.js';
 
-/** A generation mode. `contract` arrives in T4. */
-export type SpecMode = 'write' | 'check';
+/** A generation mode. */
+export type SpecMode = 'write' | 'check' | 'contract';
 
-export const SPEC_MODES: readonly SpecMode[] = Object.freeze(['write', 'check']);
+export const SPEC_MODES: readonly SpecMode[] = Object.freeze(['write', 'check', 'contract']);
 
 /**
  * The process exit code for a usage or internal failure, kept distinct from
@@ -78,7 +80,7 @@ export function byteLength(text: string): number {
 
 /** Regenerate the document and write it to `path`. */
 export async function write(path: string, fs: SpecFileSystem): Promise<SpecWriteResult> {
-	const contents = renderOpenApiDocument(buildOpenApiDocument());
+	const contents = renderOpenApiDocument(buildContract().document);
 	await fs.write(path, contents);
 	return { path, bytes: byteLength(contents) };
 }
@@ -93,7 +95,7 @@ export async function write(path: string, fs: SpecFileSystem): Promise<SpecWrite
  * those differences accumulate unnoticed.
  */
 export async function check(path: string, fs: SpecFileSystem): Promise<SpecCheckResult> {
-	const expected = renderOpenApiDocument(buildOpenApiDocument());
+	const expected = renderOpenApiDocument(buildContract().document);
 
 	if (!(await fs.exists(path))) {
 		return { status: 'missing' };
@@ -173,4 +175,86 @@ export function formatCheckOutcome(path: string, result: SpecCheckResult): strin
 /** One report line for a regeneration. */
 export function formatWriteResult(result: SpecWriteResult): string {
 	return `wrote ${result.path} (${result.bytes} bytes)`;
+}
+
+/* -------------------------------------------------------------------------- *
+ * The contract mode
+ * -------------------------------------------------------------------------- */
+
+/** What `git show HEAD:<path>` produced. */
+export type BaselineRead =
+	| { readonly status: 'found'; readonly text: string }
+	/** Nothing at `HEAD` to compare against: the first commit, or a commit that predates the artifact. */
+	| { readonly status: 'absent'; readonly reason: string }
+	/**
+	 * The baseline could not be read for a reason that is *not* its absence.
+	 *
+	 * Kept distinct from `absent` because conflating them would switch the
+	 * breaking-change check off for as long as nobody looked, while the report said
+	 * the same thing it says on a fresh repository. An unreadable baseline is a
+	 * failure of the gate, not a pass with fewer checks.
+	 */
+	| { readonly status: 'error'; readonly detail: string };
+
+/** The world the `contract` mode is allowed to read. */
+export interface ContractSources {
+	/** The committed artifact. Named in reports; never written by this mode. */
+	readonly artifactPath: string;
+	readonly fs: SpecFileSystem;
+	/** The artifact's bytes at `HEAD`, or why there are none. */
+	readonly readBaseline: () => Promise<BaselineRead>;
+	/** Defaults to `ERROR_CODES`. A parameter so a fixture can narrow the list. */
+	readonly knownErrorCodes?: readonly string[];
+	/** Defaults to every scope the toggle registry declares. */
+	readonly toggleScopes?: readonly string[];
+	/** Defaults to `src/core/auth/scopes.ts`. */
+	readonly canonicalScopes?: readonly string[];
+}
+
+/** The exit code each outcome earns. A usage or read failure is never a pass. */
+export const CONTRACT_EXIT_CODES: Readonly<Record<AuditReport['status'], number>> = Object.freeze({
+	pass: 0,
+	fail: 1,
+});
+
+/** Every scope the toggle registry declares, in registry order. */
+export function toggleScopes(): readonly string[] {
+	return FEATURE_TOGGLES.flatMap((toggle) => toggle.scopes);
+}
+
+/**
+ * Run the five contract checks.
+ *
+ * The only mode that reads two documents: the one the routes generate, and the
+ * one committed at `HEAD`. Both are parsed and handed to `src/contract/audit.ts`,
+ * which decides; nothing here interprets a schema.
+ *
+ * The staleness verdict is computed here rather than in the auditor because it is
+ * the one check that needs a filesystem, and `check()` is already the single
+ * implementation of it. Two byte comparisons that could disagree would be one more
+ * thing to keep in step — and `api:spec:check` runs the very same function, so
+ * the two contracts can never report differently about the same artifact.
+ */
+export async function contract(sources: ContractSources): Promise<AuditReport> {
+	const built = buildContract();
+	const staleness = await check(sources.artifactPath, sources.fs);
+	const baseline = await sources.readBaseline();
+
+	if (baseline.status === 'error') {
+		throw new Error(baseline.detail);
+	}
+
+	return auditContract({
+		artifactPath: sources.artifactPath,
+		routes: built.routes,
+		document: parseDocument(renderOpenApiDocument(built.document), 'the generated document'),
+		baseline:
+			baseline.status === 'absent'
+				? null
+				: parseDocument(baseline.text, `${sources.artifactPath} at HEAD`),
+		staleness,
+		knownErrorCodes: sources.knownErrorCodes ?? ERROR_CODES,
+		toggleScopes: sources.toggleScopes ?? toggleScopes(),
+		canonicalScopes: sources.canonicalScopes ?? SCOPES,
+	});
 }

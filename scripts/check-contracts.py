@@ -63,6 +63,13 @@ REQUIRED_TASKS = (
     # is exactly how the committed artifact starts drifting from the routes.
     "api:spec",
     "api:spec:check",
+    # The contract auditor. Pinned because priority 1 of this repository is durable
+    # contracts, and this is the gate that makes it true rather than aspirational: it
+    # is what refuses a route without a schema, a stale document, a breaking change,
+    # an unknown error code, and an unknown scope. A gate nobody runs is a
+    # preference, so the contract itself is promised here — removing it silently
+    # would leave nothing failing while the document drifted from the routes.
+    "contract:check",
     "secrets:staged",
     "secrets:history",
     "verify",

@@ -1,23 +1,29 @@
 /**
- * The process binding for the contract generator.
+ * The process binding for the contract generator and auditor.
  *
- * Owns argv, `node:fs`, and the exit code — everything `cli.ts` deliberately does
- * not import, which is what keeps the modes unit-testable with no filesystem and no
- * process. `tools/openapi-spec.mjs` bundles this entry point and runs it; nothing
- * in the plugin imports it, so `main.js` never grows it.
+ * Owns argv, `node:fs`, `git`, and the exit code — everything `cli.ts` and
+ * `audit.ts` deliberately do not import, which is what keeps the modes
+ * unit-testable with no filesystem and no process. `tools/openapi-spec.mjs` bundles
+ * this entry point and runs it; nothing in the plugin imports it, so `main.js`
+ * never grows it.
  */
 
+import { execFileSync } from 'node:child_process';
 import { access, readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
 
+import { classifyBaselineFailure, formatAuditReport, type AuditReport } from './audit.js';
 import {
 	CHECK_EXIT_CODES,
+	CONTRACT_EXIT_CODES,
 	EXIT_ERROR,
 	SPEC_MODES,
 	check,
+	contract,
 	formatCheckOutcome,
 	formatWriteResult,
 	write,
+	type BaselineRead,
 	type SpecFileSystem,
 	type SpecMode,
 } from './cli.js';
@@ -35,6 +41,71 @@ const fileSystem: SpecFileSystem = {
 
 function isSpecMode(value: string): value is SpecMode {
 	return SPEC_MODES.some((known) => known === value);
+}
+
+/**
+ * Read the artifact's bytes at `HEAD`.
+ *
+ * Two commands rather than one, because "there is no baseline" and "git could not
+ * answer" have to be different answers and only one of them may be allowed to
+ * skip the breaking-change comparison:
+ *
+ * 1. `rev-parse --verify --quiet HEAD` settles the unborn-HEAD case — a repository
+ *    with no commits — without matching on an error message at all.
+ * 2. `show HEAD:<path>` reads the artifact. If the commit exists but the artifact
+ *    does not, `classifyBaselineFailure` recognises git's one "does not exist in
+ *    HEAD" message and reports `absent`. Anything else — not a repository, a
+ *    corrupt object, git missing — is an `error`, which fails the gate.
+ *
+ * `execFileSync` with no shell: the path reaches git as one argument, so a path
+ * with a space, a quote, or a `;` is a filename and never a command.
+ */
+function readBaseline(artifactPath: string): BaselineRead {
+	if (!hasCommit()) {
+		return { status: 'absent', reason: 'the repository has no commits yet' };
+	}
+
+	try {
+		return { status: 'found', text: runGit(['show', `HEAD:${artifactPath}`]) };
+	} catch (error: unknown) {
+		const stderr = errorStderr(error);
+		if (classifyBaselineFailure(stderr) === 'absent') {
+			return { status: 'absent', reason: `${artifactPath} is not in HEAD` };
+		}
+		return {
+			status: 'error',
+			detail: `could not read the baseline for ${artifactPath} at HEAD: ${firstLine(stderr) || 'git failed'}`,
+		};
+	}
+}
+
+function hasCommit(): boolean {
+	try {
+		runGit(['rev-parse', '--verify', '--quiet', 'HEAD']);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function runGit(args: readonly string[]): string {
+	return execFileSync('git', [...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+/** Git's stderr, without widening the thrown value to `any`. */
+function errorStderr(error: unknown): string {
+	if (typeof error !== 'object' || error === null) {
+		return String(error);
+	}
+	const record: { readonly stderr?: unknown } = error;
+	if (typeof record.stderr === 'string') {
+		return record.stderr;
+	}
+	return record.stderr instanceof Buffer ? record.stderr.toString('utf8') : '';
+}
+
+function firstLine(text: string): string {
+	return text.split('\n').find((line) => line.trim().length > 0)?.trim() ?? '';
 }
 
 /**
@@ -64,9 +135,32 @@ async function main(argv: readonly string[]): Promise<number> {
 		return 0;
 	}
 
+	if (mode === 'contract') {
+		return report(
+			await contract({
+				artifactPath: path,
+				fs: fileSystem,
+				readBaseline: () => Promise.resolve(readBaseline(path)),
+			}),
+		);
+	}
+
 	const result = await check(path, fileSystem);
 	const code = CHECK_EXIT_CODES[result.status];
 	(code === 0 ? process.stdout : process.stderr).write(`${formatCheckOutcome(path, result)}\n`);
+	return code;
+}
+
+/**
+ * Print an audit report to the stream its status implies.
+ *
+ * A failing report goes to stderr so a caller that only collects stdout cannot
+ * mistake a gate that found problems for one that found none.
+ */
+function report(audit: AuditReport): number {
+	const code = CONTRACT_EXIT_CODES[audit.status];
+	const text = `${formatAuditReport(audit)}\n`;
+	(code === 0 ? process.stdout : process.stderr).write(text);
 	return code;
 }
 

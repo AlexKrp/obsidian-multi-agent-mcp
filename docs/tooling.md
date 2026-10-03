@@ -200,8 +200,18 @@ The durable gate. Checkers are standard-library Python and add no dependency.
 | `git:stage`, `git:stage-paths` | Staging goes through a contract; the second stages one path set so a commit can be reviewed while unrelated work is in the tree |
 | `secrets:staged`, `secrets:history` | Obvious credential patterns, values never printed |
 
-`contract:check` deliberately does not re-check API version compatibility; the
-linter owns that, and duplicating it would give two places to update.
+`contract:check` deliberately does not re-check **Obsidian API version**
+compatibility — that is `minAppVersion`, owned by `manifest:check` and the
+`obsidianmd/no-unsupported-api` lint rule — and duplicating it would give two
+places to update. It *does* compare the published API version, because that is the
+contract: a changed `info.version` skips the breaking-change comparison and says
+so, with both versions named. See [testing.md](testing.md), "Generated-document
+tests".
+
+`api:spec:check` is byte-identical to check 2 of `contract:check`, reached through
+the same function, so `task verify` runs only the auditor. Keep `api:spec:check`
+as a contract because it is the fast answer to one question, and it stays pinned
+in `REQUIRED_TASKS`.
 
 ### Maintaining the surface
 

@@ -30,7 +30,7 @@ interface Credential {
   prefix: string;        // "aic_7f3a" — display only, cannot authenticate
   label: string;         // "research agent", "claude code"
   tier: 'scoped' | 'session';
-  scopes: Scope[];       // subset of the toggle registry's scopes
+  scopes: Scope[];       // subset of src/core/auth/scopes.ts, see "Scopes"
   issued_at: number;
   last_used_at: number | null;  // drives the "unused credential" cleanup view
   expires_at: number | null;
@@ -128,9 +128,8 @@ for hand-editing a third-party config file.
 
 ## Scopes
 
-Scopes are declared per feature in the toggle registry, so the registry is the
-single source of truth. A credential's scopes must be a subset of the scopes
-some feature declares.
+The canonical list is `src/core/auth/scopes.ts`, and it is the list under
+**Scopes** below verbatim. A credential's scopes must be a subset of it.
 
 ```text
 vault:read        vault:create      vault:update      vault:delete
@@ -142,6 +141,33 @@ commands:read     commands:execute
 templates:execute
 extensions:manage
 ```
+
+The toggle registry declares which scopes a *feature* needs, and
+`task contract:check` holds the registry to this list rather than the other way
+round. The relationship is not symmetric, and the reason is worth stating because
+an earlier draft of this document said the registry was the single source of
+truth:
+
+- The **core** routes are not features. Note read, revision read, audit read, and
+  the link and property reads need `vault:read`, `links:read`, and
+  `metadata:read` while every feature toggle stays off. Validating them against
+  the registry would force the core to invent a fake feature whose only purpose is
+  to hold three scopes.
+- The list is **wider** than the registry on purpose. `metadata:write`,
+  `links:read`, `tasks:read`, `tasks:write`, `commands:read`, and
+  `extensions:manage` belong to features that have not shipped, and a scope no
+  credential can hold today is still a scope the user must be able to select for
+  one that ships tomorrow.
+
+What that still prevents is the thing the rule existed for: the registry cannot
+invent a scope that nothing can hold.
+
+A route declares the scopes it requires in its own schema, as an operation-level
+`x-scopes` extension, so an agent reading the generated document learns what a
+route needs without also reading the source. `scopeExtension()` in
+`src/core/auth/scopes.ts` is how a route writes it, and it takes the `Scope` union
+so a misspelled scope is a type error at the call site rather than a gate failure
+later.
 
 A credential is minted with the union of the scopes the user selected. There is
 no implicit `*` scope, and no way to express "all scopes" other than selecting

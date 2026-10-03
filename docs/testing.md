@@ -24,17 +24,40 @@ cannot be forgotten.
 
 ## Generated-document tests
 
-`task contract:check` verifies:
+`task contract:check` verifies five things, each reported under its own name:
 
-- Every registered route has a schema. An un-schema'd route cannot exist.
-- The generated document matches the checked-in `api/openapi.json`.
+- Every registered route has a schema. The app's own route table is compared with
+  the document's operations, because a route added with `app.get` is served and
+  invisible to every agent.
+- The generated document matches the checked-in `api/openapi.json`, byte for byte.
 - **No breaking change against the committed baseline**: a removed path, an added
-  required field, or a removed response field fails the gate.
-- Every error code in a schema exists in `src/types.ts`.
-- Every scope referenced by a route or tool exists in the toggle registry.
+  required field, or a removed response field fails the gate, each reported as
+  itself rather than as "the contract changed".
+- Every error code a schema declares as a `code` enum exists in `src/types.ts`.
+- Every scope a route declares in its `x-scopes` extension, and every scope the
+  toggle registry declares, exists in the canonical list in
+  `src/core/auth/scopes.ts`.
 
 The baseline is the document committed at `HEAD`, so there is no extra baseline
 file to maintain.
+
+### The version-change escape hatch
+
+When the generated document's `info.version` differs from the baseline's, the
+breaking-change comparison is **skipped** and the skip is announced with both
+versions named. It is a designed hatch, not a bypass: a move to a new version
+namespace is exactly when the old paths must still be served under the new one,
+and a gate that reported "every path removed" forever would leave disabling it as
+the only way forward. The hatch needs positive evidence — a baseline that recorded
+no version does not open it.
+
+### Why scopes are not validated against the toggle registry
+
+The canonical list is a module of its own, and the registry is validated as a
+*subset* of it. The core routes are not features, so they need scopes no toggle
+declares, and the documented list is deliberately wider than the registry because
+the features that will use the rest of it have not shipped. See
+[credentials.md](credentials.md), "Scopes".
 
 ## Mock harness
 

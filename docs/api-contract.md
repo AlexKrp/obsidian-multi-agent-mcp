@@ -70,6 +70,24 @@ cover backlinks; there is no separate `/backlinks` resource, because a link grap
 has a direction rather than two kinds of links, and one call is one round trip
 instead of two.
 
+### Required scopes are part of the contract
+
+Every operation declares the scopes a caller must hold, as an operation-level
+OpenAPI extension:
+
+```json
+"x-scopes": ["vault:read"]
+```
+
+It is in the generated document rather than in a side table because the document
+is what an agent imports: a scope declared somewhere else is a scope an agent
+cannot read. A route that requires no credential declares nothing — `x-scopes` is
+absent from `GET /v1/capabilities`, which is reachable unauthenticated.
+
+Every value must exist in `src/core/auth/scopes.ts`, which mirrors the scope list
+in [credentials.md](credentials.md). `task contract:check` fails the gate for one
+that does not, and `scopeExtension()` makes it a type error first.
+
 ## Response envelope
 
 Success:

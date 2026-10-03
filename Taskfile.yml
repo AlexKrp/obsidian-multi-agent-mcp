@@ -66,6 +66,11 @@ tasks:
     cmds:
       - sh scripts/contract-output.sh api:spec:check npm run api:spec:check
 
+  contract:check:
+    desc: Check every route has a schema, the document is not stale, and no contract broke
+    cmds:
+      - sh scripts/contract-output.sh contract:check npm run contract:check
+
   secrets:staged:
     desc: Scan staged additions for obvious exposed secrets
     cmds:
