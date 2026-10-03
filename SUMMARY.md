@@ -25,6 +25,7 @@ Two priorities, in order: **durable contracts first**, then **token safety**.
 - [Testing](docs/testing.md)
 - [Tooling](docs/tooling.md)
 - [Roadmap](docs/roadmap.md)
+- [Phase 1 tracker](docs/phase-1-tracker.md)
 - [Compatibility](docs/compatibility.md)
 - [Knowledge API needs](docs/knowledge-api-needs.md)
 - [Open decisions](docs/open-decisions.md)

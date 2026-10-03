@@ -186,6 +186,7 @@ them — say which.
 | `docs/testing.md` | Writing or running tests |
 | `docs/tooling.md` | Build, lint, dependency, or contract tooling decisions |
 | `docs/roadmap.md` | Deciding what to build next |
+| `docs/phase-1-tracker.md` | Picking up the next atomic task, or checking what is in flight or blocked |
 | `docs/compatibility.md` | Anything involving `../obsidian-api` |
 | `docs/knowledge-api-needs.md` | Governed knowledge, evidence, and exception workflows |
 | `docs/open-decisions.md` | Before assuming an unresolved decision |

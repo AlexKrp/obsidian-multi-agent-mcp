@@ -14,6 +14,7 @@ the vault at once — not only for a single agent in a pipeline.
 | [Product](product.md) | Scope, identity, the two priorities, and what this is not |
 | [Architecture](architecture.md) | Adding a service, route, adapter, or tool |
 | [Roadmap](roadmap.md) | Deciding what to build next |
+| [Phase 1 tracker](phase-1-tracker.md) | Picking up the next task, or checking what is in flight |
 
 ## The contract
 
@@ -47,8 +48,10 @@ the vault at once — not only for a single agent in a pipeline.
 
 ## Status
 
-These documents describe the agreed design. Phases 0 is complete and phase 1 is
-next; see the roadmap. API details become executable contract tests as they are
-implemented, and an endpoint is not complete until its contract test passes.
+These documents describe the agreed design. Phase 0 is complete; phase 1 is in
+progress. The [roadmap](roadmap.md) says what the phases are, and the
+[phase 1 tracker](phase-1-tracker.md) says which atomic task is next and what is
+blocked. API details become executable contract tests as they are implemented, and
+an endpoint is not complete until its contract test passes.
 
 Where code and these documents disagree, one of them is wrong. Say which.
