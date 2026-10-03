@@ -25,7 +25,15 @@ export default defineConfig(
 			},
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['eslint.config.mts', 'commitlint.config.cjs'],
+					// The contract tooling under tools/ is plain ESM the bundler runs, so
+					// it sits outside tsconfig's include. It is linted through the default
+					// project rather than ignored: a generator that never fails a lint run
+					// is a generator nobody is checking.
+					allowDefaultProject: [
+						'eslint.config.mts',
+						'commitlint.config.cjs',
+						'tools/openapi-spec.mjs',
+					],
 				},
 				tsconfigRootDir: import.meta.dirname,
 				extraFileExtensions: ['.json'],

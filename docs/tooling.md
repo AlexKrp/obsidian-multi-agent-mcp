@@ -147,6 +147,43 @@ cannot call Obsidian's `normalizePath` at all. See the module comment in
 Vitest over `tests/**/*.test.ts`. Tests import from `src/` and never import
 `obsidian`, which is what keeps the core testable without a runtime.
 
+## Contract generation
+
+`api/openapi.json` is generated from the routes and is never hand-edited. Three
+moving parts, each owning exactly one concern:
+
+| Piece | Owns |
+| --- | --- |
+| `src/adapters/http/app.ts` | The `OpenAPIHono` instance and the injected-service seam. Zero routes while there are none, so the first real route is what proves the pipeline |
+| `src/contract/document.ts` | `buildOpenApiDocument()`. Reads no clock, no environment, and no vault |
+| `src/contract/main.ts` | argv, `node:fs`, and the exit code — the only part that touches a process |
+| `tools/openapi-spec.mjs` | Bundles `main.ts` with esbuild into `os.tmpdir()`, runs it, and removes the workspace in a `finally` |
+
+esbuild rather than `tsx` or `jiti` because it is already the bundler and already
+resolves TypeScript's `.js` specifiers; a loader would add a dependency to save a
+dozen lines. The bundle is *executed* rather than imported, so the exit code and
+the report are exercised the way a caller meets them, and so the runner shares no
+module state with the code it drives.
+
+**The document is byte-stable, and that is the property everything else rests
+on.** `api:spec:check` regenerates and compares bytes, so a timestamp, a generated
+id, or a key ordered by insertion rather than by name would fail the gate on every
+run for no reason. Three things hold it up: nothing reads ambient state;
+`sortComponents: 'alphabetically'` orders `components` by name so the output
+depends on the *set* of components rather than on module evaluation order; and
+`info.version` is `API_VERSION` from `src/types.ts` rather than a literal.
+
+Nothing post-processes the generator's output either. A key stripper or a
+re-printer would be a second definition of the artifact that the staleness check
+does not compare, which is the drift the check exists to prevent. For the same
+reason the document must include **every** route regardless of toggle state: it
+describes the contract, not one deployment, or `FEATURE_DISABLED` would be
+replaced by a route that appears not to exist.
+
+`api/openapi.json` ships with `paths: {}` and one trailing newline. It is a
+committed artifact and the baseline that `contract:check` compares breaking
+changes against, so it moves only when the contract does.
+
 ## Contracts
 
 The durable gate. Checkers are standard-library Python and add no dependency.
@@ -155,6 +192,8 @@ The durable gate. Checkers are standard-library Python and add no dependency.
 | --- | --- |
 | `contract:lint` | Hook delegation, thin scripts, required contracts, documented dependencies, skills table matches disk, build phase complete, mock harness is imported |
 | `contract:check` | Every route has a schema, generated document is not stale, no breaking change since `HEAD`, error codes and scopes exist |
+| `api:spec` | Regenerate `api/openapi.json` from the routes |
+| `api:spec:check` | The committed document is byte-identical to what the routes generate |
 | `docs:check` | Every document indexed in all three places, every reference resolves |
 | `manifest:check` | Manifest structure, version agreement, `main.js` never committed |
 | `deps:add`, `deps:add-dev` | A runtime or development dependency enters the lockfile only through a contract, never a raw `npm` call |

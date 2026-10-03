@@ -16,6 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "api:spec": "node tools/openapi-spec.mjs write api/openapi.json",
+    "api:spec:check": "node tools/openapi-spec.mjs check api/openapi.json",
     "version": "node version-bump.mjs && git add manifest.json versions.json"
   },
   "keywords": [
