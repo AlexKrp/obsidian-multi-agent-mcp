@@ -167,17 +167,30 @@ describe('RateLimiter admission', () => {
 
 		let admitted = 0;
 		let refused = 0;
+		// Collected rather than asserted inside the loop. This runs 10,000
+		// iterations, and one `expect` per iteration costs more in assertion
+		// bookkeeping than the limiter spends in the work being measured — the
+		// test timed out at 5s on the overhead alone. Every refusal is still
+		// checked: the scope is recorded here and asserted once below, so a
+		// single wrong scope still fails the test.
+		const refusalScopes = new Set<string>();
 		for (const credentialId of credentials) {
 			for (let read = 0; read < perCredentialBurst; read += 1) {
 				try {
 					limiter.admit(credentialId, 1, 0);
 					admitted += 1;
 				} catch (error) {
-					expect((error as ApiError).details?.['scope']).toBe('global_budget');
+					refusalScopes.add(String((error as ApiError).details?.['scope']));
 					refused += 1;
 				}
 			}
 		}
+
+		// Every refusal was the *global* budget, not a per-credential one. If a
+		// per-credential bucket had been the binding constraint the swarm would
+		// have been throttled by the wrong limit, and the collective cap this
+		// test exists to prove would be an accident.
+		expect([...refusalScopes]).toEqual(['global_budget']);
 
 		// Ten agents burst exactly 500 reads between them. Per-credential limits
 		// alone would have permitted 10 x 1,000 = 10,000, which is the freeze this
