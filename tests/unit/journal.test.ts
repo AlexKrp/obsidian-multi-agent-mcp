@@ -1,0 +1,228 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+	ChangeJournal,
+	DEFAULT_JOURNAL_CAPACITY,
+	type JournalActor,
+	type JournalPage,
+	type JournalOperation,
+} from '../../src/core/journal.js';
+
+const ANON: JournalActor = {
+	actorId: 'anonymous',
+	tier: 'anonymous',
+	clientId: null,
+	sessionId: null,
+};
+
+function agent(actorId: string): JournalActor {
+	return { actorId, tier: 'scoped', clientId: 'probe/1.0', sessionId: `s-${actorId}` };
+}
+
+function record(
+	operation: JournalOperation,
+	actor: JournalActor = ANON,
+	overrides: Partial<{ path: string | null; code: 'INVALID_PATH' | 'RATE_LIMITED' }> = {},
+) {
+	return {
+		operation,
+		actor,
+		path: overrides.path ?? 'Projects/Roadmap.md',
+		result: 'refused' as const,
+		code: overrides.code ?? ('INVALID_PATH' as const),
+	};
+}
+
+describe('append', () => {
+	it('assigns a monotonic, gapless sequence', () => {
+		const journal = new ChangeJournal();
+
+		expect(journal.append(record('request_rejected'), 1).sequence).toBe(1);
+		expect(journal.append(record('request_rejected'), 2).sequence).toBe(2);
+		expect(journal.append(record('request_rejected'), 3).sequence).toBe(3);
+	});
+
+	it('freezes the entry and its nested objects', () => {
+		const journal = new ChangeJournal();
+		const entry = journal.append(record('request_rejected'), 1);
+
+		// A journal that a caller can mutate after the fact is not append-only, and
+		// undo reads these entries back.
+		expect(Object.isFrozen(entry)).toBe(true);
+		expect(Object.isFrozen(entry.actor)).toBe(true);
+		expect(Object.isFrozen(entry.detail)).toBe(true);
+	});
+
+	it('stamps the supplied time rather than reading a clock', () => {
+		const journal = new ChangeJournal();
+
+		expect(journal.append(record('request_rejected'), 1_700_000_000_000).at).toBe(
+			1_700_000_000_000,
+		);
+	});
+
+	it('records a refused operation with its code and an accepted one without', () => {
+		const journal = new ChangeJournal();
+		const refused = journal.append(record('request_rejected'), 1);
+		const accepted = journal.append(
+			{ operation: 'write_applied', actor: ANON, path: 'A.md', result: 'accepted' },
+			2,
+		);
+
+		expect(refused.code).toBe('INVALID_PATH');
+		expect(accepted.code).toBeNull();
+	});
+
+	it('rejects a capacity that is not a positive integer', () => {
+		expect(() => new ChangeJournal({ capacity: 0 })).toThrow(RangeError);
+		expect(() => new ChangeJournal({ capacity: 1.5 })).toThrow(RangeError);
+		expect(DEFAULT_JOURNAL_CAPACITY).toBeGreaterThan(0);
+	});
+});
+
+describe('bounded growth', () => {
+	it('drops the oldest entries and says so', () => {
+		const journal = new ChangeJournal({ capacity: 3 });
+		for (let i = 1; i <= 5; i += 1) {
+			journal.append(record('request_rejected'), i);
+		}
+
+		expect(journal.length).toBe(3);
+		expect(journal.discardedCount()).toBe(2);
+		const page = journal.query({ limit: 10 });
+		// A reader must be able to tell that what it has is not everything.
+		expect(page.truncated).toBe(true);
+		expect(page.entries.map((e) => e.sequence)).toEqual([5, 4, 3]);
+	});
+
+	it('keeps the sequence monotonic across a truncation', () => {
+		const journal = new ChangeJournal({ capacity: 2 });
+		for (let i = 1; i <= 4; i += 1) {
+			journal.append(record('request_rejected'), i);
+		}
+
+		const sequences = journal.query({ limit: 10 }).entries.map((e) => e.sequence);
+		expect(sequences).toEqual([4, 3]);
+	});
+
+	it('reports truncated=false when nothing was discarded', () => {
+		const journal = new ChangeJournal({ capacity: 10 });
+		journal.append(record('request_rejected'), 1);
+
+		expect(journal.query({ limit: 10 }).truncated).toBe(false);
+	});
+});
+
+describe('query', () => {
+	const seeded = (): ChangeJournal => {
+		const journal = new ChangeJournal();
+		journal.append(record('request_rejected', agent('cred_a'), { path: 'A.md' }), 1);
+		journal.append(record('request_rejected', agent('cred_b'), { path: 'B.md' }), 2);
+		journal.append(record('request_rejected', agent('cred_a'), { path: 'A.md' }), 3);
+		return journal;
+	};
+
+	it('returns the newest page first', () => {
+		const page = seeded().query({ limit: 2 });
+
+		expect(page.entries.map((e) => e.sequence)).toEqual([3, 2]);
+	});
+
+	it('filters by credential', () => {
+		const page = seeded().query({ limit: 10, credentialId: 'cred_a' });
+
+		expect(page.entries.map((e) => e.actor.actorId)).toEqual(['cred_a', 'cred_a']);
+	});
+
+	it('filters by path and by operation', () => {
+		const journal = seeded();
+		journal.append(record('undo_applied', agent('cred_a'), { path: 'A.md' }), 4);
+
+		expect(journal.query({ limit: 10, path: 'A.md' }).entries).toHaveLength(3);
+		expect(journal.query({ limit: 10, operation: 'undo_applied' }).entries).toHaveLength(1);
+	});
+
+	it('excludes the cursor entry itself and everything newer', () => {
+		const journal = seeded();
+		const first = journal.query({ limit: 1 });
+		expect(first.entries.map((e) => e.sequence)).toEqual([3]);
+
+		// The cursor names the oldest entry already returned, so the next page is
+		// strictly older — exclusive and gapless, which walking forward is not.
+		const second = journal.query({ limit: 1, afterSequence: first.nextAfterSequence ?? 0 });
+		expect(second.entries.map((e) => e.sequence)).toEqual([2]);
+	});
+
+	it('reports a next cursor only while older entries remain', () => {
+		const journal = seeded();
+		const page = journal.query({ limit: 2 });
+
+		expect(page.nextAfterSequence).not.toBeNull();
+		// The cursor is exclusive, so paging with it cannot repeat an entry.
+		const next = journal.query({ limit: 2, afterSequence: page.nextAfterSequence ?? 0 });
+		expect(next.entries.map((e) => e.sequence)).toEqual([1]);
+		expect(next.nextAfterSequence).toBeNull();
+	});
+
+	it('walks the whole journal exactly once with no gap and no repeat', () => {
+		const journal = new ChangeJournal();
+		for (let i = 1; i <= 7; i += 1) {
+			journal.append(record('request_rejected'), i);
+		}
+
+		const seen: number[] = [];
+		// `exactOptionalPropertyTypes` means "a number or absent", not "a number or
+		// undefined", so the first page omits the key rather than passing undefined.
+		let cursor: number | null = null;
+		for (let guard = 0; guard < 10; guard += 1) {
+			const page: JournalPage =
+				cursor === null ? journal.query({ limit: 3 }) : journal.query({ limit: 3, afterSequence: cursor });
+			seen.push(...page.entries.map((e) => e.sequence));
+			if (page.nextAfterSequence === null) break;
+			cursor = page.nextAfterSequence;
+		}
+
+		expect(seen).toEqual([7, 6, 5, 4, 3, 2, 1]);
+		expect([...new Set(seen)]).toHaveLength(seen.length);
+	});
+
+	it('returns an empty page rather than throwing on an unknown filter', () => {
+		const page = seeded().query({ limit: 10, credentialId: 'nobody' });
+
+		expect(page.entries).toEqual([]);
+		expect(page.nextAfterSequence).toBeNull();
+	});
+
+	it('rejects a limit that is not a positive integer', () => {
+		expect(() => seeded().query({ limit: 0 })).toThrow(RangeError);
+		expect(() => seeded().query({ limit: -1 })).toThrow(RangeError);
+	});
+});
+
+describe('at', () => {
+	it('finds an entry by sequence and reports a discarded one as absent', () => {
+		const journal = new ChangeJournal({ capacity: 2 });
+		journal.append(record('request_rejected'), 1);
+		const second = journal.append(record('request_rejected'), 2);
+		journal.append(record('request_rejected'), 3);
+
+		expect(journal.at(second.sequence)?.sequence).toBe(2);
+		// An entry evicted by the capacity bound is gone, not stale-but-present: undo
+		// must not be offered a reference that cannot be honoured.
+		expect(journal.at(1)).toBeUndefined();
+	});
+});
+
+describe('attribution', () => {
+	it('keeps the server-side identity separate from the untrusted hints', () => {
+		const journal = new ChangeJournal();
+		const entry = journal.append(record('request_rejected', agent('cred_7f3a')), 1);
+
+		expect(entry.actor.actorId).toBe('cred_7f3a');
+		expect(entry.actor.tier).toBe('scoped');
+		// Hints are recorded because they are useful for debugging, and named untrusted
+		// because an agent supplied them and must not be able to set actorId.
+		expect(entry.actor.clientId).toBe('probe/1.0');
+		expect(entry.actor.sessionId).toBe('s-cred_7f3a');
+	});
+});
