@@ -370,9 +370,13 @@ describe('toPosixPath — parity with the documented Obsidian behaviour', () => 
 	 * commit as `src/core/vault/paths.ts`.
 	 *
 	 * The Unicode rows rest on the documented "handles non-breaking spaces,
-	 * normalizes unicode", which does not name a normalisation *form*. NFC is the
-	 * claim to check first against a real vault; if Obsidian normalises to NFD,
-	 * these rows move together with the constant in `paths.ts`.
+	 * normalizes unicode", which does not name a normalisation *form*. NFC was
+	 * chosen on external evidence rather than by preference — see
+	 * docs/open-decisions.md, "Path normalisation form". In short: Obsidian's
+	 * own vault listing is NFC-normalised even when the underlying filesystem
+	 * hands back NFD, and NFC is the form Unicode and the W3C recommend for
+	 * anything compared for identity. If that ever changes, these rows move
+	 * together with the constant in `paths.ts`.
 	 */
 	const PARITY: ReadonlyArray<readonly [input: string, expected: string]> = [
 		// A plain vault-relative path is returned untouched.

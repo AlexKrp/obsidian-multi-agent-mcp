@@ -161,7 +161,26 @@ function percentDecode(input: string): string {
  * segment holds; it cannot change how many segments there are or what any of
  * them begins with — which are the only things these rules look at.
  *
- * ## Why converting U+00A0 is safe here
+ * ## Why NFC, and why never NFKC
+ *
+ * The guideline says "normalizes unicode" without naming a form, so the form is a
+ * decision with evidence behind it rather than a preference. See
+ * docs/open-decisions.md, "Path normalisation form".
+ *
+ * Obsidian's own vault listing is NFC-normalised even where the filesystem hands
+ * back NFD: a 1.13.5 regression had the file watcher compare a raw NFD event name
+ * against an NFC-normalised listing, and the affected notes vanished from search and
+ * the file explorer. That is this exact mismatch, observed in Obsidian itself, and
+ * it is the one this module exists to absorb.
+ *
+ * NFC rather than NFD because the vault's index is keyed on the composed form, so a
+ * lookup has to arrive in that form. NFC rather than NFKC because UAX #15 and the
+ * W3C Character Model both warn that NFKC must not be applied blindly to arbitrary
+ * text: it erases distinctions that are real in a filename, folding `①` to `1`,
+ * the `ﬁ` ligature to `fi`, and halfwidth katakana to fullwidth. A path policy
+ * that rewrites a caller's note names is not normalising, it is corrupting.
+ *
+ * Why converting U+00A0 is safe here
  *
  * It is a same-length substitution of a space-like character for a space, inside
  * a segment. It creates no separator, so it cannot split a segment or join two,
