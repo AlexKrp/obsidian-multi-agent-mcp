@@ -135,6 +135,25 @@ tasks:
     cmds:
       - npm run dev
 
+  # The integration harness below drives a second, isolated Obsidian. It is
+  # deliberately not part of `task verify`: it launches a GUI application, so it
+  # cannot run in a headless gate or in a pre-commit hook. These are opt-in.
+
+  e2e:up:
+    desc: Start an isolated Obsidian with the plugin loaded against the test vault
+    cmds:
+      - sh scripts/e2e-up.sh
+
+  e2e:down:
+    desc: Stop the isolated Obsidian started by e2e:up, leaving other instances alone
+    cmds:
+      - sh scripts/e2e-down.sh
+
+  e2e:status:
+    desc: Report whether the isolated Obsidian is running and targeting the test vault
+    cmds:
+      - sh scripts/contract-output.sh e2e:status sh scripts/e2e-status.sh
+
   typecheck:
     desc: Type-check the plugin with no emit
     cmds:

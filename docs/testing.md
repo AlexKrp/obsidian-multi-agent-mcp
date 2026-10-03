@@ -125,6 +125,66 @@ unavailable, not-ready, and available paths.
 
 Never mutate the live vault during verification.
 
+### The isolated harness
+
+`scripts/e2e-*.sh` drives a **second Obsidian process** against a throwaway
+`HOME` and `--user-data-dir`, so an integration run never touches the vault or the
+configuration of an Obsidian the developer already has open. It exists because the
+contract tests above run against a mock `App`, and a mock cannot catch a plugin
+that Obsidian refuses to load, a feature toggle that does not hot-apply, or a
+listener that fails to bind.
+
+```shell
+task e2e:up       # build, install, launch, wait until the plugin is loaded
+task e2e:status   # confirm which instance and which vault are being driven
+task e2e:down     # stop only that instance
+```
+
+Drive the running instance through `scripts/e2e-cli.sh`, which forwards to
+Obsidian's own CLI against the harness socket:
+
+```shell
+scripts/e2e-cli.sh dev:errors
+scripts/e2e-cli.sh plugin:reload id=agentic-obsidian-api
+scripts/e2e-cli.sh eval code="app.vault.getFiles().length"
+```
+
+This harness is **opt-in and outside `task verify`**. It launches a GUI
+application, so it cannot run headless or inside a commit hook.
+
+#### Why a second process is possible
+
+Obsidian resolves its CLI socket from the home directory, and it takes
+Electron's single-instance lock per `userData` directory. Pointing both at one
+throwaway directory therefore yields a genuinely separate process whose CLI
+socket cannot be confused with the running one.
+
+Three details are load-bearing, and each exists because its absence produces a
+dialog that no automated run can dismiss:
+
+- **`HOME` and `--user-data-dir` must be the same directory.** They are what
+  redirect the CLI socket and the instance lock together. Using `open` or
+  `obsidian://` instead hands the request to the already-running Obsidian.
+- **`--use-mock-keychain` is required.** Electron's `safeStorage` otherwise
+  prompts for the login keychain at startup.
+- **Restricted mode is turned off explicitly.** Obsidian shows a "trust this
+  author" modal while the per-vault enable-plugin flag is unset, which blocks the
+  run until a human clicks it. `plugins:restrict off` is the same action as that
+  modal's button and settles the flag permanently for that vault.
+
+The plugin is installed by **symlink**, so `task build` followed by
+`plugin:reload` picks up a rebuild without reinstalling.
+
+#### What the harness refuses to do
+
+- It refuses to run against `vault/Obsidian`.
+- It identifies its instance by the PID in its own `SingletonLock` and verifies
+  that PID's command line before sending any signal, so a stale or recycled PID
+  cannot terminate the developer's Obsidian. It never matches on process name.
+- It reads the developer's Obsidian directory only to copy the app payload, and
+  never writes there. `cli: true` is set in the harness's own `obsidian.json`, so
+  enabling automation for tests does not enable it for the real instance.
+
 ## Toolchain constraints
 
 - `task typecheck` is part of `task check` and must be clean. A type error that
