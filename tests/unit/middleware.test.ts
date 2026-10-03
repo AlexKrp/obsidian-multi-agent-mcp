@@ -620,11 +620,14 @@ describe('the correlation id and the deadline', () => {
 		const response = await app.request('/v1/note');
 
 		expect(response.status).toBe(503);
-		expect(await response.json()).toMatchObject({
-			ok: false,
-			error: { code: 'TRANSPORT_DISABLED' },
-			meta: { request_id: expect.stringMatching(/^req_fixed_\d+$/) },
-		});
+		const body = (await response.json()) as {
+			ok: boolean;
+			error: { code: string };
+			meta: { request_id: string };
+		};
+		expect(body.ok).toBe(false);
+		expect(body.error.code).toBe('TRANSPORT_DISABLED');
+		expect(body.meta.request_id).toMatch(/^req_fixed_\d+$/);
 	});
 
 	it('derives the deadline from the injected clock, reading it once', async () => {
