@@ -367,11 +367,26 @@ themselves instead of being cut off. `GET /v1/capabilities` reports them:
 "limits": {
   "max_files_per_request": 2000,
   "max_bytes_per_response": 50000,
-  "file_reads": { "burst": 2000, "refill_per_second": 500 },
-  "concurrent_scans": 1,
-  "request_deadline_ms": 5000
+  "file_reads": {
+    "per_credential": { "burst": 2000, "refill_per_second": 500 },
+    "global": { "burst": 10000, "refill_per_second": 2000 }
+  },
+  "concurrent_scans": { "per_credential": 1, "global": 3 },
+  "request_deadline_ms": { "default": 5000, "ceiling": 30000 },
+  "in_flight_wait_ms": 2000
 }
 ```
+
+Every limit that has both a per-credential and a global form is published as a
+`per_credential` / `global` pair rather than a single number. Publishing one
+number would understate the global bucket, which is the control that keeps the
+editor responsive: a reader seeing `"concurrent_scans": 1` would conclude the
+cap is one scan, when the global cap is three and only the *per-credential* cap
+is one. `request_deadline_ms` is a `default`/`ceiling` pair for the same reason
+— an agent that knows only the default will not know when it is unrecoverable.
+These shapes are the code form in `src/core/limits.ts`, which is the single
+source: request validation, the rate limiter, and this published block all read
+from it, so they cannot disagree.
 
 Per response, `meta.scan` reports what the request actually consumed:
 

@@ -105,11 +105,20 @@ newer API. The linter will tell you when you must.
 
 `eslint.config.mts` with `eslint-plugin-obsidianmd`'s recommended config, which
 encodes the official plugin review guidelines as rules: no global `app`,
-`registerEvent` for cleanup, `normalizePath` for caller-supplied paths,
-`vault.process` over read-modify-write, no `innerHTML`, sentence case,
-`setHeading()` over raw heading elements, no hardcoded styling.
+`registerEvent` for cleanup, `vault.process` over read-modify-write, no
+`innerHTML`, sentence case, `setHeading()` over raw heading elements, no
+hardcoded styling.
 
 Do not disable a rule to make a build pass. Fix the code.
+
+**Path normalisation is not lint-enforced.** The plugin guidelines tell authors
+to call `normalizePath` on caller-supplied paths, but the lint plugin has no
+rule for it, so nothing here checks path policy. It is enforced by
+`src/core/vault/paths.ts` and its parity table in
+[paths.test.ts](../tests/unit/paths.test.ts) instead — deliberately, because
+everything under `src/core/` imports nothing from `obsidian` and therefore
+cannot call Obsidian's `normalizePath` at all. See the module comment in
+`paths.ts` for why that trade was taken and what pays for it.
 
 ## Test
 

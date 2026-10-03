@@ -260,9 +260,13 @@ agent what exists, what it may do, and what things cost:
     "limits": {
       "max_files_per_request": 2000,
       "max_bytes_per_response": 50000,
-      "file_reads": { "burst": 2000, "refill_per_second": 500 },
-      "concurrent_scans": 1,
-      "request_deadline_ms": 5000
+      "file_reads": {
+        "per_credential": { "burst": 2000, "refill_per_second": 500 },
+        "global": { "burst": 10000, "refill_per_second": 2000 }
+      },
+      "concurrent_scans": { "per_credential": 1, "global": 3 },
+      "request_deadline_ms": { "default": 5000, "ceiling": 30000 },
+      "in_flight_wait_ms": 2000
     },
     "caller": {
       "credential_id": "cred_7f3a",

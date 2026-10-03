@@ -29,6 +29,8 @@ Status values:
 | Exported contract | Generated OpenAPI 3.1, served authenticated, written to a checked-in `api/openapi.json` | Postman and Bruno import it natively. The reference project declared `/openapi.yaml` and shipped neither spec nor route |
 | Contract enforcement | `task contract:check` — every route has a schema, no drift from the committed copy, no breaking change since `HEAD` | Priority 1 is durable contracts. A rule nobody checks is a preference |
 | Dependencies recorded here | Enforced by `task contract:lint` | A runtime dependency is a product decision and must not be made silently |
+| Published limit shape | Every limit with both a per-credential and a global form is published as a `per_credential` / `global` pair; a deadline is a `default` / `ceiling` pair | Publishing one number understated the global file-read bucket, which is the control that keeps the editor responsive. An agent reading `"concurrent_scans": 1` would conclude the cap was one scan, when the global cap is three and only the per-credential cap is one. A flat number is not a simplification when it hides the binding limit |
+| Path normalisation | The project keeps its own normaliser rather than importing `normalizePath` | Everything under `src/core/` imports nothing from `obsidian`, so importing it would put the security boundary behind a runtime CI does not have. The cost is a second implementation that can drift, paid back with a parity table in `tests/unit/paths.test.ts` that pins one entry at a time to Obsidian's documented behaviour |
 
 ### Addressing and naming
 
