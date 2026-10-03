@@ -64,10 +64,11 @@ of the record.
 
 | # | Task | State | Blocker |
 | --- | --- | --- | --- |
-| T3 | Generate the OpenAPI document; `api:spec`, `api:spec:check` | next | — |
-| T4 | `task contract:check`: schema coverage, staleness, breaking change, codes, scopes | next | T3 |
-| T5 | Mock `App` harness, and a lint rule that it is imported | next | — |
-| T11 | Vault ports, Obsidian integrations, error mapping, middleware chain | next | T3 |
+| T3 | Generate the OpenAPI document; `api:spec`, `api:spec:check` | done | `3d80a23` |
+| T4 | `task contract:check`: schema coverage, staleness, breaking change, codes, scopes | done | `172c270` |
+| T5 | Mock `App` harness, and a lint rule that it is imported | done | `aeb7426` |
+| T11a | Vault ports, structural file types, markdown parsing | done | `9f9fead` |
+| T11b | Obsidian vault adapter, error mapping, middleware chain | next | — |
 | T12 | `GET /v1/capabilities`, `/v1/health`, `/v1/audit` | next | T11 |
 | T13 | `GET /v1/note`, `/v1/revision`, `/v1/note/structure`, `/v1/note/properties` | next | T11 |
 | T14 | `GET /v1/note/links` | next | T13 |
