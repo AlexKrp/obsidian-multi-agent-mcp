@@ -125,6 +125,51 @@ unavailable, not-ready, and available paths.
 
 Never mutate the live vault during verification.
 
+### The probe vault
+
+The disposable vault is `../test-vault/`, permanently disposable and for tests
+only. The live vault is `../vault/Obsidian/`, and **nothing in this repository may
+read or write it** — not for a probe, not for a smoke test, not to check whether a
+file exists. Vault content reaches this project only through Obsidian MCP tools,
+and a probe is not an exception.
+
+The plugin is installed there by symlink, so a rebuild is picked up without
+reinstalling:
+
+```text
+test-vault/.obsidian/plugins/agentic-obsidian-api/
+  main.js       -> agentic-obsidian-api/main.js
+  manifest.json -> agentic-obsidian-api/manifest.json
+  styles.css    -> agentic-obsidian-api/styles.css
+```
+
+It is a sibling of the repository and outside it, so `git add --all` cannot reach
+it and probe artifacts cannot be staged by accident. That is a useful accident and
+worth keeping: do not move the vault inside the repository.
+
+Because the vault is permanently disposable, the cost of being wrong is "rebuild
+it" rather than "restore a knowledge base". That is exactly why the destructive
+probes belong there and nowhere else.
+
+**A probe contract must refuse to run against the live vault.** The dangerous
+moment is not deliberate — it is a third probe added carelessly, a rewritten path,
+or a helper that defaults to the wrong sibling. Two of the required probes are
+*write* probes: `vault.process` creates a file and attempts a mutation, and the
+`normalizePath` check needs an NFD-named fixture on disk. Both are safe in a
+disposable vault and unacceptable anywhere else. Being careful is not a control;
+the check is.
+
+Minimum guard, so an agent can be handed these probes safely:
+
+- Refuse any target resolving under `vault/`.
+- Require the vault directory name to contain `test`.
+- Record the Obsidian version in the vault, because probe answers are
+  version-dependent — the 1.13.5 NFD regression is a version-specific behaviour,
+  and an answer with no recorded version is neither reproducible nor a floor.
+
+Probes must be idempotent and self-cleaning, and a reset contract must restore the
+vault to a known state so that "what did this leave behind" is answerable.
+
 ### The isolated harness
 
 `scripts/e2e-*.sh` drives a **second Obsidian process** against a throwaway
