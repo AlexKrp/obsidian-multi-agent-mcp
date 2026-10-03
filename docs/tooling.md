@@ -85,6 +85,26 @@ enforced rather than documented:
 - `obsidianmd/settings-tab/require-display` fails when a `PluginSettingTab`
   cannot render on the declared floor.
 
+**The first rule has a hole, and it is not a small one.** That rule skips any
+symbol with no `@since` tag, because it has no version to compare against.
+Three APIs this project depends on carry no tag at all: `normalizePath`,
+`prepareSimpleSearch`, and `metadataCache.resolvedLinks`. So the guarantee that
+the linter will tell you when to raise `minAppVersion` **does not hold for those
+three**, and `normalizePath` is load-bearing for path security.
+
+The floors for untagged APIs are therefore recorded here by hand and checked by
+reading, not by the toolchain:
+
+| API | Since | Source |
+| --- | --- | --- |
+| `normalizePath` | untagged; predates 1.0 | no `@since` in the `.d.ts` |
+| `prepareSimpleSearch` | untagged; predates 1.0 | no `@since` in the `.d.ts` |
+| `metadataCache.resolvedLinks` | untagged; predates 1.0 | no `@since` in the `.d.ts` |
+
+When a new Obsidian API is introduced, check whether it carries an `@since` tag
+before assuming the linter covers it. An untagged API needs a row in this table
+and a manual floor decision.
+
 The imperative `display()` style and the declarative definitions are mutually
 exclusive — rendering both duplicates every row — so the declarative API was
 chosen and the floor raised with it.
@@ -94,12 +114,14 @@ API floors for the rest of the surface, for reference:
 | API | Since |
 | --- | --- |
 | `Plugin`, `PluginSettingTab`, `Setting`, `Notice`, `addCommand`, `registerEvent` | 0.x |
-| `Vault.process` | 0.9.7 |
+| `Vault.process` | 1.1.0 |
 | `FileManager.processFrontMatter` | 1.4.4 |
 | Declarative settings | 1.13.0 |
 
 Raise `minAppVersion` and `versions.json` in the same change that introduces a
-newer API. The linter will tell you when you must.
+newer API. The linter will tell you when you must — for APIs that carry an
+`@since` tag. The three this project uses that do not are listed above and need a
+manual decision.
 
 ## Lint
 

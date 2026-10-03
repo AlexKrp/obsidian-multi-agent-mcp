@@ -493,7 +493,7 @@ Usage notes:
 
 <skill>
 <name>obsidian-ref</name>
-<description>Technical references, manifest rules, file formats, and UX guidelines for Obsidian. Load when checking API details, manifest requirements, or UI/UX standards.</description>
+<description>Technical references, manifest rules, file formats, Obsidian API behaviour, and UX guidelines for Obsidian. Load when checking API details or API behaviour, manifest requirements, or UI/UX standards.</description>
 <location>project</location>
 </skill>
 

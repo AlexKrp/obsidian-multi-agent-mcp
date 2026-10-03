@@ -212,7 +212,10 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
 - `package.json`, `manifest.json`, and `versions.json` must agree.
   `manifest:check` fails otherwise. Never reuse an already-tagged version.
 - Raise `minAppVersion` in the same change that introduces a newer Obsidian API.
-  The `obsidianmd/no-unsupported-api` lint rule will tell you when you must.
+  The `obsidianmd/no-unsupported-api` lint rule will tell you when you must, for
+  APIs carrying an `@since` tag; `normalizePath`, `prepareSimpleSearch` and
+  `metadataCache.resolvedLinks` carry none, so their floors are recorded by hand
+  in `docs/tooling.md`.
 - `obsidian` is pinned to an exact version, never `latest`, so a build is
   reproducible.
 - Surface bind failures loudly. A port clash must not leave the plugin looking
