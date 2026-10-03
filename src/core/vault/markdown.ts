@@ -1,0 +1,755 @@
+/**
+ * Markdown structure, parsed from the bytes a read is returning.
+ *
+ * ## Why this module exists at all
+ *
+ * `docs/concurrency.md`, "Snapshot consistency", states the guarantee this file
+ * implements:
+ *
+ * > Content and structure in a single response are derived from the same revision
+ * > of the file.
+ *
+ * A logical note read is two Obsidian calls — `getFileCache()` then `cachedRead()`
+ * — and they are **not atomic**. The file can change between them, so a response
+ * built from the first as structure and the second as content describes a note
+ * that never existed. That is not "slightly stale": an agent that reads a note,
+ * derives a section edit from its headings, and writes it back corrupts the note,
+ * confidently, because both halves of its input looked internally plausible.
+ *
+ * So the metadata cache is an **index and a graph store**, never a source of truth
+ * for content, and structure is parsed here out of the string a read already
+ * holds. Everything this module returns is therefore, by construction, derived
+ * from the same bytes — the snapshot cannot fail, because there is nothing to
+ * desynchronise.
+ *
+ * ## Pure, and that is the whole design
+ *
+ * No `obsidian` import, no filesystem, no vault access, no clock, no module-level
+ * mutable state. One string in, one value out. That is what makes the guarantee
+ * testable: a torn read cannot even be *expressed* here, so there is nothing to
+ * assert about it beyond the fixture that proves structure really is derived from
+ * the content rather than from a cache.
+ *
+ * ## Every offset is relative to the input string
+ *
+ * Not to the body, not to the frontmatter block. A caller that receives an offset
+ * can slice the exact string it passed in, which is the only use there is for the
+ * number.
+ *
+ * ## Two deliberate under-approximations
+ *
+ * Both are cases where this parser reports less than Obsidian, and both are
+ * declared rather than quietly wrong:
+ *
+ * 1. **ATX headings only.** Setext headings (`Title` under `=====`) are not
+ *    extracted. See `readHeadings`.
+ * 2. **Inline tags only.** A `tags:` property is a *property*, not an inline tag,
+ *    and is reported through `properties`. The two are different surfaces, and a
+ *    caller being able to tell them apart is the point.
+ */
+
+import { load as loadYaml, YAMLException } from 'js-yaml';
+
+/* ------------------------------------------------------------------------- *
+ * Lines
+ * ------------------------------------------------------------------------- */
+
+/**
+ * One line, with its position.
+ *
+ * Offsets are **character** indices into the string that was parsed, not byte
+ * offsets. A byte offset would mean encoding every prefix, and the only consumer
+ * of these numbers is a caller that wants to slice the same JavaScript string
+ * back.
+ */
+export interface MarkdownLine {
+	/** The line without its terminator. */
+	readonly text: string;
+	/** Offset of the first character of the line. */
+	readonly start: number;
+	/** Offset just past the line terminator, or the end of the string. */
+	readonly end: number;
+	/** Zero-based line number, as a reader would count them. */
+	readonly number: number;
+}
+
+const CARRIAGE_RETURN = '\r';
+const LINE_FEED = '\n';
+
+/**
+ * Split a string into positioned lines.
+ *
+ * `\r\n`, `\n`, and a lone `\r` all terminate a line. The lone `\r` case is
+ * deliberate rather than defensive: a note written on a classic Mac arrives with
+ * CR terminators, and treating `\r` as ordinary text would leave a trailing `\r`
+ * on every heading's text and make every one of them fail a comparison against a
+ * value Obsidian reports.
+ *
+ * A trailing terminator does not produce a final empty line, so `"a\n"` is one
+ * line and `"a\n\n"` is two. That is what a reader counting lines means, and it
+ * keeps `line.number` equal to the index a caller would write by hand.
+ */
+function readLines(content: string): readonly MarkdownLine[] {
+	const lines: MarkdownLine[] = [];
+	let start = 0;
+	let number = 0;
+
+	for (;;) {
+		let breakAt = -1;
+		for (let index = start; index < content.length; index += 1) {
+			const character = content.charAt(index);
+			if (character === LINE_FEED || character === CARRIAGE_RETURN) {
+				breakAt = index;
+				break;
+			}
+		}
+
+		if (breakAt < 0) {
+			if (start < content.length) {
+				lines.push({ text: content.slice(start), start, end: content.length, number });
+			}
+			return lines;
+		}
+
+		const isPair =
+			content.charAt(breakAt) === CARRIAGE_RETURN && content.charAt(breakAt + 1) === LINE_FEED;
+		lines.push({
+			text: content.slice(start, breakAt),
+			start,
+			end: breakAt + (isPair ? 2 : 1),
+			number,
+		});
+		start = breakAt + (isPair ? 2 : 1);
+		number += 1;
+	}
+}
+
+/* ------------------------------------------------------------------------- *
+ * Fenced code
+ * ------------------------------------------------------------------------- */
+
+/**
+ * A fence delimiter: three or more backticks or tildes, indented by at most three
+ * spaces, exactly as CommonMark defines one.
+ */
+const FENCE_DELIMITER = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+
+/**
+ * An inline code span, stripped before tags are looked for.
+ *
+ * Deliberately simple: `` `…` `` with no newline and no embedded backtick. It is
+ * only used to *remove* code from a line, so an under-approximation costs a false
+ * positive on an exotic span and never a false negative on a real tag.
+ */
+const INLINE_CODE = /`[^`\n]*`/g;
+
+/** An open fence: the delimiter character and how many of them there were. */
+interface Fence {
+	readonly marker: string;
+	readonly length: number;
+	/** Whatever followed the delimiter run on the opening line. */
+	readonly rest: string;
+}
+
+/**
+ * Classify a line as a fence delimiter, or as prose.
+ *
+ * A backtick run cannot open a fence whose info string contains a backtick, which
+ * is CommonMark's rule and the reason ```` ```js`x` ```` is not a fence. Returns
+ * `null` for prose.
+ */
+function fenceAt(text: string): Fence | null {
+	const match = FENCE_DELIMITER.exec(text);
+	const run = match?.[1];
+	if (match === null || run === undefined) {
+		return null;
+	}
+	const rest = match[2] ?? '';
+	if (run.startsWith('`') && rest.includes('`')) {
+		return null;
+	}
+	return { marker: run.charAt(0), length: run.length, rest };
+}
+
+/**
+ * Whether a line closes an open fence.
+ *
+ * Same character, at least as long, and nothing after the run. Getting the last
+ * part wrong in the permissive direction swallows the rest of a note into a code
+ * block, which is a far worse answer than missing one heading.
+ */
+function closesFence(text: string, open: Fence): boolean {
+	const candidate = fenceAt(text);
+	if (candidate === null) {
+		return false;
+	}
+	return (
+		candidate.marker === open.marker &&
+		candidate.length >= open.length &&
+		candidate.rest.trim().length === 0
+	);
+}
+
+/**
+ * Mark every line that belongs to a fenced code block, delimiter lines included.
+ *
+ * Marking the delimiter lines too matters for tags: ```` ```#notatag`` ```` is a
+ * fence with an info string, and Obsidian does not index a tag inside one.
+ */
+function codeLineMask(lines: readonly MarkdownLine[]): readonly boolean[] {
+	const mask: boolean[] = lines.map(() => false);
+	let open: Fence | null = null;
+
+	for (let index = 0; index < lines.length; index += 1) {
+		const line = lines[index];
+		if (line === undefined) {
+			continue;
+		}
+
+		if (open !== null) {
+			mask[index] = true;
+			if (closesFence(line.text, open)) {
+				open = null;
+			}
+			continue;
+		}
+
+		const fence = fenceAt(line.text);
+		if (fence !== null) {
+			mask[index] = true;
+			open = fence;
+		}
+	}
+
+	return mask;
+}
+
+/* ------------------------------------------------------------------------- *
+ * Frontmatter
+ * ------------------------------------------------------------------------- */
+
+/** The delimiter that opens and closes a properties block. */
+export const FRONT_MATTER_FENCE = '---';
+
+/** A byte-order mark: an encoding artefact, not content. */
+const BYTE_ORDER_MARK = '\ufeff';
+
+/**
+ * The closing fence: the whole line, optionally followed by spaces or tabs.
+ *
+ * Leading whitespace is **not** accepted, and that is what makes a `---` inside a
+ * YAML block scalar safe — a block scalar's content is indented, so
+ *
+ * ```yaml
+ * note: |
+ *   ---
+ *   inner
+ * ```
+ *
+ * cannot terminate the block. One decision removes the realistic way a `---` in
+ * the properties area ends a block early.
+ *
+ * The alternative delimiter `...` is not accepted. YAML allows it and Obsidian's
+ * behaviour with it is not documented anywhere this project can check, so
+ * accepting it would be a prediction presented as a rule.
+ */
+const CLOSING_FENCE = /^---[ \t]*$/;
+
+/**
+ * Why a properties block could not be used as written.
+ *
+ * A closed union, for the same reason `PathRejectionReason` is one in
+ * `src/core/vault/paths.ts`: an agent branches on the cause without parsing a
+ * message, and nothing can invent a fourth cause at a call site.
+ */
+export type FrontMatterWarning = 'unterminated' | 'not_a_mapping' | 'unparseable';
+
+/**
+ * The properties block, separated from the body.
+ *
+ * `raw` is the YAML text between the fences, unchanged, so a caller that wants to
+ * show an agent the offending text has it without re-reading the file.
+ */
+export interface FrontMatterSplit {
+	/** Whether a complete `---`…`---` block opened on the first line. */
+	readonly present: boolean;
+	/** The YAML text between the fences. Empty when `present` is false. */
+	readonly raw: string;
+	/** Everything after the closing fence, or the whole input when absent. */
+	readonly body: string;
+	/**
+	 * Offset of `body` within the input string. Zero when there is no block, which
+	 * is what lets a scanner over the body report offsets in the input's own terms
+	 * without special-casing the common case.
+	 */
+	readonly bodyOffset: number;
+	/**
+	 * Set when a block *started* and could not be completed — the one case where the
+	 * input is not simply "a note with no properties".
+	 */
+	readonly warning: FrontMatterWarning | null;
+}
+
+const NO_FRONT_MATTER: FrontMatterSplit = Object.freeze({
+	present: false,
+	raw: '',
+	body: '',
+	bodyOffset: 0,
+	warning: null,
+});
+
+/**
+ * Separate a properties block from the body.
+ *
+ * The rules, in order:
+ *
+ * 1. The opening fence must be on the **first line**. A leading byte-order mark is
+ *    tolerated there and nowhere else, because it is an encoding artefact and the
+ *    revision hash was taken over the original bytes — parsing is forgiving where
+ *    hashing must not be. A `---` on any later line is a thematic break, which is
+ *    what makes a body containing `---`, inside a code block or not, impossible to
+ *    mistake for frontmatter.
+ * 2. The closing fence is the first later line that is exactly `---` and is not
+ *    itself inside a fenced code block. Fence tracking runs *over the candidate
+ *    block*, so a properties value containing a fenced example cannot close it.
+ *
+ * An opening fence with no closing fence yields `present: false`, the whole input
+ * as the body, and warning `unterminated`. Treating it as a block would silently
+ * drop half the note; treating it as a clean note would hide that the author
+ * probably meant to write one.
+ */
+export function splitFrontMatter(content: string): FrontMatterSplit {
+	const lines = readLines(content);
+	const first = lines[0];
+
+	if (first === undefined || !isOpeningFence(first.text)) {
+		return { ...NO_FRONT_MATTER, body: content, bodyOffset: 0, warning: null };
+	}
+
+	let closing = -1;
+	let open: Fence | null = null;
+
+	for (let index = 1; index < lines.length; index += 1) {
+		const line = lines[index];
+		if (line === undefined) {
+			continue;
+		}
+
+		if (open !== null) {
+			if (closesFence(line.text, open)) {
+				open = null;
+			}
+			continue;
+		}
+
+		if (CLOSING_FENCE.test(line.text)) {
+			closing = index;
+			break;
+		}
+
+		const fence = fenceAt(line.text);
+		if (fence !== null) {
+			open = fence;
+		}
+	}
+
+	const closingLine = closing < 0 ? undefined : lines[closing];
+	if (closingLine === undefined) {
+		return { ...NO_FRONT_MATTER, body: content, bodyOffset: 0, warning: 'unterminated' };
+	}
+
+	return {
+		present: true,
+		raw: content.slice(first.end, closingLine.start),
+		body: content.slice(closingLine.end),
+		bodyOffset: closingLine.end,
+		warning: null,
+	};
+}
+
+/** The first line is the opening fence, optionally behind a byte-order mark. */
+function isOpeningFence(text: string): boolean {
+	return text === FRONT_MATTER_FENCE || text === `${BYTE_ORDER_MARK}${FRONT_MATTER_FENCE}`;
+}
+
+/* ------------------------------------------------------------------------- *
+ * Properties
+ * ------------------------------------------------------------------------- */
+
+/** An empty property map, shared so a note with no properties costs nothing. */
+const NO_PROPERTIES: Readonly<Record<string, unknown>> = Object.freeze({});
+
+/**
+ * A top-level `key: value` pair recoverable without a YAML parser.
+ *
+ * Anchored at column zero, because that is the only level a scalar pair can be
+ * read at without knowing the block's real structure — and guessing inside a
+ * nested mapping is exactly how a salvage becomes a wrong answer.
+ */
+const SALVAGE_PAIR = /^([A-Za-z0-9_][A-Za-z0-9_. -]*):[ \t]*(\S.*)$/;
+
+/** A quoted scalar, unwrapped. */
+const QUOTED_SCALAR = /^(['"])(.*)\1$/s;
+
+/**
+ * Value shapes a salvage refuses, because reading them as a scalar would be a lie.
+ *
+ * A nested mapping, a sequence, a block scalar, a flow collection, a comment, and
+ * the empty value are all structurally different from the string a real parse
+ * returns. Skipping them leaves an omission, which the warning already declares;
+ * inventing one would leave a *wrong value* the warning does not cover.
+ */
+const NOT_A_PLAIN_SCALAR = /^(?:\||>|\{|\[|-|#|&|\*|!)/;
+
+/**
+ * The properties of one note.
+ *
+ * Values are `unknown` and must be narrowed at the boundary. That is not
+ * timidity: `CachedMetadata.frontmatter` is declared `Record<string, any>` in
+ * `obsidian.d.ts`, so an optimistic type here would be a claim about a third
+ * party's index with nothing behind it. `propertyString`, `propertyNumber`,
+ * `propertyBoolean`, and `propertyStringList` in `src/core/vault/ports.ts` are
+ * the boundary, and they serve the cached form too — the two sources converge on
+ * the same `unknown` values and therefore on the same narrowers.
+ */
+export interface PropertiesResult {
+	readonly present: boolean;
+	readonly properties: Readonly<Record<string, unknown>>;
+	readonly warnings: readonly FrontMatterWarning[];
+}
+
+/**
+ * Parse the properties of a note.
+ *
+ * ## Malformed YAML yields properties *and* a warning
+ *
+ * It never throws. A note whose frontmatter is broken is a real note a real agent
+ * is trying to read, and a parser that raised would answer `INTERNAL_ERROR` for
+ * user content — the exact "raw failure instead of a typed answer" defect the
+ * reference project shipped in four places.
+ *
+ * So a block `js-yaml` rejects falls back to reading the top-level scalar pairs
+ * out of it by hand, and the returned warning says exactly what happened. The
+ * agent gets the properties that were readable, a declared reason, and the
+ * ability to decide for itself. Discarding the whole block would be the opposite
+ * trade: correct, and useless.
+ *
+ * ## A block that is not a mapping
+ *
+ * `---\n- one\n- two\n---` is valid YAML and not properties. It yields an empty
+ * map and warning `not_a_mapping` rather than the list, because every consumer of
+ * `properties` in this API is a key lookup.
+ *
+ * ## Only YAMLException is caught
+ *
+ * `js-yaml` documents throwing only that, so anything else reaching this handler
+ * is a bug here rather than bad content, and rethrowing keeps it visible instead
+ * of dressing a programming error as a user-content warning.
+ */
+export function readProperties(content: string): PropertiesResult {
+	const split = splitFrontMatter(content);
+	if (!split.present) {
+		return {
+			present: false,
+			properties: NO_PROPERTIES,
+			warnings: split.warning === null ? [] : [split.warning],
+		};
+	}
+
+	let loaded: unknown;
+	try {
+		loaded = loadYaml(split.raw);
+	} catch (error: unknown) {
+		if (!(error instanceof YAMLException)) {
+			throw error;
+		}
+		return {
+			present: true,
+			properties: salvageScalars(split.raw),
+			warnings: ['unparseable'],
+		};
+	}
+
+	if (loaded === undefined || loaded === null) {
+		return { present: true, properties: NO_PROPERTIES, warnings: [] };
+	}
+
+	if (typeof loaded !== 'object' || Array.isArray(loaded)) {
+		return { present: true, properties: NO_PROPERTIES, warnings: ['not_a_mapping'] };
+	}
+
+	// `js-yaml` builds a `Date` for `2024-01-01` and a `Map` for `!!omap`; neither is
+	// a plain property bag, and spreading one into a `Record` would stringify its
+	// guts rather than expose them.
+	const prototype: unknown = Object.getPrototypeOf(loaded);
+	if (prototype !== Object.prototype && prototype !== null) {
+		return { present: true, properties: NO_PROPERTIES, warnings: ['not_a_mapping'] };
+	}
+
+	return {
+		present: true,
+		properties: Object.freeze({ ...(loaded as Record<string, unknown>) }),
+		warnings: [],
+	};
+}
+
+/**
+ * Read the top-level scalar pairs out of a block that is not valid YAML.
+ *
+ * Deliberately a *subset*: only column-zero `key: value` lines whose value is a
+ * plain or quoted scalar. Everything else is skipped rather than guessed, and the
+ * caller is told the block was unparseable, so a partial read is never mistaken
+ * for a complete one.
+ */
+function salvageScalars(raw: string): Readonly<Record<string, unknown>> {
+	const salvaged: Record<string, unknown> = {};
+
+	for (const line of raw.split(/\r\n|\r|\n/)) {
+		if (line.length === 0 || line.startsWith(' ') || line.startsWith('\t')) {
+			continue;
+		}
+		const pair = SALVAGE_PAIR.exec(line);
+		const key = pair?.[1];
+		const value = pair?.[2];
+		if (key === undefined || value === undefined) {
+			continue;
+		}
+
+		const trimmed = value.trim();
+		if (trimmed.length === 0 || NOT_A_PLAIN_SCALAR.test(trimmed)) {
+			continue;
+		}
+
+		const quoted = QUOTED_SCALAR.exec(trimmed);
+		const unquoted = (quoted?.[2] ?? trimmed).replace(/\s+#.*$/, '').trim();
+
+		// A later duplicate wins, which is what a YAML parser does and what a note
+		// with two `status:` lines expects.
+		salvaged[key] = unquoted;
+	}
+
+	return Object.freeze(salvaged);
+}
+
+/* ------------------------------------------------------------------------- *
+ * Headings
+ * ------------------------------------------------------------------------- */
+
+/**
+ * One ATX heading, with the position it occupies.
+ *
+ * `level` is 1 to 6. `offset` points at the first `#`, so a caller can quote the
+ * heading line by slicing the input it passed in.
+ */
+export interface MarkdownHeading {
+	readonly level: number;
+	/** Heading text: no hashes, no separating spaces, no closing run. */
+	readonly text: string;
+	/** Offset of the first `#`. */
+	readonly offset: number;
+	/** Zero-based line number. */
+	readonly line: number;
+}
+
+const NO_HEADINGS: readonly MarkdownHeading[] = Object.freeze([]);
+
+/**
+ * An ATX heading: up to three spaces of indent, one to six hashes, then either
+ * end-of-line or at least one space or tab.
+ *
+ * The mandatory space is what keeps `#hashtag` and `#123` out of the heading list,
+ * and the `{1,6}` bound anchored with `$` is what keeps `####### seven` out too —
+ * a seven-hash run is a paragraph in CommonMark, and Obsidian agrees.
+ */
+const ATX_HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/;
+
+/** A closing run of hashes, which CommonMark strips from the heading text. */
+const CLOSING_HASHES = /[ \t]+#+[ \t]*$/;
+
+/**
+ * Extract ATX headings in document order, at offsets within the whole input.
+ *
+ * ## Setext headings are not extracted
+ *
+ * `Title` underlined with `=====` is a valid Markdown heading and is **not**
+ * reported. Obsidian reports it, so a note using the form comes back with fewer
+ * headings than the editor shows.
+ *
+ * That is the accepted direction of the error. A context response or a section
+ * edit derived from these headings treats an absent heading as "this section is
+ * not addressable by heading" and falls back to byte ranges, whereas a
+ * *mislocated* heading would point an edit at the wrong place — the failure mode
+ * that corrupts a note. Under-reporting is recorded here rather than fixed later
+ * by guessing; if it ever matters it needs a real block-structure pass, not a
+ * second regex. Indented code blocks are not recognised either, for the same
+ * reason, and for the same reason fenced ones are.
+ */
+export function readHeadings(content: string): readonly MarkdownHeading[] {
+	const { body, bodyOffset } = splitFrontMatter(content);
+	const lines = readLines(body);
+	const mask = codeLineMask(lines);
+	const headings: MarkdownHeading[] = [];
+
+	for (let index = 0; index < lines.length; index += 1) {
+		const line = lines[index];
+		if (line === undefined || mask[index] === true) {
+			continue;
+		}
+
+		const match = ATX_HEADING.exec(line.text);
+		const hashes = match?.[1];
+		if (match === null || hashes === undefined) {
+			continue;
+		}
+
+		headings.push({
+			level: hashes.length,
+			text: (match[2] ?? '').replace(CLOSING_HASHES, '').trim(),
+			offset: bodyOffset + line.start,
+			line: line.number,
+		});
+	}
+
+	return headings.length === 0 ? NO_HEADINGS : Object.freeze(headings);
+}
+
+/* ------------------------------------------------------------------------- *
+ * Inline tags
+ * ------------------------------------------------------------------------- */
+
+/**
+ * One inline `#tag` occurrence.
+ *
+ * `tag` keeps the leading `#`, because that is the source spelling and
+ * `TagCache.tag` keeps it too — so a parsed tag and a cached tag are directly
+ * comparable without one of them being rewritten. `name` is the same tag without
+ * the `#`, which is the form docs/api-contract.md's `/v1/note` example shows; the
+ * response layer maps through it, and the divergence is recorded rather than
+ * silently reconciled here.
+ */
+export interface InlineTag {
+	readonly tag: string;
+	readonly name: string;
+	/** Offset of the leading `#`. */
+	readonly offset: number;
+	/** Zero-based line number. */
+	readonly line: number;
+}
+
+const NO_TAGS: readonly InlineTag[] = Object.freeze([]);
+
+/**
+ * A tag occurrence, with the boundary Obsidian requires before a `#` counts.
+ *
+ * The leading group must be the start of the line or a character that is not a
+ * letter, digit, `_`, `-`, or `/`, so `word#tag` is not a tag but `**#tag**` is.
+ * The body is letters, digits, `_`, `-`, and `/`, which is the set Obsidian
+ * accepts: no spaces, so a tag cannot run away across a sentence, and no Markdown
+ * punctuation that would make the match swallow syntax.
+ *
+ * Unicode-aware, because a vault in Hebrew, Japanese, or Greek must not need a
+ * different parser to find its own tags.
+ */
+const INLINE_TAG = /(^|[^\p{L}\p{N}_/-])#([\p{L}\p{N}_/-]+)/gu;
+
+/** A tag with at least one non-numeric character, which Obsidian requires. */
+const HAS_NON_NUMERIC = /\D/u;
+
+/**
+ * Extract inline tags in document order, at offsets within the whole input.
+ *
+ * ## What is deliberately not a tag
+ *
+ * - **A `tags:` property.** That is a property, and it is in `properties`. It is
+ *   not duplicated here, so a caller can tell "this note declares the tag" from
+ *   "this note mentions the tag".
+ * - **A tag inside a fenced code block or an inline code span.** Obsidian indexes
+ *   neither, and an agent pasting a `#hashtag` example into a note does not want
+ *   that note tagged with it. The properties block is excluded for free, because
+ *   this runs over the body.
+ * - **`#123`.** Obsidian requires at least one non-numeric character, which keeps
+ *   an issue reference from silently becoming a tag.
+ * - **A leading or trailing `/`.** `#/foo` and `#foo/` are dropped rather than
+ *   normalised, because which of them Obsidian would accept is not documented
+ *   anywhere this project can check.
+ */
+export function readInlineTags(content: string): readonly InlineTag[] {
+	const { body, bodyOffset } = splitFrontMatter(content);
+	const lines = readLines(body);
+	const mask = codeLineMask(lines);
+	const tags: InlineTag[] = [];
+
+	for (let index = 0; index < lines.length; index += 1) {
+		const line = lines[index];
+		if (line === undefined || mask[index] === true) {
+			continue;
+		}
+
+		// Inline code is blanked out rather than skipped, so the offsets of the real
+		// tags stay correct without a second index to reconstruct. Blanking keeps
+		// every offset identical to the original line, which is the whole trick.
+		const searchable = line.text.replace(INLINE_CODE, (span) => ' '.repeat(span.length));
+
+		for (const match of searchable.matchAll(INLINE_TAG)) {
+			const name = match[2];
+			const at = match.index;
+			if (name === undefined || at < 0) {
+				continue;
+			}
+			if (!HAS_NON_NUMERIC.test(name) || name.startsWith('/') || name.endsWith('/')) {
+				continue;
+			}
+			tags.push({
+				tag: `#${name}`,
+				name,
+				offset: bodyOffset + at + (match[1]?.length ?? 0),
+				line: line.number,
+			});
+		}
+	}
+
+	return tags.length === 0 ? NO_TAGS : Object.freeze(tags);
+}
+
+/* ------------------------------------------------------------------------- *
+ * The snapshot
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Everything structure a note read needs, derived from one string.
+ *
+ * This is the snapshot in its entirety. A caller that reads the bytes once and
+ * calls this once cannot produce a response whose structure describes a different
+ * revision of the file than its content does, because there is no second source
+ * for the two halves to disagree with.
+ */
+export interface ParsedNote {
+	readonly properties: Readonly<Record<string, unknown>>;
+	readonly warnings: readonly FrontMatterWarning[];
+	readonly headings: readonly MarkdownHeading[];
+	readonly tags: readonly InlineTag[];
+	readonly frontMatter: FrontMatterSplit;
+}
+
+/**
+ * Parse a note completely: properties, headings, and inline tags from one string.
+ *
+ * One call rather than three so the snapshot guarantee is structural. Three calls
+ * would each be pure, but a caller could read the file between them and reassemble
+ * the halves — and nothing would object, because nothing about three pure
+ * functions over one string is wrong in isolation. That is the failure this whole
+ * module exists to make impossible, so it is made impossible by the shape of the
+ * API rather than by a comment asking people not to.
+ */
+export function parseNote(content: string): ParsedNote {
+	const frontMatter = splitFrontMatter(content);
+	const properties = readProperties(content);
+
+	return {
+		properties: properties.properties,
+		warnings: properties.warnings,
+		headings: readHeadings(content),
+		tags: readInlineTags(content),
+		frontMatter,
+	};
+}
