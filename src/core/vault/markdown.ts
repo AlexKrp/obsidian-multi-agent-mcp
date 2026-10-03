@@ -702,7 +702,11 @@ export function readInlineTags(content: string): readonly InlineTag[] {
 			tags.push({
 				tag: `#${name}`,
 				name,
-				offset: bodyOffset + at + (match[1]?.length ?? 0),
+				// `match.index` is relative to the *line*, so the line's own start has
+				// to be added. Without it every tag below the first line reported an
+				// offset into an earlier line — a mislocated pointer rather than a
+				// missing one, which is the direction this module refuses to err in.
+				offset: bodyOffset + line.start + at + (match[1]?.length ?? 0),
 				line: line.number,
 			});
 		}

@@ -1,0 +1,345 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+	FRONT_MATTER_FENCE,
+	parseNote,
+	readHeadings,
+	readInlineTags,
+	readProperties,
+	splitFrontMatter,
+} from '../../src/core/vault/markdown.js';
+
+/**
+ * The module under test implements the snapshot guarantee from docs/concurrency.md:
+ * structure parsed from the bytes a response returns, never from the metadata cache.
+ * These cases follow the module's own documented contract. Where a documented rule and
+ * an observed result disagree, that is a finding about the module, not a threshold to
+ * lower here.
+ */
+
+const FENCE = FRONT_MATTER_FENCE;
+
+/** Join with LF and append a trailing newline, the way a file on disk reads. */
+function note(...lines: readonly string[]): string {
+	return `${lines.join('\n')}\n`;
+}
+
+describe('splitFrontMatter', () => {
+	it('separates a complete block from the body', () => {
+		const split = splitFrontMatter(note(FENCE, 'status: active', FENCE, '# Alpha', 'body'));
+
+		expect(split.present).toBe(true);
+		expect(split.warning).toBeNull();
+		expect(split.raw.trim()).toBe('status: active');
+		expect(split.body).toContain('# Alpha');
+		expect(split.body).toContain('body');
+	});
+
+	it('reports no block when the first line is not a fence', () => {
+		const split = splitFrontMatter(note('# Alpha', '', 'body'));
+
+		expect(split.present).toBe(false);
+		expect(split.warning).toBeNull();
+		expect(split.bodyOffset).toBe(0);
+		expect(split.body).toBe('# Alpha\n\nbody\n');
+	});
+
+	it('treats a --- on any later line as a thematic break, not frontmatter', () => {
+		// This is the case that makes a body containing `---` safe: the fence is only
+		// ever an opening fence on line one.
+		const split = splitFrontMatter(note('intro', '', FENCE, 'still body'));
+
+		expect(split.present).toBe(false);
+		expect(split.warning).toBeNull();
+		expect(split.body).toContain(FENCE);
+	});
+
+	it('does not close on a --- inside a fenced code block in the properties', () => {
+		const split = splitFrontMatter(
+			note(FENCE, 'example: |', '  before', '  ---', '  after', FENCE, 'body'),
+		);
+
+		expect(split.present).toBe(true);
+		expect(split.raw).toContain('---');
+		expect(split.body).toContain('body');
+	});
+
+	it('warns unterminated rather than silently dropping the note', () => {
+		const split = splitFrontMatter(note(FENCE, 'status: active', 'body without a close'));
+
+		expect(split.present).toBe(false);
+		expect(split.warning).toBe('unterminated');
+		// The whole input survives as the body: treating it as a block would drop half
+		// the note, and treating it as clean would hide what the author meant.
+		expect(split.body).toContain('body without a close');
+	});
+
+	it('tolerates a byte-order mark before the opening fence only', () => {
+		// Written as an escape: a literal U+FEFF in source is irregular whitespace and
+		// the linter is right to refuse it, even here where it is the subject under test.
+		const withBom = splitFrontMatter(`\uFEFF${note(FENCE, 'a: 1', FENCE, 'body')}`);
+
+		expect(withBom.present).toBe(true);
+		expect(withBom.raw.trim()).toBe('a: 1');
+	});
+
+	it('reports an empty body offset for an absent block so offsets need no special case', () => {
+		const split = splitFrontMatter('no properties here\n');
+
+		expect(split.bodyOffset).toBe(0);
+	});
+
+	it('handles an empty properties block', () => {
+		const split = splitFrontMatter(note(FENCE, FENCE, 'body'));
+
+		expect(split.present).toBe(true);
+		expect(split.raw.trim()).toBe('');
+		expect(split.body).toBe('body\n');
+	});
+});
+
+describe('readProperties', () => {
+	it('reads flat scalars', () => {
+		const result = readProperties(note(FENCE, 'status: active', 'owner: gin', FENCE, 'body'));
+
+		expect(result.present).toBe(true);
+		expect(result.properties).toEqual({ status: 'active', owner: 'gin' });
+		expect(result.warnings).toEqual([]);
+	});
+
+	it('reads nested maps and lists', () => {
+		const result = readProperties(
+			note(FENCE, 'owner:', '  name: gin', '  team: core', 'tags:', '  - a', '  - b', FENCE, 'body'),
+		);
+
+		expect(result.properties['owner']).toEqual({ name: 'gin', team: 'core' });
+		expect(result.properties['tags']).toEqual(['a', 'b']);
+		expect(result.warnings).toEqual([]);
+	});
+
+	it('keeps a colon inside a quoted value', () => {
+		const result = readProperties(note(FENCE, 'title: "Release: the plan"', FENCE, 'body'));
+
+		expect(result.properties['title']).toBe('Release: the plan');
+	});
+
+	it('reads an explicit null as null rather than as a missing key', () => {
+		const result = readProperties(note(FENCE, 'owner: null', FENCE, 'body'));
+
+		expect(result.properties).toHaveProperty('owner', null);
+	});
+
+	it('reports not_a_mapping for a block that is valid YAML but not properties', () => {
+		// Every consumer of `properties` is a key lookup, so a list is not one.
+		const result = readProperties(note(FENCE, '- one', '- two', FENCE, 'body'));
+
+		expect(result.present).toBe(true);
+		expect(result.properties).toEqual({});
+		expect(result.warnings).toEqual(['not_a_mapping']);
+	});
+
+	it('yields readable properties AND a warning for malformed YAML, and never throws', () => {
+		// A broken frontmatter block is a real note an agent is trying to read. A throw
+		// here would answer INTERNAL_ERROR for user content.
+		const result = readProperties(note(FENCE, 'status: active', '  bad: [unclosed', FENCE, 'body'));
+
+		expect(result.present).toBe(true);
+		expect(result.warnings).toEqual(['unparseable']);
+		expect(result.properties['status']).toBe('active');
+	});
+
+	it('reports present=false with no warnings for a note with no block', () => {
+		const result = readProperties('# Just a heading\n');
+
+		expect(result.present).toBe(false);
+		expect(result.properties).toEqual({});
+		expect(result.warnings).toEqual([]);
+	});
+
+	it('propagates an unterminated block as a warning with present=false', () => {
+		const result = readProperties(note(FENCE, 'status: active'));
+
+		expect(result.present).toBe(false);
+		expect(result.warnings).toEqual(['unterminated']);
+	});
+});
+
+describe('readHeadings', () => {
+	it('reads levels one through six with text and position', () => {
+		const content = note(
+			'# One',
+			'## Two',
+			'### Three',
+			'#### Four',
+			'##### Five',
+			'###### Six',
+		);
+
+		expect(readHeadings(content).map((h) => [h.level, h.text])).toEqual([
+			[1, 'One'],
+			[2, 'Two'],
+			[3, 'Three'],
+			[4, 'Four'],
+			[5, 'Five'],
+			[6, 'Six'],
+		]);
+	});
+
+	it('reports an offset that indexes the original input', () => {
+		const content = note('intro', '', '# Alpha');
+
+		expect(content.slice(readHeadings(content)[0]?.offset ?? 0)).toMatch(/^# Alpha/);
+	});
+
+	it('does not treat #hashtag as a heading', () => {
+		// The mandatory space is what keeps a tag out of the heading list.
+		expect(readHeadings(note('#hashtag', 'text'))).toEqual([]);
+	});
+
+	it('does not treat a seven-hash run as a heading', () => {
+		expect(readHeadings(note('####### seven'))).toEqual([]);
+	});
+
+	it('strips a closing run of hashes from the text', () => {
+		expect(readHeadings(note('## Alpha ##'))[0]?.text).toBe('Alpha');
+	});
+
+	it('accepts up to three spaces of indent and rejects four', () => {
+		expect(readHeadings(note('   # Indented'))[0]?.text).toBe('Indented');
+		expect(readHeadings(note('    # Too deep'))).toEqual([]);
+	});
+
+	it('ignores a heading inside a fenced code block', () => {
+		const content = note('```md', '# Not a heading', '```', '# Real heading');
+
+		expect(readHeadings(content).map((h) => h.text)).toEqual(['Real heading']);
+	});
+
+	it('ignores a heading inside a tilde fence', () => {
+		const content = note('~~~', '# Not a heading', '~~~', '# Real');
+
+		expect(readHeadings(content).map((h) => h.text)).toEqual(['Real']);
+	});
+
+	it('does not read headings out of the properties block', () => {
+		const content = note(FENCE, 'status: active', FENCE, '# Body heading');
+
+		expect(readHeadings(content).map((h) => h.text)).toEqual(['Body heading']);
+	});
+
+	it('reports a heading with no text', () => {
+		expect(readHeadings(note('#')).map((h) => [h.level, h.text])).toEqual([[1, '']]);
+	});
+
+	it('does not extract setext headings, by design', () => {
+		// Documented as accepted: under-reporting means "not addressable by heading",
+		// whereas mislocating one points an edit at the wrong place.
+		expect(readHeadings(note('Title', '====='))).toEqual([]);
+	});
+});
+
+describe('readInlineTags', () => {
+	it('reads a tag and keeps the source spelling', () => {
+		const tags = readInlineTags(note('a line with #project in it'));
+
+		expect(tags.map((t) => [t.tag, t.name])).toEqual([['#project', 'project']]);
+	});
+
+	it('reads a nested tag', () => {
+		expect(readInlineTags(note('#project/obsidian')).map((t) => t.name)).toEqual([
+			'project/obsidian',
+		]);
+	});
+
+	it('reads a tag after markdown emphasis', () => {
+		expect(readInlineTags(note('**#bold**')).map((t) => t.name)).toEqual(['bold']);
+	});
+
+	it('does not read a tag mid-word', () => {
+		expect(readInlineTags(note('word#tag'))).toEqual([]);
+	});
+
+	it('does not read an all-numeric tag', () => {
+		expect(readInlineTags(note('see #123 for details'))).toEqual([]);
+	});
+
+	it('does not read a tag inside an inline code span', () => {
+		expect(readInlineTags(note('use `#hashtag` literally'))).toEqual([]);
+	});
+
+	it('does not read a tag inside a fenced code block, but does read one after it', () => {
+		expect(readInlineTags(note('```', '#nope', '```', '#yes')).map((t) => t.name)).toEqual([
+			'yes',
+		]);
+	});
+
+	it('does not duplicate a tags: property as an inline tag', () => {
+		// The caller must be able to tell "declares the tag" from "mentions the tag".
+		const content = note(FENCE, 'tags:', '  - project', FENCE, 'mentions #other');
+
+		expect(readInlineTags(content).map((t) => t.name)).toEqual(['other']);
+	});
+
+	it('drops a tag with a leading or trailing slash rather than normalising it', () => {
+		// Dropped, not normalised: whether Obsidian would accept `#/foo` is not
+		// documented, so guessing would invent a divergence. `#both` has neither and
+		// is therefore kept.
+		expect(readInlineTags(note('#/leading #trailing/ #both')).map((t) => t.name)).toEqual([
+			'both',
+		]);
+	});
+
+	it('reads a unicode tag', () => {
+		expect(readInlineTags(note('#מדדיקה')).map((t) => t.name)).toEqual(['מדדיקה']);
+	});
+
+	it('reports offsets that index the original input, not the line', () => {
+		// Regression: the offset omitted the line's own start, so every tag below
+		// the first line pointed into an earlier one. A mislocated pointer sends an
+		// agent to the wrong text, which is worse than omitting the tag.
+		const content = note('intro line', '', '#tag');
+		const offset = readInlineTags(content)[0]?.offset ?? -1;
+
+		expect(offset).toBe(content.indexOf('#tag'));
+		expect(content.slice(offset)).toMatch(/^#tag/);
+	});
+});
+
+describe('parseNote', () => {
+	it('derives properties, headings and tags from one string', () => {
+		const parsed = parseNote(
+			note(FENCE, 'status: active', FENCE, '# Alpha', '', 'body with #project'),
+		);
+
+		expect(parsed.properties['status']).toBe('active');
+		expect(parsed.headings.map((h) => h.text)).toEqual(['Alpha']);
+		expect(parsed.tags.map((t) => t.name)).toEqual(['project']);
+		expect(parsed.warnings).toEqual([]);
+	});
+
+	it('surfaces a broken block as a warning rather than an exception', () => {
+		const parsed = parseNote(note(FENCE, 'status: active', '  bad: [unclosed', FENCE, 'body'));
+
+		expect(parsed.warnings).toEqual(['unparseable']);
+		expect(parsed.properties['status']).toBe('active');
+	});
+
+	it('is safe on an empty note', () => {
+		const parsed = parseNote('');
+
+		expect(parsed.properties).toEqual({});
+		expect(parsed.headings).toEqual([]);
+		expect(parsed.tags).toEqual([]);
+		expect(parsed.warnings).toEqual([]);
+	});
+
+	it('agrees with the three separate readers on the same input', () => {
+		// The point of the single entry point is that they cannot disagree: they are
+		// three views of one parse, not three reads of one file.
+		const content = note(FENCE, 'status: active', FENCE, '# Alpha', '#tag');
+
+		expect(parseNote(content).properties).toEqual(readProperties(content).properties);
+		expect(parseNote(content).headings).toEqual(readHeadings(content));
+		expect(parseNote(content).tags).toEqual(readInlineTags(content));
+	});
+});
