@@ -40,6 +40,7 @@ import {
 import {
 	OPENAPI_TITLE,
 	OPENAPI_VERSION,
+	buildContract,
 	buildOpenApiDocument,
 	renderOpenApiDocument,
 } from '../../src/contract/document.js';
@@ -76,9 +77,16 @@ function memoryFileSystem(initial: Readonly<Record<string, string>> = {}) {
 }
 
 /**
- * A committed document from before a route existed — the exact situation
- * `api:spec:check` exists to catch, reproduced rather than mocked, so the
- * comparison is tested against a real stale artifact rather than a stub.
+ * A committed document from before the current routes existed — the exact situation
+ * `api:spec:check` exists to catch, reproduced rather than mocked, so the comparison is
+ * tested against a real stale artifact rather than a stub.
+ *
+ * It is built by stripping the generated document's `paths` down to a single empty
+ * operation rather than by naming a path the routes happen not to serve. Naming a path
+ * stopped being a stale artifact the moment that path was registered: `/v1/health` was
+ * chosen precisely because no route served it, and now one does. A fixture that quietly
+ * became identical to the real document would make the test below assert the opposite of
+ * what it claims, so the emptiness of `responses` is what carries the staleness.
  */
 function staleArtifact(): string {
 	return `${JSON.stringify(
@@ -164,13 +172,31 @@ describe('the generated document', () => {
 		expect(document.info.version).toBe(API_VERSION);
 	});
 
-	it('declares no path, so the first real route is what proves the pipeline', () => {
-		const document = buildOpenApiDocument();
+	it('describes every operation the app registers, and no others', () => {
+		// This started as "declares no path, so the first real route is what proves the
+		// pipeline", which was the right assertion while there were no routes. Now that
+		// there are, the property it was standing in for is the one that still matters and
+		// is still not guaranteed: a route added through `app.get(...)` is served, reachable,
+		// and invisible to every agent. Check 1 of `task contract:check` enforces it against
+		// the *committed* artifact; this asserts it against the generated document directly,
+		// so a regression is visible without running the gate.
+		//
+		// `buildContract` is used rather than two separate builds because comparing the
+		// document from one app against the routes of another is not the check it claims to
+		// be. See `src/contract/document.ts`.
+		const { document, routes } = buildContract();
+		const documented = new Set<string>();
 
-		// `paths` is present and empty, not absent: the generator always emits it, and
-		// a document that quietly omitted it would be a weaker pin on this decision.
-		expect(document.paths).toEqual({});
-		expect(Object.keys(document.paths ?? {})).toHaveLength(0);
+		for (const [path, item] of Object.entries(document.paths ?? {})) {
+			for (const method of Object.keys(item)) {
+				documented.add(`${method.toUpperCase()} ${path}`);
+			}
+		}
+
+		expect(routes.map((route) => `${route.method} ${route.path}`).sort()).toEqual(
+			[...documented].sort(),
+		);
+		expect(routes.length).toBeGreaterThan(0);
 	});
 
 	it('is byte-identical across two independent generations', () => {
@@ -255,7 +281,11 @@ describe('the modes', () => {
 		expect(result.detail).toMatch(/^line \d+/);
 		expect(result.detail).toContain('generated:');
 		expect(result.detail).toContain('committed:');
-		expect(result.detail).toContain('"paths"');
+		// The locator points into `paths`, because that is where a route appearing or
+		// disappearing shows up. It names the two differing lines rather than the
+		// enclosing `"paths"` key, so the assertion is on a path key appearing in the
+		// excerpt — which is what the locator actually promises.
+		expect(result.detail).toMatch(/"\/v1\//);
 		expect(formatCheckOutcome(ARTIFACT, result)).toContain('is stale');
 	});
 

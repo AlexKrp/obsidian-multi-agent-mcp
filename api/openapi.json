@@ -5,9 +5,963 @@
     "version": "v1"
   },
   "components": {
-    "schemas": {},
+    "schemas": {
+      "AuditPage": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalEntry"
+            }
+          },
+          "retained": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "entries",
+          "retained"
+        ]
+      },
+      "AuditResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/AuditPage"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ContentMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
+      "BudgetReport": {
+        "type": "object",
+        "properties": {
+          "requested_bytes": {
+            "type": "integer"
+          },
+          "returned_bytes": {
+            "type": "integer"
+          },
+          "requested_items": {
+            "type": "integer"
+          },
+          "returned_items": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requested_bytes",
+          "returned_bytes",
+          "requested_items",
+          "returned_items"
+        ]
+      },
+      "Caller": {
+        "type": "object",
+        "properties": {
+          "credential_id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "scoped",
+              "session"
+            ]
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "credential_id",
+          "label",
+          "tier",
+          "scopes"
+        ]
+      },
+      "CapabilityReport": {
+        "type": "object",
+        "properties": {
+          "api_version": {
+            "type": "string"
+          },
+          "plugin_version": {
+            "type": "string"
+          },
+          "core": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeatureCapability"
+            }
+          },
+          "transports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transport"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PublishedLimits"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/Caller"
+          }
+        },
+        "required": [
+          "api_version",
+          "plugin_version",
+          "core",
+          "features",
+          "transports",
+          "limits"
+        ]
+      },
+      "CapabilityResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/CapabilityReport"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
+      "ContentMeta": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "api_version": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Whether this is a partial answer."
+          },
+          "returned_bytes": {
+            "type": "integer"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/BudgetReport"
+          },
+          "omitted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OmittedItem"
+            }
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "api_version",
+          "warnings",
+          "truncated",
+          "returned_bytes",
+          "budget",
+          "omitted"
+        ]
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "AUTH_REQUIRED",
+                  "PERMISSION_DENIED",
+                  "TRANSPORT_DISABLED",
+                  "FEATURE_DISABLED",
+                  "FILE_LOCKED",
+                  "NOTE_NOT_FOUND",
+                  "INVALID_PATH",
+                  "INVALID_ARGUMENT",
+                  "REVISION_CONFLICT",
+                  "PLAN_EXPIRED",
+                  "WRITE_CONFLICT",
+                  "RATE_LIMITED",
+                  "RESULT_LIMIT_EXCEEDED",
+                  "INTEGRATION_UNAVAILABLE",
+                  "COMMAND_NOT_ALLOWED",
+                  "TEMPLATE_NOT_ALLOWED",
+                  "EXTENSION_NOT_INSTALLED",
+                  "FILE_TOO_LARGE",
+                  "UNSUPPORTED_MEDIA_TYPE",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "recovery": {
+                "$ref": "#/components/schemas/RecoveryHint"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "retryable",
+              "recovery"
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "error",
+          "meta"
+        ]
+      },
+      "FeatureCapability": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "search"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "unavailable_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "missing_dependencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hot_reloadable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "enabled",
+          "unavailable_reason",
+          "missing_dependencies",
+          "required_scopes",
+          "hot_reloadable"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "started_at": {
+            "type": "integer"
+          },
+          "uptime_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "transports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HealthTransport"
+            }
+          },
+          "in_flight_scans": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "vault_revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "status",
+          "started_at",
+          "uptime_ms",
+          "transports",
+          "in_flight_scans",
+          "vault_revision"
+        ]
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/Health"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
+      "HealthTransport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "rest"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "base_path": {
+            "type": "string",
+            "example": "/v1"
+          }
+        },
+        "required": [
+          "id",
+          "enabled",
+          "base_path"
+        ]
+      },
+      "JournalActor": {
+        "type": "object",
+        "properties": {
+          "actor_id": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "scoped",
+              "session",
+              "anonymous"
+            ]
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Untrusted X-Client-Id hint."
+          },
+          "session_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Untrusted X-Session-Id hint."
+          }
+        },
+        "required": [
+          "actor_id",
+          "tier",
+          "client_id",
+          "session_id"
+        ]
+      },
+      "JournalEntry": {
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Monotonic and gapless."
+          },
+          "at": {
+            "type": "integer",
+            "description": "Epoch milliseconds the entry was recorded."
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "request_rejected",
+              "write_planned",
+              "write_applied",
+              "write_rejected",
+              "undo_applied"
+            ],
+            "example": "request_rejected"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/JournalActor"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Vault path, or null for no particular file."
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "refused"
+            ]
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "AUTH_REQUIRED",
+              "PERMISSION_DENIED",
+              "TRANSPORT_DISABLED",
+              "FEATURE_DISABLED",
+              "FILE_LOCKED",
+              "NOTE_NOT_FOUND",
+              "INVALID_PATH",
+              "INVALID_ARGUMENT",
+              "REVISION_CONFLICT",
+              "PLAN_EXPIRED",
+              "WRITE_CONFLICT",
+              "RATE_LIMITED",
+              "RESULT_LIMIT_EXCEEDED",
+              "INTEGRATION_UNAVAILABLE",
+              "COMMAND_NOT_ALLOWED",
+              "TEMPLATE_NOT_ALLOWED",
+              "EXTENSION_NOT_INSTALLED",
+              "FILE_TOO_LARGE",
+              "UNSUPPORTED_MEDIA_TYPE",
+              "INTERNAL_ERROR",
+              null
+            ]
+          },
+          "detail": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "sequence",
+          "at",
+          "operation",
+          "actor",
+          "path",
+          "result",
+          "code",
+          "detail"
+        ]
+      },
+      "OmittedItem": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Where the omitted item can be found again."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "max_items",
+              "max_bytes",
+              "deadline",
+              "rate_limit",
+              "path_filter",
+              "depth_limit",
+              "cursor",
+              "not_cached"
+            ]
+          },
+          "relation": {
+            "type": "string",
+            "description": "Why the item was a candidate at all."
+          }
+        },
+        "required": [
+          "path",
+          "reason"
+        ]
+      },
+      "PublishedLimits": {
+        "type": "object",
+        "properties": {
+          "max_files_per_request": {
+            "type": "integer"
+          },
+          "max_bytes_per_response": {
+            "type": "integer"
+          },
+          "file_reads": {
+            "type": "object",
+            "properties": {
+              "per_credential": {
+                "type": "object",
+                "properties": {
+                  "burst": {
+                    "type": "integer"
+                  },
+                  "refill_per_second": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "burst",
+                  "refill_per_second"
+                ]
+              },
+              "global": {
+                "type": "object",
+                "properties": {
+                  "burst": {
+                    "type": "integer"
+                  },
+                  "refill_per_second": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "burst",
+                  "refill_per_second"
+                ]
+              }
+            },
+            "required": [
+              "per_credential",
+              "global"
+            ]
+          },
+          "concurrent_scans": {
+            "type": "object",
+            "properties": {
+              "per_credential": {
+                "type": "integer"
+              },
+              "global": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "per_credential",
+              "global"
+            ]
+          },
+          "request_deadline_ms": {
+            "type": "object",
+            "properties": {
+              "default": {
+                "type": "integer"
+              },
+              "ceiling": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "default",
+              "ceiling"
+            ]
+          },
+          "in_flight_wait_ms": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_files_per_request",
+          "max_bytes_per_response",
+          "file_reads",
+          "concurrent_scans",
+          "request_deadline_ms",
+          "in_flight_wait_ms"
+        ]
+      },
+      "RecoveryHint": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "ResponseMeta": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Server-generated correlation id for this request."
+          },
+          "api_version": {
+            "type": "string",
+            "description": "The API version this build speaks."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Human-legible advisories. Empty, never absent."
+          }
+        },
+        "required": [
+          "request_id",
+          "api_version",
+          "warnings"
+        ]
+      },
+      "Transport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "rest"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "base_path": {
+            "type": "string",
+            "example": "/v1"
+          }
+        },
+        "required": [
+          "id",
+          "enabled",
+          "base_path"
+        ]
+      }
+    },
     "parameters": {}
   },
-  "paths": {},
+  "paths": {
+    "/v1/capabilities": {
+      "get": {
+        "operationId": "read_capabilities",
+        "tags": [
+          "capabilities"
+        ],
+        "summary": "Report what this API offers, what is enabled, and what it costs.",
+        "description": "Reachable without a credential. Reports core capabilities, every feature with its state and the reason it is unavailable, the transports actually listening, and the published limits. Leaks nothing sensitive: no credential, no vault content, no path.",
+        "responses": {
+          "200": {
+            "description": "The capability report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "operationId": "read_health",
+        "tags": [
+          "health"
+        ],
+        "summary": "Report that the API is answering, and what it is currently doing.",
+        "description": "Costs no file reads and no vault scan: every field is a counter or a setting. Safe to poll, and safe to treat as the liveness signal, because it cannot fail for a reason unrelated to the API itself.",
+        "x-scopes": [
+          "metadata:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "The API is answering.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit": {
+      "get": {
+        "operationId": "query_audit",
+        "tags": [
+          "audit"
+        ],
+        "summary": "Read the change journal, cursor-paginated and filterable.",
+        "description": "Newest first, paging backwards through history. Filter by credential_id, path, or operation. Every page declares whether it is complete: a page stopped by a budget names the entry it stopped at and carries a cursor for the rest, and a history the journal has already discarded entries from is reported as incomplete rather than served silently.",
+        "x-scopes": [
+          "metadata:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Only entries from this actor."
+            },
+            "required": false,
+            "description": "Only entries from this actor.",
+            "name": "credential_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Only entries naming this vault path."
+            },
+            "required": false,
+            "description": "Only entries naming this vault path.",
+            "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "request_rejected",
+                "write_planned",
+                "write_applied",
+                "write_rejected",
+                "undo_applied"
+              ],
+              "description": "Only entries for this operation."
+            },
+            "required": false,
+            "description": "Only entries for this operation.",
+            "name": "operation",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "Ceiling on entries returned. Default 50."
+            },
+            "required": false,
+            "description": "Ceiling on entries returned. Default 50.",
+            "name": "max_items",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50000,
+              "description": "Ceiling on returned bytes. Default and maximum 50000."
+            },
+            "required": false,
+            "description": "Ceiling on returned bytes. Default and maximum 50000.",
+            "name": "max_bytes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Echo meta.next_cursor verbatim."
+            },
+            "required": false,
+            "description": "Echo meta.next_cursor verbatim.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of journal entries, with its truncation metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query value or a cursor this API did not issue. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "webhooks": {}
 }

@@ -231,8 +231,16 @@ const UNATTRIBUTED_FAILURE_MESSAGE = 'The request could not be completed. No int
  * becomes one fixed `INTERNAL_ERROR`, `retryable: true` — an unattributable fault
  * is precisely the case that may succeed unchanged on a retry, and it is already
  * `retryable` by default in `src/types.ts`.
+ *
+ * Exported because a second substitution elsewhere would be a second place a
+ * third-party message could be replaced by something harmless — or, worse, not
+ * replaced. `middlewareFor` needs the reduced error to record it in the audit
+ * journal, and it must be the *same* reduction `errorResponse` performs, or a
+ * journal entry could name a code the client never received. The function is
+ * idempotent, so `errorResponse(reduceToApiError(e))` is the same answer as
+ * `errorResponse(e)`.
  */
-function toApiError(error: unknown): ApiError {
+export function reduceToApiError(error: unknown): ApiError {
 	if (isApiError(error)) {
 		return error;
 	}
@@ -241,6 +249,63 @@ function toApiError(error: unknown): ApiError {
 
 /** The JSON media type every response in this API carries. */
 const JSON_CONTENT_TYPE = 'application/json; charset=utf-8';
+
+/**
+ * A request-validation failure, as a shape rather than a `ZodError`.
+ *
+ * Structural on purpose: `errors.ts` otherwise imports nothing but core, and the
+ * two members it needs are the only ones any validator's error carries. Declaring
+ * the shape here means swapping `zod` for another validator is a change to the call
+ * site and not to the error boundary.
+ */
+export interface ValidationFailure {
+	readonly issues: readonly {
+		readonly path: readonly PropertyKey[];
+		readonly message: string;
+	}[];
+}
+
+/**
+ * The one `INVALID_ARGUMENT` every rejected request gets.
+ *
+ * ## Only the field names, never the messages
+ *
+ * A validator's message can quote the value it rejected, and echoing an
+ * unbounded caller-supplied string back into a response is the shape of problem
+ * docs/security.md's error hygiene exists to prevent. The field paths are enough
+ * for an agent to fix its request, and the constraint it broke is published in
+ * `api/openapi.json` — which is the contract, and the reason an agent imported it
+ * in the first place.
+ *
+ * Deduplicated, because one missing required field in a nested object produces one
+ * issue per parent and a refusal naming `data, data, data` reads as a defect in the
+ * API rather than as one thing an agent has to fix.
+ *
+ * ## Why 400 and not 500
+ *
+ * Without a hook, `zValidator` rethrows a `ZodError`, `app.onError` reduces it, and
+ * the client is told `INTERNAL_ERROR` about its own malformed request. That sends
+ * whoever is debugging to the server for a problem only the caller has, and it is
+ * the exact confusion `INVALID_ARGUMENT` exists to prevent. See
+ * `validationHookFor` in `app.ts`, which is where the hook is registered.
+ */
+export function invalidArgumentFromValidation(failure: ValidationFailure): ApiError {
+	const fields = [
+		...new Set(
+			failure.issues.map((issue) =>
+				issue.path.length === 0 ? '(request)' : issue.path.map((segment) => String(segment)).join('.'),
+			),
+		),
+	];
+	return new ApiError('INVALID_ARGUMENT', `The request does not satisfy the schema. Check: ${fields.join(', ')}.`, {
+		retryable: false,
+		recovery: {
+			action: 'correct_request_parameters',
+			parameters: { fields },
+		},
+		details: { fields },
+	});
+}
 
 /** The challenge a 401 sends, so a client is told where to put the credential. */
 const BEARER_CHALLENGE = 'Bearer realm="agentic-obsidian"';
@@ -260,7 +325,7 @@ const UNAUTHORIZED = 401;
  * run.
  */
 export function errorResponse(error: unknown, context: RequestContext): Response {
-	const api = toApiError(error);
+	const api = reduceToApiError(error);
 	const status = statusForCode(api.code);
 
 	// `failure()` owns the serialisation. Nothing below re-reads `api.message`,

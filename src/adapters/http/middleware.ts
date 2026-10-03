@@ -76,7 +76,7 @@ import { ANONYMOUS_CREDENTIAL_ID } from '../../core/ratelimit.js';
 import type { RequestContext } from '../../core/envelope.js';
 import { ApiError } from '../../types.js';
 import type { FeatureId } from '../../toggles.js';
-import { errorResponse } from './errors.js';
+import { errorResponse, reduceToApiError } from './errors.js';
 
 /* ------------------------------------------------------------------------- *
  * Ports
@@ -722,6 +722,37 @@ export interface RequestVariables {
 export type ChainEnv = { Variables: RequestVariables };
 
 /**
+ * One refusal, as the observer sees it.
+ *
+ * Everything here is already-reduced and already-identified: the observer is not
+ * handed the thrown value, so it cannot read a third-party message, and it is not
+ * handed the credential, so it cannot record one.
+ */
+export interface RefusalRecord {
+	readonly begun: RequestBegun;
+	readonly request: Request;
+	readonly requirement: CheckRequirement;
+	/** The identity step 2 established, or `null` when it refused or never ran. */
+	readonly identity: CallerIdentity | null;
+	readonly error: ApiError;
+}
+
+/**
+ * What is told about a refusal.
+ *
+ * One method, not an event emitter and not a callback bag: there is exactly one
+ * consumer in Phase 1 (the audit journal) and a second one would be a second
+ * place a refusal could be observed, recorded, or dropped.
+ *
+ * `observe` is called on the failure path only, and an exception it throws is
+ * caught: a journal that is full, or a disk that is full, must not be able to
+ * replace the caller's error envelope with a different one.
+ */
+export interface RefusalObserver {
+	observe(refusal: RefusalRecord): void;
+}
+
+/**
  * Wrap a route's requirement in the chain as Hono middleware.
  *
  * Every refusal and every unhandled throw below the chain becomes the one error
@@ -730,23 +761,77 @@ export type ChainEnv = { Variables: RequestVariables };
  * `INTERNAL_ERROR`, so a third-party exception cannot choose its own status or
  * message on its way out.
  *
+ * ## The observer is how `/v1/audit` is never empty
+ *
+ * docs/api-contract.md requires the journal to carry "at minimum authentication
+ * failures and denied operations" from the first release. The middleware is the
+ * one place every refusal passes through — the route handler never sees a refusal,
+ * because a refusal short-circuits before it — so the observer belongs here rather
+ * than in each route. A route that journalled its own refusals would need to catch
+ * around `next()`, and `compose()` catches a handler's throw *inside* the
+ * middleware's `next()`, so a route-level `try`/`catch` never sees it at all.
+ *
+ * The observer sees the *same* reduction `errorResponse` performs
+ * (`reduceToApiError`), so the code recorded in the journal is the code the client
+ * received.
+ *
  * `middlewareFor` deliberately does **not** register anything on an app. See
  * `attachCheckChain` for why registration is a separate, later step.
  */
-export function middlewareFor(chain: CheckChain, requirement: CheckRequirement): MiddlewareHandler<ChainEnv> {
+export function middlewareFor(
+	chain: CheckChain,
+	requirement: CheckRequirement,
+	observer?: RefusalObserver,
+): MiddlewareHandler<ChainEnv> {
 	return async (context: Context<ChainEnv>, next) => {
 		const begun = chain.begin(context.req.raw);
+		// Held here rather than read back off the context: the context's type says
+		// `caller` is always present, which is a claim about a request that got past
+		// the chain. A refusal leaves it unset, so the variable is the honest source.
+		let identity: CallerIdentity | null = null;
 		try {
-			context.set('caller', await chain.run(begun, context.req.raw, requirement));
+			const caller = await chain.run(begun, context.req.raw, requirement);
+			identity = caller.identity;
+			context.set('caller', caller);
 			await next();
 		} catch (error: unknown) {
-			return errorResponse(error, { requestId: begun.requestId });
+			const refusal = reduceToApiError(error);
+			notifyObserver(observer, {
+				begun,
+				request: context.req.raw,
+				requirement,
+				identity,
+				error: refusal,
+			});
+			return errorResponse(refusal, { requestId: begun.requestId });
 		}
 		// Explicit, because the success path returns nothing and `noImplicitReturns`
 		// is right to refuse a function that falls off the end after a branch that
 		// does return.
 		return undefined;
 	};
+}
+
+/**
+ * Tell the observer, and never let it break the response.
+ *
+ * Swallowed deliberately, and the swallow is commented because a bare `catch {}`
+ * is exactly the kind of thing this repository does not leave unexplained: the
+ * journal is an audit substrate, and a substrate that can turn a `401` into a `500`
+ * would be a denial-of-service with extra steps. The entry is lost, the client
+ * still gets the refusal it earned, and the failure is visible in the absence of
+ * the entry — which is why `InMemoryJournal` bounds its own growth instead of
+ * failing.
+ */
+function notifyObserver(observer: RefusalObserver | undefined, record: RefusalRecord): void {
+	if (observer === undefined) {
+		return;
+	}
+	try {
+		observer.observe(record);
+	} catch {
+		// See above. The refusal is the answer the caller is owed.
+	}
 }
 
 /**

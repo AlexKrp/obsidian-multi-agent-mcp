@@ -789,11 +789,21 @@ describe('the app', () => {
 		expect(checkChainOf(app).steps.map((step) => step.name)).toEqual([...CHECK_STEPS]);
 	});
 
-	it('registers no route of its own, so check 1 of the contract gate stays honest', () => {
-		// `app.use` would add an `ALL *` entry that no OpenAPI document can describe,
-		// and the auditor compares that table against the document. See
-		// `attachCheckChain` for the full argument.
-		expect(createApp({}).routes).toEqual([]);
+	it('registers no middleware entry, so check 1 of the contract gate stays honest', () => {
+		// `app.use('*', …)` records an `ALL *` entry in Hono's route table. An `ALL` entry
+		// is not an OpenAPI method, so it can never appear in the document, and check 1 of
+		// `task contract:check` would report the chain's own middleware as a route with no
+		// schema. The chain therefore travels on each route's `middleware` list instead —
+		// see `attachCheckChain` for the full argument, and `routes/mount.ts` for how.
+		//
+		// What this asserts is the invariant, not a route list: the app's own table must
+		// carry nothing but real operations, whatever routes are registered on it. Pinning
+		// the route list here would break every time a route is added, and this file is
+		// about the chain rather than the surface.
+		const routes = createApp({}).routes;
+
+		expect(routes.filter((route) => route.method === 'ALL')).toEqual([]);
+		expect(routes.length).toBeGreaterThan(0);
 	});
 
 	it('reads no service while it is being assembled', () => {

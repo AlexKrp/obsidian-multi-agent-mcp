@@ -270,6 +270,28 @@ describe('check 1: every registered route has a schema', () => {
  * Check 2 — the committed artifact is current
  * -------------------------------------------------------------------------- */
 
+/**
+ * Insert a path the routes do not generate, into whatever `paths` object the
+ * generated document happens to have.
+ *
+ * Keyed off `"paths": {` rather than a whole-object literal, because the document
+ * stopped having an empty `paths` when the first route shipped. Replacing a fixed
+ * string would have silently become a no-op at that point — a mutation fixture that
+ * stops mutating passes the test it was written to make fail, which is worse than no
+ * fixture at all.
+ */
+function withExtraPath(generated: string): string {
+	const inserted = generated.replace(
+		'"paths": {',
+		'"paths": {\n    "/v1/extra": { "get": { "responses": {} } },',
+	);
+	// A silent no-op would make the two cases below assert the opposite of what they
+	// claim, so the mutation is proved rather than assumed.
+	expect(inserted).not.toBe(generated);
+	expect(inserted).toContain('"/v1/extra"');
+	return inserted;
+}
+
 describe('check 2: the committed artifact matches the routes', () => {
 	/**
 	 * The mode's own wiring, over an in-memory artifact.
@@ -291,12 +313,9 @@ describe('check 2: the committed artifact matches the routes', () => {
 	}
 
 	it('fails when the committed artifact has a path the routes do not generate', async () => {
-		const withExtraPath = (await generatedArtifact()).replace(
-			'"paths": {},',
-			'"paths": { "/v1/extra": { "get": { "responses": {} } } },',
-		);
+		const extra = withExtraPath(await generatedArtifact());
 
-		const report = await auditArtifact({ [ARTIFACT]: withExtraPath });
+		const report = await auditArtifact({ [ARTIFACT]: extra });
 
 		expect(report.status).toBe('fail');
 		expect(codes(report)).toEqual(['stale_document']);
@@ -323,10 +342,7 @@ describe('check 2: the committed artifact matches the routes', () => {
 	it('still runs the other checks when the artifact is stale', async () => {
 		// A gate that stops at the first problem makes fixing it a game of
 		// whack-a-mole, and the checks are independent.
-		const stale = (await generatedArtifact()).replace(
-			'"paths": {},',
-			'"paths": { "/v1/extra": { "get": { "responses": {} } } },',
-		);
+		const stale = withExtraPath(await generatedArtifact());
 
 		const report = await contract({
 			artifactPath: ARTIFACT,

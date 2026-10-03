@@ -7,11 +7,6 @@
  * it is what lets the contract document be generated from a command line instead
  * of from inside a running editor.
  *
- * Zero routes, on purpose. `api/openapi.json` ships with `paths: {}`, and the
- * first real route is what proves the generation pipeline end to end. A
- * placeholder would put an invented operation into the committed contract, and
- * the contract is the product — see AGENTS.md, "Two priorities".
- *
  * ## Composition here, behaviour in core
  *
  * This file resolves the injected services and builds the request check chain.
@@ -29,13 +24,40 @@
  * whichever machine generated it and whichever features that machine has enabled.
  * `tests/unit/middleware.test.ts` proves it by assembling an app from services
  * whose every method throws.
+ *
+ * ## What T12 added, and what it is still waiting for
+ *
+ * Three routes are registered, each with a schema. Two of the services they need beyond the
+ * check chain have safe stand-ins, and each is reported as something a later task must compose
+ * for real:
+ *
+ * | Seam | Stand-in | Composed by |
+ * | --- | --- | --- |
+ * | `runtime` | `NO_RUNTIME` — zero scans, revision zero | T15, the first scanner |
+ * | `pluginVersion` | `UNKNOWN_PLUGIN_VERSION` | T17, from `this.manifest.version` |
+ *
+ * Neither stand-in is a lie in a Phase 1 build: no scan runs, nothing writes, and an app
+ * assembled without a manifest genuinely does not know its own version. Both are honest *only*
+ * because nothing in this build produces the values they would otherwise report — a stand-in
+ * that answered from the wrong source would be worse than no stand-in at all.
+ *
+ * `journal` is the third seam and is **not** a stand-in: it is core's `ChangeJournal`, and this
+ * adapter adds no behaviour to it. A journal of this adapter's own would be the defect
+ * docs/architecture.md's layering rules exist to prevent — two sequences, and an undo that
+ * could not order them.
  */
 
-import { OpenAPIHono } from '@hono/zod-openapi';
+import { OpenAPIHono, type OpenAPIHonoOptions } from '@hono/zod-openapi';
+import type { Env } from 'hono';
 
 import { ApiError } from '../../types.js';
+import { ChangeJournal } from '../../core/journal.js';
 import type { VaultPorts } from '../../core/vault/ports.js';
-import { errorResponse } from './errors.js';
+import { errorResponse, invalidArgumentFromValidation } from './errors.js';
+import { NO_RUNTIME, type RuntimeStatus } from './runtime.js';
+import { registerCapabilities } from './routes/capabilities.js';
+import { registerAudit } from './routes/audit.js';
+import { registerHealth } from './routes/health.js';
 import {
 	anonymousAuthenticator,
 	attachCheckChain,
@@ -50,6 +72,17 @@ import {
 	type RequestEnvironment,
 	type TransportState,
 } from './middleware.js';
+
+/**
+ * The version reported when nothing has told the app what it is.
+ *
+ * Not `0.0.0`. That string is `manifest.json`'s current value, and reusing it as a
+ * fallback would mean an app assembled without a manifest reports a *specific*
+ * version that may be wrong — and an agent comparing `plugin_version` against a
+ * release note is exactly the use that would be misled. `"unknown"` cannot be
+ * mistaken for a release.
+ */
+export const UNKNOWN_PLUGIN_VERSION = 'unknown';
 
 /**
  * The core services the HTTP adapter is assembled from.
@@ -88,6 +121,27 @@ export interface AppServices {
 	readonly features?: FeatureState;
 	/** The clock and the correlation-id source. */
 	readonly environment?: RequestEnvironment;
+	/**
+	 * Where refused requests are recorded. Read by `GET /v1/audit`.
+	 *
+	 * Core's `ChangeJournal`, not a port of this adapter's own: docs/architecture.md puts
+	 * the audit journal in core, and a second journal in the adapter would give the MCP
+	 * adapter (Phase 5) a choice between two sequences and an undo that could not order
+	 * them. The concrete class is accepted rather than an interface because the adapter adds
+	 * no behaviour to it — there is nothing to substitute in a test that a real instance does
+	 * not already do.
+	 */
+	readonly journal?: ChangeJournal;
+	/** The in-flight scan count and the vault revision. See `runtime.ts`. */
+	readonly runtime?: RuntimeStatus;
+	/**
+	 * The plugin's own version, from `manifest.json`.
+	 *
+	 * Not read from `package.json`: that is release metadata and it moves with a
+	 * release, while this is what `GET /v1/capabilities` reports to an agent.
+	 * `src/main.ts` passes `this.manifest.version`.
+	 */
+	readonly pluginVersion?: string;
 }
 
 /**
@@ -99,6 +153,9 @@ export interface AppServices {
  */
 export interface ResolvedAppServices extends CheckServices {
 	readonly vault: VaultPorts | null;
+	readonly journal: ChangeJournal;
+	readonly runtime: RuntimeStatus;
+	readonly pluginVersion: string;
 }
 
 /**
@@ -108,14 +165,27 @@ export interface ResolvedAppServices extends CheckServices {
  * `services.features.enabled()` here would put an installation's toggle state into
  * app construction, which is precisely the leak that would make the committed
  * contract document depend on the machine that generated it.
+ *
+ * The journal's clock is captured lazily: `environment.now` is read when the first
+ * refusal is recorded, not here, for the same reason. Nothing in this function
+ * calls anything.
  */
 export function resolveAppServices(services: AppServices): ResolvedAppServices {
+	const environment = services.environment ?? systemEnvironment;
 	return {
 		vault: services.vault ?? null,
 		transport: services.transport ?? NO_TRANSPORTS,
 		auth: services.auth ?? anonymousAuthenticator,
 		features: services.features ?? NO_FEATURES,
-		environment: services.environment ?? systemEnvironment,
+		environment,
+		// Per app, not module state: two apps in one process must not share a
+		// sequence, or `sequence` would not be an ordering of anything. The journal
+		// takes no clock — `append` is handed `nowMs` by the caller — so constructing
+		// one here reads nothing and stays inside the "nothing is read at registration
+		// time" rule.
+		journal: services.journal ?? new ChangeJournal(),
+		runtime: services.runtime ?? NO_RUNTIME,
+		pluginVersion: services.pluginVersion ?? UNKNOWN_PLUGIN_VERSION,
 	};
 }
 
@@ -178,18 +248,74 @@ export function errorHandlerFor(
 }
 
 /**
+ * The `defaultHook` signature, named so the app can state it without importing
+ * `@hono/zod-openapi`'s internals.
+ *
+ * `Env` rather than this app's own environment type because the app is deliberately
+ * untyped — it must stay assignable to the plain `OpenAPIHono` the contract
+ * generator holds. A hook parameter is contravariant, so the *broadest* environment
+ * is the one that stays assignable to every narrower instantiation, which is the
+ * opposite of the rule a handler follows and is why the two signatures here look
+ * inconsistent.
+ */
+type ValidationHook = NonNullable<OpenAPIHonoOptions<Env>['defaultHook']>;
+
+/**
+ * The hook that turns a rejected request into the envelope.
+ *
+ * Registered as `defaultHook` rather than per route so every future route inherits
+ * it: a route that forgot one would answer `INTERNAL_ERROR` about the caller's own
+ * malformed query, which is the most confusing possible answer and one nobody would
+ * think to look for in the right place.
+ *
+ * `undefined` on success is the contract of the hook — "I have nothing to add" —
+ * and is what lets the validator continue to the handler.
+ *
+ * Like `errorHandlerFor`, it recovers the request id with `chain.begin` rather than
+ * minting one. The chain runs ahead of the validators, so the id already exists and
+ * `begin` is idempotent per request: a request that was validated and refused gets
+ * the same id as one that succeeded.
+ */
+export function validationHookFor(chain: CheckChain): ValidationHook {
+	return (result, context) =>
+		result.success
+			? undefined
+			: errorResponse(invalidArgumentFromValidation(result.error), {
+					requestId: chain.begin(context.req.raw).requestId,
+				});
+}
+
+/**
  * Build the `/v1` app.
  *
- * The check chain is constructed here and attached, so the app is never a bag of
- * routes with no checks in front of them. It is not *registered* yet, and
- * `attachCheckChain` explains why: `app.use` records an `ALL *` entry in Hono's
- * route table, which check 1 of `task contract:check` would report as a route
- * with no schema. The task that owns the first route registers it.
+ * The check chain is constructed here and attached, and every route is registered
+ * with its own copy of it as middleware — see `routes/mount.ts` for why that is
+ * per-route rather than `app.use`. Every route is registered **unconditionally**:
+ * a feature that is switched off must answer `FEATURE_DISABLED`, never vanish into
+ * a 404-shaped absence, and `src/contract/document.ts` requires the document to
+ * describe the contract rather than one deployment.
+ *
+ * ## A note on unmatched paths — REPORTED as a gap, not worked around
+ *
+ * A request to a path no route serves is answered by Hono's default handler as
+ * `text/plain: 404 Not Found`, not as this envelope. Fixing it properly needs a
+ * stable error code for "no such operation", and `ERROR_CODES` in `src/types.ts`
+ * has none: `NOTE_NOT_FOUND` means a note does not exist, and reusing it for an
+ * unknown endpoint would tell an agent hunting for the wrong thing. Adding a code is
+ * `src/types.ts` plus docs/api-contract.md, both outside this task, so it is
+ * reported rather than improvised.
  */
 export function createApp(services: AppServices): OpenAPIHono {
-	const app = new OpenAPIHono();
-	const chain = createCheckChain(resolveAppServices(services));
+	const resolved = resolveAppServices(services);
+	const chain = createCheckChain(resolved);
+	const app = new OpenAPIHono({ defaultHook: validationHookFor(chain) });
 	attachCheckChain(app, chain);
 	app.onError(errorHandlerFor(chain));
+
+	const mount = { app, chain, journal: resolved.journal, environment: resolved.environment };
+	registerCapabilities(mount, resolved);
+	registerHealth(mount, resolved);
+	registerAudit(mount);
+
 	return app;
 }

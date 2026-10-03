@@ -1,0 +1,219 @@
+/**
+ * How a route is mounted on the app.
+ *
+ * ## Why this file exists
+ *
+ * `app.use('*', …)` records an `ALL *` entry in Hono's route table, and check 1 of
+ * `task contract:check` compares that table against the operations in the generated
+ * document — so an app-wide `use` fails the gate today for a middleware registration
+ * that is not a route. `attachCheckChain` says the task that owns the first route
+ * registers the chain; this is how.
+ *
+ * The chain goes on each route's own `middleware` list. `@hono/zod-openapi`
+ * destructures `middleware` and `hide` out of the route config before registering it
+ * with the document generator, so a route keeps a real Hono middleware without a
+ * `middleware` key appearing in `api/openapi.json`. That is the whole reason the
+ * registration spreads the route config rather than mutating it: the object handed to
+ * `app.openapi` is `{ ...route, middleware }`, the generator sees `route`, and Hono sees
+ * both.
+ *
+ * ## What a route file therefore looks like
+ *
+ * ```ts
+ * const route = createRoute({ … });                       // module level, the contract
+ * export function registerCapabilities(app, chain, …) {    // the composition
+ *   app.openapi({ ...route, middleware: guardFor(…) }, (c) => c.json(…, 200));
+ * }
+ * ```
+ *
+ * ## The chain is per app, so the route config cannot carry it
+ *
+ * `createApp` builds the chain from the services it was given, so a module-level constant
+ * cannot hold the middleware. Building the route config inside the register function
+ * would fix that at the cost of a `createRoute` call per app, and the config must be module
+ * level so the *contract* has exactly one definition no matter how many apps exist. Hence
+ * the spread.
+ */
+
+import { ChangeJournal, type JournalActor } from '../../../core/journal.js';
+import { ANONYMOUS_CREDENTIAL_ID } from '../../../core/ratelimit.js';
+import type { Context } from 'hono';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+
+import {
+	coreRequirement,
+	middlewareFor,
+	type CallerIdentity,
+	type CheckChain,
+	type CheckRequirement,
+	type ChainEnv,
+	type RefusalObserver,
+	type RequestEnvironment,
+} from '../middleware.js';
+
+/* ------------------------------------------------------------------------- *
+ * Refusal attribution
+ * ------------------------------------------------------------------------- */
+
+/** Header names, in one place, because a rename in two files is a silent break. */
+const CLIENT_ID_HEADER = 'x-client-id';
+const SESSION_ID_HEADER = 'x-session-id';
+
+/**
+ * How long an untrusted string may be before it is truncated in the journal.
+ *
+ * `client_id` and `session_id` are agent-supplied headers and `path` is an
+ * agent-supplied query value; all three are stored in the journal and served back, so an
+ * unbounded one would let a caller write arbitrary bytes into memory the API then returns.
+ * Truncation is the honest answer for a hint, and the alternative — refusing the request —
+ * would let an agent choose whether it gets audited at all.
+ */
+const MAX_HINT_LENGTH = 120;
+
+/** An untrusted string, or `null` for absent, empty, or clamped. */
+function clamp(value: string | null): string | null {
+	if (value === null) {
+		return null;
+	}
+	const trimmed = value.trim();
+	return trimmed.length === 0 ? null : trimmed.slice(0, MAX_HINT_LENGTH);
+}
+
+/** Read one header, trimmed, empty-collapsed to `null`, and length-clamped. */
+function readHeader(request: Request, header: string): string | null {
+	return clamp(request.headers.get(header));
+}
+
+/**
+ * The `JournalActor` for a refused request.
+ *
+ * ## Why the anonymous sentinel rather than "no actor"
+ *
+ * `JournalActor.actorId` is a non-nullable string, and `src/core/journal.ts` states why:
+ * "the anonymous caller is a real identity in Phase 1, and pretending otherwise would put
+ * a placeholder in the field that undo depends on". A refusal at step 2 leaves the chain
+ * with no `CallerState` at all, so there is no identity to read — and
+ * `ANONYMOUS_CREDENTIAL_ID` is the same value `ANONYMOUS_CALLER` carries and the same one
+ * the rate limiter buckets by, so an unauthenticated refusal lands in one honest place.
+ * `tier: 'anonymous'` is what distinguishes it from a real credential, which is the whole
+ * reason `JournalActor.tier` has three values.
+ *
+ * ## A presented token never reaches this
+ *
+ * `bearerTokenOf` hands the token to the authenticator and nowhere else, and the parameters
+ * here are an identity or `null` plus a `Request`. There is no parameter through which a
+ * credential *value* could arrive, which is why "Authentication failures are journalled as
+ * counts only" is structural rather than a promise — docs/credentials.md, "Authentication
+ * mechanics".
+ */
+function actorOf(identity: CallerIdentity | null, request: Request): JournalActor {
+	const clientId = readHeader(request, CLIENT_ID_HEADER);
+	const sessionId = readHeader(request, SESSION_ID_HEADER);
+
+	if (identity === null || identity.tier === null) {
+		return {
+			actorId: ANONYMOUS_CREDENTIAL_ID,
+			tier: 'anonymous',
+			clientId,
+			sessionId,
+		};
+	}
+	return {
+		actorId: identity.credentialId,
+		tier: identity.tier,
+		clientId,
+		sessionId,
+	};
+}
+
+/**
+ * The journal observer every route's chain is mounted with.
+ *
+ * `operation` is the journal's own closed vocabulary from `src/core/journal.ts`, not the
+ * route's `operationId`: `request_rejected` is what an authentication failure and a scope
+ * refusal have in common, and the route that refused is recorded in `detail.operation_id` so
+ * nothing is lost by not naming the endpoint in the operation itself.
+ *
+ * ## `path` is read raw, from the query string
+ *
+ * A refusal short-circuits **before** the route's zod validator runs — the chain is mounted
+ * ahead of the validators — so a path recorded from `c.req.valid('query')` would be absent
+ * for exactly the requests most worth recording. The raw value is clamped and is never used
+ * as a path; it is a locator in an audit entry.
+ *
+ * ## Only fields, never a message
+ *
+ * The `ApiError` is read for `code` alone. Its `message` never reaches the journal: a
+ * third-party error string would then live in a durable, queryable record, which is the
+ * failure docs/security.md's error hygiene exists to prevent, and the journal is exactly
+ * where such a leak would be hardest to notice.
+ */
+export function journalObserverFor(
+	journal: ChangeJournal,
+	environment: RequestEnvironment,
+	operationId: string,
+): RefusalObserver {
+	return {
+		observe(refusal): void {
+			const url = new URL(refusal.request.url);
+			journal.append(
+				{
+					operation: 'request_rejected',
+					actor: actorOf(refusal.identity, refusal.request),
+					path: clamp(url.searchParams.get('path')),
+					result: 'refused',
+					code: refusal.error.code,
+					detail: {
+						request_id: refusal.begun.requestId,
+						method: refusal.request.method.toUpperCase(),
+						request_path: url.pathname,
+						operation_id: operationId,
+						transport: refusal.requirement.transport,
+					},
+				},
+				environment.now(),
+			);
+		},
+	};
+}
+
+/**
+ * The middleware for one route: the check chain, with refusals journalled.
+ *
+ * ## `RequestEnvironment` is read here, and only here
+ *
+ * `environment.now()` is called when a refusal is recorded, never at registration time. A
+ * clock read during `createApp` would put a reading into app assembly, which `createApp`'s
+ * own contract forbids and which `tests/unit/middleware.test.ts` proves it does not do.
+ */
+export function guardFor(
+	chain: CheckChain,
+	requirement: CheckRequirement,
+	journal: ChangeJournal,
+	environment: RequestEnvironment,
+	operationId: string,
+) {
+	return middlewareFor(chain, requirement, journalObserverFor(journal, environment, operationId));
+}
+
+/** The requirement every core route on the REST transport declares. */
+export function coreRouteRequirement(): CheckRequirement {
+	return coreRequirement('rest');
+}
+
+/**
+ * The context a route handler receives.
+ *
+ * Named so a handler reads `RouteContext` rather than spelling `Context<ChainEnv>`, and so
+ * the one place the adapter's handler environment is declared is this line rather than each
+ * of the thirteen routes that will exist by T16.
+ */
+export type RouteContext = Context<ChainEnv>;
+
+/** What `createApp` hands to each route's register function. */
+export interface RouteMount {
+	readonly app: OpenAPIHono;
+	readonly chain: CheckChain;
+	readonly journal: ChangeJournal;
+	readonly environment: RequestEnvironment;
+}
