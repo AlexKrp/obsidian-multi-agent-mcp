@@ -56,7 +56,12 @@ function portsOver(app: ReturnType<typeof createMockApp>): VaultPorts {
 				if (file === null) {
 					throw new Error(`no such file: ${path}`);
 				}
-				return app.vault.cachedRead(file);
+				const content = await app.vault.cachedRead(file);
+				return {
+					content,
+					size: Buffer.byteLength(content, 'utf8'),
+					mtime: file.stat.mtime,
+				};
 			},
 		},
 		structure: {
@@ -279,5 +284,34 @@ describe('boundary narrowers', () => {
 		// Numeric strings are not coerced: a property that means "3" and one that means
 		// the number 3 are not the same thing to an agent.
 		expect(propertyNumber({ count: '3' }, 'count')).toBeUndefined();
+	});
+});
+describe('the snapshot carries the stat that describes its own bytes', () => {
+	it('reports a size equal to the content returned, not a stale declaration', async () => {
+		// `mtime` and `size` used to come from a projection taken *before* the read, so a
+		// concurrent write could produce a response claiming `size: 12` beside 400 bytes
+		// of content. The two numbers describe different instants and an agent has no way
+		// to tell which is right.
+		const app = createMockApp({
+			files: [{ path: 'Alpha.md', content: 'a'.repeat(400), mtime: 1_700_000_000_000 }],
+		});
+		const ports = portsOver(app);
+
+		const snapshot = await ports.files.read('Alpha.md');
+
+		expect(snapshot.size).toBe(400);
+		expect(Buffer.byteLength(snapshot.content, 'utf8')).toBe(snapshot.size);
+		expect(snapshot.mtime).toBe(1_700_000_000_000);
+	});
+
+	it('counts UTF-8 bytes, not characters', async () => {
+		// A three-byte character counted as one would understate the size by 2x and make
+		// the number useless for byte budgeting, which is the unit the whole API budgets in.
+		const app = createMockApp({ files: [{ path: 'メモ.md', content: 'メモ' }] });
+		const snapshot = await portsOver(app).files.read('メモ.md');
+
+		expect(snapshot.content).toBe('メモ');
+		expect(snapshot.size).toBe(6);
+		expect(snapshot.size).not.toBe(2);
 	});
 });

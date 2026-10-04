@@ -373,6 +373,38 @@ function isOpeningFence(text: string): boolean {
 }
 
 /* ------------------------------------------------------------------------- *
+ * Line numbering
+ * ------------------------------------------------------------------------- */
+
+/**
+ * The number of lines a byte offset sits below the start of the note.
+ *
+ * `offset` and `line` have to agree about what they count. `offset` is measured from the
+ * start of the file, and a `line` counted from the start of the body would make the pair
+ * disagree for every note with properties: `line: 0` would sit at the first line after
+ * the frontmatter block while `offset` pointed into it.
+ *
+ * That pairing is what a caller uses to quote a range back to an agent, so a mismatch
+ * produces a plausible-looking edit against the wrong lines — mislocation rather than an
+ * omission, which is the direction this module refuses to err in.
+ *
+ * Counted from the same bytes the offset is measured in, so the two cannot drift.
+ */
+function lineShiftOf(content: string, bodyOffset: number): number {
+	if (bodyOffset <= 0) {
+		return 0;
+	}
+	const before = content.slice(0, bodyOffset);
+	let lines = 0;
+	for (let index = 0; index < before.length; index += 1) {
+		if (before.charCodeAt(index) === 0x0a) {
+			lines += 1;
+		}
+	}
+	return lines;
+}
+
+/* ------------------------------------------------------------------------- *
  * Properties
  * ------------------------------------------------------------------------- */
 
@@ -588,6 +620,7 @@ export function readHeadings(content: string): readonly MarkdownHeading[] {
 	const { body, bodyOffset } = splitFrontMatter(content);
 	const lines = readLines(body);
 	const mask = codeLineMask(lines);
+	const shift = lineShiftOf(content, bodyOffset);
 	const headings: MarkdownHeading[] = [];
 
 	for (let index = 0; index < lines.length; index += 1) {
@@ -606,7 +639,7 @@ export function readHeadings(content: string): readonly MarkdownHeading[] {
 			level: hashes.length,
 			text: (match[2] ?? '').replace(CLOSING_HASHES, '').trim(),
 			offset: bodyOffset + line.start,
-			line: line.number,
+			line: shift + line.number,
 		});
 	}
 
@@ -677,6 +710,7 @@ export function readInlineTags(content: string): readonly InlineTag[] {
 	const { body, bodyOffset } = splitFrontMatter(content);
 	const lines = readLines(body);
 	const mask = codeLineMask(lines);
+	const shift = lineShiftOf(content, bodyOffset);
 	const tags: InlineTag[] = [];
 
 	for (let index = 0; index < lines.length; index += 1) {
@@ -707,7 +741,7 @@ export function readInlineTags(content: string): readonly InlineTag[] {
 				// offset into an earlier line — a mislocated pointer rather than a
 				// missing one, which is the direction this module refuses to err in.
 				offset: bodyOffset + line.start + at + (match[1]?.length ?? 0),
-				line: line.number,
+				line: shift + line.number,
 			});
 		}
 	}

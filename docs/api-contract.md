@@ -45,6 +45,7 @@ GET  /v1/health
 GET  /v1/audit
 
 GET  /v1/note?path=
+GET  /v1/revision?path=
 GET  /v1/note/structure?path=
 GET  /v1/note/properties?path=
 GET  /v1/note/links?path=&direction=out|in|both
@@ -353,6 +354,17 @@ with no body.
 > from the same revision of the file. Structure is parsed from the returned
 > bytes, never from the eventually-consistent metadata cache. See
 > [concurrency.md](concurrency.md).
+
+`size` is the byte length of the content in this response, not a stat taken
+beside it. A stat fetched separately describes a different instant, and a note
+can change in between — so `size: 412` beside 430 bytes of content would be
+arithmetically self-contradictory with no way for an agent to tell which is
+right. The same applies to `mtime`: it describes the bytes that were read.
+
+`links` is the one field sourced from the metadata cache, and it declares that
+as `"source": "metadata_cache"`. Counting inbound links means scanning the whole
+forward-link table, because Obsidian keys it by source and exposes no backlink
+helper; that scan is budgeted and its truncation is declared.
 
 `revision` is a content hash, not a cache or timestamp value, so it is a valid
 write precondition.

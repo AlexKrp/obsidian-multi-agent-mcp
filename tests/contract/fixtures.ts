@@ -105,9 +105,17 @@ function portsOver(app: MockApp): VaultPorts {
 		listMarkdownFiles: () => Promise.resolve(app.vault.getMarkdownFiles().map(vaultFileOf)),
 		read: (path) => {
 			const file = app.vault.getFileByPath(path);
-			return file === null
-				? Promise.reject(new Error(`no such file: ${path}`))
-				: app.vault.cachedRead(file);
+			if (file === null) {
+				return Promise.reject(new Error(`no such file: ${path}`));
+			}
+			// The snapshot carries its own stat, matching the adapter: `size` is the byte
+			// length of the bytes actually returned, so a fixture whose declared size
+			// disagrees still yields a response that is arithmetically consistent.
+			return app.vault.cachedRead(file).then((content) => ({
+				content,
+				size: Buffer.byteLength(content, 'utf8'),
+				mtime: file.stat.mtime,
+			}));
 		},
 	};
 

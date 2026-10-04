@@ -37,6 +37,7 @@
 
 import { ChangeJournal, type JournalActor } from '../../../core/journal.js';
 import { ANONYMOUS_CREDENTIAL_ID } from '../../../core/ratelimit.js';
+import type { Scope } from '../../../core/auth/scopes.js';
 import type { Context } from 'hono';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 
@@ -199,6 +200,32 @@ export function guardFor(
 /** The requirement every core route on the REST transport declares. */
 export function coreRouteRequirement(): CheckRequirement {
 	return coreRequirement('rest');
+}
+
+/**
+ * A core route requirement that carries the scopes the route publishes.
+ *
+ * ## Why this exists, when `coreRouteRequirement()` already exists
+ *
+ * docs/api-contract.md, "Required scopes are part of the contract": an operation's `x-scopes`
+ * "is in the generated document rather than in a side table because the document is what an agent
+ * imports". A scope published there is a promise that the server **checks** it — otherwise the
+ * document tells an agent its credential is too narrow when it is not, which is a contract that
+ * lies in the direction that costs an agent a support conversation.
+ *
+ * So a route that declares `x-scopes` passes the same list here, and the check chain enforces it as
+ * step 4. `coreRouteRequirement()` declares none and is correct for a route that publishes none —
+ * `GET /v1/capabilities`, which is reachable without a credential.
+ *
+ * **REPORTED as an inherited gap, not silently fixed.** `GET /v1/health` and `GET /v1/audit` publish
+ * `x-scopes: ["metadata:read"]` and are mounted with the scope-less requirement. Phase 1's
+ * anonymous caller holds every scope so the difference is unobservable today, but it is real, and
+ * the fix is for those two routes to call this function. It is not made here because rewriting
+ * T12's routes is not this task's change, and because a route that starts refusing where it used
+ * not to is a breaking change nobody asked for.
+ */
+export function routeRequirement(...scopes: readonly Scope[]): CheckRequirement {
+	return Object.freeze({ transport: 'rest', feature: null, scopes: Object.freeze([...scopes]) });
 }
 
 /**

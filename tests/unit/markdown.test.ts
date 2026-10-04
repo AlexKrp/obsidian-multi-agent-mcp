@@ -19,6 +19,15 @@ import {
 
 const FENCE = FRONT_MATTER_FENCE;
 
+/** Newlines in a string, which is what a zero-based line number counts. */
+function countNewlines(text: string): number {
+	let count = 0;
+	for (const character of text) {
+		if (character === '\n') count += 1;
+	}
+	return count;
+}
+
 /** Join with LF and append a trailing newline, the way a file on disk reads. */
 function note(...lines: readonly string[]): string {
 	return `${lines.join('\n')}\n`;
@@ -341,5 +350,50 @@ describe('parseNote', () => {
 		expect(parseNote(content).properties).toEqual(readProperties(content).properties);
 		expect(parseNote(content).headings).toEqual(readHeadings(content));
 		expect(parseNote(content).tags).toEqual(readInlineTags(content));
+	});
+});
+describe('line numbering agrees with offsets', () => {
+	// Both `offset` and `line` are published per heading and per tag, and a caller
+	// quotes a range using the pair. If one counts the whole note and the other counts
+	// only the body, they silently disagree for every note with properties — and the
+	// caller gets a plausible-looking edit against the wrong lines.
+	const content = note(FENCE, 'status: active', FENCE, '', '# Alpha', '', '#tag');
+
+	it('numbers headings from the start of the note, not the body', () => {
+		const headings = readHeadings(content);
+
+		// The heading sits on the fifth line of the file and the first of the body.
+		expect(headings[0]?.line).toBe(4);
+		expect(content.slice(headings[0]?.offset ?? 0)).toMatch(/^# Alpha/);
+	});
+
+	it('numbers tags from the start of the note, not the body', () => {
+		const tags = readInlineTags(content);
+
+		expect(tags[0]?.line).toBe(6);
+		expect(content.slice(tags[0]?.offset ?? 0)).toMatch(/^#tag/);
+	});
+
+	it('agrees with the offsets for a note with no properties', () => {
+		const plain = note('', '# Plain', '', '#tag');
+		const heading = readHeadings(plain)[0];
+		const tag = readInlineTags(plain)[0];
+
+		// With no block the two conventions coincide, which is why the bug survived the
+		// simpler cases.
+		// A zero-based `line` n means n newlines sit above it, so the count of newlines
+		// in the prefix must equal the reported line. That is the whole agreement.
+		expect(heading?.line).toBe(1);
+		expect(countNewlines(plain.slice(0, heading?.offset ?? 0))).toBe(heading?.line);
+		expect(tag?.line).toBe(3);
+		expect(countNewlines(plain.slice(0, tag?.offset ?? 0))).toBe(tag?.line);
+	});
+
+	it('counts a byte-order mark before the fence as part of the first line', () => {
+		// Written as an escape: a literal U+FEFF in source is irregular whitespace and
+		// the linter is right to refuse it, even where it is the subject under test.
+		const withBom = `\uFEFF${note(FENCE, 'a: 1', FENCE, '# Alpha')}`;
+
+		expect(readHeadings(withBom)[0]?.line).toBe(3);
 	});
 });

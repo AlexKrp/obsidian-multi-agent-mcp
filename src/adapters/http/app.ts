@@ -52,12 +52,17 @@ import type { Env } from 'hono';
 
 import { ApiError } from '../../types.js';
 import { ChangeJournal } from '../../core/journal.js';
+import { nfcNormalise, type PathNormaliser } from '../../core/vault/paths.js';
 import type { VaultPorts } from '../../core/vault/ports.js';
 import { errorResponse, invalidArgumentFromValidation } from './errors.js';
 import { NO_RUNTIME, type RuntimeStatus } from './runtime.js';
 import { registerCapabilities } from './routes/capabilities.js';
 import { registerAudit } from './routes/audit.js';
 import { registerHealth } from './routes/health.js';
+import { registerNote } from './routes/note.js';
+import { registerNoteProperties } from './routes/properties.js';
+import { registerNoteStructure } from './routes/structure.js';
+import { registerRevision } from './routes/revision.js';
 import {
 	anonymousAuthenticator,
 	attachCheckChain,
@@ -135,6 +140,22 @@ export interface AppServices {
 	/** The in-flight scan count and the vault revision. See `runtime.ts`. */
 	readonly runtime?: RuntimeStatus;
 	/**
+	 * The normal form every caller-supplied path goes through.
+	 *
+	 * `normalizeVaultPath` requires this argument rather than defaulting it, and
+	 * `src/core/vault/paths.ts` says why: "so that the normal form in force is visible at every
+	 * call site and TypeScript refuses a caller who has not decided which one they mean." Four
+	 * note-read routes each pass it, so defaulting it *here* — once, at composition — is what makes
+	 * those four call sites agree about what form the vault is addressed in.
+	 *
+	 * Defaults to `nfcNormalise`, which `paths.ts` documents as the default until a vault probe
+	 * confirms what Obsidian's own closed-source `normalizePath` does. `src/main.ts` overrides it
+	 * with `obsidianNormalise` once the probe in `docs/phase-1-tracker.md` answers; until then both
+	 * sides of the boundary must be able to name the form they are using, which is exactly the
+	 * disagreement a silent default would cause.
+	 */
+	readonly pathNormaliser?: PathNormaliser;
+	/**
 	 * The plugin's own version, from `manifest.json`.
 	 *
 	 * Not read from `package.json`: that is release metadata and it moves with a
@@ -156,6 +177,7 @@ export interface ResolvedAppServices extends CheckServices {
 	readonly journal: ChangeJournal;
 	readonly runtime: RuntimeStatus;
 	readonly pluginVersion: string;
+	readonly pathNormaliser: PathNormaliser;
 }
 
 /**
@@ -186,6 +208,9 @@ export function resolveAppServices(services: AppServices): ResolvedAppServices {
 		journal: services.journal ?? new ChangeJournal(),
 		runtime: services.runtime ?? NO_RUNTIME,
 		pluginVersion: services.pluginVersion ?? UNKNOWN_PLUGIN_VERSION,
+		// A function reference, not a value read off an injected object: choosing which normal form
+		// is composed in is the same act as choosing which transport state is, and it reads nothing.
+		pathNormaliser: services.pathNormaliser ?? nfcNormalise,
 	};
 }
 
@@ -358,6 +383,10 @@ export function createApp(services: AppServices): OpenAPIHono {
 	registerCapabilities(mount, resolved);
 	registerHealth(mount, resolved);
 	registerAudit(mount);
+	registerNote(mount, resolved);
+	registerRevision(mount, resolved);
+	registerNoteStructure(mount, resolved);
+	registerNoteProperties(mount, resolved);
 
 	return app;
 }

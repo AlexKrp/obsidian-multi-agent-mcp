@@ -324,6 +324,14 @@
           "hot_reloadable"
         ]
       },
+      "FrontMatterWarning": {
+        "type": "string",
+        "enum": [
+          "unterminated",
+          "not_a_mapping",
+          "unparseable"
+        ]
+      },
       "Health": {
         "type": "object",
         "properties": {
@@ -544,6 +552,350 @@
           "detail"
         ]
       },
+      "NoteHeading": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "text": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Character offset of the first # within the note as stored, frontmatter included. Slicing the note at this offset yields the heading line."
+          }
+        },
+        "required": [
+          "level",
+          "text",
+          "offset"
+        ]
+      },
+      "NoteLinkCounts": {
+        "type": "object",
+        "properties": {
+          "outbound": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Resolved link occurrences leaving this note."
+          },
+          "inbound": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Link occurrences pointing at this note, or null when the whole-table walk did not finish inside max_items. Null is not zero: it means \"not counted\", and the reason appears in meta.omitted with relation \"inbound\"."
+          },
+          "unresolved": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Link occurrences in this note that resolve to nothing."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "metadata_cache"
+            ],
+            "description": "These counts come from Obsidian’s eventually-consistent link index, not from the bytes in this response. Every other field here does. Inbound additionally requires walking every source row in the index."
+          }
+        },
+        "required": [
+          "outbound",
+          "inbound",
+          "unresolved",
+          "source"
+        ],
+        "description": "Link counts from the cache-backed index. Absent when the budget refused it."
+      },
+      "NoteProperties": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The validated, normalised path that was read."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Content hash of the bytes these properties were parsed from, so it is a valid write precondition for the note it describes."
+          },
+          "frontmatter_present": {
+            "type": "boolean",
+            "description": "Whether a closed --- properties block opened on the first line. False means \"no properties block\", which differs from an empty block and from a block that could not be parsed."
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NoteProperty"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Frontmatter narrowed to JSON. Values that JSON cannot represent are null, and the count of them appears in meta.warnings. Absent when the budget refused the map."
+          },
+          "frontmatter_warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrontMatterWarning"
+            },
+            "description": "Why the properties block could not be read as written. Never absent."
+          }
+        },
+        "required": [
+          "path",
+          "revision",
+          "frontmatter_present",
+          "frontmatter_warnings"
+        ]
+      },
+      "NotePropertiesResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/NoteProperties"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ContentMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
+      "NoteProperty": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NoteProperty"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NoteProperty"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "NoteRead": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The validated, normalised path that was read."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Content hash of the bytes in this response, usable as a write precondition. Every structure field here except `links` was parsed from those same bytes."
+          },
+          "mtime": {
+            "type": "integer",
+            "description": "Epoch milliseconds, from stat. Never a precondition."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Bytes on disk, from stat."
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NoteProperty"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "YAML frontmatter, narrowed to JSON. Absent when the budget refused it."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Distinct inline tag names, no leading #. Absent when the budget refused it."
+          },
+          "headings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteHeading"
+            },
+            "description": "ATX headings, each with a character offset into the note as stored — frontmatter included, whether or not `content` was returned. Absent when the budget refused it."
+          },
+          "links": {
+            "$ref": "#/components/schemas/NoteLinkCounts"
+          },
+          "content": {
+            "type": "string",
+            "description": "The note body, verbatim. Absent when include=metadata was asked for, or when it did not fit; in the latter case meta.omitted names this path with reason max_bytes."
+          },
+          "frontmatter_warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrontMatterWarning"
+            },
+            "description": "Why the properties block could not be read as written. Never absent."
+          }
+        },
+        "required": [
+          "path",
+          "revision",
+          "mtime",
+          "size",
+          "frontmatter_warnings"
+        ]
+      },
+      "NoteResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/NoteRead"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ContentMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
+      "NoteStructure": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The validated, normalised path that was read."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Content hash of the bytes this structure was parsed from, so it is a valid write precondition for the revision it describes."
+          },
+          "frontmatter_present": {
+            "type": "boolean",
+            "description": "Whether a closed --- properties block opened on the first line. False means \"no properties block\", which is a different answer from \"an empty block\" and from \"a block that could not be parsed\" — see frontmatter_warnings."
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NoteProperty"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "YAML frontmatter, narrowed to JSON. Absent when the budget refused it."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Distinct inline tag names, no leading #. Absent when the budget refused it."
+          },
+          "headings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteHeading"
+            },
+            "description": "ATX headings, each with a character offset into the note as stored, frontmatter included. Fenced code is skipped. Absent when the budget refused the list."
+          },
+          "links": {
+            "$ref": "#/components/schemas/NoteLinkCounts"
+          },
+          "frontmatter_warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrontMatterWarning"
+            },
+            "description": "Why the properties block could not be read as written. Never absent."
+          }
+        },
+        "required": [
+          "path",
+          "revision",
+          "frontmatter_present",
+          "frontmatter_warnings"
+        ]
+      },
+      "NoteStructureResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/NoteStructure"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ContentMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
       "OmittedItem": {
         "type": "object",
         "properties": {
@@ -709,6 +1061,56 @@
           "request_id",
           "api_version",
           "warnings"
+        ]
+      },
+      "Revision": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The validated, normalised path that was read."
+          },
+          "revision": {
+            "type": "string",
+            "description": "`sha256:` plus the hex digest of the note’s UTF-8 bytes, computed from the read this request made. Pass it back as `expected_revision` on a write."
+          },
+          "mtime": {
+            "type": "integer",
+            "description": "Epoch milliseconds, from stat. Reported for display; never a precondition."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Bytes on disk, from stat."
+          }
+        },
+        "required": [
+          "path",
+          "revision",
+          "mtime",
+          "size"
+        ]
+      },
+      "RevisionResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
         ]
       },
       "Transport": {
@@ -923,6 +1325,433 @@
           },
           "400": {
             "description": "A query value or a cursor this API did not issue. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/note": {
+      "get": {
+        "operationId": "read_note",
+        "tags": [
+          "notes"
+        ],
+        "summary": "Read one note: content, revision, properties, tags, headings, and link counts.",
+        "description": "One call answers what a note is. Content and every structure field except `links` are derived from the same revision of the same bytes, so the response cannot describe a note that never existed. `links` is a whole-vault graph query over an eventually-consistent index and says so in its own `source` field. Pass include=metadata for the shape of a note without its body; omit it for everything. Each part of the payload is budgeted and anything not returned is named in meta.omitted.",
+        "x-scopes": [
+          "vault:read",
+          "links:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The vault-relative path of the note, percent-encoded as one query value. Forward slashes, no leading or trailing separator, no \"..\" segment, no dot-prefixed segment.",
+              "example": "Projects/Roadmap.md"
+            },
+            "required": true,
+            "description": "The vault-relative path of the note, percent-encoded as one query value. Forward slashes, no leading or trailing separator, no \"..\" segment, no dot-prefixed segment.",
+            "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Ask for less than the whole note. Accepted values: metadata. `metadata` returns properties, tags, headings, and link counts with no body. Omit the parameter for the full read.",
+              "example": "metadata"
+            },
+            "required": false,
+            "description": "Ask for less than the whole note. Accepted values: metadata. `metadata` returns properties, tags, headings, and link counts with no body. Omit the parameter for the full read.",
+            "name": "include",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50000,
+              "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+            },
+            "required": false,
+            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
+            "name": "max_bytes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 2000,
+              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index."
+            },
+            "required": false,
+            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
+            "name": "max_items",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The note, with its truncation metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A path that failed the path policy, or a query value this API does not accept. `include` accepts metadata. One of: INVALID_PATH, INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault holds no note at that path. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/revision": {
+      "get": {
+        "operationId": "read_revision",
+        "tags": [
+          "notes"
+        ],
+        "summary": "Report a note’s content revision, for use as a write precondition.",
+        "description": "The cheapest precondition probe: reads the bytes, hashes them, and parses nothing. No structure, no content, no link graph. The revision is a hash of the content rather than a timestamp or a cache value, so it is a valid write precondition and read-your-writes holds.",
+        "x-scopes": [
+          "vault:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The vault-relative path of the note, percent-encoded as one query value. Forward slashes, no leading or trailing separator, no \"..\" segment, no dot-prefixed segment.",
+              "example": "Projects/Roadmap.md"
+            },
+            "required": true,
+            "description": "The vault-relative path of the note, percent-encoded as one query value. Forward slashes, no leading or trailing separator, no \"..\" segment, no dot-prefixed segment.",
+            "name": "path",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The revision, with the stat values beside it. Nothing here can be truncated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A path that failed the path policy, or a missing one. One of: INVALID_PATH, INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault holds no note at that path. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/note/structure": {
+      "get": {
+        "operationId": "read_note_structure",
+        "tags": [
+          "notes"
+        ],
+        "summary": "Report a note’s properties, tags, headings, and link counts, with no body.",
+        "description": "Structure parsed from the bytes this request read, never from the eventually-consistent metadata cache, so it describes the same revision of the note as the `revision` beside it. The `links` block is the one cache-backed field and declares its own source. Takes max_bytes and max_items: the property map is the one field a caller cannot bound by asking for less, so it is budgeted, and anything not returned is named in meta.omitted rather than returned empty.",
+        "x-scopes": [
+          "vault:read",
+          "links:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The vault-relative path of the note, percent-encoded as one query value. Forward slashes, no leading or trailing separator, no \"..\" segment, no dot-prefixed segment.",
+              "example": "Projects/Roadmap.md"
+            },
+            "required": true,
+            "description": "The vault-relative path of the note, percent-encoded as one query value. Forward slashes, no leading or trailing separator, no \"..\" segment, no dot-prefixed segment.",
+            "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50000,
+              "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+            },
+            "required": false,
+            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
+            "name": "max_bytes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 2000,
+              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index."
+            },
+            "required": false,
+            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
+            "name": "max_items",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The note’s structure, with its truncation metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteStructureResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A path that failed the path policy, or a missing one. One of: INVALID_PATH, INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault holds no note at that path. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/note/properties": {
+      "get": {
+        "operationId": "read_note_properties",
+        "tags": [
+          "notes"
+        ],
+        "summary": "Report a note’s YAML frontmatter, narrowed to JSON.",
+        "description": "Properties only, parsed from the bytes this request read rather than from the eventually-consistent metadata cache, so they describe the same revision of the note as the `revision` beside them. Reports whether a properties block was present and, when it could not be read as written, why. Values JSON cannot represent are returned as null and counted in meta.warnings; the whole map is budgeted and is absent rather than partial if it does not fit.",
+        "x-scopes": [
+          "vault:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The vault-relative path of the note, percent-encoded as one query value. Forward slashes, no leading or trailing separator, no \"..\" segment, no dot-prefixed segment.",
+              "example": "Projects/Roadmap.md"
+            },
+            "required": true,
+            "description": "The vault-relative path of the note, percent-encoded as one query value. Forward slashes, no leading or trailing separator, no \"..\" segment, no dot-prefixed segment.",
+            "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50000,
+              "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+            },
+            "required": false,
+            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
+            "name": "max_bytes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 2000,
+              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index."
+            },
+            "required": false,
+            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
+            "name": "max_items",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The note’s properties, with its truncation metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotePropertiesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A path that failed the path policy, or a missing one. One of: INVALID_PATH, INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault holds no note at that path. One of: NOTE_NOT_FOUND.",
             "content": {
               "application/json": {
                 "schema": {

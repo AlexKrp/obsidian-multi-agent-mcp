@@ -40,6 +40,7 @@ import {
 	type CachedHeading,
 	type CachedLink,
 	type CachedStructure,
+	type FileSnapshot,
 	type LinkSnapshot,
 	type VaultFile,
 	type VaultFolder,
@@ -270,7 +271,7 @@ export function createVaultReader(vault: Vault): VaultReader {
 			return Promise.resolve(vault.getMarkdownFiles().map((file) => fileOf(file)));
 		},
 
-		read(path: string): Promise<string> {
+		read(path: string): Promise<FileSnapshot> {
 			const file = vault.getFileByPath(path);
 			if (file === null) {
 				return Promise.reject(
@@ -284,9 +285,24 @@ export function createVaultReader(vault: Vault): VaultReader {
 			// (`docs/concurrency.md`, "Deliberate overcounting") and going to disk for
 			// content the plugin is about to hand back would waste the user's editor.
 			// A write path must use `read`, and gets its own port.
-			return vault.cachedRead(file).catch((error: unknown) => {
-				throw readFailed(error);
-			});
+			//
+			// The stat is taken *after* the content resolves, so it is at least as new as
+			// the bytes. The reverse order would let a concurrent write produce a `size`
+			// that contradicts the content beside it, which is the failure `FileSnapshot`
+			// exists to make unrepresentable.
+			return vault
+				.cachedRead(file)
+				.then((content) => ({
+					content,
+					// Byte length of what was actually returned, so the two cannot
+					// disagree even if `stat` is stale. `size` on disk is a different
+					// fact and is available from `getFile`.
+					size: Buffer.byteLength(content, 'utf8'),
+					mtime: file.stat.mtime,
+				}))
+				.catch((error: unknown) => {
+					throw readFailed(error);
+				});
 		},
 	};
 }

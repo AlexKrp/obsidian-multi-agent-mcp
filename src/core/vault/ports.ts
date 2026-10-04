@@ -303,18 +303,47 @@ export interface VaultReader {
 	listMarkdownFiles(): Promise<readonly VaultFile[]>;
 
 	/**
-	 * The UTF-8 text of one file.
+	 * The UTF-8 text of one file, with the stat that describes those bytes.
 	 *
 	 * The single source of content truth, and the only call a note read charges a
 	 * read budget for. Everything structural about the note is parsed from this
 	 * string, so a response built from it is internally consistent by construction.
+	 *
+	 * ## Why `mtime` and `size` come back with the content
+	 *
+	 * They could be read separately from `getFile`, and that is the trap. A `stat`
+	 * taken before the read describes the file *as it was*, and a note can change in
+	 * between — so a response carrying `size: 412` next to 430 bytes of content is
+	 * arithmetically self-contradictory and an agent has no way to tell which is right.
+	 *
+	 * The snapshot guarantee in docs/concurrency.md covers content and structure
+	 * because those are what an agent edits against. Carrying a stat from a different
+	 * instant quietly reopens the same hole one field over, so the stat travels with
+	 * the bytes it describes rather than being fetched beside them.
+	 *
+	 * A caller that genuinely wants a *pre-read* stat — to detect that a file changed
+	 * during a read — wants `getFile` and `read` separately, and that remains possible.
 	 *
 	 * @throws ApiError `NOTE_NOT_FOUND` when the path names nothing, `INTERNAL_ERROR`
 	 * for any failure to read. The adapter maps an Obsidian exception to a stable
 	 * code here rather than letting a raw third-party message escape: see
 	 * docs/security.md, "Error hygiene".
 	 */
-	read(path: string): Promise<string>;
+	read(path: string): Promise<FileSnapshot>;
+}
+
+/**
+ * One read, and the stat that describes exactly those bytes.
+ *
+ * Not a convenience wrapper around `getFile` plus `read`: doing that is precisely the
+ * two-call shape that can straddle a write. The implementation reads the bytes and then
+ * stats, so the stat is at least as new as the content — never older, which is the
+ * direction that produces a contradiction rather than a stale-but-consistent answer.
+ */
+export interface FileSnapshot {
+	readonly content: string;
+	readonly mtime: number;
+	readonly size: number;
 }
 
 /**
