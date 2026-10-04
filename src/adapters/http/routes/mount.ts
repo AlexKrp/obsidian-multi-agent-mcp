@@ -219,10 +219,10 @@ export function coreRouteRequirement(): CheckRequirement {
  *
  * **REPORTED as an inherited gap, not silently fixed.** `GET /v1/health` and `GET /v1/audit` publish
  * `x-scopes: ["metadata:read"]` and are mounted with the scope-less requirement. Phase 1's
- * anonymous caller holds every scope so the difference is unobservable today, but it is real, and
- * the fix is for those two routes to call this function. It is not made here because rewriting
- * T12's routes is not this task's change, and because a route that starts refusing where it used
- * not to is a breaking change nobody asked for.
+ * anonymous caller holds every scope so the difference was unobservable while Phase 1 ran
+ * unauthenticated. It was fixed anyway, because a route that publishes a scope and does not
+ * enforce it is a contract that lies, and the lie is invisible until credentials exist — which
+ * is the worst time to discover it.
  */
 export function routeRequirement(...scopes: readonly Scope[]): CheckRequirement {
 	return Object.freeze({ transport: 'rest', feature: null, scopes: Object.freeze([...scopes]) });

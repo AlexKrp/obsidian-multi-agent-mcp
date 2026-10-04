@@ -102,7 +102,7 @@ import {
 	type JournalQuery,
 } from '../../../core/journal.js';
 import { contentEnvelope, errorRefusal, jsonBody, readonlyArray } from '../schema.js';
-import { coreRouteRequirement, guardFor, type RouteMount } from './mount.js';
+import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 
 /* ------------------------------------------------------------------------- *
  * Schema
@@ -503,7 +503,7 @@ export function registerAudit(mount: RouteMount): void {
 			...route,
 			middleware: guardFor(
 				mount.chain,
-				coreRouteRequirement(),
+				routeRequirement('metadata:read'),
 				mount.journal,
 				mount.environment,
 				'query_audit',

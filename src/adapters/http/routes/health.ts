@@ -50,7 +50,7 @@ import { success } from '../../../core/envelope.js';
 import { scopeExtension } from '../../../core/auth/scopes.js';
 import type { ResolvedAppServices } from '../app.js';
 import { errorRefusal, jsonBody, readonlyArray, successEnvelope } from '../schema.js';
-import { coreRouteRequirement, guardFor, type RouteMount } from './mount.js';
+import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 
 /* ------------------------------------------------------------------------- *
  * Schema
@@ -158,7 +158,7 @@ export function registerHealth(mount: RouteMount, services: ResolvedAppServices)
 			...route,
 			middleware: guardFor(
 				mount.chain,
-				coreRouteRequirement(),
+				routeRequirement('metadata:read'),
 				mount.journal,
 				mount.environment,
 				'read_health',

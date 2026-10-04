@@ -34,6 +34,7 @@ import {
 	ANONYMOUS_CALLER,
 	type CallerIdentity,
 } from '../../src/adapters/http/middleware.js';
+import { SCOPES } from '../../src/core/auth/scopes.js';
 import { appWithMockVault, readFailure, readSuccess } from './fixtures.js';
 
 interface AuditBody {
@@ -513,5 +514,62 @@ describe('GET /v1/audit', () => {
 		const body = await readSuccess<AuditBody>(await app.request('/v1/audit'));
 		expect(body.data.entries[0]?.at).toBe(1234);
 		expect(journal.at(1)?.at).toBe(1234);
+	});
+});
+/** A caller holding every scope except the one these two routes publish. */
+const CALLER_WITHOUT_METADATA_READ = {
+	auth: {
+		identify: (): Promise<CallerIdentity | null> =>
+			Promise.resolve({
+				credentialId: 'cred_narrow',
+				label: 'narrow agent',
+				tier: 'scoped' as const,
+				scopes: SCOPES.filter((scope) => scope !== 'metadata:read'),
+			}),
+	},
+};
+
+describe('published scopes are enforced', () => {
+	// A route that publishes `x-scopes` and enforces nothing is a contract that lies:
+	// the document tells an agent which credential it needs, and the chain ignores it.
+	// `GET /v1/health` and `GET /v1/audit` did exactly that for one commit — invisible
+	// while Phase 1 ran unauthenticated, because the anonymous caller holds every scope,
+	// and therefore discovered only when credentials arrive, which is the worst moment.
+	//
+	// These assert the requirement each route is mounted with, which is the only place
+	// the two halves could drift apart again.
+	it('refuses a caller without the scope health publishes', async () => {
+		const { app } = appWithMockVault({}, CALLER_WITHOUT_METADATA_READ);
+
+		const response = await app.request('/v1/health');
+		const body = (await response.json()) as { error: { code: string; recovery: { action: string } } };
+
+		expect(response.status).toBe(403);
+		expect(body.error.code).toBe('PERMISSION_DENIED');
+		expect(body.error.recovery.action).toBe('mint_credential');
+	});
+
+	it('refuses a caller without the scope audit publishes', async () => {
+		const { app } = appWithMockVault({}, CALLER_WITHOUT_METADATA_READ);
+
+		const response = await app.request('/v1/audit');
+		const body = (await response.json()) as { error: { code: string } };
+
+		expect(response.status).toBe(403);
+		expect(body.error.code).toBe('PERMISSION_DENIED');
+	});
+
+	it('still admits a caller that holds it', async () => {
+		const { app } = appWithMockVault();
+
+		expect((await app.request('/v1/health')).status).toBe(200);
+	});
+
+	it('leaves capabilities public, since it declares no scope at all', async () => {
+		const { app } = appWithMockVault({}, CALLER_WITHOUT_METADATA_READ);
+
+		// The endpoint an agent reaches *before* it has a credential must not be gated
+		// behind one, or discovery becomes impossible.
+		expect((await app.request('/v1/capabilities')).status).toBe(200);
 	});
 });
