@@ -60,26 +60,66 @@ of the record.
 | A8 | Name the probe vault and forbid the live one | done | `3a0b67f` |
 | A9 | Assert the swarm refusal scope once, not 9,500 times | done | `043ceb3` |
 
-### Remaining, in dependency order
+### Task ledger
 
-| # | Task | State | Blocker |
+T11a also delivered the Obsidian vault adapter, so T11b was narrower than planned:
+error mapping and the middleware chain only.
+
+| # | Task | State | Commit |
 | --- | --- | --- | --- |
 | T3 | Generate the OpenAPI document; `api:spec`, `api:spec:check` | done | `3d80a23` |
 | T4 | `task contract:check`: schema coverage, staleness, breaking change, codes, scopes | done | `172c270` |
 | T5 | Mock `App` harness, and a lint rule that it is imported | done | `aeb7426` |
-| T11a | Vault ports, structural file types, markdown parsing | done | `9f9fead` |
-| T11b | Obsidian vault adapter, error mapping, middleware chain | next | — |
-| T12 | `GET /v1/capabilities`, `/v1/health`, `/v1/audit` | next | T11 |
-| T13 | `GET /v1/note`, `/v1/revision`, `/v1/note/structure`, `/v1/note/properties` | next | T11 |
-| T14 | `GET /v1/note/links` | next | T13 |
-| T15 | `POST /v1/search/text`, `/metadata`, `/status`, declared `/semantic` | next | T11 |
-| T16 | `POST /v1/context` | next | T13, T14 |
-| T17 | Loopback listener, settings, `main.ts` lifecycle | next | T12 |
-| T18 | Close Phase 1 in the roadmap and the contract table | next | T17 |
+| T11a | Vault ports, structural file types, markdown parsing, vault adapter | done | `9f9fead` |
+| T11b | Error mapping and the middleware check chain | done | `a9af3af` |
+| T12 | `GET /v1/capabilities`, `/v1/health`, `/v1/audit` | done | `d2d1771` |
+| T13 | `GET /v1/note`, `/v1/revision`, `/v1/note/structure`, `/v1/note/properties` | done | `37f56a3` |
+| T14 | `GET /v1/note/links`, and the wikilink extractor | done | `bd70bf0` |
+| T15 | Search services: matcher port, pre-filter, text, metadata, result cache | done | `a2d9eb3` |
+| T16 | Context assembly service | done | `3f0755f` |
+| T17a | Bind validator and listener lifecycle | done | `77898a8` |
+| T15b | Search routes, `/v1/search/status`, declared `/semantic` | next | T15 |
+| T16b | `POST /v1/context` route | next | T16 |
+| T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | next | T17a |
+| T18 | Close Phase 1 in the roadmap and the contract table | next | T15b, T16b, T17b |
 | T19 | Verify empirically that a throwing `vault.process` callback aborts the write | blocked | needs a probe run against the test vault |
 
-T12 through T16 share `src/adapters/http/app.ts` and the route-contract table, so they
-are sequential by necessity rather than by preference.
+T15b and T16b share `src/adapters/http/app.ts`, the route-contract table and the
+OpenAPI artifact, so they are sequential by necessity. T15b regenerates
+`api/openapi.json` once for both.
+
+### Open decisions blocking T15b and T16b
+
+Neither is resolved, and both are recorded here rather than settled silently.
+
+1. **`purpose` has no honest journal operation.** `docs/context-retrieval.md`
+   declares it journalled. `JOURNAL_OPERATIONS` has five members and none of them
+   describes a served read, so the context service declares a narrow `ContextJournal`
+   port instead of writing a false entry into the coordination substrate. Adding a
+   sixth operation is additive, not breaking, so `contract:check` permits it — but it
+   changes `GET /v1/audit`'s `operation` enum, which is the audit surface's to change.
+2. **`context` still declares `dependencies: ['smart-connections']`** in the toggle
+   registry, while `docs/context-retrieval.md` calls context retrieval core. Phase 1
+   is zero-plugin, so the declared dependency would gate a core route behind a plugin
+   that will never be installed. The service asserts the toggle only and documents
+   why; the registry correction is still outstanding.
+
+### What the parallel-agent experiment cost
+
+Four agents were run at once on disjoint files. It produced working code, and it also
+produced three defects that were not the code's:
+
+- Test failure counts moved between identical runs (6, then 17, then 18) because
+  agents were adding test files mid-run, so the suite stopped being a signal.
+- One agent reported that sibling routes existed which did not exist, inferring them
+  from test failures instead of checking the filesystem.
+- One agent reported the cause of a shared failure wrongly; the correct answer came
+  from the agent that stashed its own work and compared.
+
+The work was recovered by committing each task separately with `git:stage-paths`,
+regenerating the artifact once, and re-verifying the whole tree. **Agents working on
+disjoint files still interfere through the shared test run and the shared git index.
+Below four tasks, run them sequentially.**
 
 ## Probes requiring a real Obsidian
 
