@@ -46,6 +46,11 @@
  * 2. **Inline tags only.** A `tags:` property is a *property*, not an inline tag,
  *    and is reported through `properties`. The two are different surfaces, and a
  *    caller being able to tell them apart is the point.
+ * 3. **Links are read separately, by `readOutboundLinks`.** They are not part of
+ *    `parseNote`, and the reason is about who pays for them: `parseNote` runs on
+ *    every note read on this API, including the two that publish no structure, and
+ *    a link list is a field none of them return. See the note beside
+ *    `ParsedNote`.
  */
 
 import { load as loadYaml, YAMLException } from 'js-yaml';
@@ -750,6 +755,269 @@ export function readInlineTags(content: string): readonly InlineTag[] {
 }
 
 /* ------------------------------------------------------------------------- *
+ * Outbound links
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Which syntax the note used to write the link.
+ *
+ * Two values rather than one because they are different surfaces that happen to
+ * share an answer. A wikilink is Obsidian's own and resolves through its resolver;
+ * a markdown link is CommonMark and may point outside the vault entirely, which is
+ * why `readOutboundLinks` refuses some of them rather than reporting a target that
+ * can never resolve.
+ */
+export type OutboundLinkSyntax = 'wikilink' | 'markdown';
+
+/**
+ * One link the note writes, as the note wrote it.
+ *
+ * Nothing here is resolved. `target` is the spelling in the file — no case folding,
+ * no extension added, no path rewritten — because resolution is a **vault-wide**
+ * question answered by `StructureReader.resolveLink(linkpath, sourcePath)` in
+ * `src/core/vault/ports.ts`, and that call is *relative to the file the link
+ * appears in*: `[[Beta]]` written in `Notes/` and at the root can name two different
+ * notes. Normalising the target here would invent a divergence from the note the
+ * user wrote and answer the easy half of a question whose hard half lives elsewhere.
+ *
+ * The `target` is the part **before** any `#fragment`, because that is what the
+ * resolver takes: `[[Beta#Heading]]` and `[[Beta]]` name the same note, and a target
+ * carrying the fragment would resolve to nothing.
+ */
+export interface OutboundLink {
+	/** The destination as written: no brackets, no alias, no fragment. */
+	readonly target: string;
+	/**
+	 * The text after `#`, or `null` when the link carried none.
+	 *
+	 * Never split into a heading and a block reference here. `^block` is part of the
+	 * fragment, and a caller asking "which block" is asking about the note's content,
+	 * which this layer does not read.
+	 */
+	readonly fragment: string | null;
+	/**
+	 * What a reader sees: the alias when the link carried one, otherwise the target.
+	 *
+	 * For a markdown link this is the link text, which is the same concept — the
+	 * string the note displays in place of the destination.
+	 */
+	readonly text: string;
+	/** Whether the link carried an explicit `|alias`. */
+	readonly aliased: boolean;
+	/** Whether it was written as an embed: `![[…]]` or `![alt](…)`. */
+	readonly embed: boolean;
+	readonly syntax: OutboundLinkSyntax;
+	/** Offset of the first character of the link, `!` included for an embed. */
+	readonly offset: number;
+	/** Zero-based line number, counted from the start of the note. */
+	readonly line: number;
+}
+
+const NO_LINKS: readonly OutboundLink[] = Object.freeze([]);
+
+/**
+ * `[[target]]`, optionally preceded by the embed `!`.
+ *
+ * Group 1 is the `!`, group 2 everything between the brackets. `[^\]\n]` rather than
+ * `[^]]` for the same reason `readInlineTags` spells its class out: the close
+ * bracket must not be consumable, and a class containing `]` has to escape it.
+ *
+ * **The closing `]]` must be on the same line**, which falls out of excluding `\n`
+ * from the body. An `[[` with no `]]` on its line is a typo, and reporting it would
+ * send an agent after a note that does not exist — worse, it would let one unclosed
+ * bracket on line 3 swallow a well-formed link on line 5 and misreport *that* one.
+ */
+const WIKILINK = /(!?)\[\[([^\]\n]+)\]\]/g;
+
+/**
+ * `[text](destination)`, optionally preceded by the embed `!`.
+ *
+ * `[^\]\n]*` for the text and `[^\n)]*` for the destination: no nested brackets and
+ * no closing parenthesis. Both are deliberate under-approximations in the safe
+ * direction — a link with brackets in its text is missed rather than misparsed, and a
+ * note that documents its own exotic Markdown is rare enough that guessing would
+ * cost more than it saves.
+ */
+const MARKDOWN_LINK = /(!?)\[([^\]\n]*)\]\(([^\n)]*)\)/g;
+
+/** A destination whose first component is a URI scheme: `https:`, `mailto:`, `obsidian:`. */
+const URI_SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/;
+
+/** A trailing `"title"` or `'title'`, which CommonMark allows after a destination. */
+const LINK_TITLE = /\s+(?:"[^"]*"|'[^']*')$/;
+
+/** A destination wrapped in angle brackets, which is how a path with spaces is written. */
+const ANGLE_BRACKETED = /^<([^<>]*)>$/;
+
+/**
+ * Extract outbound links in document order, at offsets within the whole input.
+ *
+ * ## What is deliberately not a link
+ *
+ * - **A link inside a fenced code block or an inline code span.** Obsidian indexes
+ *   neither, and the fence mask and `INLINE_CODE` blanking that `readInlineTags`
+ *   already uses are reused here rather than reimplemented. A note that documents
+ *   `[[wikilink]]` syntax in a code block is not linked to a note called
+ *   "wikilink", and an agent that believed it would go looking for one.
+ * - **A link in the properties block.** Free, because this runs over the body: a
+ *   `related: "[[Beta]]"` property is a property, and reporting it as a link would
+ *   double-count the same reference in two different vocabularies.
+ * - **An unclosed `[[`.** Half a link is a typo, and the same-line rule above is
+ *   what stops one from swallowing a later line's `]]`.
+ * - **A destination outside the vault.** `[docs](https://example.com)` is a link the
+ *   note makes, and it is a *hyperlink*, not a vault reference: there is no note it
+ *   could resolve to, so reporting it in a list of unresolved vault links would be
+ *   inventing a broken reference. Same for a protocol-relative `//host/path` and for
+ *   a bare `#fragment`, which points inside the note that wrote it. Dropped, with
+ *   the destination preserved in the note itself.
+ * - **`[[#Heading]]`.** A fragment with no target before it names something in the
+ *   same note, so it is not an *outbound* link either.
+ *
+ * ## What is deliberately *not* decided here
+ *
+ * Whether an embed names a note is not this layer's question. `![[diagram.png]]` is
+ * a link the note makes and is reported as one; whether it resolves is
+ * `resolveLink`'s answer, and dropping it would hide a reference the note contains.
+ *
+ * Ordering is by `offset`, so two links on one line come back in the order they are
+ * written regardless of which syntax matched first.
+ */
+export function readOutboundLinks(content: string): readonly OutboundLink[] {
+	const { body, bodyOffset } = splitFrontMatter(content);
+	const lines = readLines(body);
+	const mask = codeLineMask(lines);
+	const shift = lineShiftOf(content, bodyOffset);
+	const found: OutboundLink[] = [];
+
+	for (let index = 0; index < lines.length; index += 1) {
+		const line = lines[index];
+		if (line === undefined || mask[index] === true) {
+			continue;
+		}
+
+		// Inline code blanked out rather than skipped, for the reason `readInlineTags`
+		// gives: blanking preserves every offset, and a second index would have to be
+		// reconstructed to put them back.
+		const searchable = line.text.replace(INLINE_CODE, (span) => ' '.repeat(span.length));
+		const base = bodyOffset + line.start;
+		const number = shift + line.number;
+
+		for (const match of searchable.matchAll(WIKILINK)) {
+			const inner = match[2];
+			const at = match.index;
+			if (inner === undefined || at < 0) {
+				continue;
+			}
+			const link = wikilinkAt(inner, match[1] === '!', base + at, number);
+			if (link !== null) {
+				found.push(link);
+			}
+		}
+
+		for (const match of searchable.matchAll(MARKDOWN_LINK)) {
+			const label = match[2];
+			const destination = match[3];
+			const at = match.index;
+			if (label === undefined || destination === undefined || at < 0) {
+				continue;
+			}
+			const target = markdownTargetOf(destination);
+			if (target === null) {
+				continue;
+			}
+			found.push(
+				Object.freeze({
+					target,
+					fragment: null,
+					text: label.trim(),
+					aliased: false,
+					embed: match[1] === '!',
+					syntax: 'markdown' as const,
+					offset: base + at,
+					line: number,
+				}),
+			);
+		}
+	}
+
+	if (found.length === 0) {
+		return NO_LINKS;
+	}
+	return Object.freeze(found.sort((left, right) => left.offset - right.offset));
+}
+
+/**
+ * One `[[…]]`, split into target, fragment, and alias.
+ *
+ * `null` for a link with no target before the `#`, which is the `[[#Heading]]` form.
+ */
+function wikilinkAt(
+	inner: string,
+	embed: boolean,
+	offset: number,
+	line: number,
+): OutboundLink | null {
+	const pipe = inner.indexOf('|');
+	const head = (pipe < 0 ? inner : inner.slice(0, pipe)).trim();
+	const alias = pipe < 0 ? null : inner.slice(pipe + 1).trim();
+
+	const hash = head.indexOf('#');
+	const target = (hash < 0 ? head : head.slice(0, hash)).trim();
+	if (target.length === 0) {
+		return null;
+	}
+
+	// An empty alias is not an alias: `[[Beta|]]` displays the target, so reporting
+	// `aliased: true` with empty text would be two fields describing nothing.
+	const shown = alias !== null && alias.length > 0;
+
+	return Object.freeze({
+		target,
+		fragment: hash < 0 ? null : head.slice(hash + 1).trim(),
+		text: shown ? alias : target,
+		aliased: shown,
+		embed,
+		syntax: 'wikilink' as const,
+		offset,
+		line,
+	});
+}
+
+/**
+ * The vault-relative destination of a markdown link, or `null` when it names
+ * something that is not a vault reference.
+ *
+ * The syntax around the destination is removed — a quoted title, angle brackets, a
+ * fully quoted destination — and nothing *inside* it is touched. Percent-encoding is
+ * **not** decoded: `Notes/My%20Note.md` is reported exactly as written, because
+ * decoding it here would make this module the second place that decides what a
+ * markdown destination means, and the first (`resolveLink`) has not been asked yet.
+ * A destination this API reports as unresolved may still resolve in the editor; the
+ * opposite mistake would be a target the note never wrote.
+ */
+function markdownTargetOf(destination: string): string | null {
+	let text = destination.trim();
+	if (text.length === 0) {
+		return null;
+	}
+
+	const angled = ANGLE_BRACKETED.exec(text);
+	if (angled?.[1] !== undefined) {
+		text = angled[1].trim();
+	} else {
+		text = text.replace(LINK_TITLE, '').trim();
+		if (text.length >= 2 && text.startsWith('"') && text.endsWith('"')) {
+			text = text.slice(1, -1).trim();
+		}
+	}
+
+	if (text.length === 0 || text.startsWith('#') || text.startsWith('//') || URI_SCHEME.test(text)) {
+		return null;
+	}
+	return text;
+}
+
+/* ------------------------------------------------------------------------- *
  * The snapshot
  * ------------------------------------------------------------------------- */
 
@@ -760,6 +1028,21 @@ export function readInlineTags(content: string): readonly InlineTag[] {
  * calls this once cannot produce a response whose structure describes a different
  * revision of the file than its content does, because there is no second source
  * for the two halves to disagree with.
+ *
+ * ## `links` is deliberately absent — REPORTED rather than added
+ *
+ * `readOutboundLinks` parses from the same bytes and carries the same guarantee, so
+ * including it here would be consistent. It is not, for one reason: `parseNote` runs
+ * on **every** note read in this API, including the ones that publish no structure
+ * and the ones that publish only link *counts* from the cache. A caller would then
+ * pay a link scan, on every read, for a field that no existing route returns — and
+ * adding it to `data` as well would be a contract change on routes this task does
+ * not own.
+ *
+ * The extractor is therefore a separate entry point, and the route that wants links
+ * calls `snapshotOf` and then parses the same `content` it got. The snapshot
+ * guarantee is intact either way: there is still only one read, and the string the
+ * links were parsed from is the string the response is built from.
  */
 export interface ParsedNote {
 	readonly properties: Readonly<Record<string, unknown>>;

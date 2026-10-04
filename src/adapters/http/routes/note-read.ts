@@ -1,17 +1,17 @@
 /**
- * The vocabulary `GET /v1/note`, `/v1/revision`, `/v1/note/structure`, and
- * `/v1/note/properties` share.
+ * The vocabulary `GET /v1/note`, `/v1/revision`, `/v1/note/structure`, `/v1/note/properties`, and
+ * `/v1/note/links` share.
  *
- * ## Why one module and not four copies
+ * ## Why one module and not five copies
  *
- * Four routes project the same note, and every one of them needs the same seven things: the
- * `path` parameter, the budget parameters, the heading shape, the link-count shape, the
- * property narrowing, the snapshot, and the `NOTE_NOT_FOUND` refusal. Declared per route they
- * would be four spellings of one thing, and — worse for a repository whose first priority is
- * a durable contract — four *components* with the same name in the generated document, which
- * is a schema an agent cannot choose between. `GET /v1/capabilities` and `GET /v1/health`
- * already made this argument for the transport block, and the honest resolution is the same
- * one: one declaration, declared here, imported by each route.
+ * Five routes project the same note, and every one of them needs the same seven things: the `path`
+ * parameter, the budget parameters, the heading shape, the link-count shape, the property narrowing,
+ * the snapshot, and the `NOTE_NOT_FOUND` refusal. Declared per route they would be five spellings of
+ * one thing, and — worse for a repository whose first priority is a durable contract — five
+ * *components* with the same name in the generated document, which is a schema an agent cannot choose
+ * between. `GET /v1/capabilities` and `GET /v1/health` already made this argument for the transport
+ * block, and the honest resolution is the same one: one declaration, declared here, imported by each
+ * route.
  *
  * ## The snapshot guarantee, and where it is enforced
  *
@@ -29,6 +29,11 @@
  * response whose properties came from one and whose content came from the other describes a note
  * that never existed. `ports.ts` keeps `read` and `getStructure` as separate methods for exactly
  * this reason: mixing them must be a visible choice, not an accident.
+ *
+ * `GET /v1/note/links` is the one route here whose *content* comes from an Obsidian resolver rather
+ * than from this parser: `resolveLink` is a vault-wide question, and the route says so in its own
+ * contract. Everything it reports about the note itself still comes from the bytes `snapshotOf`
+ * returned.
  *
  * ## The one thing that *is* cache-backed, and how it says so
  *
@@ -835,6 +840,11 @@ export type NoteLinkCountsValue = {
  *
  * Rows are visited in sorted order (`linkedSources` sorts), so the set counted before a budget ran
  * out is the same set on every run rather than whatever the key iteration happened to reach first.
+ *
+ * The walk itself lives in `walkInboundRows` below, shared with `GET /v1/note/links`, because the
+ * budget rule — one item per row, zero bytes, stop *before* the row that will not fit, and `null`
+ * rather than a partial result — is one rule. Two copies of it would eventually disagree about
+ * when a count is reportable, and that disagreement would be invisible from either route.
  */
 export async function linkCountsFor(
 	ports: VaultPorts,
@@ -842,27 +852,40 @@ export async function linkCountsFor(
 	budget: Budget,
 ): Promise<{ readonly links: NoteLinkCountsValue; readonly budget: Budget; readonly inboundIncomplete: boolean }> {
 	const tables: LinkSnapshot = await ports.structure.linkSnapshot();
-	const walked = walkInbound(tables, path, budget);
+	const walked = walkInboundRows(tables, path, budget);
 
 	return {
 		links: Object.freeze({
 			outbound: rowTotal(tables.resolved[path]),
-			inbound: walked.inbound,
+			inbound: walked.rows === null ? null : totalOf(walked.rows),
 			unresolved: rowTotal(tables.unresolved[path]),
 			source: 'metadata_cache' as const,
 		}),
 		budget: walked.budget,
-		inboundIncomplete: walked.inbound === null,
+		inboundIncomplete: walked.rows === null,
 	};
 }
 
-/** The inbound walk: every source row, in sorted order, one item each. */
-function walkInbound(
+/** One source that links to a note, and how many times. */
+export interface InboundLinkRow {
+	readonly source: string;
+	readonly link_count: number;
+}
+
+/**
+ * The inbound walk: every source row, in sorted order, one item each.
+ *
+ * `rows` is `null` — not a partial list — when the walk did not finish inside `max_items`, for the
+ * reason `linkCountsFor` gives: a walk that stopped halfway has a lower bound, and publishing a
+ * lower bound as an answer is a wrong answer wearing a number. Sources whose count is zero are
+ * left out entirely, so every row returned is a source that genuinely links here.
+ */
+export function walkInboundRows(
 	tables: LinkSnapshot,
 	path: string,
 	budget: Budget,
-): { readonly inbound: number | null; readonly budget: Budget } {
-	let inbound = 0;
+): { readonly rows: readonly InboundLinkRow[] | null; readonly budget: Budget } {
+	const rows: InboundLinkRow[] = [];
 	let spent = budget;
 
 	for (const source of linkedSources(tables.resolved)) {
@@ -870,13 +893,25 @@ function walkInbound(
 		// no bytes: `returned_bytes` is what this response serialised, and an index row it did
 		// not serialise cost nothing.
 		if (blockingReasons(spent, 0, 1).length > 0) {
-			return { inbound: null, budget: spent };
+			return { rows: null, budget: spent };
 		}
 		spent = spend(spent, 0, 1);
-		inbound += tables.resolved[source]?.[path] ?? 0;
+		const count = tables.resolved[source]?.[path] ?? 0;
+		if (count > 0) {
+			rows.push({ source, link_count: count });
+		}
 	}
 
-	return { inbound, budget: spent };
+	return { rows: Object.freeze(rows), budget: spent };
+}
+
+/** The occurrences in a completed walk, which is the count a note read reports. */
+function totalOf(rows: readonly InboundLinkRow[]): number {
+	let total = 0;
+	for (const row of rows) {
+		total += row.link_count;
+	}
+	return total;
 }
 
 /** The occurrences in one row, or zero for a note with no links recorded. */

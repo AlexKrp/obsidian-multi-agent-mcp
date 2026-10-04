@@ -415,6 +415,24 @@
           "base_path"
         ]
       },
+      "InboundLink": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Vault-relative path of the note that links here, as the vault addresses it. The link index is keyed by source, so counting backlinks means visiting every row of it."
+          },
+          "link_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many times that source links to this note, per the link index."
+          }
+        },
+        "required": [
+          "source",
+          "link_count"
+        ]
+      },
       "JournalActor": {
         "type": "object",
         "properties": {
@@ -611,6 +629,74 @@
           "source"
         ],
         "description": "Link counts from the cache-backed index. Absent when the budget refused it."
+      },
+      "NoteLinks": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The validated, normalised path that was read."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "out",
+              "in",
+              "both"
+            ],
+            "description": "The direction this response answers, after defaulting. Absent from `data` would be ambiguous with \"no direction asked for\", so it is echoed rather than inferred."
+          },
+          "outbound": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutboundLink"
+            },
+            "description": "What this note links to, parsed from the bytes this request read and resolved relative to this note, so each entry names a file in the vault. Absent for direction=in, and absent when the budget refused it."
+          },
+          "inbound": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/InboundLink"
+            },
+            "description": "What links here, from the whole-vault link index, which is the only place backlinks exist. Absent for direction=out and when the budget refused it. Null means the walk did not finish inside max_items, which is why meta.omitted then names this path with relation \"inbound\" — null is not zero and not a lower bound."
+          },
+          "unresolved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnresolvedLink"
+            },
+            "description": "One entry per distinct target this note writes that resolves to no note, in first-appearance order. Absent for direction=in, and absent when the budget refused it."
+          }
+        },
+        "required": [
+          "path",
+          "direction"
+        ]
+      },
+      "NoteLinksResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/NoteLinks"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ContentMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
       },
       "NoteProperties": {
         "type": "object",
@@ -926,6 +1012,29 @@
           "reason"
         ]
       },
+      "OutboundLink": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "Vault-relative path of the note this target resolved to, resolved relative to this note. Two notes that both write `[[Beta]]` can therefore report different targets, because Obsidian resolves a link against the file it appears in. A target that resolved to nothing has no path and is reported in `unresolved` instead."
+          },
+          "link_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many times this note links this target, counting every occurrence in the bytes this request read. Occurrences written differently but resolving to the same note are counted together, because they are one target."
+          },
+          "resolved": {
+            "type": "boolean",
+            "description": "Whether this target resolved. Every entry in this list is true by construction, since an unresolved target appears in `unresolved` where it can carry the source path."
+          }
+        },
+        "required": [
+          "target",
+          "link_count",
+          "resolved"
+        ]
+      },
       "PublishedLimits": {
         "type": "object",
         "properties": {
@@ -1132,6 +1241,23 @@
           "id",
           "enabled",
           "base_path"
+        ]
+      },
+      "UnresolvedLink": {
+        "type": "object",
+        "properties": {
+          "linktext": {
+            "type": "string",
+            "description": "The destination as written, which resolved to no note in the vault."
+          },
+          "from": {
+            "type": "string",
+            "description": "The note the reference is written in. Always this response's `path`."
+          }
+        },
+        "required": [
+          "linktext",
+          "from"
         ]
       }
     },
@@ -1742,6 +1868,130 @@
           },
           "400": {
             "description": "A path that failed the path policy, or a missing one. One of: INVALID_PATH, INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault holds no note at that path. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/note/links": {
+      "get": {
+        "operationId": "read_note_links",
+        "tags": [
+          "notes"
+        ],
+        "summary": "Report what one note links to, what links to it, and what it points at that does not exist.",
+        "description": "`outbound` and `unresolved` are parsed from the bytes this request read and resolved relative to this note, so they describe the note as stored rather than whatever the eventually-consistent cache currently believes, and each resolved entry names the file in the vault it resolves to. `inbound` cannot be: Obsidian indexes links only forwards, so counting backlinks means walking every source row of the index, and that walk is charged one item per row against max_items. Each part is offered whole or not at all, a refused part is absent rather than partial and is named in meta.omitted, and an inbound walk that did not finish returns null rather than a lower bound. direction=out is the cheap direction: it reads the note, resolves nothing, and never touches the link index.",
+        "x-scopes": [
+          "vault:read",
+          "links:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The vault-relative path of the note, percent-encoded as one query value. Forward slashes, no leading or trailing separator, no \"..\" segment, no dot-prefixed segment.",
+              "example": "Projects/Roadmap.md"
+            },
+            "required": true,
+            "description": "The vault-relative path of the note, percent-encoded as one query value. Forward slashes, no leading or trailing separator, no \"..\" segment, no dot-prefixed segment.",
+            "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Which way the graph is walked. Accepted values: out, in, both. `out` (the default) returns what this note points at, `in` returns what points at it, `both` returns both. `out` never scans the link index, so it costs no items and is the cheap direction over a large vault.",
+              "example": "both"
+            },
+            "required": false,
+            "description": "Which way the graph is walked. Accepted values: out, in, both. `out` (the default) returns what this note points at, `in` returns what points at it, `both` returns both. `out` never scans the link index, so it costs no items and is the cheap direction over a large vault.",
+            "name": "direction",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50000,
+              "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+            },
+            "required": false,
+            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
+            "name": "max_bytes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 2000,
+              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index."
+            },
+            "required": false,
+            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
+            "name": "max_items",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The note’s links, with its truncation metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteLinksResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A path that failed the path policy, a missing one, or a query value this API does not accept. `direction` accepts out, in, both. One of: INVALID_PATH, INVALID_ARGUMENT.",
             "content": {
               "application/json": {
                 "schema": {

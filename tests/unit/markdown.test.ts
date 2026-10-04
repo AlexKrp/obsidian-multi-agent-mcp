@@ -5,6 +5,7 @@ import {
 	parseNote,
 	readHeadings,
 	readInlineTags,
+	readOutboundLinks,
 	readProperties,
 	splitFrontMatter,
 } from '../../src/core/vault/markdown.js';
@@ -395,5 +396,200 @@ describe('line numbering agrees with offsets', () => {
 		const withBom = `\uFEFF${note(FENCE, 'a: 1', FENCE, '# Alpha')}`;
 
 		expect(readHeadings(withBom)[0]?.line).toBe(3);
+	});
+});
+
+describe('readOutboundLinks', () => {
+	it('reads a wikilink and keeps the source spelling of the target', () => {
+		const links = readOutboundLinks(note('See [[Projects/Research]] and [[Beta]]'));
+
+		expect(links.map((link) => link.target)).toEqual(['Projects/Research', 'Beta']);
+		// Nothing is resolved here and nothing is rewritten: no extension is added, no
+		// case is folded, no path is made absolute.
+		expect(links.every((link) => link.syntax === 'wikilink')).toBe(true);
+		expect(links.every((link) => link.fragment === null)).toBe(true);
+		expect(links.every((link) => link.text === link.target)).toBe(true);
+		expect(links.every((link) => link.aliased === false)).toBe(true);
+	});
+
+	it('records the alias as the text and says there was one', () => {
+		const [link] = readOutboundLinks(note('Read [[Projects/Research|the research note]]'));
+
+		expect(link?.target).toBe('Projects/Research');
+		expect(link?.text).toBe('the research note');
+		expect(link?.aliased).toBe(true);
+	});
+
+	it('splits a heading fragment off the target', () => {
+		// The resolver takes the target alone: `[[Beta#Heading]]` and `[[Beta]]` name
+		// the same note, and a target carrying the fragment would resolve to nothing.
+		const links = readOutboundLinks(note('[[Beta#Open Questions]] then [[Gamma]]'));
+
+		expect(links.map((link) => [link.target, link.fragment])).toEqual([
+			['Beta', 'Open Questions'],
+			['Gamma', null],
+		]);
+	});
+
+	it('keeps a block reference as a fragment rather than as a target', () => {
+		const [link] = readOutboundLinks(note('![[Beta#^blockid]]'));
+
+		expect(link?.target).toBe('Beta');
+		expect(link?.fragment).toBe('^blockid');
+		expect(link?.embed).toBe(true);
+	});
+
+	it('reads an embed of a wikilink and says it was one', () => {
+		const links = readOutboundLinks(note('![[Diagram]] and [[Beta]]'));
+
+		expect(links.map((link) => [link.target, link.embed])).toEqual([
+			['Diagram', true],
+			['Beta', false],
+		]);
+	});
+
+	it('reads a markdown link with its text', () => {
+		const [link] = readOutboundLinks(note('See [the research note](Projects/Research.md).'));
+
+		expect(link?.target).toBe('Projects/Research.md');
+		expect(link?.text).toBe('the research note');
+		expect(link?.syntax).toBe('markdown');
+		expect(link?.embed).toBe(false);
+	});
+
+	it('reads a path with spaces, written as a wikilink or in angle brackets', () => {
+		const links = readOutboundLinks(note('[[Notes/My Note]] and [text](<Notes/My Note.md>)'));
+
+		expect(links.map((link) => link.target)).toEqual(['Notes/My Note', 'Notes/My Note.md']);
+	});
+
+	it('removes a quoted title and a quoted destination, and keeps the rest verbatim', () => {
+		const links = readOutboundLinks(
+			note('[a](Notes/My Note.md "The title")', '[b]("Notes/Quoted.md")', '[c](Notes/A%20B.md)'),
+		);
+
+		expect(links.map((link) => link.target)).toEqual([
+			'Notes/My Note.md',
+			'Notes/Quoted.md',
+			// Percent-encoding is preserved: decoding it here would make this module the
+			// second place deciding what a markdown destination means.
+			'Notes/A%20B.md',
+		]);
+	});
+
+	it('does not report an unclosed bracket, and does not let it swallow a later link', () => {
+		const links = readOutboundLinks(note('Broken [[Beta', ']] still open', 'Good [[Gamma]]'));
+
+		expect(links.map((link) => link.target)).toEqual(['Gamma']);
+	});
+
+	it('reports every form in document order, wikilinks and markdown links together', () => {
+		const links = readOutboundLinks(
+			note('[[First]] then [second](Second.md) then ![[Third]] then [[Fourth|four]]'),
+		);
+
+		expect(links.map((link) => link.target)).toEqual(['First', 'Second.md', 'Third', 'Fourth']);
+		expect(links.map((link) => link.line)).toEqual([0, 0, 0, 0]);
+	});
+
+	it('does not report a link inside a fenced code block', () => {
+		const content = note('```md', '[[Not A Link]]', '```', 'but [[Real]] is');
+
+		expect(readOutboundLinks(content).map((link) => link.target)).toEqual(['Real']);
+	});
+
+	it('does not report a link inside an inline code span', () => {
+		const content = note('Write `[[Beta]]` to link, or [[Gamma]] to really link.');
+
+		expect(readOutboundLinks(content).map((link) => link.target)).toEqual(['Gamma']);
+	});
+
+	it('does not report a link written in the properties block', () => {
+		// A `related: "[[Beta]]"` property is a property. Reporting it as a link would
+		// count the same reference in two vocabularies.
+		const content = note(FENCE, 'related: "[[Beta]]"', FENCE, 'body links [[Gamma]]');
+
+		expect(readOutboundLinks(content).map((link) => link.target)).toEqual(['Gamma']);
+	});
+
+	it('drops a destination that cannot name a note in this vault', () => {
+		// An external URL, a protocol-relative URL, a bare fragment, and an empty
+		// destination are all links the note makes and none of them are vault
+		// references, so none of them may appear as an unresolved one.
+		const content = note(
+			'[docs](https://example.com)',
+			'[mail](mailto:someone@example.com)',
+			'[also](//cdn.example.com/a.md)',
+			'[here](#Open-Questions)',
+			'[empty]()',
+		);
+
+		expect(readOutboundLinks(content)).toEqual([]);
+	});
+
+	it('drops a fragment-only wikilink, which points inside its own note', () => {
+		expect(readOutboundLinks(note('[[#Open Questions]]'))).toEqual([]);
+	});
+
+	it('drops an empty target rather than reporting an empty one', () => {
+		expect(readOutboundLinks(note('[[]] and [[   ]] and [[|alias only]]'))).toEqual([]);
+	});
+
+	it('treats an empty alias as no alias at all', () => {
+		const [link] = readOutboundLinks(note('[[Beta|]]'));
+
+		expect(link?.text).toBe('Beta');
+		expect(link?.aliased).toBe(false);
+	});
+
+	it('reports an offset that indexes the original input', () => {
+		const content = note('intro line', '', 'See [[Beta]] here.');
+		const offset = readOutboundLinks(content)[0]?.offset ?? -1;
+
+		expect(offset).toBe(content.indexOf('[[Beta]]'));
+		expect(content.slice(offset)).toMatch(/^\[\[Beta\]\]/);
+	});
+
+	it('points an embed at the exclamation mark, so slicing yields the whole link', () => {
+		const content = note('an ![[Diagram]] embed');
+		const offset = readOutboundLinks(content)[0]?.offset ?? -1;
+
+		expect(offset).toBe(content.indexOf('![[Diagram]]'));
+		expect(content.slice(offset)).toMatch(/^!\[\[Diagram\]\]/);
+	});
+
+	it('is empty and frozen for a note with no links', () => {
+		const links = readOutboundLinks(note('just prose', '', '# Heading'));
+
+		expect(links).toEqual([]);
+		expect(Object.isFrozen(links)).toBe(true);
+	});
+
+	it('is safe on an empty note', () => {
+		expect(readOutboundLinks('')).toEqual([]);
+	});
+});
+
+describe('readOutboundLinks offsets and lines agree', () => {
+	// Both numbers are published per link, and a caller quotes a range with the pair.
+	// If one counts the whole note and the other counts only the body, they disagree
+	// for every note with properties — and the caller edits the wrong lines.
+	const content = note(FENCE, 'status: active', FENCE, '', '# Alpha', '', 'See [[Beta]].', '');
+
+	it('numbers a link from the start of the note, not the body', () => {
+		const [link] = readOutboundLinks(content);
+
+		expect(link?.line).toBe(6);
+		expect(content.slice(link?.offset ?? 0)).toMatch(/^\[\[Beta\]\]/);
+	});
+
+	it('keeps the pair in agreement for a note with no properties', () => {
+		const plain = note('', '# Plain', '', 'See [[Beta]].');
+		const [link] = readOutboundLinks(plain);
+
+		// With no block the two conventions coincide, which is why the bug would
+		// survive the simpler cases.
+		expect(link?.line).toBe(3);
+		expect(countNewlines(plain.slice(0, link?.offset ?? 0))).toBe(link?.line);
 	});
 });

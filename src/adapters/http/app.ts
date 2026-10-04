@@ -59,6 +59,7 @@ import { NO_RUNTIME, type RuntimeStatus } from './runtime.js';
 import { registerCapabilities } from './routes/capabilities.js';
 import { registerAudit } from './routes/audit.js';
 import { registerHealth } from './routes/health.js';
+import { registerNoteLinks } from './routes/links.js';
 import { registerNote } from './routes/note.js';
 import { registerNoteProperties } from './routes/properties.js';
 import { registerNoteStructure } from './routes/structure.js';
@@ -387,6 +388,7 @@ export function createApp(services: AppServices): OpenAPIHono {
 	registerRevision(mount, resolved);
 	registerNoteStructure(mount, resolved);
 	registerNoteProperties(mount, resolved);
+	registerNoteLinks(mount, resolved);
 
 	return app;
 }
