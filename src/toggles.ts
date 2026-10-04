@@ -6,14 +6,20 @@
  * revision read, and audit query) and **N toggleable features**. Every feature
  * here defaults to off; enabling one is a deliberate act.
  *
- * This module deliberately imports nothing, including not `obsidian`, so the
- * registry and its rules can be unit tested without an Obsidian runtime. It is
- * the single source of truth: settings, the capabilities report, and the
+ * This module deliberately imports nothing from `obsidian`, so the registry and its
+ * rules can be unit tested without an Obsidian runtime. Its one import is the canonical
+ * scope union from `./core/auth/scopes.js`, which itself imports nothing — so the
+ * "no runtime dependency" property holds, and a misspelled scope is a compile error
+ * rather than something only `task contract:check` would notice later.
+ *
+ * It is the single source of truth: settings, the capabilities report, and the
  * settings UI all read from here rather than from ad-hoc `if (settings.x)` checks.
  *
  * See AGENTS.md, section "Core + N features", for the eight rules these
  * declarations enforce.
  */
+
+import type { Scope } from './core/auth/scopes.js';
 
 /** Third-party plugins whose presence gates a feature. */
 export const PLUGIN_DEPENDENCIES = [
@@ -57,8 +63,15 @@ export interface FeatureToggle {
 	 * on is a compile error, not a review comment someone can miss.
 	 */
 	readonly defaultEnabled: false;
-	/** Credential scopes a caller must hold to use this feature. */
-	readonly scopes: readonly string[];
+	/**
+	 * Credential scopes a caller must hold to use this feature.
+	 *
+	 * Typed as `Scope` rather than `string` so a misspelled scope is a compile error.
+	 * `task contract:check` check 5 validates the same relationship at runtime, but a
+	 * gate that only fails when it runs is the weaker of the two: it catches a bad scope
+	 * after it is written, and the type catches it while it is.
+	 */
+	readonly scopes: readonly Scope[];
 	readonly dependencies: readonly PluginDependency[];
 	/**
 	 * Whether toggling this feature takes effect without a plugin reload. Features

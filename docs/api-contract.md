@@ -87,7 +87,30 @@ absent from `GET /v1/capabilities`, which is reachable unauthenticated.
 
 Every value must exist in `src/core/auth/scopes.ts`, which mirrors the scope list
 in [credentials.md](credentials.md). `task contract:check` fails the gate for one
-that does not, and `scopeExtension()` makes it a type error first.
+that does not, and `scopeExtension()` makes it a type error first. `FeatureToggle.scopes`
+is typed as `Scope` for the same reason: a scope misspelled in the registry is caught
+by the compiler rather than by a check that only runs later.
+
+### Which scopes a read needs
+
+Declared, rather than inferred per route:
+
+| Operation | Scopes | Why |
+| --- | --- | --- |
+| `/v1/capabilities` | none | Reachable without a credential, by design — discovery must not require one |
+| `/v1/health` | `metadata:read` | Reports vault-derived state, so it is not free to anyone |
+| `/v1/audit` | `metadata:read` | Reads the change journal, which attributes operations to credentials |
+| `/v1/note`, `/v1/note/structure` | `vault:read`, `links:read` | Returns link counts, which is the whole-vault graph |
+| `/v1/revision`, `/v1/note/properties` | `vault:read` | Reads one file and returns nothing about the graph |
+
+`/v1/revision` deserves the note. It returns a hash and a stat and no content, so it
+looks cheaper than `/v1/note` — but a revision is a hash *of content*, so an unscoped
+caller could fingerprint the entire vault one note at a time and learn which files exist
+and when they changed without ever reading one. Cheap is not the same as harmless.
+
+`links:read` is separate from `vault:read` because the two answer different questions:
+which files can this caller read, and may they see the shape of the graph? A credential
+wanting note contents has no reason to enumerate who links to them.
 
 ## Response envelope
 
@@ -225,6 +248,15 @@ Every content-bearing operation accepts and reports:
 
 **Bytes are the honest unit.** Item counts are a proxy; characters are what fill
 a context window. Both are accepted, and the response reports what each cost.
+
+`max_bytes` is bounded by the published `max_bytes_per_response` and exceeding it
+is `RESULT_LIMIT_EXCEEDED`. **`max_items` currently has no published ceiling of
+its own**, and none is invented: the byte ceiling bounds the response regardless,
+so a second number would be a limit an agent could reason about and the server
+would not enforce. One that wants `max_items` to be published states the value
+here and in `src/core/limits.ts` together — a ceiling the document states and
+the code does not apply is worse than none, because an agent will pace itself
+against it.
 
 Every response states whether it was truncated and **names what it omitted**:
 
@@ -368,6 +400,13 @@ helper; that scan is budgeted and its truncation is declared.
 
 `revision` is a content hash, not a cache or timestamp value, so it is a valid
 write precondition.
+
+`?include=` accepts exactly one value, `metadata`, which returns properties,
+tags, headings and link counts with no body. A wider vocabulary belongs to
+`POST /v1/context`, which has its own `include` and its own parts; two `include`
+parameters under one name with two vocabularies would be a trap rather than a
+convenience. An unrecognised value is refused with `INVALID_ARGUMENT` naming the
+accepted set, and the rejected value is not echoed back.
 
 ## Links
 
