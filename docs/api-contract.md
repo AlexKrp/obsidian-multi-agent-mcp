@@ -280,7 +280,7 @@ agent what exists, what it may do, and what things cost:
       }
     ],
     "transports": [
-      { "id": "http", "enabled": true,  "base_path": "/v1" },
+      { "id": "rest", "enabled": true,  "base_path": "/v1" },
       { "id": "mcp",  "enabled": false, "base_path": "/mcp" }
     ],
     "limits": {
@@ -296,15 +296,30 @@ agent what exists, what it may do, and what things cost:
     },
     "caller": {
       "credential_id": "cred_7f3a",
-      "label": "research agent",
       "tier": "scoped",
-      "scopes": ["vault:read", "search:read"],
-      "expires_at": "2026-10-26T12:00:00Z"
+      "scopes": ["vault:read", "search:read"]
     }
   },
   "meta": { "request_id": "req_1", "api_version": "v1", "warnings": [] }
 }
 ```
+
+`caller` is **absent** when the request is unauthenticated, not null. Phase 1
+has no credentials at all, so there is no caller to describe; a `null` block
+would suggest a caller that exists but declined to identify itself.
+
+`label`, `expires_at` and `last_used_at` are deliberately absent from this
+document. A label is a human-facing name for the settings UI, `expires_at`
+belongs to a credential that does not exist yet, and `last_used_at` is
+maintenance state rather than something an agent needs to make a decision. They
+return in Phase 3 with the credential that justifies them, rather than appearing
+now as fields nothing populates.
+
+The transport ids are `rest` and `mcp`. `rest` rather than `http` so that one
+name covers the surface regardless of the scheme it eventually serves over: TLS
+arrives in Phase 7 as an addition to the `servers` block, not as a renamed
+transport, and the same id appears in the `enable_transport` recovery hint that
+refuses a disabled one.
 
 ## Note reads
 

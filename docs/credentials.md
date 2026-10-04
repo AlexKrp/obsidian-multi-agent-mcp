@@ -247,26 +247,45 @@ freely, "which agent changed this" would be unanswerable and revocation would
 mean nothing. The agent's self-declared identity is recorded alongside, clearly
 marked as a hint.
 
-A journal entry:
+A journal entry, in the shape `src/core/journal.ts` actually produces. The
+route publishes core's field names unchanged: a route that reshaped the entry
+would create a second vocabulary for the same fact.
 
 ```json
 {
-  "seq": 1042,
-  "ts": "2026-09-26T14:03:11Z",
-  "actor_id": "cred_7f3a",
-  "credential_label": "research agent",
-  "client_id": "claude-code",
-  "session_id": "01JQ8X…",
-  "idempotency_key": "018f3c2a-…",
-  "request_id": "req_9",
-  "operation": "update_file",
+  "sequence": 1042,
+  "at": 1789911791000,
+  "operation": "write_applied",
+  "actor": {
+    "actor_id": "cred_7f3a",
+    "tier": "scoped",
+    "client_id": "claude-code",
+    "session_id": "01JQ8X…"
+  },
   "path": "Projects/Roadmap.md",
-  "previous_revision": "sha256:abc",
-  "new_revision": "sha256:def",
-  "result": "applied",
-  "undo_ref": "undo_1042"
+  "result": "accepted",
+  "code": null,
+  "detail": {
+    "previous_revision": "sha256:abc",
+    "new_revision": "sha256:def",
+    "idempotency_key": "018f3c2a-…"
+  }
 }
 ```
+
+`sequence` is monotonic and gapless, assigned under the caller's own
+synchronous block. `at` is epoch milliseconds supplied by the caller rather
+than read from a clock, so a journal entry is reproducible under test.
+
+Write-specific facts live in `detail` rather than in fixed top-level fields.
+That is deliberate: the journal must be able to record a rejected request, which
+has no previous or new revision, and a shape with nullable revision columns
+invites a reader to treat "absent" as "unchanged". A fact that does not apply to
+an operation is absent from its `detail`, not null in a column.
+
+`actor.actor_id` is server-side. `client_id` and `session_id` are recorded
+because they are useful for debugging and are agent-supplied, which is why they
+sit inside `actor` rather than beside it.
 
 ## Discovery
 

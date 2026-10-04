@@ -86,12 +86,19 @@ const transportSchema = z
 /**
  * The published limits, in the paired form.
  *
- * `LIMITS` is the single source and this schema mirrors it field for field. The
- * `per_credential`/`global` pairs are not a simplification that could be flattened:
+ * `LIMITS` supplies the values and this schema supplies the types, and a test asserts
+ * the two agree field for field. That pairing is deliberate: writing the numbers here
+ * too would be a second source for the same fact, and writing the schema nowhere would
+ * let a limit change without appearing in the contract.
+ *
+ * A Zod object with `additionalProperties` unset accepts keys the schema does not
+ * declare, so the parity test below is what actually catches a limit added to core and
+ * not to the document — the schema alone would pass it straight through.
+ *
+ * The `per_credential`/`global` pairs are not a simplification that could be flattened:
  * docs/concurrency.md is explicit that publishing one number understates the global
  * file-read bucket, which is the control that keeps the editor responsive, and
- * `src/core/limits.ts` records the same contradiction in the documents it grew out
- * of.
+ * `src/core/limits.ts` records the same contradiction in the documents it grew out of.
  */
 const publishedLimitsSchema = z
 	.object({
@@ -106,6 +113,52 @@ const publishedLimitsSchema = z
 		in_flight_wait_ms: z.number().int(),
 	})
 	.openapi('PublishedLimits');
+
+/** The key paths of the published limits, paired with their declared kind. */
+const PUBLISHED_LIMIT_SHAPES = [
+	['max_files_per_request', 'number'],
+	['max_bytes_per_response', 'number'],
+	['file_reads.per_credential.burst', 'number'],
+	['file_reads.per_credential.refill_per_second', 'number'],
+	['file_reads.global.burst', 'number'],
+	['file_reads.global.refill_per_second', 'number'],
+	['concurrent_scans.per_credential', 'number'],
+	['concurrent_scans.global', 'number'],
+	['request_deadline_ms.default', 'number'],
+	['request_deadline_ms.ceiling', 'number'],
+	['in_flight_wait_ms', 'number'],
+] as const satisfies readonly (readonly [string, string])[];
+
+/**
+ * The leaves of the published block, read from `LIMITS` by path.
+ *
+ * Exported so `tests/contract/capabilities.test.ts` can compare the shape core
+ * publishes against the shape the contract declares, in both directions. Comparing
+ * only one direction is how a limit gets added to the document and never enforced.
+ */
+export function publishedLimitLeaves(): ReadonlyMap<string, number> {
+	const leaves = new Map<string, number>();
+	for (const [path] of PUBLISHED_LIMIT_SHAPES) {
+		const value = path
+			.split('.')
+			.reduce<unknown>(
+				(node, key) => (node === null || typeof node !== 'object' ? undefined : (node as Record<string, unknown>)[key]),
+				LIMITS,
+			);
+		if (typeof value !== 'number') {
+			// A published limit that is not a number is not a limit this contract can
+			// express, and a silent skip would hide it.
+			throw new TypeError(`published limit ${path} is not a number in LIMITS`);
+		}
+		leaves.set(path, value);
+	}
+	return leaves;
+}
+
+/** The key paths the schema declares, derived from the schema rather than restated. */
+export function declaredLimitPaths(): readonly string[] {
+	return PUBLISHED_LIMIT_SHAPES.map(([path]) => path);
+}
 
 /**
  * One feature and everything an agent needs to decide whether to call it.

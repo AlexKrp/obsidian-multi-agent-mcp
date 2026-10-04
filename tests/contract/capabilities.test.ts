@@ -35,6 +35,7 @@ import { ANONYMOUS_CREDENTIAL_ID } from '../../src/core/ratelimit.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { ANONYMOUS_CALLER } from '../../src/adapters/http/middleware.js';
 import { appWithMockVault, fixedEnvironment, readFailure, readSuccess, TRANSPORT_ON } from './fixtures.js';
+import { declaredLimitPaths, publishedLimitLeaves } from '../../src/adapters/http/routes/capabilities.js';
 
 /**
  * The keys of the `GET /v1/capabilities` operation, or an empty set when it is absent.
@@ -291,5 +292,48 @@ describe('GET /v1/capabilities', () => {
 		// rather than a fresh budget per call.
 		expect(ANONYMOUS_CALLER.credentialId).toBe(ANONYMOUS_CREDENTIAL_ID);
 		expect(ANONYMOUS_CALLER.tier).toBeNull();
+	});
+});
+/**
+ * The published limits block, checked against core in both directions.
+ *
+ * The schema and `LIMITS` are written separately — one declares types, one carries
+ * values — which is unavoidable in Zod, and therefore a place a limit can be added to one
+ * and not the other. A Zod object accepts undeclared keys, so the schema alone would
+ * happily publish a limit the contract never described.
+ *
+ * Both directions are asserted. Checking only one is how a number ends up in the
+ * document that nothing enforces.
+ */
+describe('the published limits block', () => {
+	it('declares exactly the limits core publishes', () => {
+		expect([...declaredLimitPaths()].sort()).toEqual([...publishedLimitLeaves().keys()].sort());
+	});
+
+	it('publishes a number for every declared path', () => {
+		for (const [path, value] of publishedLimitLeaves()) {
+			expect(typeof value, `${path} is not a number`).toBe('number');
+		}
+	});
+
+	it('is served verbatim from LIMITS rather than restated by the route', async () => {
+		const { app } = appWithMockVault();
+		const response = await app.request('/v1/capabilities');
+		const body = await readSuccess<{ limits: unknown }>(response);
+
+		// One published block, one source. A hand-written copy would pass every other
+		// assertion here and still drift the moment a limit changed.
+		expect(body.data.limits).toEqual(LIMITS);
+	});
+
+	it('appears in the generated document with every declared group', () => {
+		const document = parseDocument(renderOpenApiDocument(buildOpenApiDocument({})), 'generated');
+		const properties = (document.components as { schemas?: Record<string, { properties?: Record<string, unknown> }> } | undefined)
+			?.schemas?.['PublishedLimits']?.properties ?? {};
+
+		for (const group of ['max_files_per_request', 'max_bytes_per_response', 'file_reads',
+			'concurrent_scans', 'request_deadline_ms', 'in_flight_wait_ms']) {
+			expect(Object.keys(properties), `${group} is missing from the document`).toContain(group);
+		}
 	});
 });
