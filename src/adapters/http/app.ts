@@ -248,6 +248,44 @@ export function errorHandlerFor(
 }
 
 /**
+ * The handler for a path no route serves.
+ *
+ * Registered so a 404 is the same envelope as every other answer. An agent that parses
+ * one structure should never meet a bare `text/plain` body, and the recovery hint names
+ * where the answer actually is: `GET /v1/capabilities` lists what this build serves, which
+ * is the only thing that distinguishes "no such endpoint" from "you have the wrong URL
+ * shape for a real one".
+ */
+export function notFoundHandlerFor(
+	chain: CheckChain,
+): (context: { readonly req: { readonly raw: Request } }) => Response {
+	return (context) => {
+		const requestId = chain.begin(context.req.raw).requestId;
+		// The method and path are echoed; they are the caller's own request line, not
+		// anything from the vault, so there is nothing sensitive to withhold.
+		const method = context.req.raw.method;
+		const path = new URL(context.req.raw.url).pathname;
+
+		return errorResponse(
+			new ApiError(
+				'OPERATION_NOT_FOUND',
+				`This build does not serve ${method} ${path}.`,
+				{
+					retryable: false,
+					recovery: {
+						action: 'read_capabilities',
+						tool: 'capabilities',
+						parameters: {},
+					},
+					details: { method, path },
+				},
+			),
+			{ requestId },
+		);
+	};
+}
+
+/**
  * The `defaultHook` signature, named so the app can state it without importing
  * `@hono/zod-openapi`'s internals.
  *
@@ -295,15 +333,18 @@ export function validationHookFor(chain: CheckChain): ValidationHook {
  * a 404-shaped absence, and `src/contract/document.ts` requires the document to
  * describe the contract rather than one deployment.
  *
- * ## A note on unmatched paths — REPORTED as a gap, not worked around
+ * ## Unmatched paths answer in this envelope, with their own code
  *
- * A request to a path no route serves is answered by Hono's default handler as
- * `text/plain: 404 Not Found`, not as this envelope. Fixing it properly needs a
- * stable error code for "no such operation", and `ERROR_CODES` in `src/types.ts`
- * has none: `NOTE_NOT_FOUND` means a note does not exist, and reusing it for an
- * unknown endpoint would tell an agent hunting for the wrong thing. Adding a code is
- * `src/types.ts` plus docs/api-contract.md, both outside this task, so it is
- * reported rather than improvised.
+ * A request to a path no route serves used to be answered by Hono's default handler as
+ * `text/plain: 404 Not Found`, which breaks the one-envelope rule an agent parses
+ * against. It now returns `OPERATION_NOT_FOUND` in the shared envelope, with a recovery
+ * hint pointing at `GET /v1/capabilities`.
+ *
+ * It needed a code of its own rather than reusing `NOTE_NOT_FOUND`. Both answer 404, but
+ * they mean opposite things: one says a note is absent, the other says the caller asked
+ * the wrong question. Collapsing them would send an agent looking for a file that was
+ * never missing. `FEATURE_DISABLED` and `TRANSPORT_DISABLED` are separate for the same
+ * reason — same status, different remedy, different actor who has to act.
  */
 export function createApp(services: AppServices): OpenAPIHono {
 	const resolved = resolveAppServices(services);
@@ -311,6 +352,7 @@ export function createApp(services: AppServices): OpenAPIHono {
 	const app = new OpenAPIHono({ defaultHook: validationHookFor(chain) });
 	attachCheckChain(app, chain);
 	app.onError(errorHandlerFor(chain));
+	app.notFound(notFoundHandlerFor(chain));
 
 	const mount = { app, chain, journal: resolved.journal, environment: resolved.environment };
 	registerCapabilities(mount, resolved);

@@ -135,6 +135,7 @@ TRANSPORT_DISABLED
 FEATURE_DISABLED
 FILE_LOCKED
 NOTE_NOT_FOUND
+OPERATION_NOT_FOUND
 INVALID_PATH
 INVALID_ARGUMENT
 REVISION_CONFLICT
@@ -159,6 +160,13 @@ collapsed into a generic one. `TRANSPORT_DISABLED` (turn on the listener),
 to mint a credential with the named scopes), and `FILE_LOCKED` (a peer is working
 here) each point somewhere different, so they stay distinct. A bare 404 is never
 used for a thing that exists but is switched off.
+
+`OPERATION_NOT_FOUND` and `NOTE_NOT_FOUND` are the clearest case of that rule. Both
+answer 404, and collapsing them would send an agent hunting for a missing note when
+it in fact named an endpoint this build does not serve — a wrong turn entirely rather
+than a dead end. The first names the path; the second names the file. `OPERATION_NOT_FOUND`
+carries a recovery hint pointing at `GET /v1/capabilities`, which lists what this
+build actually serves, because that is where the answer is.
 
 `PERMISSION_DENIED` names its remedy in human terms, because no API endpoint
 mints credentials:

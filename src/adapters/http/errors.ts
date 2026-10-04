@@ -24,7 +24,8 @@
  * | `TRANSPORT_DISABLED` | 503 | docs/transport.md fixes this at 503: the listener is off, and it may be on again in a moment. Not 404 — the route exists. |
  * | `FEATURE_DISABLED` | 503 | Same shape as a disabled transport and the same remedy in a different actor's hands: the user flips a toggle. Sharing 503 with `TRANSPORT_DISABLED` is safe because the body carries the code and the `recovery.action` differs (`enable_feature` vs `enable_transport`). |
  * | `FILE_LOCKED` | 409 | **Not 423.** 423 Locked is a WebDAV extension that generic HTTP clients mishandle, and the remedy here is re-read-and-retry — identical to a revision conflict, which is 409. A held advisory lock and a changed file are both "the world moved, look again". |
- * | `NOTE_NOT_FOUND` | 404 | The only genuine nonexistence in the vocabulary. |
+ * | `NOTE_NOT_FOUND` | 404 | A named note does not exist. |
+ * | `OPERATION_NOT_FOUND` | 404 | The request named an endpoint this build does not serve. Also 404, and kept separate: reusing `NOTE_NOT_FOUND` would send an agent hunting for a missing file when it asked the wrong question. The remedy differs, so the codes differ. |
  * | `INVALID_PATH` | 400 | The caller's path failed the policy in `src/core/vault/paths.ts`. |
  * | `INVALID_ARGUMENT` | 400 | The request body or query failed schema validation. |
  * | `REVISION_CONFLICT` | 409 | The caller's expected revision is stale: current state conflicts with the request. |
@@ -114,6 +115,10 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = Object.f
 	// 409, not 423: the remedy is re-read and retry, the same as a conflict.
 	FILE_LOCKED: 409,
 	NOTE_NOT_FOUND: 404,
+	// 404 as well, and deliberately distinct from NOTE_NOT_FOUND: this names an
+	// endpoint this build does not serve, which sends an agent to capabilities rather
+	// than to a missing file. See the vocabulary note in docs/api-contract.md.
+	OPERATION_NOT_FOUND: 404,
 	INVALID_PATH: 400,
 	INVALID_ARGUMENT: 400,
 	REVISION_CONFLICT: 409,

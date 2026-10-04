@@ -70,6 +70,19 @@ export const ERROR_CODES = [
 	 */
 	'FILE_LOCKED',
 	'NOTE_NOT_FOUND',
+	/**
+	 * The request named an operation this build does not serve.
+	 *
+	 * Distinct from `NOTE_NOT_FOUND`, which says a real note is absent. Reusing it here
+	 * would tell an agent that the note it asked for does not exist when in truth it
+	 * asked for the wrong endpoint — and the agent would go looking for a missing file
+	 * that was never the problem. Same class of answer, opposite remedy, so they stay
+	 * distinct in the same way `FEATURE_DISABLED` and `TRANSPORT_DISABLED` do.
+	 *
+	 * The remedy is to read `GET /v1/capabilities`, which lists what this build serves.
+	 * Retrying cannot help, and a newer build may serve it.
+	 */
+	'OPERATION_NOT_FOUND',
 	'INVALID_PATH',
 	'INVALID_ARGUMENT',
 	'REVISION_CONFLICT',

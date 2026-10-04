@@ -69,11 +69,14 @@ describe('documented error codes', () => {
 		expect([...ERROR_CODES]).toEqual([...documentedErrorCodes()]);
 	});
 
-	it('declares the twenty documented codes', () => {
+	it('declares twenty-one codes, and the count is a deliberate edit', () => {
 		// Also guards the parse: a regex that matched the wrong fence would return a
 		// list of a very different length, and this failure says which it was.
-		expect(ERROR_CODES).toHaveLength(20);
-		expect(documentedErrorCodes()).toHaveLength(20);
+		//
+		// The number is spelled out so that adding or removing a code cannot pass as a
+		// no-op: the parity assertion above is satisfied by both sides drifting together.
+		expect(ERROR_CODES).toHaveLength(21);
+		expect(documentedErrorCodes()).toHaveLength(21);
 	});
 
 	it('lists only codes in the doc, so a stray line fails with a readable message', () => {
