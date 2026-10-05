@@ -37,9 +37,25 @@ POST /v1/context
 }
 ```
 
-`purpose` is declared and journalled. It does not change retrieval today; it
-exists so the reason for a fetch is auditable, and so the bundle can be shaped
+`purpose` is declared and recorded per read. It does not change retrieval today;
+it exists so the reason for a fetch is auditable, and so the bundle can be shaped
 differently later without the caller learning a new endpoint.
+
+It is bounded at 512 characters, because it is stored and served back.
+
+**Where it is recorded, precisely.** The read is journalled under a dedicated
+`context_served` operation, which is the sixth member of the journal's operation
+enum alongside the five write and rejection operations. That is an additive change
+to `GET /v1/audit`'s enum — a new value an existing filter never matches — so it
+is not a breaking change, and `task contract:check` permits it.
+
+It was worth deciding rather than defaulting, because the alternative was writing
+an entry under an existing operation, and every existing member would have been a
+false label. A served read is not a `request_rejected` (nothing was refused), not
+a `write_planned`, and above all not a `write_applied`. The journal is the
+coordination substrate that undo is defined against, and an entry in it that
+misdescribes what happened is worse than no entry: it cannot be distinguished from
+a real one after the fact.
 
 `include` accepts `content`, `properties`, `headings`, `links`, `neighbours`, and
 later `similar`. Everything is opt-in so a caller pays only for what it uses.

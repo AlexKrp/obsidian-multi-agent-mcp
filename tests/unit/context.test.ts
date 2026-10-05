@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '../../src/types.js';
 import type { FeatureId } from '../../src/toggles.js';
+import { findToggle } from '../../src/toggles.js';
 import type { DependencyStatus } from '../../src/core/dependencies.js';
 import type { GateContext } from '../../src/core/features/gate.js';
+import type { JournalActor } from '../../src/core/journal.js';
+import { ANONYMOUS_CREDENTIAL_ID } from '../../src/core/ratelimit.js';
 import { OMISSION_REASONS } from '../../src/core/budget.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
 import { fileOf, structureOf } from '../../src/integrations/obsidian-vault.js';
@@ -151,6 +154,19 @@ function gateWith(features: readonly FeatureId[] = ['context']): GateContext {
 	return { enabled: features, dependencies };
 }
 
+/**
+ * The identity Phase 1 resolves every caller to.
+ *
+ * Named rather than inlined so an attribution assertion below reads as the same value the
+ * check chain produces, and so it changes with the sentinel rather than drifting from it.
+ */
+const ANONYMOUS_ACTOR: JournalActor = Object.freeze({
+	actorId: ANONYMOUS_CREDENTIAL_ID,
+	tier: 'anonymous' as const,
+	clientId: null,
+	sessionId: null,
+});
+
 const NO_FEATURES: GateContext = gateWith([]);
 
 interface Harness {
@@ -175,6 +191,10 @@ function harness(
 			reads,
 			journal,
 			gate: overrides.gate ?? gateWith(),
+			// The anonymous identity Phase 1 resolves every caller to. Named here rather than
+			// inlined as a literal so a test asserting on attribution reads as the same
+			// identity core exports.
+			actor: ANONYMOUS_ACTOR,
 			now: fixedClock(),
 		},
 	};
@@ -1011,6 +1031,17 @@ describe('purpose', () => {
 		// recorded by the adapter's own `request_rejected` path.
 		expect(journal.entries).toEqual([]);
 	});
+
+	it('attributes the read, because "who read it" is half of what the entry is for', async () => {
+		const { services, journal } = harness(basicVault());
+
+		await assembleContext(request('Alpha.md', ['content']), services);
+
+		// Phase 1's caller is the anonymous identity, and that is a real identity rather than
+		// a placeholder — see `JournalActor`. An entry with no actor could not answer which
+		// credential spent the reads, which is the question `GET /v1/audit` exists for.
+		expect(journal.entries[0]?.actor).toEqual(ANONYMOUS_ACTOR);
+	});
 });
 
 /* ------------------------------------------------------------------------- *
@@ -1031,15 +1062,23 @@ describe('the feature gate', () => {
 	});
 
 	it('serves the endpoint with no third-party plugin present, as the document specifies', async () => {
-		// `requireFeature` would also demand smart-connections here, because the registry
-		// declares it for the whole feature. Applying that would make context assembly
-		// unavailable to every vault without Smart Connections, which is precisely the
-		// configuration docs/context-retrieval.md says the endpoint serves.
+		// The registry now declares `dependencies: []` for `context`, so the whole-feature
+		// gate — toggle *and* dependencies — is what runs here, and it passes in the
+		// zero-plugin configuration docs/context-retrieval.md says the endpoint serves. This
+		// test is what caught the over-declaration: with `dependencies: ['smart-connections']`
+		// it would fail with INTEGRATION_UNAVAILABLE.
 		const { services } = harness(basicVault(), { gate: gateWith(['context']) });
 
 		const result = await assembleContext(request('Alpha.md', ['neighbours']), services);
 
 		expect(result.bundle.neighbours).toHaveLength(3);
+	});
+
+	it('declares no dependency, so the gate cannot report a missing plugin for a core route', () => {
+		// Asserted on the registry rather than only through behaviour, because the behaviour
+		// above would also pass if the service went on using a toggle-only check — which is
+		// exactly the workaround it used to carry. This pins the correction itself.
+		expect(findToggle('context')?.dependencies).toEqual([]);
 	});
 });
 

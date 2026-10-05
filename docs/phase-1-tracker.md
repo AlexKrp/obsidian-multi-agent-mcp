@@ -88,21 +88,47 @@ T15b and T16b share `src/adapters/http/app.ts`, the route-contract table and the
 OpenAPI artifact, so they are sequential by necessity. T15b regenerates
 `api/openapi.json` once for both.
 
-### Open decisions blocking T15b and T16b
+### Open decisions blocking T15b and T16b — settled
 
-Neither is resolved, and both are recorded here rather than settled silently.
+Both are resolved and recorded in
+[open-decisions.md](open-decisions.md#contract). Neither was settled silently: each
+was decided on the merits, and the reasoning is in the document rather than only in
+the diff.
 
-1. **`purpose` has no honest journal operation.** `docs/context-retrieval.md`
-   declares it journalled. `JOURNAL_OPERATIONS` has five members and none of them
-   describes a served read, so the context service declares a narrow `ContextJournal`
-   port instead of writing a false entry into the coordination substrate. Adding a
-   sixth operation is additive, not breaking, so `contract:check` permits it — but it
-   changes `GET /v1/audit`'s `operation` enum, which is the audit surface's to change.
-2. **`context` still declares `dependencies: ['smart-connections']`** in the toggle
-   registry, while `docs/context-retrieval.md` calls context retrieval core. Phase 1
-   is zero-plugin, so the declared dependency would gate a core route behind a plugin
-   that will never be installed. The service asserts the toggle only and documents
-   why; the registry correction is still outstanding.
+1. **`purpose` had no honest journal operation.** `JOURNAL_OPERATIONS` gained a
+   sixth member, `context_served`. A served read is not a `request_rejected` and
+   above all not a `write_applied`, and the journal is the substrate `undo` replays —
+   an entry there that misdescribes what happened cannot be told apart from a real
+   one afterwards. `ChangeJournal` now satisfies the `ContextJournal` port directly,
+   and `ContextReadRecord` carries an `actor`, because "who read it" is half of what
+   the entry exists to answer. Widening the enum is additive; `contract:check` passes
+   and only two enum sites moved in `api/openapi.json`.
+   **Residual, recorded as open:** reads share one bounded oldest-first window with
+   the writes `undo` depends on. That belongs to Phase 2, with evidence from real
+   usage rather than a guess made before any write exists.
+2. **`context` declared `dependencies: ['smart-connections']`** while
+   `docs/context-retrieval.md` calls context retrieval core. The registry now
+   declares none. The service had been working around it with a toggle-only check and
+   documenting why; it now uses `requireFeature` like every other feature, and a test
+   asserts the registry entry itself so the workaround cannot creep back.
+
+### Contract divergences T15b would have hit — settled
+
+Three more were found while reading the code against the documents. The code had
+already flagged two of them in comments; all three are now decided in
+[open-decisions.md](open-decisions.md#contract) and the documents corrected.
+
+1. **`meta.scan` and `meta.search` had nowhere to live.** `docs/search.md` published
+   both in `meta`, but `contentMetaSchema` has no such fields. They are now declared
+   as **required** fields of a `SearchMeta` that extends the shared `ContentMeta`,
+   rather than added to `ContentMeta` — which would have put a `scan` block in the
+   contract for `GET /v1/note`, where no scan ever runs.
+2. **`next_cursor` placement.** `src/core/envelope.ts` recorded that
+   `docs/search.md` put it in `data` and `api-contract.md` puts it in `meta`, and
+   said the two should be reconciled *before* the search route is written. They now
+   are.
+3. **`next_cursor: null` versus absent.** `src/types.ts` flagged `search.md`'s example
+   as still showing `null`; `ContentMeta` is deliberately absent-never-null. Corrected.
 
 ### What the parallel-agent experiment cost
 

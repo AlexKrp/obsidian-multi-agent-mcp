@@ -226,3 +226,78 @@ describe('attribution', () => {
 		expect(entry.actor.sessionId).toBe('s-cred_7f3a');
 	});
 });
+
+describe('a served context read', () => {
+	const read = {
+		actor: agent('cred_7f3a'),
+		path: 'Projects/Roadmap.md',
+		purpose: 'summarize current state and dependencies',
+		include: ['properties', 'neighbours'] as const,
+		returnedBytes: 18340,
+		returnedItems: 3,
+		omitted: 1,
+	};
+
+	it('is labelled as a read, not as a write or a refusal', () => {
+		const journal = new ChangeJournal();
+		const entry = journal.recordContextRead(read, 1);
+
+		// The load-bearing assertion. Every one of the original five operations would have
+		// been a false label, and `write_applied` in particular would have put a retrieval
+		// into the substrate undo replays.
+		expect(entry.operation).toBe('context_served');
+		expect(entry.result).toBe('accepted');
+		expect(entry.code).toBeNull();
+	});
+
+	it('keeps the sequence ordering with the writes around it', () => {
+		const journal = new ChangeJournal();
+		journal.append(record('write_applied', agent('cred_1')), 1);
+		const served = journal.recordContextRead(read, 2);
+		journal.append(record('write_applied', agent('cred_1')), 3);
+
+		// Gapless across the read, which is what makes the sequence an ordering of
+		// everything that happened rather than of only the writes.
+		expect(served.sequence).toBe(2);
+		expect(journal.at(3)?.operation).toBe('write_applied');
+	});
+
+	it('records why, what was asked for, and what it cost', () => {
+		const journal = new ChangeJournal();
+		const entry = journal.recordContextRead(read, 1);
+
+		expect(entry.path).toBe('Projects/Roadmap.md');
+		expect(entry.detail).toEqual({
+			purpose: 'summarize current state and dependencies',
+			// Joined, because `detail` holds scalars by declaration. The vocabulary is
+			// recoverable from the operation and the doc, so the join is not a loss.
+			include: 'properties,neighbours',
+			returned_bytes: 18340,
+			returned_items: 3,
+			omitted: 1,
+		});
+	});
+
+	it('is filterable by its own operation, like every other member', () => {
+		const journal = new ChangeJournal();
+		journal.append(record('write_applied', agent('cred_1')), 1);
+		journal.recordContextRead(read, 2);
+
+		const page = journal.query({ operation: 'context_served', limit: 10 });
+
+		expect(page.entries).toHaveLength(1);
+		expect(page.entries[0]?.operation).toBe('context_served');
+	});
+
+	it('does not attribute the read to a write, so an undo replay skips it', () => {
+		const journal = new ChangeJournal();
+		journal.append(record('write_applied', agent('cred_1')), 1);
+		journal.recordContextRead(read, 2);
+		journal.append(record('write_applied', agent('cred_1')), 3);
+
+		// What an undo walk collects. A read that leaked into this set would be replayed as
+		// though it were a change to undo.
+		const writes = journal.query({ operation: 'write_applied', limit: 10 });
+		expect(writes.entries.map((entry) => entry.sequence)).toEqual([3, 1]);
+	});
+});

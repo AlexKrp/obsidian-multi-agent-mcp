@@ -488,7 +488,8 @@
               "write_planned",
               "write_applied",
               "write_rejected",
-              "undo_applied"
+              "undo_applied",
+              "context_served"
             ],
             "example": "request_rejected"
           },
@@ -1393,7 +1394,8 @@
                 "write_planned",
                 "write_applied",
                 "write_rejected",
-                "undo_applied"
+                "undo_applied",
+                "context_served"
               ],
               "description": "Only entries for this operation."
             },

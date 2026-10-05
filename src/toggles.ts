@@ -98,7 +98,29 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		description: 'Bounded retrieval of related notes for agent context budgets.',
 		defaultEnabled: false,
 		scopes: ['vault:read', 'search:read'],
-		dependencies: ['smart-connections'],
+		/**
+		 * **Empty, and that is the correction.**
+		 *
+		 * This entry once declared `dependencies: ['smart-connections']`, which contradicted
+		 * docs/context-retrieval.md: "Context retrieval is **core**. It is built from note
+		 * content, properties, headings, links, and backlinks — none of which require a
+		 * third-party plugin." Phase 1 is zero-plugin by definition, so the declared
+		 * dependency gated a core route behind a plugin that will never be installed in the
+		 * configuration this endpoint exists to serve.
+		 *
+		 * The service had already worked around it — `src/core/context/service.ts` called
+		 * `assertFeatureEnabled` rather than `requireFeature` and documented why — which
+		 * left the registry as the single place still carrying the error. Correcting it here
+		 * is what lets that service use the whole-feature gate.
+		 *
+		 * **`search:read` is retained deliberately.** It is a *scope*, not a dependency: a
+		 * credential without it may not assemble context, because assembling context is
+		 * retrieval. Scope and plugin availability answer different questions, so both stay.
+		 *
+		 * Only the future `similar` expansion needs Smart Connections, and that is gated by
+		 * the `search` toggle, which does declare it.
+		 */
+		dependencies: [],
 		hotReloadable: true,
 	},
 	{

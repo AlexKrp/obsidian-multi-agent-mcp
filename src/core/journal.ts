@@ -28,14 +28,44 @@
  */
 
 import type { ErrorCode } from '../types.js';
+import type { ContextJournal, ContextReadRecord } from './context/service.js';
 
-/** Operations the journal can name. Closed, so a filter is exhaustive. */
+/**
+ * Operations the journal can name. Closed, so a filter is exhaustive.
+ *
+ * ## Why `context_served` is here and was worth adding
+ *
+ * `POST /v1/context` declares `purpose` and docs/context-retrieval.md requires it to be
+ * recorded, so a served read needs an honest label. Every existing member would have been
+ * a false one: nothing was refused (`request_rejected`), and nothing was planned, applied,
+ * rejected, or undone. Recording the read under a write operation would have been the
+ * worst of the options rather than a harmless one, because the journal is the substrate
+ * `undo` is defined against — an entry that misdescribes what happened cannot be told apart
+ * from a real one after the fact, and a reader filtering `write_applied` would be reading
+ * retrievals as writes.
+ *
+ * Adding a member is additive in the sense `task contract:check` enforces: it widens
+ * `GET /v1/audit`'s `operation` enum with a value no existing filter matched, so no
+ * previously-valid response changes. Every member is still a noun phrase in the same
+ * `<subject>_<past-participle>` shape, which is what keeps the list readable as a set.
+ *
+ * ## The retention question this member creates, recorded not hidden
+ *
+ * The journal is bounded (5000 entries) and drops the oldest first, and undo is only well
+ * defined over the entries that survive. Reads vastly outnumber writes in normal use, so a
+ * read-heavy workload can push the write entries that undo needs out of the window. That is
+ * a real concern and it is **not** solved here: it belongs to Phase 2, where separate
+ * retention for reads and writes can be settled with evidence about real usage rather than
+ * a guess made before any write exists. Until then the bound and its `truncated` flag are the
+ * honest statement of what is retained.
+ */
 export const JOURNAL_OPERATIONS = [
 	'request_rejected',
 	'write_planned',
 	'write_applied',
 	'write_rejected',
 	'undo_applied',
+	'context_served',
 ] as const;
 
 export type JournalOperation = (typeof JOURNAL_OPERATIONS)[number];
@@ -122,7 +152,7 @@ export interface JournalRecord {
  * no `await` between them, which is what makes "check then append" unnecessary: the
  * runtime is single-threaded, so no other append can interleave.
  */
-export class ChangeJournal {
+export class ChangeJournal implements ContextJournal {
 	private readonly entries: JournalEntry[] = [];
 	private readonly capacity: number;
 	private nextSequence = 1;
@@ -212,6 +242,54 @@ export class ChangeJournal {
 	/** The entry with this sequence, or undefined. Backs the undo reference. */
 	at(sequence: number): JournalEntry | undefined {
 		return this.entries.find((entry) => entry.sequence === sequence);
+	}
+
+	/**
+	 * Append a served `POST /v1/context` read, satisfying core's `ContextJournal` port.
+	 *
+	 * ## Why the port is bound here rather than adapted at the edge
+	 *
+	 * `ContextJournal` is declared in `src/core/context/service.ts` and this module imports
+	 * nothing from it, so the relationship is structural rather than a declared one: the
+	 * `satisfies` clause below is what makes the compiler check it. The alternative — an
+	 * adapter object built in the HTTP adapter — would be a second journal with the same
+	 * contents and no guarantee the two agree.
+	 *
+	 * ## `purpose` is stored, and stored bounded
+	 *
+	 * `purpose` is the reason a note was read, which is the entire reason this entry exists.
+	 * It arrives already bounded at 512 characters by `requirePurpose`, and
+	 * `JournalEntry.detail` is a bounded free-form record, so nothing unbounded is stored and
+	 * nothing unbounded is later served back by `GET /v1/audit`.
+	 *
+	 * `include` is joined rather than nested, because `detail` values are scalars by
+	 * declaration. A comma-joined list is a lossy encoding of a vocabulary the entry already
+	 * names in its `operation`, and the alternative — widening `detail` to hold arrays —
+	 * would change a field every existing entry shares.
+	 *
+	 * ## `result` is `accepted`
+	 *
+	 * A served read is not a refusal, and the alternative value would tell `GET /v1/audit`
+	 * that a successful retrieval was declined. `code` stays `null` for the same reason.
+	 */
+	recordContextRead(record: ContextReadRecord, nowMs: number): JournalEntry {
+		return this.append(
+			{
+				operation: 'context_served',
+				actor: record.actor,
+				path: record.path,
+				result: 'accepted',
+				code: null,
+				detail: {
+					purpose: record.purpose,
+					include: record.include.join(','),
+					returned_bytes: record.returnedBytes,
+					returned_items: record.returnedItems,
+					omitted: record.omitted,
+				},
+			},
+			nowMs,
+		);
 	}
 
 	/** How many entries were discarded to stay within capacity. */

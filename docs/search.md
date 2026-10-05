@@ -119,14 +119,21 @@ Integration detail is in [integrations.md](integrations.md).
         "updated_at": "2026-09-25T10:30:00Z",
         "revision": "sha256:abc123"
       }
-    ],
-    "next_cursor": null
+    ]
   },
   "meta": {
     "request_id": "req_5",
     "api_version": "v1",
     "warnings": [],
     "truncated": false,
+    "returned_bytes": 412,
+    "budget": {
+      "requested_bytes": 50000,
+      "returned_bytes": 412,
+      "requested_items": 20,
+      "returned_items": 1
+    },
+    "omitted": [],
     "search": {
       "requested_mode": "text",
       "used_mode": "text",
@@ -151,6 +158,43 @@ from a semantic one without reading prose.
 
 `meta.scan` lets a caller reason about coverage and cost, and see whether a
 result was cached.
+
+### Where the cursor lives, and why this section used to be wrong
+
+An earlier draft of this file showed `"next_cursor": null` inside `data`. Both
+halves of that were wrong, and both are corrected above:
+
+- **It is in `meta`, not `data`.** [api-contract.md](api-contract.md) defines the
+  envelope, and it puts the cursor in `meta`. One envelope parsed the same way
+  everywhere is worth more than a per-endpoint convenience.
+- **It is absent when there is no next page, never `null`.** An absent key and an
+  explicit `null` both mean "no more pages", so the null form spends about twenty
+  bytes per response to say nothing. It is also weaker for a client: `meta.next_cursor`
+  absent means the value is a real cursor if it is there at all.
+
+### `meta.search` and `meta.scan` are required, and are not in the shared envelope
+
+`meta.search` and `meta.scan` are declared **on the search responses**, as required
+fields, rather than added to the shared `ContentMeta`.
+
+That is a deliberate choice over both alternatives. Adding them to `ContentMeta`
+would put a `scan` block in the contract for every content-bearing response,
+including `GET /v1/note`, where no scan ever runs — and `src/types.ts` records the
+reason that is wrong: "a field that can never vary is not information; it teaches
+an agent to read it without checking whether it was there." Leaving them in `data`
+would put provenance about the response inside the payload the caller asked for,
+where it competes with the results for the byte budget.
+
+So search responses carry a `SearchMeta` that **extends** the shared content
+metadata rather than replacing it: every field of `ContentMeta` is still present
+and still required, and the two search-specific blocks sit beside them. One
+envelope, still. The uniform part stays uniform, and what is genuinely specific to
+search is visible as specific.
+
+`search` is required because `docs/search.md`'s rule — lexical results are never
+presented as semantic — cannot be honoured by a caller who is not told which mode
+answered. `scan` is required for the same reason the byte budget is: a caller
+reasoning about cost needs it on every response, not on the ones that remembered.
 
 ## Budgets
 

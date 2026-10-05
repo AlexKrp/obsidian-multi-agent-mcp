@@ -100,16 +100,19 @@
  * either returned or named individually, so nothing is dropped unsaid; the count of
  * individual names is bounded by `max_items` plus one per clipped excerpt.
  *
- * ## The gate, and why only the toggle is checked here
+ * ## The gate
  *
- * `assertFeatureEnabled('context', …)` is called, so a disabled feature is a typed
- * `FEATURE_DISABLED` and both adapters answer identically. `requireFeature` is deliberately
- * **not** called: the registry declares `context.dependencies = ['smart-connections']`, and
- * applying the dependency check to the whole endpoint would make context assembly
- * unavailable to every vault without Smart Connections — which is precisely the
- * configuration docs/context-retrieval.md says the endpoint serves ("none of which require a
- * third-party plugin"). Only the future `similar` part needs that plugin. The registry entry
- * over-declares, and reconciling it is not this file's to do; both facts are REPORTED below.
+ * `requireFeature('context', …)` is called: the toggle must be on, and so must every plugin
+ * the feature declares. Both adapters answer identically because the check is here, in core,
+ * rather than in either adapter.
+ *
+ * This file previously called only `assertFeatureEnabled`, as a documented workaround for the
+ * registry declaring `context.dependencies = ['smart-connections']` — a dependency that would
+ * have made context assembly unavailable in exactly the zero-plugin configuration
+ * docs/context-retrieval.md says the endpoint serves. **The registry has since been corrected
+ * to declare no dependencies**, so the whole-feature gate applies and the workaround is gone.
+ *
+ * The `search` toggle is checked separately, and only for `similar`: see `assertServed`.
  *
  * ## REPORTED — the places this file and its neighbours disagree
  *
@@ -119,7 +122,8 @@
  *   api-contract.md, which is also what `buildContentMeta` requires, and the reason is
  *   structural rather than editorial: `ContentEnvelope` cannot be built without `truncated`,
  *   `returned_bytes`, `budget`, and `omitted`, so a bundle that carried its own omissions
- *   would be a second, weaker account of the same facts.
+ *   would be a second, weaker account of the same facts. docs/context-retrieval.md's example
+ *   has been corrected to match.
  * - **The per-neighbour `truncated` is published as `excerpt_truncated`.** One response
  *   would otherwise carry `meta.truncated` (something was not returned) and
  *   `neighbours[].truncated` (this item's text was cut) — the same word meaning two different
@@ -167,7 +171,8 @@ import {
 	type BudgetReport,
 	type OmittedItem,
 } from '../budget.js';
-import { assertFeatureEnabled, type GateContext } from '../features/gate.js';
+import { assertFeatureEnabled, requireFeature, type GateContext } from '../features/gate.js';
+import type { JournalActor } from '../journal.js';
 import { MAX_BYTES_PER_RESPONSE } from '../limits.js';
 import type { AbortReason } from '../ratelimit.js';
 import { parseNote, type FrontMatterWarning, type ParsedNote } from '../vault/markdown.js';
@@ -496,6 +501,17 @@ export interface ReadBudget {
 
 /** What one context read records for audit. */
 export interface ContextReadRecord {
+	/**
+	 * Who asked, as the check chain resolved them.
+	 *
+	 * Required, and not defaulted to an anonymous sentinel here, because a read journal that
+	 * cannot name its reader is not an audit record: "why was this note read" and "who read
+	 * it" are the two questions the entry exists to answer, and answering only the first is
+	 * how a log becomes a log. `docs/security.md` requires actor identity on every journal
+	 * entry for the same reason. Phase 1's caller is the anonymous identity, and that is a
+	 * real identity rather than a placeholder — see `ANONYMOUS_CREDENTIAL_ID`.
+	 */
+	readonly actor: JournalActor;
 	readonly path: string;
 	readonly purpose: string;
 	readonly include: readonly ContextInclude[];
@@ -509,19 +525,20 @@ export interface ContextReadRecord {
  *
  * ## Why this is a port and not `ChangeJournal`
  *
- * `JOURNAL_OPERATIONS` in `src/core/journal.ts` is a closed union of `request_rejected`,
- * `write_planned`, `write_applied`, `write_rejected`, and `undo_applied`. **None of them is an
- * honest label for a read that succeeded**, and using one would write a false entry into the
- * coordination substrate — the one record with concurrent writers must be able to trust.
- * Recording `purpose` therefore needs a sixth operation, which is a contract change to
- * `GET /v1/audit`'s `operation` enum and to the committed OpenAPI document it generates; that
- * belongs to the audit surface and is not this file's to make.
+ * A served read is not a `request_rejected` (nothing was refused), not a `write_planned`, and
+ * above all not a `write_applied`. None of the original five operations is an honest label for
+ * one, and the journal is the coordination substrate `undo` is defined against — an entry
+ * there that misdescribes what happened cannot be told apart from a real one afterwards.
  *
- * So the seam is declared, the assembler calls it exactly once, and the one-line binding —
- * add `context_assembled` to `JOURNAL_OPERATIONS` and have `ChangeJournal` satisfy this port —
- * is recorded here rather than smuggled in as a lie. Required rather than optional: a
- * journal dependency a caller may omit makes "purpose is journalled" true only when somebody
- * remembered, which is not a property.
+ * So a sixth operation, `context_served`, was added to `JOURNAL_OPERATIONS` in
+ * `src/core/journal.ts`. That is additive — it widens `GET /v1/audit`'s `operation` enum with a
+ * value no existing filter matched — so it is not a breaking change, and the committed OpenAPI
+ * document regenerates from it rather than being edited.
+ *
+ * **The port stays anyway**, for one reason: required rather than optional. A journal
+ * dependency a caller may omit makes "purpose is recorded" true only when somebody remembered,
+ * which is not a property. It also keeps this module independent of the journal's storage, so
+ * the assembler can be tested without one.
  */
 export interface ContextJournal {
 	recordContextRead(record: ContextReadRecord, nowMs: number): void;
@@ -539,6 +556,15 @@ export interface ContextServices {
 	readonly journal: ContextJournal;
 	/** Toggle state. Injected rather than read so a bundle cannot depend on hidden state. */
 	readonly gate: GateContext;
+	/**
+	 * Who is asking, as the check chain resolved them. Carried into the journal entry.
+	 *
+	 * Injected rather than read from the gate, because the gate answers "which features are
+	 * on" and knows nothing about callers. It arrives from `CallerState.identity`, so both
+	 * adapters attribute a read the same way — which is the property that makes the journal
+	 * worth having across transports.
+	 */
+	readonly actor: JournalActor;
 	/** Injected clock. The assembler reads no clock of its own. */
 	readonly now: () => number;
 }
@@ -580,8 +606,11 @@ export async function assembleContext(
 	requireWithinByteCeiling(request.max_bytes);
 	const include = requireContextIncludes(request.include);
 	const purpose = requirePurpose(request.purpose);
+	// `similar` first, then the feature itself: a request naming an unserved include is
+	// refused for that reason whichever toggle is also off, and the caller learns the more
+	// specific of the two. Both run before the first read, so a refusal costs nothing.
 	assertServed(include, services.gate);
-	assertFeatureEnabled('context', services.gate);
+	requireFeature('context', services.gate);
 
 	// One read. Everything below derives from `snapshot.content`.
 	const snapshot = await services.vault.files.read(request.path);
@@ -692,6 +721,7 @@ export async function assembleContext(
 	// note was read while returning a bundle that looks complete.
 	services.journal.recordContextRead(
 		{
+			actor: services.actor,
 			path: request.path,
 			purpose,
 			include,
