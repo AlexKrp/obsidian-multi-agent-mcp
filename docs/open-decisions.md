@@ -33,7 +33,7 @@ Status values:
 | Published limit shape | Every limit with both a per-credential and a global form is published as a `per_credential` / `global` pair; a deadline is a `default` / `ceiling` pair | Publishing one number understated the global file-read bucket, which is the control that keeps the editor responsive. An agent reading `"concurrent_scans": 1` would conclude the cap was one scan, when the global cap is three and only the per-credential cap is one. A flat number is not a simplification when it hides the binding limit |
 | Path normalisation | The project keeps its own normaliser rather than importing `normalizePath` | Everything under `src/core/` imports nothing from `obsidian`, so importing it would put the security boundary behind a runtime CI does not have. The cost is a second implementation that can drift, paid back with a parity table in `tests/unit/paths.test.ts` that pins one entry at a time to Obsidian's documented behaviour |
 | Path normalisation form | **NFC**, plus U+00A0 converted to U+0020. Never NFKC | `normalizePath` is documented only as "normalizes unicode", naming no form, so this was settled on evidence. Three independent Obsidian reports establish that the vault's own listing is NFC-normalised while macOS returns NFD from the filesystem — including a 1.13.5/1.13.6 regression where a watcher compared a raw NFD event name against an NFC listing and made notes vanish from search and the file explorer. Separately, UAX #15 and the W3C Character Model both specify NFC for content compared for identity, and warn that NFKC "must not be blindly applied to arbitrary text" because it erases distinctions such as `①`→`1`, `ﬁ`→`fi`, and halfwidth katakana→fullwidth. Folding those would silently rewrite note filenames. NFC is composed, which is also what makes the result the shortest form Obsidian's index is keyed on. U+00A0 alone is converted, because it is the only space the documented behaviour names; U+2000–U+200A, U+202F, U+205F and U+3000 are legal filename characters and nothing documents Obsidian folding them |
-| Path normalisation port | The normal form is a `PathNormaliser` port; `src/integrations/obsidian-path.ts` supplies Obsidian's `normalizePath`. The parameter is **required, never defaulted** | The normal form is the one thing only Obsidian can answer, and `obsidian.d.ts` documents no behaviour for it, so shipping our own implementation means shipping a prediction inside a security boundary. The port keeps the guess in one replaceable file instead of spread across a module and its parity table. Making it required is deliberate: a caller that defaulted to the NFC fallback beside a vault indexed in another form would get a silently wrong answer instead of a compile error — which is the failure mode this whole exercise exists to prevent. The **policy** — `..`, dotfile, absolute, empty — deliberately stays in core and is never delegated, because Obsidian has no opinion on whether a caller-supplied traversal is acceptable. `nfcNormalise` remains the default until a vault spike verifies Obsidian's real behaviour |
+| Path normalisation port | The normal form is a `PathNormaliser` port; `src/integrations/obsidian-path.ts` supplies Obsidian's `normalizePath`. The parameter is **required, never defaulted** | The normal form is the one thing only Obsidian can answer, and `obsidian.d.ts` documents no behaviour for it, so shipping our own implementation means shipping a prediction inside a security boundary. The port keeps the guess in one replaceable file instead of spread across a module and its parity table. Making it required is deliberate: a caller that defaulted to the NFC fallback beside a vault indexed in another form would get a silently wrong answer instead of a compile error — which is the failure mode this whole exercise exists to prevent. The **policy** — `..`, dotfile, absolute, empty — deliberately stays in core and is never delegated, because Obsidian has no opinion on whether a caller-supplied traversal is acceptable. **Verified**: `nfcNormalise` is confirmed as the default, since a vault probe found the index entirely NFC and writes normalising to it, so the two implementations agree. The probe also found Obsidian does *not* normalise a caller's string on read, which is what makes the required argument load-bearing rather than ceremonial |
 | Cursor and omission location | `next_cursor`, `omitted`, `truncated`, and `returned_bytes` live in `meta`, never in `data` | `ContentEnvelope` cannot be constructed without them, so a payload carrying its own account of what was dropped would be a second, weaker record of the same facts. `docs/search.md` and `docs/context-retrieval.md` both showed them in `data`; both are corrected, and `docs/api-contract.md` — which defines the envelope and is what `task contract:check` reads — is the authority |
 | `next_cursor` absence | Absent when there is no next page, never `null` | An absent key and an explicit `null` both mean "no more pages", so the null form spends about twenty bytes per response to say nothing. It is also weaker for a client: absent means the value is a real cursor if it is there at all, which is what `meta.next_cursor ?? 'first'` relies on |
 | Search provenance blocks | `meta.search` and `meta.scan` are **required** on search responses, in a `SearchMeta` that extends the shared `ContentMeta` | Both alternatives were worse. Adding them to `ContentMeta` would publish a `scan` block for every content response including `GET /v1/note`, where no scan ever runs — and `src/types.ts` records why a field that can never vary is not information. Putting them in `data` would put provenance about the response inside the payload, competing with the results for the byte budget. Extending keeps one envelope while making what is specific to search visible as specific. Required, because the rule that lexical results are never presented as semantic cannot be honoured by a caller who is not told which mode answered |
@@ -145,6 +145,71 @@ Working defaults, safe to reverse, not load-bearing.
 - **Switch behaviour under contention** — reject once with full lock metadata,
   then let the normal re-read-and-retry flow through. No explicit `ignore_lock`
   flag, because re-reading is already the bypass a correct agent performs.
+
+## Provisional and verified
+
+Provisional entries above that a probe has since settled, so they are no longer
+expectations. Both were run against `../test-vault/` on Obsidian app **1.13.7**
+(installer 1.12.7), recorded in the vault's `e2e-environment.json`; full results
+are in [phase-1-tracker.md](phase-1-tracker.md#the-probe-answers).
+
+- **The optimistic write model is sound — VERIFIED, not assumed.** A callback that
+  throws from `vault.process` aborts the write: the throw reaches the caller with its
+  message intact, the content is byte-identical afterwards, and `mtime` is unchanged, so
+  there is no ghost write. `process` also **serialises per file** — two concurrent calls
+  with synchronous callbacks ran strictly one after the other — and it hands the callback
+  the current bytes, so `revisionOf(data) === expected` is checked against the very read
+  the write is based on. The check and the mutation therefore share one atomic block with
+  **no window between them**, which is what `AGENTS.md`'s optimistic model requires.
+  This closes the largest open risk in the project: it was the one answer that could have
+  forced a redesign of Phase 4.
+- **`vault.process` callbacks must be synchronous — VERIFIED, and load-bearing.** The
+  signature is `(data: string) => string` and the return value reaches the filesystem
+  un-awaited. An `async` callback hands a `Promise` to the writer, which fails with a Node
+  `TypeError` and leaves the file unchanged. It fails safe, but the error is Node's rather
+  than ours, so it would cross the boundary as an unmapped fault. Any adapter that wraps
+  this must keep the callback synchronous and hoist every await out of it.
+- **Unguarded read-modify-write loses updates — VERIFIED.** Two agents doing
+  `vault.read` then `vault.modify` outside `process` both passed their check and the
+  second silently clobbered the first. This is the reference project's central defect,
+  reproduced on demand, and it is the strongest available justification for mandating
+  `process` rather than trusting callers.
+- **`PathNormaliser`'s NFC default is confirmed — VERIFIED.** The file index is entirely
+  NFC, and writes normalise to it: a name created as `A` + U+030A was stored as U+00C5,
+  composed with the combining mark consumed rather than stripped, so it is NFC composition
+  and not diacritic folding. U+00A0 is converted to U+0020. Delegating to
+  `obsidianNormalise` in the plugin is therefore safe, because the two agree.
+- **Obsidian normalises on write but not on read — VERIFIED, and the reason the port
+  exists.** `getFileByPath` with a decomposed spelling returns `null` while the composed
+  spelling resolves. So a caller can hand this API a path in a form the vault would never
+  store, and the boundary normaliser is the only thing preventing a silent miss. This is
+  what makes `PathNormaliser` a required argument rather than a defaulted one.
+- **`..` is not resolved, and not rejected — VERIFIED.** `Notes/../README.md` returns
+  `null` rather than raising, and there is no case folding either. Core's policy rejecting
+  `..` is therefore the only thing rejecting it — the vault does not — which keeps the
+  traversal check in `src/core/vault/paths.ts` load-bearing rather than redundant.
+
+### Consequences for the write model, recorded now rather than at Phase 4
+
+Found by probing, none of them defects, and all three change how the create path must be
+written. They are recorded here because `docs/write-model.md` should be written against
+them rather than rediscovering them.
+
+1. **`vault.create` cannot join the atomic block** — it is async and the callback must be
+   synchronous. The atomic form is **create an empty file, then `process` it**: `process`
+   accepts empty content as valid, so "expected revision is the empty string" is the
+   precondition for a file that did not previously exist.
+2. **`vault.create` does not create missing parent folders** — it fails `ENOENT`. Creating
+   a note in a new folder needs `createFolder` first, which is a second operation outside
+   the atomic block and therefore a state a partial create can be observed in.
+3. **Concurrent creates of the same path both succeed** — two `create` calls for one path
+   resolved without error, leaving one file holding the second writer's content. There is
+   no error to detect and no prior revision to check, so the create path needs its own
+   existence guard. The revision precondition cannot help here.
+
+A fourth hazard belongs with them: an **unawaited async call inside a `process` callback
+still executes**. A `vault.create` fired inside the callback landed on disk afterwards,
+outside the atomic block and unobserved.
 
 ## Open
 

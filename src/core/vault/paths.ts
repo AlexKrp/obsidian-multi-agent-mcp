@@ -230,9 +230,21 @@ function normalizeUnicode(input: string): string {
  * and can be replaced by the real thing when it is verified.
  *
  * `src/integrations/` supplies the implementation backed by Obsidian's own
- * function. This module's own NFC normaliser is the default until a vault spike
- * confirms Obsidian's behaviour; see docs/open-decisions.md, "Path normalisation
- * form" and "Path normalisation port".
+ * function. This module's own NFC normaliser is the default, and a probe against a
+ * disposable vault on Obsidian 1.13.7 has now **confirmed** it: the file index is
+ * entirely NFC and writes normalise to it, so the two implementations agree. See
+ * docs/open-decisions.md, "Path normalisation form", "Path normalisation port", and
+ * "Provisional and verified".
+ *
+ * The probe also found the fact that makes this boundary load-bearing rather than
+ * ceremonial: **Obsidian normalises on write but not on read.** A decomposed spelling
+ * passed to `getFileByPath` returns null while the composed spelling resolves. So a
+ * caller can supply a path in a form the vault would never store, and this normal
+ * form is the only thing standing between that and a silent miss.
+ *
+ * The probe confirmed that `..` is neither resolved nor rejected by the vault — it
+ * simply does not resolve — so the traversal check below is the only thing rejecting
+ * it. That is why the policy stays here and is never delegated.
  *
  * ## What is deliberately NOT delegated
  *

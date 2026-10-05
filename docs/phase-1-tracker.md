@@ -82,7 +82,7 @@ error mapping and the middleware chain only.
 | T16b | `POST /v1/context` route | next | T16 |
 | T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | next | T17a |
 | T18 | Close Phase 1 in the roadmap and the contract table | next | T15b, T16b, T17b |
-| T19 | Verify empirically that a throwing `vault.process` callback aborts the write | blocked | needs a probe run against the test vault |
+| T19 | Verify empirically that a throwing `vault.process` callback aborts the write | done | this commit — see "The probe answers" |
 
 T15b and T16b share `src/adapters/http/app.ts`, the route-contract table and the
 OpenAPI artifact, so they are sequential by necessity. T15b regenerates
@@ -155,11 +155,93 @@ questions are answered by running probes, not by reasoning:
 
 | Question | Decides | State |
 | --- | --- | --- |
-| Does `normalizePath` normalise to NFC, resolve `..`, and convert U+00A0? | Whether `obsidianNormalise` or `nfcNormalise` is the default in `PathNormaliser` | pending |
-| Does a throwing `vault.process` callback abort the write? | Whether the optimistic write model is sound at all | pending |
+| Does `normalizePath` normalise to NFC, resolve `..`, and convert U+00A0? | Whether `obsidianNormalise` or `nfcNormalise` is the default in `PathNormaliser` | **answered** |
+| Does a throwing `vault.process` callback abort the write? | Whether the optimistic write model is sound at all | **answered** |
 
-Both answers are one-shot and must be recorded in [open-decisions.md](open-decisions.md)
-when they arrive. Until then the code is documented-by-expectation, not verified.
+Both answers are one-shot and must be recorded in
+[open-decisions.md](open-decisions.md#provisional-and-verified) when they arrive.
+**Both have now arrived** — see below, and the entries are recorded there rather than
+only here.
+
+## The probe answers
+
+Run against `../test-vault/` on Obsidian app **1.13.7** (installer 1.12.7), the version
+`task e2e:reset` records in `.obsidian/e2e-environment.json`. The vault was reset
+afterwards and all 25 probe artifacts removed.
+
+### 1. `normalizePath` — NFC, confirmed; `..`, not resolved
+
+The probe was **behavioural** rather than a direct call to `normalizePath`, which is not
+reachable from the CLI eval context. That turned out to be the better question anyway:
+what matters is how the vault behaves, not what one function returns.
+
+| Question | Answer |
+| --- | --- |
+| Is the file index NFC? | Yes. Every listed path is NFC |
+| Does a **write** normalise to NFC? | Yes. Creating `A` + U+030A stored U+00C5 — composed, with the combining mark consumed rather than stripped, so it is NFC composition and not diacritic stripping |
+| Does a **read** normalise the caller's string? | **No.** `getFileByPath` with a decomposed spelling returns `null` while the composed spelling resolves |
+| Is `..` resolved? | **No.** `Notes/../README.md` returns `null`. It is not rejected with an error; it simply does not resolve |
+| Is U+00A0 converted? | Yes, on write. A U+00A0 filename stored as U+0020 |
+| Is there case folding? | No. `README.MD` returns `null` |
+
+**What this settles.** `nfcNormalise` is confirmed correct as the `PathNormaliser`
+default, and delegating to `obsidianNormalise` in the plugin is safe because the two
+agree. It also **vindicates the port itself**: because a read does *not* normalise the
+caller's string, a caller that passed a decomposed path would get a miss. Normalising at
+the boundary is what makes the lookup work, so the requirement that `PathNormaliser` be
+passed explicitly rather than defaulted is doing real work.
+
+Note the asymmetry, which is the part worth remembering: **Obsidian normalises on write
+but not on read.** A path this API accepts can therefore be spelled in a form the vault
+would never store, and the port is the only thing standing between that and a silent
+miss.
+
+### 2. `vault.process` — the optimistic model is sound
+
+**Yes, a throwing callback aborts the write, and the model as documented is correct.**
+
+| Question | Answer |
+| --- | --- |
+| Does the throw reach the caller? | Yes, with the original message intact |
+| Is the content left intact? | Yes, byte for byte |
+| Is there a ghost write? | No. `mtime` unchanged, `size` unchanged |
+| Does `process` serialise per file? | **Yes.** Two concurrent calls with synchronous callbacks ran strictly `A:enter, A:exit, B:enter, B:exit` |
+| What does the callback receive? | The current content as a `string`, synchronously |
+| What if it returns nothing? | Node throws a `TypeError` and content is unchanged. Fails safe, but the error is not ours |
+
+Two further results matter more than the headline:
+
+- **The revision check has zero window.** `process` hands the callback the current
+  bytes, so `revisionOf(data) === expected` is evaluated against the same read the write
+  is based on. There is no second `vault.read` and therefore no gap to lose. The check
+  and the mutation share one atomic block, exactly as `AGENTS.md` requires.
+- **Unguarded read-modify-write demonstrably loses updates.** Two agents doing
+  `vault.read` then `vault.modify` outside `process` both passed the check and the second
+  clobbered the first, final content being the second writer's. This is the reference
+  project's defect, reproduced on demand — which is the strongest available argument for
+  mandating `process` rather than trusting callers to be careful.
+
+### Three constraints Phase 4 must honour
+
+Not defects, and none of them undermines the model — but all three change how the
+create path has to be written, and each was found by probing rather than by reading.
+
+1. **`vault.create` cannot join the atomic block.** The callback must be synchronous and
+   `create` is async. The working form is **create an empty file, then `process` it**:
+   `process` accepts empty content as valid, so "expected revision = empty" is the
+   precondition for a file that did not exist. That is the atomic create.
+2. **`vault.create` does not create missing parent folders.** It fails `ENOENT`. A plan
+   creating a note in a new folder needs `createFolder` first — a second operation,
+   outside the atomic block, and therefore a place a partial create can be observed.
+3. **Concurrent creates of the same path both succeed.** Two `create` calls for one path
+   both resolved without error, leaving one file containing the second writer's content.
+   There is no error to detect, so the create path needs its own existence guard; the
+   revision precondition cannot help, because there is no prior revision to check.
+
+A fourth hazard, from the same family: **an unawaited async call inside the callback
+still executes.** A `vault.create` fired inside `process` landed on disk afterwards,
+outside the atomic block and unobserved. Silent, and exactly the sort of thing that
+looks correct until it is not.
 
 ## What is deliberately out of scope for Phase 1
 

@@ -149,11 +149,16 @@ export interface AppServices {
 	 * note-read routes each pass it, so defaulting it *here* — once, at composition — is what makes
 	 * those four call sites agree about what form the vault is addressed in.
 	 *
-	 * Defaults to `nfcNormalise`, which `paths.ts` documents as the default until a vault probe
-	 * confirms what Obsidian's own closed-source `normalizePath` does. `src/main.ts` overrides it
-	 * with `obsidianNormalise` once the probe in `docs/phase-1-tracker.md` answers; until then both
-	 * sides of the boundary must be able to name the form they are using, which is exactly the
-	 * disagreement a silent default would cause.
+	 * Defaults to `nfcNormalise`, which `paths.ts` documents as the default and which a probe
+	 * against a disposable vault on Obsidian 1.13.7 has now confirmed: the index is entirely NFC
+	 * and writes normalise to it, so this and `obsidianNormalise` agree. `src/main.ts` overrides
+	 * it with `obsidianNormalise` to delegate to the real thing rather than to our prediction of
+	 * it — now a preference rather than a risk, because the probe says the two are the same.
+	 *
+	 * Both sides of the boundary must still be able to name the form they are using, which is
+	 * exactly the disagreement a silent default would cause. And the required argument stays
+	 * required: the probe found Obsidian does *not* normalise a caller's string on read, so a
+	 * caller passing a decomposed path would get a silent miss without this.
 	 */
 	readonly pathNormaliser?: PathNormaliser;
 	/**
