@@ -280,52 +280,110 @@ different refusal.
 
 The second half of F11 did **not** move, because it is F12.
 
-### F12 — `max_items` publishes three meanings and three defaults under one name
+### F12 — `max_items` published two meanings under one name
 
-**Open. Needs a decision this repository has not made.**
+**Fixed. Renamed and, on two routes, split.**
 
-`max_items` appears in the generated document with three incompatible meanings:
+The knob was `max_items` everywhere, meaning page size — except on `GET /v1/note/structure`
+and `GET /v1/note/links`, where one budget served both the page **and** the inbound link
+walk, so raising it to get more items back silently raised a walk ceiling nobody asked about
+and lowering it to cap an expensive walk silently capped the page.
+
+| Now | Replaces | Scope |
+| --- | --- | --- |
+| `max_results` | `max_items` | all 8 operations — one meaning: what comes back |
+| `max_inbound_rows` | *nothing* | `note/structure` and `note/links` only, default 2000 |
+
+`max_bytes` is still `max_bytes`; renaming it to `max_response_bytes` is planned and not
+yet applied. See [budget-knob-names-mapping.md](budget-knob-names-mapping.md) for the full
+plan, the per-file work, and the two gaps that make this unsafe to do without reading it.
+
+Three things this cost, recorded so they are not repeated:
+
+1. **`max_results` means the same thing everywhere now**, which is the whole point. An agent
+   learns one rule rather than reading each operation's description.
+2. **`returned_items` is now 0** on the two note routes that walk. It was 3 — two rows plus
+   the walk's own cost — so it was measuring the server's work and presenting it as the
+   answer. A row in a graph is a *line*, charged bytes like `outbound` and `unresolved`,
+   not an item.
+3. **`GET /v1/note/properties` had to be split off `structureQuerySchema`.** It shared the
+   schema, so adding the walk knob published it on an endpoint that never walks — the same
+   mistake this finding describes, made by the mechanism that fixes it. Two component names
+   is the cheaper cost.
+
+#### The two gaps that make this unsafe to redo blind
+
+Both are recorded in `docs/open-decisions.md` and neither is closed:
+
+- **`contract:check` cannot see a request-side rename.** `removed_field` is walked on the
+  response side only; the request side checks newly **required** fields. This rename passed
+  the gate silently. `api:spec:check` was the only thing that caught it.
+- **`OMISSION_REASONS` shares both words.** `'max_items'` and `'max_bytes'` are published
+  *response* values in `OmittedItem.reason`, unrelated to the request knobs. A repo-wide
+  rename would have broken every agent reading `meta.omitted`, and enum narrowing is
+  undetectable by the auditor. 221 occurrences were renamed and 77 deliberately left.
+
+### F13 — Neither budget knob has a published ceiling
+
+**Open. Found while splitting the walk budget; deliberately not fixed in the same change.**
+
+`max_results` and `max_inbound_rows` both carry `.min(1)` and a default, and **no maximum**. A
+caller may therefore ask for more rows than `max_files_per_request` and the walk will honour it,
+spending an item per source row across the whole link index.
+
+The request deadline and the global in-flight cap bound the cost in practice, so this is not an
+outage risk today. It is an unmetered one: the vault-wide walk is exactly the operation the
+concurrency controls exist to slow down, and the one knob that governs it is uncapped.
+
+**Why it is not fixed here.** A `.max()` on the field would answer **400**, and 400 tells an
+agent to fix a request that was not wrong — the real answer is "larger than this API publishes",
+which `errors.ts` maps to **413**. So a ceiling is a `RESULT_LIMIT_EXCEEDED` refusal with a
+recovery hint, in the shape `requireAcceptableByteBudget` already has for bytes. That is a
+contract addition, not a rename, and it deserves its own decision.
+
+`max_bytes` does have this ceiling, and has had one all along — it is the only one of the three
+that does.
+
+### What the state was before the fix
+
+`max_items` appeared in the generated document with three incompatible defaults, and the third
+row is the one this finding is about — its description named the inbound walk on **all four** note
+routes, two of which never walk:
 
 | Published as | Default | Meaning | Endpoints |
 | --- | --- | --- | --- |
 | `max_items` | **20** | "Most results one page may hold. The byte ceiling bounds the response regardless." | `POST /v1/search/text`, `/v1/search/metadata`, `/v1/context` |
 | `max_items` | **50** | "Ceiling on entries returned. Default 50." | `GET /v1/audit` |
-| `max_items` | **2000** | "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request…" | `GET /v1/note`, `/v1/note/structure`, `/v1/note/properties`, `/v1/note/links` |
+| `max_items` | **2000** | "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000…" | `GET /v1/note`, `/v1/note/structure`, `/v1/note/properties`, `/v1/note/links` |
 
-One wire name, three defaults, and only the descriptions distinguish them. An agent
-cannot form a model of `max_items` from the contract; it has to read each endpoint's
-description separately to learn that the number means something different on each.
+That description was itself the source of the misreading: it was written where the field was
+declared rather than where each route used it, so it generalised a two-route behaviour to four.
+An earlier draft of the rename plan believed it and proposed naming all four `max_inbound_rows`,
+which would have been a new false statement rather than a corrected one.
 
-`max_bytes` does not have this problem — 50000 on every endpoint, with two wordings
-of the same description. So this is specific to `max_items`.
+**The rule this violated, stated so it is not repeated.** `src/types.ts` argues that
+"a field that can never vary is not information; it teaches an agent to read it without
+checking whether it was there." `max_items` was the mirror of that: a field that meant
+different things on different endpoints taught an agent to read it without checking
+*where* it was. Priority 1 of `AGENTS.md` is durable contracts and priority 2 is that an
+agent can reason about its budget; this is where the two met.
 
-**Why F11's second half stopped here.** `maxItemsQueryField` — the 2000 default —
-is not a twin of `maxItemsField`; it is a different parameter that happens to share
-a wire name. Moving it beside `maxItemsField` in `budget.ts` would have asserted
-that it *is* a budget item count, which is the question still open. It stayed in
-`note-read.ts` with a docstring saying so, and `budget.ts` points at the difference.
+**The options, and what each would have cost:**
 
-**This is the same failure `src/types.ts` argues against, inverted.** That module
-says "a field that can never vary is not information; it teaches an agent to read it
-without checking whether it was there." `max_items` is the other direction — a field
-that means three different things teaches an agent to read it without checking
-*where* it is.
-
-**Needs a decision, and it is not a small one:**
-
-- Rename the inbound-walk parameter (a **breaking** contract change requiring an API
-  version bump), or
-- keep the name and make the divergence explicit in `docs/api-contract.md`, which
-  leaves an agent to discover it per endpoint, or
-- converge the defaults, which changes behaviour agents may already rely on.
-
-Priority 1 of `AGENTS.md` is durable contracts, and priority 2 is that an agent must
-be able to reason about its budget. This is where the two meet.
+- *Rename the walk parameter* — chosen, and the reason it was cheap is the finding recorded
+  in `docs/open-decisions.md`: `git tag` is empty and the version is `0.0.0`, so v1 was never
+  published and the rename broke no existing caller. After the first tag the same rename is a
+  version bump.
+- *Document the divergence and keep the name* — rejected. It leaves the ambiguity exactly where
+  an agent meets it, in prose, and F7 is the standing evidence that prose here does not hold.
+- *Converge the defaults* — rejected. 20, 50, and 2000 each fit what they bounded; 2000 is the
+  scale of a vault-wide scan and forcing 20 onto the walk would publish `inbound: null` for
+  almost every real note. Converging the *semantics* was the fix; converging the *numbers* was
+  not.
 
 ## What this document is not
 
-It is not a task list. F1, F2, F3, F9, F10, and half of F11 were fixed during this
-review; F6, F8, and F12 are open; F4, F5, and F7 are recorded so they are not
+It is not a task list. F1, F2, F3, F9, F10, F11, and F12 were fixed during this
+review; F6, F8, and F13 are open; F4, F5, and F7 are recorded so they are not
 re-diagnosed from scratch. `docs/roadmap.md` decides what gets built next, and
-`docs/open-decisions.md` records anything that changes the agreed direction —
-particularly F12, if the answer is a version bump.
+`docs/open-decisions.md` records anything that changes the agreed direction.
