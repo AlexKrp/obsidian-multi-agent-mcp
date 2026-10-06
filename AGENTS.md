@@ -190,6 +190,44 @@ intended build order. Read the relevant doc before implementing, and update it
 when behavior changes. If code and `docs/` disagree, that is a bug in one of
 them — say which.
 
+### Code is the first source of truth, and it is moving faster than `docs/`
+
+**When code and `docs/` disagree about what the code does, the code is right and
+the doc is stale.** Read the implementation, not the doc's account of it. Only
+when the disagreement is about what *should* happen — intended direction, agreed
+scope, the build order — is the doc authoritative, and then the code is what is
+wrong.
+
+`docs/` is the **second** source of truth: authoritative for intent, out of date
+for behavior. A doc can describe an implementation that no longer exists, because
+code changes in the commit that makes them and prose changes whenever someone
+gets to it.
+
+**The failure mode this prevents, because it happened.** Reasoning from a
+docstring to a conclusion about what the code *cannot* do, without reading the
+code. `src/adapters/http/middleware.ts` carries a comment explaining that
+`compose()` catches a handler's throw inside the middleware's `next()`, so a
+*route* cannot catch its own throw. Read as a general claim about handler throws,
+that says the journal observer never sees one — which is wrong: the same
+function wraps `await next()` in a `try`/`catch` and notifies the observer on the
+failure path. The comment is correct and was still read into the wrong claim,
+because a comment about one thing was treated as a statement about another.
+
+Two consequences, both of cost more than the rule does to state:
+
+- **Read the implementation before asserting what it does.** Not the comment
+  beside it, and not the doc above it. When the claim is load-bearing — it decides
+  whether a feature works, whether an endpoint is reachable, whether a journal
+  gets an entry — open the file and read the control flow.
+- **A comment's scope is narrower than its position.** It is written about the
+  thing it sits next to. A paragraph inside one function is evidence about that
+  function, not about the file, the module, or the architecture.
+
+This is why `docs:check` and `contract:check` are gates on the *generated*
+artifacts and not on prose. The OpenAPI document is produced from the schemas the
+routes actually use, so it cannot go stale the way a written description can. If
+you find yourself trusting a fact that only prose attests, that is the gap.
+
 | Doc | Read it when |
 |---|---|
 | `docs/README.md` | Orienting yourself in the documentation set |
