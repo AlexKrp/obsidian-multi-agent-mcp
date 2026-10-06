@@ -81,7 +81,7 @@ error mapping and the middleware chain only.
 | T15b | Search routes, `/v1/search/status`; no `/semantic` | done | this commit |
 | T16b | `POST /v1/context` route | next | T16 |
 | T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | done | this commit |
-| T18 | Close Phase 1 in the roadmap and the contract table | next | T16b |
+| T18 | Close Phase 1 in the roadmap and the contract table; settle the `/v1/audit` promise | next | T16b |
 
 ### T15b — no semantic search in v1, and what removing it taught
 
@@ -198,9 +198,18 @@ Two things noted and **not** fixed here, because they are not this task's to set
   (transport, auth, feature, scope). A `NOTE_NOT_FOUND` or `INVALID_PATH` raised inside a handler
   never reaches it — Hono's `compose()` catches a handler's throw inside `next()` and routes it
   to `onError`. In Phase 1 there are also no credentials and no feature routes, so no chain
-  refusal is reachable at all. **T15b does not change this**: neither search route is feature-gated,
-  so neither can answer `FEATURE_DISABLED`. The promise becomes true when T16b lands a route that
-  can. Recorded rather than papered over.
+  refusal is reachable at all. **T15b does not change this**: neither search route is
+  feature-gated, and `POST /v1/context` in T16b is core too, so neither can answer
+  FEATURE_DISABLED.
+
+  **This is the correct state for Phase 1, not a gap**, and it is T18's job to record it rather
+  than paper over it. Phase 1 is read-only and has no credentials — `app.ts` notes the seam
+  "authenticates nobody" — so there are no auth failures to record, no feature refusals, and no
+  writes. An append-only log with nothing appended to it is reporting honestly.
+
+  The promise in `docs/api-contract.md` — "populated from the first release… never an empty
+  endpoint" — is true **at the first release, not at the first commit.** Journal entries come from
+  the write model (plan → apply → verify → undo), which is Phase 2.
 - **`charge(n)` and `stopReason()` diverge for `n > 1`.** `stopReason()` asks `canContinue`, which
   means "is at least one unit left", while `charge(n)` needs the full `n`. Every caller in this
   repository charges one at a time, so it is harmless today; an adapter that batched charges
