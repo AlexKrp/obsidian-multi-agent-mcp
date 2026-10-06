@@ -28,7 +28,7 @@
  * so the whole thing bundles and tests with no editor running.
  */
 
-import { ApiError } from '../../../types.js';
+import { ApiError } from '../../../errors.js';
 import type { RateLimitOmission } from '../../../core/ratelimit.js';
 import type { TextMatcher } from '../../../core/search/matcher.js';
 import type { ResultCache } from '../../../core/search/cache.js';

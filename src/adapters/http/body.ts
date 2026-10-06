@@ -55,7 +55,7 @@
 
 import type { Context, Next } from 'hono';
 
-import { ApiError } from '../../types.js';
+import { ApiError } from '../../errors.js';
 import { MAX_REQUEST_BODY_BYTES } from '../../core/limits.js';
 
 /** The only media type any route in this API accepts. */

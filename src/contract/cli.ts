@@ -19,7 +19,7 @@ import { auditContract, parseDocument, type AuditReport } from './audit.js';
 import { SCOPES } from '../core/auth/scopes.js';
 import { buildContract, renderOpenApiDocument } from './document.js';
 import { FEATURE_TOGGLES } from '../toggles.js';
-import { ERROR_CODES } from '../types.js';
+import { ERROR_CODES } from '../errors.js';
 
 /** A generation mode. */
 export type SpecMode = 'write' | 'check' | 'contract';

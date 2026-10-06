@@ -92,7 +92,7 @@ import {
 import { decodeCursor, encodeCursor } from '../../../core/cursor.js';
 import { successContent } from '../../../core/envelope.js';
 import { scopeExtension } from '../../../core/auth/scopes.js';
-import { ApiError, ERROR_CODES } from '../../../types.js';
+import { ApiError, ERROR_CODES } from '../../../errors.js';
 import { MAX_BYTES_PER_RESPONSE } from '../../../core/limits.js';
 import {
 	ChangeJournal,

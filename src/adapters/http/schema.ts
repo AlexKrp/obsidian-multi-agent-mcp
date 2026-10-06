@@ -40,7 +40,8 @@
 
 import { z } from '@hono/zod-openapi';
 
-import { ERROR_CODES, type ErrorCode } from '../../types.js';
+import type { ErrorCode } from '../../types.js';
+import { ERROR_CODES } from '../../errors.js';
 import { budgetReportSchema, omittedItemSchema } from './budget.js';
 
 /**

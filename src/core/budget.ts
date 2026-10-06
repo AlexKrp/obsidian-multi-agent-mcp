@@ -31,7 +31,7 @@
  * Obsidian runtime.
  */
 
-import { ApiError } from '../types.js';
+import { ApiError } from '../errors.js';
 import { MAX_BYTES_PER_RESPONSE } from './limits.js';
 
 /**

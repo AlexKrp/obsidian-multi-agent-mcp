@@ -37,7 +37,7 @@
  * So the whole module is testable without a runtime, like the rest of `core/`.
  */
 
-import { ApiError } from '../../types.js';
+import { ApiError } from '../../errors.js';
 
 /**
  * Every `include` value `POST /v1/context` accepts.

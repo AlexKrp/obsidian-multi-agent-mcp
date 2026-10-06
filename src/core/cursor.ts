@@ -42,7 +42,7 @@
  * docs/api-contract.md, "Pagination, limits, and truncation".
  */
 
-import { ApiError } from '../types.js';
+import { ApiError } from '../errors.js';
 
 /** A pagination position together with the vault revision it was taken from. */
 export interface Cursor {

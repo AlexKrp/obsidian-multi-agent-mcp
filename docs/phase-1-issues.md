@@ -203,7 +203,7 @@ an agent that loads it starts from a false picture of the tree.
 
 ### F8 — Four import cycles, all declared
 
-**Open. One fixed, one left, in a known order.**
+**Both breakable cycles are now fixed. `KNOWN_CYCLES` is down to two, both deliberate.**
 
 `task architecture:spec:check` compares the computed set against `KNOWN_CYCLES`, so a *new*
 cycle fails and a *removed* one requires a deliberate edit. That is the enforcement; this is the
@@ -212,7 +212,7 @@ disposition.
 | Cycle | Members | Disposition |
 | --- | --- | --- |
 | `adapters/http/app.ts` + 10 route modules | 11 | **Keep.** Legitimate composition-root shape: the root registers the routes, a route imports the service seam the root types. Also *why* the route-to-route rule exists. |
-| `core/budget.ts` ↔ `types.ts` | 2 | **Breakable, second.** Mechanical but wide — `ApiError` is used nearly everywhere. |
+| `core/budget.ts` ↔ `types.ts` | 2 | **Fixed.** The error vocabulary moved to `src/errors.ts`, which imports nothing. |
 | `core/context/service.ts` ↔ `core/journal.ts` | 2 | **Fixed.** The port moved beside its implementation; `include` vocabulary split into `core/context/includes.ts`. |
 | `main.ts` ↔ `settings.ts` | 2 | **Keep.** Ordinary plugin lifecycle. |
 
@@ -245,26 +245,35 @@ vocabulary, with the implementation beside them.
 removal is annotated in `scripts/check-boundaries.py` rather than deleted silently, so the next
 reader knows it was fixed rather than missed.
 
-### Step 2 — move `ApiError` and the error-code types out of `types.ts` — **not started**
+### Step 2 — move the error vocabulary out of `types.ts` — **DONE**
 
-```ts
-types.ts:24    import type { BudgetReport, OmittedItem } from './core/budget.js';  // type-only
-budget.ts:34   import { ApiError } from '../types.js';                              // value
+```text
+types.ts  ──import type──▶  core/budget.ts     (BudgetReport, OmittedItem)
+budget.ts ──import───────▶  types.ts           (ApiError)
 ```
 
-The `types.ts` edge is a **re-export for convenience** — its own docstring says so. The
-cycle-maker is `budget.ts` importing a *value* from `types.ts`. Move `ApiError`, `ErrorCode`,
-and `ERROR_CODES` into their own module, keep `types.ts` re-exporting them so no consumer
-changes, and both edges become one-directional.
+Both edges were load-bearing, so neither could be deleted — and deleting the first would have
+meant declaring a second `OmittedItem`, the drift a single declaration exists to prevent.
 
-**Last**, because `ApiError` is imported by nearly every module, so the diff is wide even though
-each hunk is one line. Cheap per-file, expensive to review all at once — the repo's own
-`AGENTS.md` argument about batching returns.
+`src/errors.ts` now holds `ERROR_CODES`, `ErrorCode`, `RETRYABLE_CODES`, `RecoveryHint`,
+`ApiErrorOptions`, `ApiError`, and `isApiError`, and **imports nothing** — not `obsidian`, not
+`types.ts`, not `core/`. `types.ts` re-exports all of it, so the 23 modules that import
+`ApiError` are unaffected. The 21 that were importing a *value* now import from `errors.js`
+directly, which leaves `types.ts` a type-only barrel for them.
+
+**A barrel and a dependency are not the same thing.** `types.ts` re-exporting from `errors.ts` is
+a legitimate convenience; `budget.ts` *depending* on the barrel that re-exported from `budget.ts`
+was the illegitimate part. That distinction is what made this a 141-line move rather than a
+refactor of every error call site in the repository.
+
+**`KNOWN_CYCLES` is down to two**, both deliberate: the 11-member composition-root shape, and
+the plugin lifecycle.
 
 ### What is deliberately not being done
 
-No cycle is being removed from `KNOWN_CYCLES` to make a gate pass. A stale declaration hides the
-next real one, which is the whole reason the baseline is compared in both directions.
+No cycle was removed from `KNOWN_CYCLES` to make a gate pass — the checker *fails* on a stale
+entry, and each removal is annotated in `scripts/check-boundaries.py` with why the edge existed
+and what broke it. A silent deletion would hide the next one.
 
 ### F9 — `node:crypto` in core permanently forecloses mobile
 
@@ -458,6 +467,6 @@ agent can reason about its budget; this is where the two met.
 ## What this document is not
 
 It is not a task list. F1, F2, F3, F9, F10, F11, and F12 were fixed during this
-review; F6 and F8 are open; F4, F5, F7, and F13 are recorded so they are not
+review; F6 is open; F4, F5, F7, F8, and F13 are recorded so they are not
 re-diagnosed from scratch. `docs/roadmap.md` decides what gets built next, and
 `docs/open-decisions.md` records anything that changes the agreed direction.

@@ -93,7 +93,8 @@
  */
 
 import { failure, type RequestContext } from '../../core/envelope.js';
-import { isApiError, ApiError, type ErrorCode } from '../../types.js';
+import type { ErrorCode } from '../../types.js';
+import { isApiError, ApiError } from '../../errors.js';
 
 /* ------------------------------------------------------------------------- *
  * The status table

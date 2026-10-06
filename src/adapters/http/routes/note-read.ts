@@ -66,7 +66,7 @@
 
 import { z } from '@hono/zod-openapi';
 
-import { ApiError } from '../../../types.js';
+import { ApiError } from '../../../errors.js';
 import {
 	blockingReasons,
 	omitted,

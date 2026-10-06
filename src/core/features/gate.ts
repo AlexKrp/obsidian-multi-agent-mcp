@@ -10,7 +10,7 @@
  * a partial response. See AGENTS.md, rule 3 of "Core + N features".
  */
 
-import { ApiError } from '../../types.js';
+import { ApiError } from '../../errors.js';
 import { requireToggle, type FeatureId } from '../../toggles.js';
 import { missingDependencies, type DependencyStatus } from '../dependencies.js';
 

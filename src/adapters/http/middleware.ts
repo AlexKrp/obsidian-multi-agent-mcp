@@ -74,7 +74,7 @@ import { REQUEST_DEADLINE_MS_CEILING, REQUEST_DEADLINE_MS_DEFAULT } from '../../
 import { requireFeature, type GateContext } from '../../core/features/gate.js';
 import { ANONYMOUS_CREDENTIAL_ID } from '../../core/ratelimit.js';
 import type { RequestContext } from '../../core/envelope.js';
-import { ApiError } from '../../types.js';
+import { ApiError } from '../../errors.js';
 import type { FeatureId } from '../../toggles.js';
 import { errorResponse, reduceToApiError } from './errors.js';
 

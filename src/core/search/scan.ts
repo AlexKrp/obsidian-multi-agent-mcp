@@ -57,7 +57,7 @@
  * This module imports nothing from `obsidian`, so it is testable without a runtime.
  */
 
-import { ApiError } from '../../types.js';
+import { ApiError } from '../../errors.js';
 import {
 	blockingReasons,
 	createBudget,

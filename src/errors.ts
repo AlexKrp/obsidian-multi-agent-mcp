@@ -1,0 +1,176 @@
+/**
+ * The error vocabulary: the codes, the one error type, and what makes a failure
+ * recoverable.
+ *
+ * ## Why this is its own module
+ *
+ * It closed a two-way edge between `src/types.ts` and `src/core/budget.ts`.
+ * `types.ts` re-exported `BudgetReport` and `OmittedItem` for convenience —
+ * legitimately, since they are contract vocabulary — and `budget.ts` imported
+ * `ApiError` from `types.ts`, which is where the error type was declared. Neither
+ * import was wrong; together they were a cycle:
+ *
+ * ```text
+ * types.ts  ──import type──▶  core/budget.ts     (BudgetReport, OmittedItem)
+ * budget.ts ──import───────▶  types.ts           (ApiError)
+ * ```
+ *
+ * Both edges are load-bearing, so neither could simply be deleted — and deleting the
+ * first would mean declaring a second copy of `OmittedItem`, which is exactly the
+ * drift a single declaration prevents. Moving the error vocabulary out leaves
+ * `budget.ts → errors.ts` and `types.ts → errors.ts`, with `budget.ts` no longer
+ * reaching the type barrel at all.
+ *
+ * `types.ts` re-exports everything here, so **no consumer changed** — which matters when
+ * 23 modules import `ApiError`. Re-exported rather than moved outright because the barrel is
+ * a legitimate convenience; what was illegitimate was a *dependency* on it from a module that
+ * the barrel also depended on.
+ *
+ * ## Imports nothing
+ *
+ * Not `obsidian`, not `types.ts`, not `core/`. So any module can raise a typed failure
+ * without importing a barrel, and `core/` keeps no dependency on the type surface it
+ * shares with both adapters.
+ */
+
+/**
+ * Stable, agent-facing error codes. This list mirrors docs/api-contract.md;
+ * adding a code here requires adding it there in the same change.
+ *
+ * The mirror is enforced rather than promised: `tests/unit/error-codes.test.ts`
+ * parses the fenced block under "Stable error codes" out of the doc and asserts it
+ * equals this array, in order. Drift in either direction — a code added here and
+ * forgotten there, a code retired there and left here — fails `task test` instead of
+ * being found by an audit a year later.
+ */
+export const ERROR_CODES = [
+	'AUTH_REQUIRED',
+	'PERMISSION_DENIED',
+	/**
+	 * The listener serving this transport is switched off, so the request cannot
+	 * reach the API at all.
+	 *
+	 * Kept distinct from `FEATURE_DISABLED` because the remedy belongs to a
+	 * different actor at a different moment: this one is fixed by turning the
+	 * listener on in settings, and it is evaluated *before* authentication
+	 * (docs/credentials.md, "Check order") so a stale client pointed at a disabled
+	 * port is told the port is off instead of being handed a 401 it has no way to
+	 * resolve. Kept distinct from nonexistence because the route is registered and
+	 * the vault is perfectly reachable the moment the listener is on — a 404 would
+	 * send the agent hunting for a missing file that was never the problem.
+	 * docs/transport.md, "A disabled transport is not a 404".
+	 */
+	'TRANSPORT_DISABLED',
+	'FEATURE_DISABLED',
+	/**
+	 * A peer holds an advisory lock on this path, and this write would collide
+	 * with the work that peer is doing.
+	 *
+	 * Kept distinct from `REVISION_CONFLICT`, which is the only code that means
+	 * "the content changed under you": the revision precondition still passes here,
+	 * the file is exactly what the caller read, and nothing about the write is
+	 * wrong. What is wrong is that a named peer is working here now, which
+	 * `meta.lock` reports — holder, tier, TTL, and how long the caller waited — so
+	 * the collision is legible instead of mysterious. It is the one code whose
+	 * remedy is *time*: wait out the peer, or work somewhere else. The lock is
+	 * advisory and never gates correctness (docs/concurrency.md, "File locks are
+	 * advisory"), so re-reading and retrying is both the bypass and the correct
+	 * response.
+	 */
+	'FILE_LOCKED',
+	'NOTE_NOT_FOUND',
+	/**
+	 * The request named an operation this build does not serve.
+	 *
+	 * Distinct from `NOTE_NOT_FOUND`, which says a real note is absent. Reusing it here
+	 * would tell an agent that the note it asked for does not exist when in truth it
+	 * asked for the wrong endpoint — and the agent would go looking for a missing file
+	 * that was never the problem. Same class of answer, opposite remedy, so they stay
+	 * distinct in the same way `FEATURE_DISABLED` and `TRANSPORT_DISABLED` do.
+	 *
+	 * The remedy is to read `GET /v1/capabilities`, which lists what this build serves.
+	 * Retrying cannot help, and a newer build may serve it.
+	 */
+	'OPERATION_NOT_FOUND',
+	'INVALID_PATH',
+	'INVALID_ARGUMENT',
+	'REVISION_CONFLICT',
+	'PLAN_EXPIRED',
+	'WRITE_CONFLICT',
+	'RATE_LIMITED',
+	'RESULT_LIMIT_EXCEEDED',
+	'INTEGRATION_UNAVAILABLE',
+	'COMMAND_NOT_ALLOWED',
+	'TEMPLATE_NOT_ALLOWED',
+	'EXTENSION_NOT_INSTALLED',
+	'FILE_TOO_LARGE',
+	'UNSUPPORTED_MEDIA_TYPE',
+	'INTERNAL_ERROR',
+] as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+/**
+ * Codes an agent may usefully retry unchanged.
+ *
+ * Membership means "the identical request is worth sending again" — never
+ * "retry until something changes". `FILE_LOCKED` is here because a held lock is
+ * released on its own schedule, so an unchanged retry genuinely can succeed, and
+ * `retryable: true` is what docs/api-contract.md specifies for it.
+ *
+ * `TRANSPORT_DISABLED` is deliberately absent, and its absence is the point: the
+ * request is not going to succeed by being sent again, because nothing about the
+ * request will change the setting. Marking it retryable would invite a client into
+ * a loop whose only exit is a human opening the settings tab, which is what
+ * `retryable: false` plus a `wait`/`enable_transport` recovery hint is for.
+ */
+const RETRYABLE_CODES: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
+	'RATE_LIMITED',
+	'WRITE_CONFLICT',
+	'FILE_LOCKED',
+	'INTERNAL_ERROR',
+]);
+
+/**
+ * A machine-actionable next step. This is what lets an agent recover from a
+ * failure without guessing: the error names the operation and the arguments to
+ * retry with.
+ */
+export interface RecoveryHint {
+	readonly action: string;
+	readonly tool?: string;
+	readonly parameters?: Readonly<Record<string, unknown>>;
+}
+
+export interface ApiErrorOptions {
+	readonly retryable?: boolean;
+	readonly recovery?: RecoveryHint;
+	readonly details?: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * The only error type that may cross the core boundary into an adapter.
+ *
+ * Adapters map this to their own transport shape; they never invent codes. A
+ * message must never carry a stack trace, a file-system path outside the vault,
+ * or a raw third-party error string.
+ */
+export class ApiError extends Error {
+	readonly code: ErrorCode;
+	readonly retryable: boolean;
+	readonly recovery: RecoveryHint | null;
+	readonly details: Readonly<Record<string, unknown>> | null;
+
+	constructor(code: ErrorCode, message: string, options: ApiErrorOptions = {}) {
+		super(message);
+		this.name = 'ApiError';
+		this.code = code;
+		this.retryable = options.retryable ?? RETRYABLE_CODES.has(code);
+		this.recovery = options.recovery ?? null;
+		this.details = options.details ?? null;
+	}
+}
+
+export function isApiError(value: unknown): value is ApiError {
+	return value instanceof ApiError;
+}

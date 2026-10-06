@@ -33,7 +33,7 @@
 
 import type { CachedMetadata, MetadataCache, TFile, TFolder, Vault } from 'obsidian';
 
-import { ApiError } from '../types.js';
+import { ApiError } from '../errors.js';
 import {
 	EMPTY_STRUCTURE,
 	linkSnapshot,

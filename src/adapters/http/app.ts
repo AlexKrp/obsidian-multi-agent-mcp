@@ -51,7 +51,7 @@ import { OpenAPIHono, type OpenAPIHonoOptions } from '@hono/zod-openapi';
 import type { Env } from 'hono';
 import { guardRequestBody } from './body.js';
 
-import { ApiError } from '../../types.js';
+import { ApiError } from '../../errors.js';
 import { ChangeJournal } from '../../core/journal.js';
 import { nfcNormalise, type PathNormaliser } from '../../core/vault/paths.js';
 import type { VaultPorts } from '../../core/vault/ports.js';

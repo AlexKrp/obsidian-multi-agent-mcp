@@ -100,7 +100,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { budgetReport, createBudget, requireAcceptableByteBudget, type OmittedItem } from '../../../core/budget.js';
 import { scopeExtension } from '../../../core/auth/scopes.js';
 import { successContent } from '../../../core/envelope.js';
-import { ApiError } from '../../../types.js';
+import { ApiError } from '../../../errors.js';
 import { readOutboundLinks } from '../../../core/vault/markdown.js';
 import type { VaultPorts } from '../../../core/vault/ports.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';

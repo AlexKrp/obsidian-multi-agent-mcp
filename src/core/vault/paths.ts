@@ -46,7 +46,8 @@
  * silently relocating.
  */
 
-import { ApiError, type RecoveryHint } from '../../types.js';
+import type { RecoveryHint } from '../../types.js';
+import { ApiError } from '../../errors.js';
 
 /**
  * Why a path was refused. Structured and closed, so an agent can branch on the

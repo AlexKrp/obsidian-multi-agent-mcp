@@ -163,7 +163,7 @@
  * Vocabulary
  * ------------------------------------------------------------------------- */
 
-import { ApiError } from '../../types.js';
+import { ApiError } from '../../errors.js';
 import {
 	blockingReasons,
 	budgetReport,

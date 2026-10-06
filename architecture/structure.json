@@ -10,17 +10,17 @@
     "entry": "src root"
   },
   "counts": {
-    "modules": 60,
+    "modules": 61,
     "by_layer": {
       "adapters": 25,
       "contract": 4,
       "core": 23,
-      "entry": 4,
+      "entry": 5,
       "features": 0,
       "integrations": 4
     },
-    "internal_edges": 245,
-    "known_cycles": 3,
+    "internal_edges": 250,
+    "known_cycles": 2,
     "over_size_threshold": 8
   },
   "size_threshold_code_lines": 300,
@@ -37,10 +37,6 @@
       "src/adapters/http/routes/search-status.ts",
       "src/adapters/http/routes/search.ts",
       "src/adapters/http/routes/structure.ts"
-    ],
-    [
-      "src/core/budget.ts",
-      "src/types.ts"
     ],
     [
       "src/main.ts",
@@ -92,7 +88,7 @@
         "src/core/journal.ts",
         "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/routes/capabilities.ts",
@@ -119,7 +115,7 @@
       ],
       "internal_imports": [
         "src/core/limits.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/app.ts"
@@ -148,13 +144,14 @@
     {
       "path": "src/adapters/http/errors.ts",
       "layer": "adapters",
-      "code_lines": 104,
-      "total_lines": 351,
+      "code_lines": 105,
+      "total_lines": 352,
       "external_imports": [
         "something failed at runtime"
       ],
       "internal_imports": [
         "src/core/envelope.ts",
+        "src/errors.ts",
         "src/types.ts"
       ],
       "importers": [
@@ -195,8 +192,8 @@
         "src/core/features/gate.ts",
         "src/core/limits.ts",
         "src/core/ratelimit.ts",
-        "src/toggles.ts",
-        "src/types.ts"
+        "src/errors.ts",
+        "src/toggles.ts"
       ],
       "importers": [
         "src/adapters/http/app.ts",
@@ -221,7 +218,7 @@
         "src/core/envelope.ts",
         "src/core/journal.ts",
         "src/core/limits.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/app.ts"
@@ -311,7 +308,7 @@
         "src/core/envelope.ts",
         "src/core/vault/markdown.ts",
         "src/core/vault/ports.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/app.ts"
@@ -364,7 +361,7 @@
         "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
         "src/core/vault/revision.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/routes/links.ts",
@@ -450,7 +447,7 @@
         "src/core/search/metadata.ts",
         "src/core/search/scan.ts",
         "src/core/search/text.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/app.ts",
@@ -543,13 +540,14 @@
     {
       "path": "src/adapters/http/schema.ts",
       "layer": "adapters",
-      "code_lines": 82,
-      "total_lines": 250,
+      "code_lines": 83,
+      "total_lines": 251,
       "external_imports": [
         "@hono/zod-openapi"
       ],
       "internal_imports": [
         "src/adapters/http/budget.ts",
+        "src/errors.ts",
         "src/types.ts"
       ],
       "importers": [
@@ -623,8 +621,8 @@
         "src/contract/audit.ts",
         "src/contract/document.ts",
         "src/core/auth/scopes.ts",
-        "src/toggles.ts",
-        "src/types.ts"
+        "src/errors.ts",
+        "src/toggles.ts"
       ],
       "importers": [
         "src/contract/main.ts"
@@ -695,7 +693,7 @@
       "external_imports": [],
       "internal_imports": [
         "src/core/limits.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/budget.ts",
@@ -737,7 +735,7 @@
       "total_lines": 119,
       "external_imports": [],
       "internal_imports": [
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/routes/context.ts",
@@ -763,7 +761,7 @@
         "src/core/vault/markdown.ts",
         "src/core/vault/ports.ts",
         "src/core/vault/revision.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/routes/context.ts"
@@ -776,7 +774,7 @@
       "total_lines": 199,
       "external_imports": [],
       "internal_imports": [
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/routes/audit.ts",
@@ -808,6 +806,7 @@
       "external_imports": [],
       "internal_imports": [
         "src/core/budget.ts",
+        "src/errors.ts",
         "src/types.ts"
       ],
       "importers": [
@@ -834,8 +833,8 @@
       "external_imports": [],
       "internal_imports": [
         "src/core/dependencies.ts",
-        "src/toggles.ts",
-        "src/types.ts"
+        "src/errors.ts",
+        "src/toggles.ts"
       ],
       "importers": [
         "src/adapters/http/middleware.ts",
@@ -887,7 +886,7 @@
       "total_lines": 1051,
       "external_imports": [],
       "internal_imports": [
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/middleware.ts",
@@ -957,7 +956,7 @@
         "src/core/search/prefilter.ts",
         "src/core/search/scan.ts",
         "src/core/vault/ports.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/routes/search-runtime.ts",
@@ -992,7 +991,7 @@
         "src/core/cursor.ts",
         "src/core/limits.ts",
         "src/core/ratelimit.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/routes/search-runtime.ts",
@@ -1021,7 +1020,7 @@
         "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
         "src/core/vault/revision.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/routes/search-runtime.ts",
@@ -1049,10 +1048,11 @@
     {
       "path": "src/core/vault/paths.ts",
       "layer": "core",
-      "code_lines": 174,
-      "total_lines": 529,
+      "code_lines": 175,
+      "total_lines": 530,
       "external_imports": [],
       "internal_imports": [
+        "src/errors.ts",
         "src/types.ts"
       ],
       "importers": [
@@ -1100,6 +1100,39 @@
       ]
     },
     {
+      "path": "src/errors.ts",
+      "layer": "entry",
+      "code_lines": 57,
+      "total_lines": 176,
+      "external_imports": [],
+      "internal_imports": [],
+      "importers": [
+        "src/adapters/http/app.ts",
+        "src/adapters/http/body.ts",
+        "src/adapters/http/errors.ts",
+        "src/adapters/http/middleware.ts",
+        "src/adapters/http/routes/audit.ts",
+        "src/adapters/http/routes/links.ts",
+        "src/adapters/http/routes/note-read.ts",
+        "src/adapters/http/routes/search-runtime.ts",
+        "src/adapters/http/schema.ts",
+        "src/contract/cli.ts",
+        "src/core/budget.ts",
+        "src/core/context/includes.ts",
+        "src/core/context/service.ts",
+        "src/core/cursor.ts",
+        "src/core/envelope.ts",
+        "src/core/features/gate.ts",
+        "src/core/ratelimit.ts",
+        "src/core/search/metadata.ts",
+        "src/core/search/scan.ts",
+        "src/core/search/text.ts",
+        "src/core/vault/paths.ts",
+        "src/integrations/obsidian-vault.ts",
+        "src/types.ts"
+      ]
+    },
+    {
       "path": "src/integrations/dependencies-obsidian.ts",
       "layer": "integrations",
       "code_lines": 61,
@@ -1140,7 +1173,7 @@
       ],
       "internal_imports": [
         "src/core/vault/ports.ts",
-        "src/types.ts"
+        "src/errors.ts"
       ],
       "importers": [
         "src/main.ts"
@@ -1233,40 +1266,23 @@
     {
       "path": "src/types.ts",
       "layer": "entry",
-      "code_lines": 110,
-      "total_lines": 357,
+      "code_lines": 62,
+      "total_lines": 242,
       "external_imports": [],
       "internal_imports": [
         "src/adapters/http/transport.ts",
         "src/core/budget.ts",
+        "src/errors.ts",
         "src/toggles.ts"
       ],
       "importers": [
-        "src/adapters/http/app.ts",
-        "src/adapters/http/body.ts",
         "src/adapters/http/errors.ts",
-        "src/adapters/http/middleware.ts",
-        "src/adapters/http/routes/audit.ts",
-        "src/adapters/http/routes/links.ts",
-        "src/adapters/http/routes/note-read.ts",
-        "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/schema.ts",
-        "src/contract/cli.ts",
         "src/contract/document.ts",
-        "src/core/budget.ts",
         "src/core/capabilities/service.ts",
-        "src/core/context/includes.ts",
-        "src/core/context/service.ts",
-        "src/core/cursor.ts",
         "src/core/envelope.ts",
-        "src/core/features/gate.ts",
         "src/core/journal.ts",
-        "src/core/ratelimit.ts",
-        "src/core/search/metadata.ts",
-        "src/core/search/scan.ts",
-        "src/core/search/text.ts",
         "src/core/vault/paths.ts",
-        "src/integrations/obsidian-vault.ts",
         "src/main.ts"
       ]
     }

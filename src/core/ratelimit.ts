@@ -35,7 +35,7 @@
  * ambient authority in the one place the swarm depends on.
  */
 
-import { ApiError } from '../types.js';
+import { ApiError } from '../errors.js';
 
 /* ------------------------------------------------------------------------- *
  * Constants

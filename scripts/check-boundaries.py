@@ -133,14 +133,16 @@ KNOWN_CYCLES: tuple[tuple[str, ...], ...] = (
         "src/adapters/http/routes/search.ts",
         "src/adapters/http/routes/structure.ts",
     ),
-    # `types.ts` re-exports the budget vocabulary for convenience and imports the
-    # bind defaults from a leaf, which closes the loop against `budget.ts`'s own
-    # value import of `ApiError`. Both edges are documented in `types.ts`.
-    ("src/core/budget.ts", "src/types.ts"),
     # The plugin lifecycle and the settings tab, which reads the shape `main.ts`
     # composes.
     ("src/main.ts", "src/settings.ts"),
 )
+#
+# Removed: `core/budget.ts` ↔ `types.ts`. `types.ts` re-exported the budget vocabulary for
+# convenience while `budget.ts` imported a *value* (`ApiError`) from that same barrel, so the
+# convenience edge and the value edge closed a loop. The error vocabulary now lives in
+# `src/errors.ts`, which imports nothing; `types.ts` re-exports it, so `budget.ts` no longer
+# reaches the type barrel at all.
 #
 # Removed: `core/context/service.ts` ↔ `core/journal.ts`. The `ContextJournal` port was declared
 # beside its *consumer*, so the journal imported the assembler to satisfy

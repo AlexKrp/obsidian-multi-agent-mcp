@@ -58,7 +58,7 @@
  * This module imports nothing from `obsidian`, so it is testable without a runtime.
  */
 
-import { ApiError } from '../../types.js';
+import { ApiError } from '../../errors.js';
 import { budgetReport, requireAcceptableByteBudget, type BudgetReport, type OmittedItem } from '../budget.js';
 import type { CachedStructure, VaultFile, VaultPorts } from '../vault/ports.js';
 import { canonicalKey, type ResultCache } from './cache.js';

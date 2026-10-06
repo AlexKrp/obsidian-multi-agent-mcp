@@ -90,7 +90,7 @@
  * by advancing a fake clock one read at a time, with no timer anywhere in this repository.
  */
 
-import { ApiError } from '../../types.js';
+import { ApiError } from '../../errors.js';
 import { budgetReport, omitted, requireAcceptableByteBudget, type BudgetReport, type OmittedItem } from '../budget.js';
 import { MAX_FILES_PER_REQUEST } from '../limits.js';
 import type { AbortReason } from '../ratelimit.js';
