@@ -57,40 +57,62 @@ MCP  get_note_context ─┴──> ContextService ──> vault, metadata, link
 
 ## Layering invariants
 
-- `core/` never imports from `adapters/`.
-- `features/<f>/service.ts` never imports another feature. Cross-feature work
-  goes through `core/`.
-- Only `src/integrations/` touches `app.plugins.*` or `app.internalPlugins.*`.
-  The core declares the `DependencyProbe` port; integrations implement it.
-- The feature-gate check lives in the feature service, so both adapters inherit
-  it rather than each re-implementing it.
+These are enforced by `task architecture:spec:check`, not promised here. This
+section states *what* they are and *why*; the gate is what makes them true.
+
+- `core/` never imports from `adapters/`, `integrations/`, `contract/`, or
+  `features/`. Cross-feature work goes through `core/`.
+- `features/<f>/service.ts` never imports another feature.
+- Only `src/integrations/` and the plugin edge — `main.ts`, `settings.ts` —
+  import `obsidian`. The core declares ports; integrations implement them.
 - `src/toggles.ts`, `src/types.ts`, and everything under `src/core/` import
   nothing from `obsidian`, which is what makes them testable without a runtime.
+- A route imports no other route, except four named siblings that have not yet
+  been moved to the layer that owns them. See the note below.
+
+### The route-to-route rule, and why it has exceptions
+
+A route importing another route means the directory is organised by *step in the
+request lifecycle* rather than by responsibility — a flowchart decomposition,
+which is the shape that produces modules nobody can place. So the gate forbids it.
+
+Four siblings are exempt, and the exemption list is deliberately a to-do list
+rather than a convenience: `mount.ts` is the registration seam, and
+`note-read.ts`, `search-read.ts`, and `search-runtime.ts` are shared vocabulary
+that has not yet moved to the layer that owns it. Each is a failure waiting to be
+resolved by a vertical move — budget fields to `core/budget.ts`, an admission
+seam to a core port — rather than something a reader has to infer from the import
+graph. Removing an entry from the list is a deliberate edit to
+`scripts/check-boundaries.py`.
+
+The rule is intentionally narrow. It does **not** forbid a route from importing
+`middleware.ts` or `types.ts`: those are the same layer or legitimate shared
+vocabulary, and no architectural invariant stands behind forbidding them.
 
 ## Source layout
 
-```text
-src/
-  main.ts              plugin entry, lifecycle, settings, commands
-  settings.ts          declarative settings tab
-  toggles.ts           the feature toggle registry — imports nothing
-  types.ts             error codes, ApiError, envelope types, settings
-  core/
-    envelope.ts        the shared success/error envelope
-    dependencies.ts    the DependencyProbe port and DependencyStatus
-    capabilities/      the capability report
-    features/gate.ts   toggle enforcement
-    vault/             read, write, revisions, path policy
-    search/            text, metadata, semantic adapter
-    context/           context assembly and budgets
-    changes/           plan / apply / verify / undo
-    audit/             the change journal
-  features/            one directory per toggleable feature
-  adapters/
-    http/              routes, schemas, error mapping
-    mcp/               tool definitions
-  integrations/        typed adapters for third-party plugins
-```
+**The layout is generated, not written here.** `architecture/structure.json`
+holds the module inventory, the resolved import graph, the per-file code size, and
+the declared cycles, and `task architecture:spec:check` regenerates it and
+compares bytes.
+
+That is deliberate, and it is the correction of a real failure. This section
+previously carried a hand-maintained tree that had gone stale while every path
+cited anywhere in `docs/` still resolved: it listed `core/audit/`,
+`core/changes/`, `features/`, and `adapters/mcp/`, none of which exist, and
+omitted `contract/`, `core/auth/`, `core/features/`, and `adapters/http/routes/`,
+all of which do. The reason a schematic rots while citations do not is that a
+document citing `src/core/vault/paths.ts` breaks when the file is renamed, so
+somebody notices — whereas a tree of *planned* directories can never break,
+because planned directories do not exist to break. **Staleness lives exactly where
+there is no mechanical check**, so the fix is to take the structure out of prose.
+
+Read `architecture/structure.json` for what exists, and the module docstrings in
+`src/` for why. Fifty-four percent of `src/` is comment and that density is an
+asset, not bloat: it is why `paths.ts` records why it reimplements `normalizePath`
+and why `core/runtime.ts` explains why the revision counter starts at 1. Those
+comments are the most current documentation in the repository, because they are
+written next to the code they describe.
 
 ## Adapter responsibilities
 

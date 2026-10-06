@@ -42,6 +42,15 @@ task docs:check
 task manifest:check
 task secrets:staged
 
+# The structure gate. In the fast tier because it costs milliseconds — it is pure
+# standard-library Python over the source tree — and because a layering violation
+# is cheap to introduce and expensive to find later. An import that reaches from
+# core/ into adapters/ typechecks perfectly and passes every test; nothing else in
+# this gate would notice.
+if [ -d src ]; then
+  task architecture:spec:check
+fi
+
 # The contract gate: every route has a schema, the committed document is not stale,
 # no contract broke against the baseline at HEAD, and every error code and scope it
 # names exists. This subsumes `api:spec:check` — its byte comparison is check 2 of

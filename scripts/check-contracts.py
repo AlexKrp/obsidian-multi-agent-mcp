@@ -46,6 +46,7 @@ PYTHON_TARGETS = (
     "scripts/check-contracts.py",
     "scripts/check-docs.py",
     "scripts/check-manifest.py",
+    "scripts/check-boundaries.py",
 )
 
 # Contracts the repository promises regardless of build phase.
@@ -63,6 +64,13 @@ REQUIRED_TASKS = (
     # is exactly how the committed artifact starts drifting from the routes.
     "api:spec",
     "api:spec:check",
+    # The structure generator. Pinned for the same reason and for one more: the
+    # layering invariants in docs/architecture.md are enforced by this gate and by
+    # nothing else, so removing it would leave the architecture described in prose
+    # and checked by no one — which is how the source layout went stale while every
+    # cited path still resolved.
+    "architecture:spec",
+    "architecture:spec:check",
     # The contract auditor. Pinned because priority 1 of this repository is durable
     # contracts, and this is the gate that makes it true rather than aspirational: it
     # is what refuses a route without a schema, a stale document, a breaking change,

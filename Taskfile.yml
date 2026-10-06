@@ -66,6 +66,16 @@ tasks:
     cmds:
       - sh scripts/contract-output.sh api:spec:check npm run api:spec:check
 
+  architecture:spec:
+    desc: Regenerate the committed source-structure artifact from src/
+    cmds:
+      - sh scripts/contract-output.sh architecture:spec python3 -B scripts/check-boundaries.py write
+
+  architecture:spec:check:
+    desc: Check the layering invariants, the known cycles, and that the structure artifact is current
+    cmds:
+      - sh scripts/contract-output.sh architecture:spec:check python3 -B scripts/check-boundaries.py check
+
   contract:check:
     desc: Check every route has a schema, the document is not stale, and no contract broke
     cmds:
