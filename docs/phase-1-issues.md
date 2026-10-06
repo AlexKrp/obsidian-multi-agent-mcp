@@ -203,16 +203,64 @@ an agent that loads it starts from a false picture of the tree.
 
 ### F8 — Four import cycles, all declared
 
-**Open, deliberately.** `task architecture:spec:check` compares the computed set
-against `KNOWN_CYCLES`, so a *new* cycle fails and a *removed* one requires a
-deliberate edit.
+**Open. Two are worth breaking, in a known order. Left for now — the plan is below.**
 
-| Cycle | Assessment |
-| --- | --- |
-| `adapters/http/app.ts` + 10 route modules | Legitimate composition-root shape. The root registers the routes; a route imports the service seam the root types. Also why the route-to-route rule has to exist. |
-| `core/budget.ts` ↔ `types.ts` | Both edges documented in `types.ts`. `import type` on one side, and the value import resolves to a leaf that imports nothing. Latent trap: the day `core/` wants `DEFAULT_PORT` there is a real runtime cycle. |
-| `core/context/service.ts` ↔ `core/journal.ts` | Type-only both ways, so no runtime edge. Still a cycle for a reader. |
-| `main.ts` ↔ `settings.ts` | Ordinary plugin lifecycle. |
+`task architecture:spec:check` compares the computed set against `KNOWN_CYCLES`, so a *new*
+cycle fails and a *removed* one requires a deliberate edit. That is the enforcement; this is the
+disposition.
+
+| Cycle | Members | Disposition |
+| --- | --- | --- |
+| `adapters/http/app.ts` + 10 route modules | 11 | **Keep.** Legitimate composition-root shape: the root registers the routes, a route imports the service seam the root types. Also *why* the route-to-route rule exists. |
+| `core/budget.ts` ↔ `types.ts` | 2 | **Breakable, second.** Mechanical but wide — `ApiError` is used nearly everywhere. |
+| `core/context/service.ts` ↔ `core/journal.ts` | 2 | **Breakable, first.** A port declared in the wrong file. One interface, one move. |
+| `main.ts` ↔ `settings.ts` | 2 | **Keep.** Ordinary plugin lifecycle. |
+
+#### Step 1 — move the `ContextJournal` port into `journal.ts`
+
+The cheapest of the two and the clearest diagnosis. A consumer holds the port and the
+implementation conforms to it, which is Cockburn's dependency inversion:
+
+```ts
+// core/context/service.ts:524 — the PORT, one method, held by the consumer
+export interface ContextJournal {
+  recordContextRead(record: ContextReadRecord, nowMs: number): void;
+}
+// core/journal.ts:155 — the IMPLEMENTATION
+export class ChangeJournal implements ContextJournal { … }
+```
+
+The port lives in `service.ts` because that is where it is *used*, so `journal.ts` must import
+back to satisfy it. Moving `ContextJournal` and `ContextReadRecord` into `journal.ts` leaves
+`journal.ts` owning both the port and its implementation, and `service.ts` depending on it one
+way. The cycle closes.
+
+This follows two precedents already in the repository — `core/vault/ports.ts` holds `VaultPorts`
+and `core/dependencies.ts` holds `DependencyProbe` — so it is consistency, not invention.
+
+**Do it before F6.** It touches `context/service.ts`, which is also F6's largest and last item;
+doing the port move first means the later split works on a file with no dangling dependency.
+
+#### Step 2 — move `ApiError` and the error-code types out of `types.ts`
+
+```ts
+types.ts:24    import type { BudgetReport, OmittedItem } from './core/budget.js';  // type-only
+budget.ts:34   import { ApiError } from '../types.js';                              // value
+```
+
+The `types.ts` edge is a **re-export for convenience** — its own docstring says so. The
+cycle-maker is `budget.ts` importing a *value* from `types.ts`. Move `ApiError`, `ErrorCode`,
+and `ERROR_CODES` into their own module, keep `types.ts` re-exporting them so no consumer
+changes, and both edges become one-directional.
+
+**Last**, because `ApiError` is imported by nearly every module, so the diff is wide even though
+each hunk is one line. Cheap per-file, expensive to review all at once — the repo's own
+`AGENTS.md` argument about batching returns.
+
+#### What is deliberately not being done
+
+No cycle is being removed from `KNOWN_CYCLES` to make a gate pass. A stale declaration hides the
+next real one, which is the whole reason the baseline is compared in both directions.
 
 ### F9 — `node:crypto` in core permanently forecloses mobile
 
