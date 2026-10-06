@@ -232,45 +232,16 @@ export function byteCostOf(value: unknown): number {
 /**
  * Refuse a `max_bytes` above the published ceiling with `RESULT_LIMIT_EXCEEDED`.
  *
- * Both adapters validate their own inputs, so this is the defence in depth that keeps
- * `max_bytes_per_response` a limit rather than a suggestion: docs/api-contract.md
- * promises "exceeding it is `RESULT_LIMIT_EXCEEDED`", and a promise made only in a
- * request schema holds for exactly as many callers as there are request schemas.
+ * REPORTED: this used to be a **third** copy of the check, alongside
+ * `src/core/context/service.ts` and `src/adapters/http/routes/note-read.ts`, and it
+ * was the one that disagreed — answering `correct_request_parameters` where the
+ * other two answered `reduce_request_budget`. All three now live in
+ * `src/core/budget.ts` as `requireAcceptableByteBudget`, with the majority
+ * semantics and one refusal. See `docs/phase-1-issues.md`, F1.
  *
  * Zero is legal — a caller asking for a structurally complete but empty response says
  * so explicitly rather than being given a silent default.
- *
- * REPORTED: this is the third copy of this check in core (`note-read.ts` in the HTTP
- * adapter, `src/core/context/service.ts`, and here). It belongs in `src/core/limits.ts`
- * beside the number it enforces, but that module documents itself as importing nothing
- * at all, and giving it an `ApiError` would break that. Recorded rather than hidden.
  */
-export function requireWithinByteCeiling(requested: number): void {
-	if (typeof requested !== 'number' || !Number.isFinite(requested)) {
-		throw new ApiError('INVALID_ARGUMENT', 'max_bytes must be a number.', {
-			retryable: false,
-			recovery: {
-				action: 'correct_request_parameters',
-				parameters: { parameter: 'max_bytes' },
-			},
-			details: { max_bytes: String(requested) },
-		});
-	}
-	if (requested > MAX_BYTES_PER_RESPONSE) {
-		throw new ApiError(
-			'RESULT_LIMIT_EXCEEDED',
-			`max_bytes must not exceed ${String(MAX_BYTES_PER_RESPONSE)}.`,
-			{
-				retryable: false,
-				recovery: {
-					action: 'correct_request_parameters',
-					parameters: { parameter: 'max_bytes', max_bytes: String(MAX_BYTES_PER_RESPONSE) },
-				},
-				details: { max_bytes: String(requested), limit: MAX_BYTES_PER_RESPONSE },
-			},
-		);
-	}
-}
 
 /* ------------------------------------------------------------------------- *
  * Paging

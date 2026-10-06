@@ -142,7 +142,7 @@
  *   case in an Obsidian vault, and labelling that `outbound` reports a half-truth an agent
  *   would act on. `ContextRelation` therefore has three values, and strength for a mutual
  *   pair is the sum of both directions.
- * - **Three small twins of adapter helpers.** `requireWithinByteCeiling`, `takePart`, and
+ * - **Three small twins of adapter helpers.** `requireAcceptableByteBudget`, `takePart`, and
  *   `ContextHeading` restate what `src/adapters/http/routes/note-read.ts` declares, because
  *   core cannot import an adapter and this file is not the adapter's to change. They are
  *   reported rather than hidden: they should move into core once that module is refactored,
@@ -165,6 +165,7 @@ import {
 	budgetReport,
 	createBudget,
 	omitted,
+	requireAcceptableByteBudget,
 	spend,
 	type Budget,
 	type BudgetOmissionReason,
@@ -317,30 +318,10 @@ export function requirePurpose(raw: unknown): string {
 /**
  * Refuse a budget above the published ceiling.
  *
- * `RESULT_LIMIT_EXCEEDED`, not `INVALID_ARGUMENT`, for the reason the note routes give:
- * exceeding a ceiling the contract publishes is a size problem, the ceiling is published in
- * `GET /v1/capabilities`, and the remedy is a different action from "fix your parameter".
- *
- * Checked here rather than only in a route because the same number has to be enforced for
- * MCP too, and a ceiling one adapter remembers is a ceiling the other does not have.
+ * REPORTED: this was one of **three** copies of the check, and the other two are
+ * gone. All of them now live in `src/core/budget.ts` as
+ * `requireAcceptableByteBudget`. See `docs/phase-1-issues.md`, F1.
  */
-export function requireWithinByteCeiling(requested: number): void {
-	if (requested <= MAX_BYTES_PER_RESPONSE) {
-		return;
-	}
-	throw new ApiError(
-		'RESULT_LIMIT_EXCEEDED',
-		`max_bytes is ${String(requested)}, which is above the published ceiling of ${String(MAX_BYTES_PER_RESPONSE)}.`,
-		{
-			retryable: false,
-			recovery: {
-				action: 'reduce_request_budget',
-				parameters: { parameter: 'max_bytes', requested, ceiling: MAX_BYTES_PER_RESPONSE },
-			},
-			details: { parameter: 'max_bytes', requested, ceiling: MAX_BYTES_PER_RESPONSE },
-		},
-	);
-}
 
 /* ------------------------------------------------------------------------- *
  * Shape
@@ -599,11 +580,11 @@ export async function assembleContext(
 ): Promise<ContextAssembly> {
 	// Order matters and is not arbitrary. `createBudget` runs **first** because it is the
 	// boundary validation for both ceilings: negative, fractional, `NaN`, and infinite
-	// amounts are refused there, and `requireWithinByteCeiling` would otherwise answer
+	// amounts are refused there, and `requireAcceptableByteBudget` would otherwise answer
 	// `NaN <= 50000` as false and report a nonsense amount as "above the published ceiling" —
 	// a size complaint about a number that is not a size.
 	const budget = createBudget(request.max_bytes, request.max_items);
-	requireWithinByteCeiling(request.max_bytes);
+	requireAcceptableByteBudget(request.max_bytes);
 	const include = requireContextIncludes(request.include);
 	const purpose = requirePurpose(request.purpose);
 	// `similar` first, then the feature itself: a request naming an unserved include is

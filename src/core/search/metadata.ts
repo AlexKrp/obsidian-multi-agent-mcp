@@ -59,7 +59,7 @@
  */
 
 import { ApiError } from '../../types.js';
-import { budgetReport, type BudgetReport, type OmittedItem } from '../budget.js';
+import { budgetReport, requireAcceptableByteBudget, type BudgetReport, type OmittedItem } from '../budget.js';
 import type { CachedStructure, VaultFile, VaultPorts } from '../vault/ports.js';
 import { canonicalKey, type ResultCache } from './cache.js';
 import {
@@ -70,7 +70,6 @@ import {
 	type PropertyFilter,
 } from './prefilter.js';
 import {
-	requireWithinByteCeiling,
 	scanReport,
 	takePage,
 	type ScanReadBudget,
@@ -294,7 +293,7 @@ export async function searchMetadata(
 	request: MetadataSearchRequest,
 	services: MetadataSearchServices,
 ): Promise<MetadataSearchAssembly> {
-	requireWithinByteCeiling(request.max_bytes);
+	requireAcceptableByteBudget(request.max_bytes);
 	const conditions = normaliseConditions(request);
 	const described = describeConditions(conditions);
 	const startedAt = services.now();

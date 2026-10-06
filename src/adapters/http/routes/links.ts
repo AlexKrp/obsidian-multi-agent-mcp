@@ -97,7 +97,7 @@
 
 import { createRoute, z } from '@hono/zod-openapi';
 
-import { budgetReport, createBudget, type OmittedItem } from '../../../core/budget.js';
+import { budgetReport, createBudget, requireAcceptableByteBudget, type OmittedItem } from '../../../core/budget.js';
 import { scopeExtension } from '../../../core/auth/scopes.js';
 import { successContent } from '../../../core/envelope.js';
 import { ApiError } from '../../../types.js';
@@ -112,7 +112,6 @@ import {
 	offer,
 	partOmitted,
 	pathQueryField,
-	requireWithinByteCeiling,
 	resolveNotePath,
 	snapshotOf,
 	walkInboundRows,
@@ -462,7 +461,7 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 			const caller = c.get('caller');
 			const query = c.req.valid('query');
 
-			requireWithinByteCeiling(query.max_bytes);
+			requireAcceptableByteBudget(query.max_bytes);
 			const direction = requireLinkDirection(query.direction, 'read_note_links');
 			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_links');
 

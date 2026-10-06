@@ -32,6 +32,88 @@
  */
 
 import { ApiError } from '../types.js';
+import { MAX_BYTES_PER_RESPONSE } from './limits.js';
+
+/**
+ * Refuse a requested byte budget that this API will not serve.
+ *
+ * ## Why this is here and not in `limits.ts`
+ *
+ * The number lives in `limits.ts`, and that module documents itself as importing
+ * nothing at all — which is exactly why it cannot hold the *refusal*. Raising
+ * `ApiError` would give it a dependency, so the ceiling and the answer to it have
+ * to live in different places. This is that place: the module that owns budget
+ * accounting owns the refusal to budget more than the ceiling.
+ *
+ * ## Why there was one of these and not three
+ *
+ * There were **three**, in `src/core/search/scan.ts`,
+ * `src/core/context/service.ts`, and `src/adapters/http/routes/note-read.ts`, and
+ * `scan.ts` reported the duplication in its own header rather than hiding it.
+ * Two of the three agreed. One did not, and the disagreement was not cosmetic:
+ *
+ * | | two of the three | the outlier |
+ * | --- | --- | --- |
+ * | `code` | `RESULT_LIMIT_EXCEEDED` | `RESULT_LIMIT_EXCEEDED` |
+ * | `recovery.action` | `reduce_request_budget` | `correct_request_parameters` |
+ * | `details` | `{ parameter, requested, ceiling }` | `{ parameter, max_bytes, limit }` |
+ *
+ * So the same request — `max_bytes` above the published ceiling — was refused with
+ * two different remedies depending on which endpoint received it, and an agent told
+ * to *correct its parameters* for a value that is perfectly well formed. That is
+ * priority 2 of `AGENTS.md` failing one layer up: the recovery hint has to be as
+ * consistent as the truncation metadata.
+ *
+ * The majority semantics win, and they are the better-reasoned ones.
+ * `RESULT_LIMIT_EXCEEDED` rather than `INVALID_ARGUMENT` because exceeding a
+ * ceiling the contract publishes is a **size** problem, not a malformed parameter;
+ * `errors.ts` maps it to 413 rather than 400 for the same reason, and 400 tells an
+ * agent to change a request that was not wrong. `reduce_request_budget` rather than
+ * `correct_request_parameters` because there is nothing to correct — the parameter
+ * is valid, it is simply larger than this API publishes.
+ *
+ * ## The non-finite guard
+ *
+ * The outlier also rejected a non-finite value first, as `INVALID_ARGUMENT`. That
+ * branch is **defence in depth and unreachable through the published schemas** —
+ * `z.number()` refuses a string and `z.coerce.number().int()` refuses `NaN` and
+ * `Infinity` before a value reaches here. It is kept because it costs nothing and
+ * because the callers that coerce from a query string are exactly where a
+ * non-finite value would arrive if a schema were ever loosened. It is labelled
+ * unreachable so nobody mistakes it for a live path.
+ *
+ * ## One function, both adapters
+ *
+ * Checked here rather than in a route because the same number must hold for MCP
+ * too, and a ceiling one adapter remembers is a ceiling the other does not have.
+ */
+export function requireAcceptableByteBudget(requested: number): void {
+	if (typeof requested !== 'number' || !Number.isFinite(requested)) {
+		throw new ApiError('INVALID_ARGUMENT', 'max_bytes must be a number.', {
+			retryable: false,
+			recovery: {
+				action: 'correct_request_parameters',
+				parameters: { parameter: 'max_bytes' },
+			},
+			details: { max_bytes: String(requested) },
+		});
+	}
+	if (requested <= MAX_BYTES_PER_RESPONSE) {
+		return;
+	}
+	throw new ApiError(
+		'RESULT_LIMIT_EXCEEDED',
+		`max_bytes is ${String(requested)}, which is above the published ceiling of ${String(MAX_BYTES_PER_RESPONSE)}.`,
+		{
+			retryable: false,
+			recovery: {
+				action: 'reduce_request_budget',
+				parameters: { parameter: 'max_bytes', requested, ceiling: MAX_BYTES_PER_RESPONSE },
+			},
+			details: { parameter: 'max_bytes', requested, ceiling: MAX_BYTES_PER_RESPONSE },
+		},
+	);
+}
 
 /**
  * Every reason an item may be missing from a response.

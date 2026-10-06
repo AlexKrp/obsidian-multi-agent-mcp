@@ -121,7 +121,7 @@ export const pathQueryField = z.string().openapi({
  *
  * Same reasoning `GET /v1/audit` states: a `.max()` here would answer 400, and 400 tells an
  * agent to change its request when the real answer is "that is larger than this API publishes" —
- * a different condition with a different remedy. `requireWithinByteCeiling` raises
+ * a different condition with a different remedy. `requireAcceptableByteBudget` raises
  * `RESULT_LIMIT_EXCEEDED` instead, which `errors.ts` fixes at 413 for exactly this.
  *
  * `z.coerce.number()` because a query string is text. `c.req.valid('query')` hands Hono the raw
@@ -388,27 +388,10 @@ export function noteNotFound(path: string): ApiError {
 /**
  * Refuse a budget above the published ceiling.
  *
- * `RESULT_LIMIT_EXCEEDED`, not `INVALID_ARGUMENT`, per `errors.ts`: exceeding a ceiling the
- * contract publishes is a size problem, the ceiling is published in `GET /v1/capabilities`, and
- * the remedy is a different action from "fix your parameter".
+ * REPORTED: this was one of **three** copies of the check, and the other two are
+ * gone. All of them now live in `src/core/budget.ts` as
+ * `requireAcceptableByteBudget`. See `docs/phase-1-issues.md`, F1.
  */
-export function requireWithinByteCeiling(requested: number): void {
-	if (requested <= MAX_BYTES_PER_RESPONSE) {
-		return;
-	}
-	throw new ApiError(
-		'RESULT_LIMIT_EXCEEDED',
-		`max_bytes is ${requested}, which is above the published ceiling of ${MAX_BYTES_PER_RESPONSE}.`,
-		{
-			retryable: false,
-			recovery: {
-				action: 'reduce_request_budget',
-				parameters: { parameter: 'max_bytes', requested, ceiling: MAX_BYTES_PER_RESPONSE },
-			},
-			details: { parameter: 'max_bytes', requested, ceiling: MAX_BYTES_PER_RESPONSE },
-		},
-	);
-}
 
 /** UTF-8 bytes of one payload part. `String.length` would undercount every non-ASCII note. */
 const utf8 = new TextEncoder();

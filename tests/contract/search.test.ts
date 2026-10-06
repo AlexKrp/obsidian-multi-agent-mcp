@@ -319,6 +319,29 @@ describe('POST /v1/search/text', () => {
 		expect(body.error.code).toBe('RESULT_LIMIT_EXCEEDED');
 	});
 
+	// The remedy is asserted here, not just the code, and deliberately in the same
+	// shape as the note route's assertion in `note.test.ts`. There were once three
+	// copies of this refusal and the search one answered `correct_request_parameters`
+	// where the other two answered `reduce_request_budget` — so an agent asking for
+	// too many bytes was told to fix a parameter that was perfectly well formed. It
+	// survived because this test asserted the code and stopped there. One
+	// declaration now backs all three routes; asserting the remedy on more than one
+	// of them is what keeps it that way. See `docs/phase-1-issues.md`, F1.
+	it('names the same remedy for an over-ceiling budget as every other route', async () => {
+		const app = appOver(VAULT);
+		const response = await app.request(
+			postJson('/v1/search/text', { query: 'release', max_bytes: MAX_BYTES_PER_RESPONSE + 1 }),
+		);
+
+		const body = (await response.json()) as {
+			error: { recovery?: { action?: string; parameters?: Record<string, unknown> } };
+		};
+		expect(body.error.recovery).toMatchObject({
+			action: 'reduce_request_budget',
+			parameters: { parameter: 'max_bytes', ceiling: MAX_BYTES_PER_RESPONSE },
+		});
+	});
+
 	it('narrows by tag through the cache-backed pre-filter and says the filter was cache-backed', async () => {
 		const app = appOver(VAULT);
 		const response = await app.request(

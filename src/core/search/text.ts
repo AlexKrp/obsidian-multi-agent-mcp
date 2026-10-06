@@ -91,7 +91,7 @@
  */
 
 import { ApiError } from '../../types.js';
-import { budgetReport, omitted, type BudgetReport, type OmittedItem } from '../budget.js';
+import { budgetReport, omitted, requireAcceptableByteBudget, type BudgetReport, type OmittedItem } from '../budget.js';
 import { MAX_FILES_PER_REQUEST } from '../limits.js';
 import type { AbortReason } from '../ratelimit.js';
 import { parseNote } from '../vault/markdown.js';
@@ -109,7 +109,6 @@ import {
 	type SearchFilters,
 } from './prefilter.js';
 import {
-	requireWithinByteCeiling,
 	scanReport,
 	takePage,
 	type ScanReadBudget,
@@ -402,7 +401,7 @@ export async function searchText(
 	services: TextSearchServices,
 ): Promise<TextSearchAssembly> {
 	const query = requireSearchQuery(request.query);
-	requireWithinByteCeiling(request.max_bytes);
+	requireAcceptableByteBudget(request.max_bytes);
 
 	const filters = createFilters(request.filters, services.normalise);
 	const described = describeFilters(filters);

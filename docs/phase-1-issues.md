@@ -15,43 +15,47 @@ built.
 
 ## Findings
 
-### F1 — `RESULT_LIMIT_EXCEEDED` names two different remedies
+### F1 — One refusal above the ceiling named three different remedies
 
-**Open. Highest priority here.**
+**Fixed.**
 
-`src/core/context/service.ts` exports `requireWithinByteCeiling()` and documents
-the hazard in its own header: *"a ceiling one adapter remembers is a ceiling the
-other does not have."* `src/core/search/scan.ts` does not call it. It has its own
-inline check, and the two have diverged:
+There were **three** copies of the byte-ceiling refusal, and `src/core/search/scan.ts`
+reported the duplication in its own header rather than hiding it. Two of the three
+agreed; one did not:
 
-| | `GET /v1/context` | `GET /v1/search` |
+| | two of the three | the outlier (`scan.ts`) |
 | --- | --- | --- |
 | `code` | `RESULT_LIMIT_EXCEEDED` | `RESULT_LIMIT_EXCEEDED` |
 | `recovery.action` | `reduce_request_budget` | `correct_request_parameters` |
 | `details` | `{ parameter, requested, ceiling }` | `{ parameter, max_bytes, limit }` |
-| message | `max_bytes is N, which is above the published ceiling of M.` | `max_bytes must not exceed M.` |
 
-An agent that requests too many bytes from `/v1/search` is told to *correct its
-parameters* when the correct action — the one the other route names — is to
-*reduce the budget*. Priority 2 of `AGENTS.md` is that every response names what
-it omitted and why; a recovery hint that contradicts itself across two endpoints
-is the same failure one layer up.
+So the same request — `max_bytes` above the published ceiling — was refused with a
+different remedy depending on which endpoint received it, and an agent asking
+`/v1/search` for too many bytes was told to **correct its parameters** when the
+parameter was perfectly well formed and only its size was refused. Priority 2 of
+`AGENTS.md` failing one layer up: the recovery hint has to be as consistent as the
+truncation metadata.
 
-Two things make this worse than a wording nit. The ceiling is a **published
-limit** in `docs/api-contract.md`, so both routes are refusing a contractually
-valid-looking request with different advice. And the helper is in the wrong layer
-to be usable: `scan.ts` cannot import it from `core/context/service.ts` without
-search depending on context, which is a worse coupling than the duplication.
+**The question I could not answer from the code, and how it was settled:** whether
+the search variant was deliberate. It was not, and the code says so — the majority
+version carries the fuller reasoning (`errors.ts` maps `RESULT_LIMIT_EXCEEDED` to
+413 rather than 400 precisely *because* a published ceiling is a size problem, not a
+malformed parameter), and the different `details` key is consistent with two copies
+written at different times by different passes rather than with a choice.
 
-**Resolution:** move `requireWithinByteCeiling` into `src/core/budget.ts` — the
-module that owns the decision — and have both services call it. One refusal, one
-remedy. `recovery.action` is a free string in the schema rather than an enum, so
-consolidating may not register as a contract break; if it does, that is the gate
-working correctly and the change needs a version decision, not a quiet fix.
+**Resolution:** one `requireAcceptableByteBudget` in `src/core/budget.ts`, called
+by all three former owners — `core/context/service.ts`, `core/search/scan.ts`, and
+`adapters/http/routes/note-read.ts`. It cannot live in `core/limits.ts`, which
+documents that it imports nothing at all, and it cannot live in either service,
+which is what made the duplication possible in the first place: `scan.ts` could not
+import it from `context/service.ts` without search depending on context.
 
-**Needs a decision on intent:** whether the search variant was deliberate. The
-different `details` key (`max_bytes` vs `parameter`) suggests it was written
-against a different mental model rather than chosen.
+**Why it survived this long:** nothing asserted the *remedy*. Every route's test
+asserted `code`, and the search tests stopped there — while `note.test.ts` and
+`links.test.ts` did assert `reduce_request_budget`, because those routes were on
+the majority side. `tests/contract/search.test.ts` now asserts the recovery hint in
+the same shape as the note route's assertion, which is what makes the single
+declaration load-bearing rather than merely tidy.
 
 ### F2 — The truncation decision had four owners
 
@@ -231,10 +235,24 @@ Node globals fail to resolve.
 `"types": ["node"]` should be set before the upgrade rather than as part of it,
 while the cause is still known.
 
+### F11 — `max_bytes` is declared twice, in two forms, for no stated reason
+
+**Open. The last piece of F2.**
+
+`adapters/http/budget.ts` declares `maxBytesField` for JSON bodies and
+`adapters/http/routes/note-read.ts` declares `maxBytesQueryField` for query
+strings. The coercion difference is real and correct — `URLSearchParams` hands Hono
+strings — but it is stated only where the second declaration happens to live, and
+`maxItemsQueryField` is the same story. A reader of `budget.ts` sees one parameter
+and does not learn that the query routes use a differently-behaved twin.
+
+Both should move to `budget.ts` beside the body forms, so both spellings of one
+published parameter sit in one module and the coercion difference is stated once.
+Left out of the F1 and F2 commits to keep each one about one decision.
+
 ## What this document is not
 
-It is not a task list. F1 and F2 were fixed during this review; F6, F8, F9, and
-F10 are open; F3, F4, F5, and F7 are recorded so they are not re-diagnosed from
-scratch. `docs/roadmap.md` decides what gets built next, and
-`docs/open-decisions.md` records anything that changes the agreed direction —
-particularly F1, if consolidating the ceiling turns out to be a contract change.
+It is not a task list. F1, F2, and F3 were fixed during this review; F6, F8, F9,
+F10, and F11 are open; F4, F5, and F7 are recorded so they are not re-diagnosed
+from scratch. `docs/roadmap.md` decides what gets built next, and
+`docs/open-decisions.md` records anything that changes the agreed direction.
