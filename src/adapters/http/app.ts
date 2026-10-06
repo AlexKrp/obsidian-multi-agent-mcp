@@ -316,8 +316,35 @@ export function requireVault(services: ResolvedAppServices): VaultPorts {
  */
 export function errorHandlerFor(
 	chain: CheckChain,
-): (error: Error, context: { readonly req: { readonly raw: Request } }) => Response {
-	return (error, context) => errorResponse(error, { requestId: chain.begin(context.req.raw).requestId });
+): (error: Error, context: ErrorHandlerContext) => Response {
+	return (error, context) => {
+		// **The one place a handler's own failure is visible.** Hono's `compose()` catches a
+		// handler's throw one dispatch level below the route's middleware and routes it here, so
+		// by the time control returns to that middleware its `await next()` has resolved normally
+		// and the rejection is gone. Without this line nothing a route throws is ever journalled,
+		// which is why `/v1/audit` was empty: a 404 from a handler produced no entry at all.
+		//
+		// The reporter is optional and read defensively, because a failure raised *before* any
+		// route middleware ran — a body over the limit, say — reaches here with no route behind
+		// it. Those are refused upstream and journalled there, so there is nothing to report.
+		//
+		// Never before the response is built, and never in a way that can change it: a journal
+		// that throws must not replace the caller's answer with a 500.
+		context.get('reportHandlerFailure')?.(error);
+		return errorResponse(error, { requestId: chain.begin(context.req.raw).requestId });
+	};
+}
+
+/**
+ * What `onError` is handed, and the part of the Hono context this handler actually needs.
+ *
+ * Narrow rather than `Context<ChainEnv>` so the dependency on the context's `get` is explicit:
+ * `onError` receives the framework's context, and a handler that cannot reach the journal would
+ * fail silently rather than fail to compile.
+ */
+export interface ErrorHandlerContext {
+	readonly req: { readonly raw: Request };
+	readonly get: (key: 'reportHandlerFailure') => ((error: unknown) => void) | undefined;
 }
 
 /**

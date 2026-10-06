@@ -716,6 +716,34 @@ export function createCheckChain(services: CheckServices): CheckChain {
 /** The Hono context variables the chain publishes. */
 export interface RequestVariables {
 	readonly caller: CallerState;
+	/**
+	 * How to journal a failure raised **below** this middleware, or absent when the route
+	 * published no observer.
+	 *
+	 * ## Why this exists, and why the middleware cannot do it itself
+	 *
+	 * Hono's `compose()` wraps **every** handler in its own `try`/`catch`:
+	 *
+	 * ```js
+	 * if (handler) try { res = await handler(context, () => dispatch(i + 1)); }
+	 * catch (err) { res = await onError(err, context); isError = true; }
+	 * ```
+	 *
+	 * So a handler's throw is caught one dispatch level *below* this middleware, turned into a
+	 * resolved `Response`, and handed to the app's `onError`. By the time control returns here,
+	 * `await next()` has **resolved normally** — the rejection this `try` is waiting for was
+	 * consumed one frame down and never arrives.
+	 *
+	 * That is why `catch` below sees chain refusals and nothing else: those are thrown by
+	 * `chain.run()` *before* `next()` is called, so they do propagate. Verified by probe rather
+	 * than read off a comment — a comment in this file states the same conclusion, and this
+	 * paragraph exists because that comment's scope was once read too widely.
+	 *
+	 * `onError` is the only place that sees both, which is where this closure is called from.
+	 * It is published on the context rather than closed over at registration time because the
+	 * route's own observer, `requirement`, and `identity` only exist per request.
+	 */
+	readonly reportHandlerFailure?: (error: unknown) => void;
 }
 
 /** The environment a chain reads from inside a Hono handler. */
@@ -785,6 +813,20 @@ export function middlewareFor(
 ): MiddlewareHandler<ChainEnv> {
 	return async (context: Context<ChainEnv>, next) => {
 		const begun = chain.begin(context.req.raw);
+		// Published before the chain runs, so a failure at any depth below this middleware is
+		// reportable. `identity` is read through the closure, so the reporter sees the value
+		// step 2 established rather than the `null` that exists at this point.
+		if (observer !== undefined) {
+			context.set('reportHandlerFailure', (error: unknown): void => {
+				notifyObserver(observer, {
+					begun,
+					request: context.req.raw,
+					requirement,
+					identity,
+					error: reduceToApiError(error),
+				});
+			});
+		}
 		// Held here rather than read back off the context: the context's type says
 		// `caller` is always present, which is a claim about a request that got past
 		// the chain. A refusal leaves it unset, so the variable is the honest source.

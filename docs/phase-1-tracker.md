@@ -193,23 +193,34 @@ argument rather than a defaulted one.
 
 Two things noted and **not** fixed here, because they are not this task's to settle:
 
-- **`/v1/audit` is currently empty, and the reason is not established.** Measured, not
-  inferred: `GET /v1/note?path=Missing.md` returns 404 and leaves `journal.length === 0`.
+- **`/v1/audit` was empty. Fixed — the journal observer could not see handler failures.**
+  `GET /v1/note?path=Missing.md` returned 404 and left `journal.length === 0`, contradicting the
+  "never an empty endpoint" promise in `docs/api-contract.md`.
 
-  `docs/api-contract.md` promises it is "never an empty endpoint". `src/adapters/http/middleware.ts`
-  reads as though it should already hold: `middlewareFor` wraps `await next()` in a `try`/`catch`
-  and calls `notifyObserver` on the failure path, which should cover a handler's throw. It does
-  not, and **why is not yet diagnosed.** Two comments in that file disagree with each other about
-  this, so neither can be trusted as the explanation.
+  **Root cause: Hono's `compose()` wraps every handler in its own `try`/`catch`** (`hono/dist/compose.js`):
 
-  **Not T16b, and not Phase 2** — I asserted both in sequence and both were wrong. `POST /v1/context`
-  is gated behind the `context` toggle (`requireFeature('context', …)` at
-  `src/core/context/service.ts:613`, `defaultEnabled: false`), so it *can* answer `FEATURE_DISABLED`;
-  that alone does not make the journal non-empty until the empty-`/v1/audit` cause above is fixed.
-  Phase 2 adds `context_served` entries, which is a different source of records entirely.
+  ```js
+  if (handler) try { res = await handler(context, () => dispatch(i + 1)); }
+  catch (err) { res = await onError(err, context); isError = true; }
+  ```
 
-  Diagnose before claiming this is closed. Until then `/v1/audit` reports nothing, which contradicts
-  the published promise — recorded rather than papered over.
+  A handler's throw is therefore caught one dispatch level *below* the route's middleware, turned
+  into a resolved `Response`, and passed to `app.onError`. By the time control returns, the
+  middleware's `await next()` has **resolved normally** — the rejection it was waiting for was
+  consumed a frame down and never arrives. So the observer fired for chain refusals (thrown before
+  `next()`) and for nothing else. No route could produce a journal entry at all.
+
+  **Fix:** the route middleware publishes a `reportHandlerFailure` closure on the context, and
+  `errorHandlerFor` calls it. `onError` is the one place that sees both chain refusals and handler
+  failures, and the closure keeps per-route attribution — the right `operationId`, `requirement`,
+  and resolved `identity` — that a single app-level observer could not have.
+
+  **Diagnosed by probe, not by reading.** Isolating `middlewareFor` proved its `catch` was correct;
+  instrumenting `notifyObserver` proved it was never called; instrumenting the middleware proved it
+  *did* run. Only then reading `compose.js` gave the answer. Two comments in `middleware.ts`
+  disagreed about this, and I read one of them into the wrong conclusion twice before testing.
+  That is the failure recorded in AGENTS.md under "Code is the first source of truth".
+
 - **`charge(n)` and `stopReason()` diverge for `n > 1`.** `stopReason()` asks `canContinue`, which
   means "is at least one unit left", while `charge(n)` needs the full `n`. Every caller in this
   repository charges one at a time, so it is harmless today; an adapter that batched charges

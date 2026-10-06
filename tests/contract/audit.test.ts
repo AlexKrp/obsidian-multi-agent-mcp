@@ -116,6 +116,43 @@ describe('GET /v1/audit', () => {
 		expect(mock.reads.total).toBe(0);
 	});
 
+	/**
+	 * A refusal raised *inside a handler*, journalled — the case this file never covered.
+	 *
+	 * Every other population case here is a **chain** refusal (401, from step 2), and those were
+	 * journalled correctly. A handler's throw is a different path: Hono's `compose()` wraps every
+	 * handler in its own `try`/`catch` and routes the failure to `app.onError`, so the route's
+	 * middleware sees `await next()` **resolve normally** and never learns anything happened.
+	 *
+	 * The consequence was that no route could ever produce a journal entry, and `/v1/audit` was
+	 * permanently empty while `docs/api-contract.md` promised it never would be. Nothing detected
+	 * it, because a 404 with an empty journal looks exactly like an endpoint nothing has called.
+	 *
+	 * So this drives the real request — a path the vault does not hold — and asserts the entry
+	 * appears. If the reporting path in `errorHandlerFor` is removed, this fails; nothing else in
+	 * the suite does.
+	 */
+	it('records a refusal raised inside a handler, not only one from the check chain', async () => {
+		const { app } = appWithMockVault({ files: [{ path: 'Alpha.md', content: '# Alpha' }] });
+
+		// A real handler refusing: the vault does not hold this note.
+		const refused = await app.request('/v1/note?path=Missing.md');
+		await readFailure(refused, 404, 'NOTE_NOT_FOUND');
+
+		const body = await readSuccess<AuditBody>(await app.request('/v1/audit'));
+
+		expect(body.data.entries).toHaveLength(1);
+		const [entry] = body.data.entries;
+		expect(entry?.operation).toBe('request_rejected');
+		expect(entry?.result).toBe('refused');
+		// The code the client received is the code the journal recorded, so the two cannot drift.
+		expect(entry?.code).toBe('NOTE_NOT_FOUND');
+		expect(entry?.path).toBe('Missing.md');
+		// Per-route attribution survives the hop through `onError`: this is the note route's
+		// operation id, not a generic one.
+		expect(entry?.detail['operation_id']).toBe('read_note');
+	});
+
 	it('records a real rejection the app produced, and serves it back', async () => {
 		// The population case. Nothing here writes to the journal by hand: the request is
 		// refused by the check chain, and `middlewareFor`'s observer records it.
