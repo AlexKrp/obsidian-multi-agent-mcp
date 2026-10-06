@@ -79,6 +79,7 @@ import { MAX_BYTES_PER_RESPONSE, MAX_FILES_PER_REQUEST } from '../../../core/lim
 import { parseNote, type FrontMatterWarning, type ParsedNote } from '../../../core/vault/markdown.js';
 import { normalizeVaultPath, type PathNormaliser } from '../../../core/vault/paths.js';
 import { frontMatterWarnings } from '../advisories.js';
+import { maxBytesQueryField } from '../budget.js';
 import { revisionOf } from '../../../core/vault/revision.js';
 import {
 	linkedSources,
@@ -117,29 +118,23 @@ export const pathQueryField = z.string().openapi({
 });
 
 /**
- * `max_bytes`, and why the ceiling is enforced by the route rather than by the schema.
- *
- * Same reasoning `GET /v1/audit` states: a `.max()` here would answer 400, and 400 tells an
- * agent to change its request when the real answer is "that is larger than this API publishes" —
- * a different condition with a different remedy. `requireAcceptableByteBudget` raises
- * `RESULT_LIMIT_EXCEEDED` instead, which `errors.ts` fixes at 413 for exactly this.
- *
- * `z.coerce.number()` because a query string is text. `c.req.valid('query')` hands Hono the raw
- * `URLSearchParams` values, so `max_bytes=50000` arrives as `"50000"` and a bare `z.number()`
- * would refuse every caller who quoted a number correctly.
+ * `max_bytes` and its sibling query forms live in `../budget.ts`, beside the body form, so the
+ * coercion difference between a query parameter and a JSON body field is stated once. See
+ * `maxBytesQueryField` there, and `maxItemsQueryField` below for the one parameter that is *not*
+ * a twin of anything in that module.
  */
-export const maxBytesQueryField = z.coerce
-	.number()
-	.int()
-	.min(1)
-	.optional()
-	.default(MAX_BYTES_PER_RESPONSE)
-	.openapi({
-		description: `Ceiling on the bytes this response may carry. Default and maximum ${MAX_BYTES_PER_RESPONSE}.`,
-	});
 
 /**
  * `max_items`, and what it bounds on these routes.
+ *
+ * **This is not the same parameter as `maxItemsField` in `../budget.ts`,** despite the shared
+ * wire name `max_items`. That one caps how many *results* a page holds and defaults to 20. This
+ * one caps how many indexed source rows the **inbound** link walk may visit and defaults to
+ * `max_files_per_request`. Same name, two meanings, two defaults — see
+ * `docs/phase-1-issues.md`, F12, which needs a decision this file deliberately does not pre-empt.
+ *
+ * It is left here rather than moved beside `maxItemsField` because doing so would assert that it
+ * *is* a budget item count, which is the question still open.
  *
  * **REPORTED as a deliberate non-invention.** No document publishes a ceiling for `max_items`,
  * so this parameter has none: `GET /v1/audit` reaches the same conclusion for the same reason and

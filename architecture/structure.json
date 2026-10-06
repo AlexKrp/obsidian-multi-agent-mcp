@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 4
     },
-    "internal_edges": 240,
+    "internal_edges": 242,
     "known_cycles": 4,
     "over_size_threshold": 8
   },
@@ -132,8 +132,8 @@
     {
       "path": "src/adapters/http/budget.ts",
       "layer": "adapters",
-      "code_lines": 34,
-      "total_lines": 111,
+      "code_lines": 43,
+      "total_lines": 142,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -143,6 +143,8 @@
       ],
       "importers": [
         "src/adapters/http/routes/context.ts",
+        "src/adapters/http/routes/links.ts",
+        "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search.ts",
         "src/adapters/http/schema.ts"
       ]
@@ -303,6 +305,7 @@
       ],
       "internal_imports": [
         "src/adapters/http/app.ts",
+        "src/adapters/http/budget.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/schema.ts",
@@ -349,13 +352,14 @@
     {
       "path": "src/adapters/http/routes/note-read.ts",
       "layer": "adapters",
-      "code_lines": 483,
-      "total_lines": 1116,
+      "code_lines": 475,
+      "total_lines": 1111,
       "external_imports": [
         "@hono/zod-openapi"
       ],
       "internal_imports": [
         "src/adapters/http/advisories.ts",
+        "src/adapters/http/budget.ts",
         "src/adapters/http/schema.ts",
         "src/core/budget.ts",
         "src/core/limits.ts",

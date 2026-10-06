@@ -60,6 +60,37 @@ export const maxBytesField = z
 	});
 
 /**
+ * `max_bytes`, as a **query parameter** rather than a body field.
+ *
+ * The same published parameter as `maxBytesField`, with the same default and the
+ * same ceiling. The **only** difference is `z.coerce.number()`, and that is
+ * forced: `c.req.valid('query')` hands Hono the raw `URLSearchParams` values, so
+ * `max_bytes=50000` arrives as the string `"50000"` and a bare `z.number()` would
+ * refuse every caller who quoted a number correctly.
+ *
+ * That asymmetry is deliberate in both directions. `maxBytesField` uses
+ * `z.coerce.number()` nowhere, because a JSON body already carries real numbers —
+ * and `"50000"` in a body is *a string the caller sent*, a different mistake from
+ * a quoted number in a query, deserving the refusal that says so. Two forms of one
+ * parameter, declared together so the difference between them is stated once
+ * rather than being a surprise at each use site.
+ *
+ * **The ceiling is not enforced here.** A `.max()` on either form would answer
+ * 400, and 400 tells an agent to change a request that was not wrong; the real
+ * answer is "that is larger than this API publishes", which `errors.ts` maps to
+ * 413. `requireAcceptableByteBudget` in `src/core/budget.ts` raises it instead.
+ */
+export const maxBytesQueryField = z.coerce
+	.number()
+	.int()
+	.min(1)
+	.optional()
+	.default(MAX_BYTES_PER_RESPONSE)
+	.openapi({
+		description: `Ceiling on the bytes this response may carry. Default and maximum ${MAX_BYTES_PER_RESPONSE}.`,
+	});
+
+/**
  * `max_items`, and what it bounds.
  *
  * **REPORTED as a deliberate non-invention.** No document publishes a ceiling for `max_items`, so

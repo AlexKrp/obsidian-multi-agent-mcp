@@ -104,10 +104,10 @@ import { ApiError } from '../../../types.js';
 import { readOutboundLinks } from '../../../core/vault/markdown.js';
 import type { VaultPorts } from '../../../core/vault/ports.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
+import { maxBytesQueryField } from '../budget.js';
 import { contentEnvelope, errorRefusal, jsonBody, readonlyArray } from '../schema.js';
 import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 import {
-	maxBytesQueryField,
 	maxItemsQueryField,
 	offer,
 	partOmitted,

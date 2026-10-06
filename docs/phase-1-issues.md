@@ -261,24 +261,71 @@ The alternative was considered and is expensive rather than easy: Web Crypto's
 which would make `revisionOf` asynchronous and would break the synchronous,
 content-derived revision that read-your-writes depends on.
 
-### F11 — `max_bytes` is declared twice, in two forms, for no stated reason
+### F11 — `max_bytes` was declared twice, in two forms, for no stated reason
 
-**Open. The last piece of F2.**
+**Fixed, in part. See F12 for what could not move.**
 
-`adapters/http/budget.ts` declares `maxBytesField` for JSON bodies and
-`adapters/http/routes/note-read.ts` declares `maxBytesQueryField` for query
-strings. The coercion difference is real and correct — `URLSearchParams` hands Hono
-strings — but it is stated only where the second declaration happens to live, and
-`maxItemsQueryField` is the same story. A reader of `budget.ts` sees one parameter
-and does not learn that the query routes use a differently-behaved twin.
+`adapters/http/budget.ts` declared `maxBytesField` for JSON bodies while
+`adapters/http/routes/note-read.ts` declared `maxBytesQueryField` for query
+strings. The coercion difference is real and forced — `URLSearchParams` hands Hono
+strings — but it was stated only where the second declaration happened to live, so a
+reader of `budget.ts` saw one parameter and never learned the query routes used a
+differently-behaved twin.
 
-Both should move to `budget.ts` beside the body forms, so both spellings of one
-published parameter sit in one module and the coercion difference is stated once.
-Left out of the F1 and F2 commits to keep each one about one decision.
+`maxBytesQueryField` now sits beside `maxBytesField` in `budget.ts`, and the
+asymmetry is documented **in both directions**: a query coerces because it must, and
+the body form deliberately does not, because `"50000"` in a JSON body is a string the
+caller sent rather than a correctly-quoted number — a different mistake deserving a
+different refusal.
+
+The second half of F11 did **not** move, because it is F12.
+
+### F12 — `max_items` publishes three meanings and three defaults under one name
+
+**Open. Needs a decision this repository has not made.**
+
+`max_items` appears in the generated document with three incompatible meanings:
+
+| Published as | Default | Meaning | Endpoints |
+| --- | --- | --- | --- |
+| `max_items` | **20** | "Most results one page may hold. The byte ceiling bounds the response regardless." | `POST /v1/search/text`, `/v1/search/metadata`, `/v1/context` |
+| `max_items` | **50** | "Ceiling on entries returned. Default 50." | `GET /v1/audit` |
+| `max_items` | **2000** | "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request…" | `GET /v1/note`, `/v1/note/structure`, `/v1/note/properties`, `/v1/note/links` |
+
+One wire name, three defaults, and only the descriptions distinguish them. An agent
+cannot form a model of `max_items` from the contract; it has to read each endpoint's
+description separately to learn that the number means something different on each.
+
+`max_bytes` does not have this problem — 50000 on every endpoint, with two wordings
+of the same description. So this is specific to `max_items`.
+
+**Why F11's second half stopped here.** `maxItemsQueryField` — the 2000 default —
+is not a twin of `maxItemsField`; it is a different parameter that happens to share
+a wire name. Moving it beside `maxItemsField` in `budget.ts` would have asserted
+that it *is* a budget item count, which is the question still open. It stayed in
+`note-read.ts` with a docstring saying so, and `budget.ts` points at the difference.
+
+**This is the same failure `src/types.ts` argues against, inverted.** That module
+says "a field that can never vary is not information; it teaches an agent to read it
+without checking whether it was there." `max_items` is the other direction — a field
+that means three different things teaches an agent to read it without checking
+*where* it is.
+
+**Needs a decision, and it is not a small one:**
+
+- Rename the inbound-walk parameter (a **breaking** contract change requiring an API
+  version bump), or
+- keep the name and make the divergence explicit in `docs/api-contract.md`, which
+  leaves an agent to discover it per endpoint, or
+- converge the defaults, which changes behaviour agents may already rely on.
+
+Priority 1 of `AGENTS.md` is durable contracts, and priority 2 is that an agent must
+be able to reason about its budget. This is where the two meet.
 
 ## What this document is not
 
-It is not a task list. F1, F2, F3, F9, and F10 were fixed during this review; F6,
-F8, and F11 are open; F4, F5, and F7 are recorded so they are not re-diagnosed from
-scratch. `docs/roadmap.md` decides what gets built next, and
-`docs/open-decisions.md` records anything that changes the agreed direction.
+It is not a task list. F1, F2, F3, F9, F10, and half of F11 were fixed during this
+review; F6, F8, and F12 are open; F4, F5, and F7 are recorded so they are not
+re-diagnosed from scratch. `docs/roadmap.md` decides what gets built next, and
+`docs/open-decisions.md` records anything that changes the agreed direction —
+particularly F12, if the answer is a version bump.
