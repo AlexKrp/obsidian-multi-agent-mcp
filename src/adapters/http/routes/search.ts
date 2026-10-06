@@ -66,13 +66,8 @@ import type { BudgetReport } from '../../../core/budget.js';
 import { errorRefusal, jsonBody } from '../schema.js';
 import { guardFor, routeRequirement, type RouteMount, type RouteContext } from './mount.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
-import {
-	cursorField,
-	maxBytesField,
-	maxItemsField,
-	resultList,
-	searchEnvelope,
-} from './search-read.js';
+import { cursorField, resultList, searchEnvelope } from '../search-schema.js';
+import { maxBytesField, maxItemsField } from '../budget.js';
 import {
 	admitSearch,
 	scanBudgetFrom,

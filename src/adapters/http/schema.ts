@@ -40,8 +40,8 @@
 
 import { z } from '@hono/zod-openapi';
 
-import { OMISSION_REASONS } from '../../core/budget.js';
 import { ERROR_CODES, type ErrorCode } from '../../types.js';
+import { budgetReportSchema, omittedItemSchema } from './budget.js';
 
 /**
  * An array schema whose **type** is readonly.
@@ -96,39 +96,14 @@ export const responseMetaSchema = z
 	.openapi('ResponseMeta');
 
 /**
- * What one response asked for and what it returned, in both units.
- *
- * The same shape `budgetReport` in `src/core/budget.ts` produces. Declared here as
- * a schema rather than imported from a type because the contract is the document;
- * the two are held together by `c.json` refusing a body that does not match.
- */
-export const budgetReportSchema = z
-	.object({
-		requested_bytes: z.number().int(),
-		returned_bytes: z.number().int(),
-		requested_items: z.number().int(),
-		returned_items: z.number().int(),
-	})
-	.openapi('BudgetReport');
-
-/**
- * One item the response deliberately did not return, and why.
- *
- * `reason` is the closed set from `src/core/budget.ts`. Declaring it from that
- * array rather than as a literal list here means a ninth reason cannot be added to
- * the contract without this schema changing with it.
- */
-export const omittedItemSchema = z
-	.object({
-		path: z.string().openapi({ description: 'Where the omitted item can be found again.' }),
-		reason: z.enum(OMISSION_REASONS),
-		relation: z.string().optional().openapi({ description: 'Why the item was a candidate at all.' }),
-	})
-	.openapi('OmittedItem');
-
-/**
  * The metadata a content-bearing response carries, which cannot exist without the
  * truncation fields.
+ *
+ * `budget` and `omitted` come from `./budget.js` rather than being declared here:
+ * they are the response side of the budget decision, and `max_bytes` and
+ * `max_items` — the request side of that same decision — live in the same module.
+ * Declaring them here and there is the one thing this module must not do, so it
+ * imports them instead.
  *
  * `next_cursor` is optional and never nullable — `src/types.ts` explains why, and
  * the schema has to agree or the document teaches a client to echo `null` back.

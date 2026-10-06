@@ -38,7 +38,7 @@ import { scopeExtension } from '../../../core/auth/scopes.js';
 import { success } from '../../../core/envelope.js';
 import { successEnvelope, errorRefusal, jsonBody, readonlyArray } from '../schema.js';
 import { guardFor, routeRequirement, type RouteMount } from './mount.js';
-import { SEARCH_PROVIDERS } from './search-read.js';
+import { SEARCH_PROVIDERS } from '../search-schema.js';
 import type { ResolvedAppServices } from '../app.js';
 
 const searchStatusSchema = z

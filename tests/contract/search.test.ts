@@ -40,7 +40,7 @@ import { createFallbackMatcher } from '../../src/core/search/matcher.js';
 import type { ScannedResult } from '../../src/core/search/scan.js';
 import type { TextSearchItem } from '../../src/core/search/text.js';
 import type { MetadataSearchItem } from '../../src/core/search/metadata.js';
-import { searchBlockSchema, scanBlockSchema } from '../../src/adapters/http/routes/search-read.js';
+import { searchBlockSchema, scanBlockSchema } from '../../src/adapters/http/search-schema.js';
 import type { SearchAdmission, SearchRuntime } from '../../src/adapters/http/routes/search-runtime.js';
 import { TRANSPORT_ON, appWithMockVault } from './fixtures.js';
 import type { MockVaultFixture } from '../mocks/obsidian.js';

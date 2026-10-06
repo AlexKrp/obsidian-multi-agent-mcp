@@ -91,13 +91,19 @@ OBSIDIAN_IMPORTERS = ("src/integrations/", "src/main.ts", "src/settings.ts")
 # because the graph is resolved to `.ts` paths before the comparison.
 #
 # This is an allowlist rather than a denylist, because "no route may import another
-# route" passes today by accident and then permits every future sibling. The four
+# route" passes today by accident and then permits every future sibling. The three
 # named modules are the ones routes legitimately share: `mount.ts` is the
-# registration seam, and the other three are shared vocabulary that has not yet
-# been moved to the layer that owns it. Naming them turns that ambiguity into an
+# registration seam, and the other two are shared vocabulary that has not yet been
+# moved to the layer that owns it. Naming them turns that ambiguity into an
 # enforced to-do list — each is a failure waiting to be resolved by a vertical move
 # — instead of something a reader has to infer from the import graph.
-ROUTE_SIBLING_FILES = ("mount.ts", "note-read.ts", "search-read.ts", "search-runtime.ts")
+#
+# It was four. `search-read.ts` was the fourth, because it held the request-side
+# budget fields — priority 2 of AGENTS.md owned by a search route. Those fields now
+# live in `adapters/http/budget.ts` with the response schemas, and what remained is
+# `adapters/http/search-schema.ts`, both at the adapter level where a route can
+# reach them without importing a sibling route.
+ROUTE_SIBLING_FILES = ("mount.ts", "note-read.ts", "search-runtime.ts")
 
 # Known cycles, as the sorted member lists of their strongly connected components.
 # `check` fails when the computed set differs in either direction.

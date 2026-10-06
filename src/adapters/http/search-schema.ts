@@ -1,16 +1,24 @@
 /**
- * The vocabulary the search routes share: budget fields, the two provenance blocks, and the
- * envelope that carries them.
+ * The search decision on the wire: what was asked, what answered, and what it cost.
  *
- * ## Why one module
+ * ## Why one module, and why here
  *
  * `docs/search.md` defines three search endpoints over one idea, and a fourth reports on all
- * three. They share a response envelope no other route has, one budget vocabulary, one filter
- * vocabulary, and one admission step. Declared per route they would be four spellings of one
- * thing and — worse for a repository whose first priority is a durable contract — four
- * *components* with the same name in the generated document, which is a schema an agent cannot
- * choose between. `routes/note-read.ts` made this argument for the transport block and the
- * resolution is the same: one declaration, here, imported by each route.
+ * three. They share a response envelope no other route has, one provenance vocabulary, and one
+ * cursor. Declared per route they would be four spellings of one thing and — worse for a
+ * repository whose first priority is a durable contract — four *components* with the same name in
+ * the generated document, which is a schema an agent cannot choose between. `routes/note-read.ts`
+ * made this argument for the transport block and the resolution is the same: one declaration, here,
+ * imported by each route.
+ *
+ * It was `routes/search-read.ts` until the budget fields moved out. What remained here was not a
+ * route's private vocabulary — it was shared by three routes — so it left the `routes/` directory
+ * entirely. A module other routes import is not a route, and keeping it there meant every consumer
+ * reached sideways into a directory named for a step in the request lifecycle.
+ *
+ * `cursor` is here rather than in `budget.ts` because only `/v1/search` paginates today.
+ * `src/core/cursor.ts` owns the encoding; this is its wire form. If context assembly starts
+ * paginating, this is the seam that moves.
  *
  * ## `SearchMeta` extends `ContentMeta` rather than replacing it
  *
@@ -39,46 +47,11 @@
 
 import { z } from '@hono/zod-openapi';
 
-import { MAX_BYTES_PER_RESPONSE } from '../../../core/limits.js';
-import { contentMetaSchema, readonlyArray } from '../schema.js';
+import { contentMetaSchema, readonlyArray } from './schema.js';
 
 /* ------------------------------------------------------------------------- *
- * Budget fields
+ * Pagination
  * ------------------------------------------------------------------------- */
-
-/**
- * `max_bytes`, on a body rather than a query string.
- *
- * `z.number()` and not `z.coerce.number()`: a JSON body already carries real numbers, and coercion
- * exists only because `URLSearchParams` hands Hono strings. `"50000"` in a JSON body is a *string
- * the caller sent*, which is a different mistake from a quoted number in a query, and it gets the
- * refusal that says so.
- */
-export const maxBytesField = z
-	.number()
-	.int()
-	.min(1)
-	.optional()
-	.default(MAX_BYTES_PER_RESPONSE)
-	.openapi({
-		description: `Ceiling on the bytes this response may carry. Default and maximum ${MAX_BYTES_PER_RESPONSE}.`,
-	});
-
-/**
- * `max_items`, and what it bounds on a search.
- *
- * **REPORTED as a deliberate non-invention.** No document publishes a ceiling for `max_items`, so
- * this has none — the same conclusion `GET /v1/note` reaches for the same reason. Inventing a
- * published limit no document states would be worse than letting the byte ceiling do the bounding,
- * which it does regardless of what `max_items` says.
- */
-export const maxItemsField = z
-	.number()
-	.int()
-	.min(1)
-	.optional()
-	.default(20)
-	.openapi({ description: 'Most results one page may hold. The byte ceiling bounds the response regardless.' });
 
 /** `cursor`, opaque in both directions. */
 export const cursorField = z

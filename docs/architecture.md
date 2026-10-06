@@ -67,7 +67,7 @@ section states *what* they are and *why*; the gate is what makes them true.
   import `obsidian`. The core declares ports; integrations implement them.
 - `src/toggles.ts`, `src/types.ts`, and everything under `src/core/` import
   nothing from `obsidian`, which is what makes them testable without a runtime.
-- A route imports no other route, except four named siblings that have not yet
+- A route imports no other route, except three named siblings that have not yet
   been moved to the layer that owns them. See the note below.
 
 ### The route-to-route rule, and why it has exceptions
@@ -76,14 +76,22 @@ A route importing another route means the directory is organised by *step in the
 request lifecycle* rather than by responsibility — a flowchart decomposition,
 which is the shape that produces modules nobody can place. So the gate forbids it.
 
-Four siblings are exempt, and the exemption list is deliberately a to-do list
+Three siblings are exempt, and the exemption list is deliberately a to-do list
 rather than a convenience: `mount.ts` is the registration seam, and
-`note-read.ts`, `search-read.ts`, and `search-runtime.ts` are shared vocabulary
-that has not yet moved to the layer that owns it. Each is a failure waiting to be
-resolved by a vertical move — budget fields to `core/budget.ts`, an admission
-seam to a core port — rather than something a reader has to infer from the import
-graph. Removing an entry from the list is a deliberate edit to
+`note-read.ts` and `search-runtime.ts` are shared vocabulary that have not yet
+been moved to the layer that owns them. Each is a failure waiting to be resolved
+by a vertical move — the inbound link walk to `core/search/`, an admission seam to
+a core port — rather than something a reader has to infer from the import graph.
+Removing an entry from the list is a deliberate edit to
 `scripts/check-boundaries.py`.
+
+It was four. The fourth was `search-read.ts`, which held `max_bytes` and
+`max_items` — priority 2 of `AGENTS.md`, owned on its request side by a search
+route, which is why `context.ts` had to import budget fields from a module named
+after an unrelated endpoint. Those fields and the two response schemas now sit in
+`adapters/http/budget.ts`, and what remained is `adapters/http/search-schema.ts`:
+search vocabulary at the adapter level, so no route reaches sideways into
+`routes/` to get it. See [phase-1-issues.md](phase-1-issues.md), F2 and F3.
 
 The rule is intentionally narrow. It does **not** forbid a route from importing
 `middleware.ts` or `types.ts`: those are the same layer or legitimate shared

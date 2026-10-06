@@ -15,6 +15,7 @@ the vault at once — not only for a single agent in a pipeline.
 | [Architecture](architecture.md) | Adding a service, route, adapter, or tool |
 | [Roadmap](roadmap.md) | Deciding what to build next |
 | [Phase 1 tracker](phase-1-tracker.md) | Picking up the next task, or checking what is in flight |
+| [Phase 1 findings](phase-1-issues.md) | A known divergence, or what a structural review already settled |
 
 ## The contract
 

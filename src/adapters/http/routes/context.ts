@@ -63,9 +63,9 @@ import {
 import { successContent } from '../../../core/envelope.js';
 import { normalizeVaultPath } from '../../../core/vault/paths.js';
 import { assembleContext, type ContextAssembly } from '../../../core/context/service.js';
-import { maxBytesField, maxItemsField } from './search-read.js';
+import { maxBytesField, maxItemsField, omittedItemSchema } from '../budget.js';
 import { frontMatterWarnings } from '../advisories.js';
-import { contentEnvelope, errorRefusal, jsonBody, omittedItemSchema } from '../schema.js';
+import { contentEnvelope, errorRefusal, jsonBody } from '../schema.js';
 import {
 	actorOf,
 	guardFor,
