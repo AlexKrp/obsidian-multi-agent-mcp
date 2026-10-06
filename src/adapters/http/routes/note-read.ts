@@ -125,29 +125,66 @@ export const pathQueryField = z.string().openapi({
  */
 
 /**
- * `max_results`, and what it bounds on these routes.
+ * `max_results` on the note routes: how many items one response may carry.
  *
- * **This is not the same parameter as `maxItemsField` in `../budget.ts`,** despite the shared
- * wire name `max_results`. That one caps how many *results* a page holds and defaults to 20. This
- * one caps how many indexed source rows the **inbound** link walk may visit and defaults to
- * `max_files_per_request`. Same name, two meanings, two defaults — see
- * `docs/phase-1-issues.md`, F12, which needs a decision this file deliberately does not pre-empt.
- *
- * It is left here rather than moved beside `maxItemsField` because doing so would assert that it
- * *is* a budget item count, which is the question still open.
+ * One meaning, shared with `../budget.ts` and every search and context endpoint: it bounds
+ * **what comes back**. `GET /v1/audit` reaches the same conclusion for the same reason.
  *
  * **REPORTED as a deliberate non-invention.** No document publishes a ceiling for `max_results`,
- * so this parameter has none: `GET /v1/audit` reaches the same conclusion for the same reason and
- * declares only the byte ceiling. Inventing a published limit no document states is worse than
+ * so this parameter has none. Inventing a published limit no document states is worse than
  * leaving the byte ceiling to do the bounding — and it does bound this route, because every part
  * of the payload is offered against the byte budget regardless of what `max_results` says.
  *
- * Here it bounds one thing: how many indexed source rows the **inbound** link walk may visit. See
- * `linkCountsFor`. The default is `max_files_per_request` reused rather than a second number
- * invented: the walk visits one row per note that links anywhere, which is the same scale of
- * vault-wide population that limit names, and a caller may lower or raise it freely.
+ * The default is `max_files_per_request`, reused rather than a second number invented. It is
+ * inherited from when this one knob also governed the inbound walk, so the number was the scale
+ * of a vault-wide scan rather than the scale of a page — see `maxInboundRowsQueryField`, which is
+ * what that scale was actually for. Kept at 2000 rather than lowered: lowering a published default
+ * is a behaviour change an agent may have planned around, and this change is a rename.
+ *
+ * ## What it used to do as well
+ *
+ * On `GET /v1/note/structure` and `GET /v1/note/links` this one budget also paid for the inbound
+ * link walk, so raising it to get more items back silently raised a walk ceiling nobody asked
+ * about, and lowering it to cap an expensive walk silently capped the page. That coupling is
+ * gone; the walk has its own field below.
  */
-export const maxItemsQueryField = z.coerce
+export const maxResultsQueryField = z.coerce
+	.number()
+	.int()
+	.min(1)
+	.optional()
+	.default(MAX_FILES_PER_REQUEST)
+	.openapi({
+		description:
+			'Ceiling on the items one response may carry. Default ' +
+			`${MAX_FILES_PER_REQUEST}. The byte ceiling bounds the response regardless.`,
+	});
+
+/**
+ * `max_inbound_rows`: how many indexed source rows the inbound link walk may visit.
+ *
+ * **Not the same knob as `max_results`, and that is the point of it.** The walk visits every
+ * source row that links to the note — Obsidian exposes no backlink helper, so counting or listing
+ * inbound links means visiting them all, and an incomplete count published as a count is a wrong
+ * answer wearing a number. That is a cost of *work*, so it belongs to the caller as its own budget
+ * rather than arriving as a side effect of asking for fewer results.
+ *
+ * The walk is charged one item per row and **zero bytes** (`walkInboundRows`), because a row the
+ * response never serialises cost nothing in bytes. So this budget needs an item allowance only,
+ * and it is spent before the page budget is consulted.
+ *
+ * The default reuses `max_files_per_request`, which is the scale it names: the walk visits one row
+ * per note that links anywhere. `GET /v1/note` and `GET /v1/note/properties` have **no inbound
+ * walk** and do not publish this field — declaring it there would describe something those
+ * endpoints never do.
+ *
+ * **REPORTED as a known gap.** Neither this field nor `max_results` has a ceiling, so a caller may
+ * ask for more rows than `max_files_per_request` and the walk will honour it. The request deadline
+ * and the in-flight cap bound the cost in practice, so this is recorded rather than fixed here —
+ * and adding a ceiling means a 413 refusal, which is a contract addition deserving its own
+ * decision.
+ */
+export const maxInboundRowsQueryField = z.coerce
 	.number()
 	.int()
 	.min(1)
@@ -157,7 +194,7 @@ export const maxItemsQueryField = z.coerce
 		description:
 			'Ceiling on the indexed source rows the inbound link walk may visit. Default ' +
 			`${MAX_FILES_PER_REQUEST}, matching max_files_per_request: the walk visits one row per ` +
-			'note in the link index.',
+			'note in the link index. Charged one item per row and no bytes.',
 	});
 
 /**
@@ -824,12 +861,18 @@ export type NoteLinkCountsValue = {
  * budget rule — one item per row, zero bytes, stop *before* the row that will not fit, and `null`
  * rather than a partial result — is one rule. Two copies of it would eventually disagree about
  * when a count is reportable, and that disagreement would be invisible from either route.
+ *
+ * **The `budget` argument is the walk's own allowance, not the caller's response budget.** It used
+ * to be one budget serving both, returned as `budget` for the caller to fit its response against —
+ * which meant the walk silently consumed the caller's page allowance. It no longer returns a
+ * budget: a caller that walks keeps its page budget untouched and can afford the same number of
+ * rows *and* the same number of items.
  */
 export async function linkCountsFor(
 	ports: VaultPorts,
 	path: string,
 	budget: Budget,
-): Promise<{ readonly links: NoteLinkCountsValue; readonly budget: Budget; readonly inboundIncomplete: boolean }> {
+): Promise<{ readonly links: NoteLinkCountsValue; readonly inboundIncomplete: boolean }> {
 	const tables: LinkSnapshot = await ports.structure.linkSnapshot();
 	const walked = walkInboundRows(tables, path, budget);
 
@@ -840,7 +883,6 @@ export async function linkCountsFor(
 			unresolved: rowTotal(tables.unresolved[path]),
 			source: 'metadata_cache' as const,
 		}),
-		budget: walked.budget,
 		inboundIncomplete: walked.rows === null,
 	};
 }
@@ -1067,23 +1109,45 @@ export const noteQuerySchema = z
 		path: pathQueryField,
 		include: includeQueryField,
 		max_bytes: maxBytesQueryField,
-		max_results: maxItemsQueryField,
+		max_results: maxResultsQueryField,
 	})
 	.openapi('NoteQuery');
 
 /**
- * The parameters of `/v1/note/structure` and `/v1/note/properties`.
+ * The parameters of `/v1/note/structure`.
  *
- * One schema for both rather than two identical ones: a component registered twice under two names
- * is a component an agent cannot choose between, and the parameters are the same field for field.
+ * Publishes `max_inbound_rows` because this route runs the inbound link walk and a caller must be
+ * able to price it.
  */
 export const structureQuerySchema = z
 	.object({
 		path: pathQueryField,
 		max_bytes: maxBytesQueryField,
-		max_results: maxItemsQueryField,
+		max_results: maxResultsQueryField,
+		max_inbound_rows: maxInboundRowsQueryField,
 	})
 	.openapi('NoteStructureQuery');
+
+/**
+ * The parameters of `/v1/note/properties`.
+ *
+ * **Deliberately a separate schema from `structureQuerySchema`, not a shared one.** It was sharing
+ * `structureQuerySchema`, and sharing was right while the two were field-for-field identical. Adding
+ * `max_inbound_rows` broke that: `/v1/note/properties` never walks the link index, so a knob named
+ * for an inbound walk on this endpoint would describe something it does not do. The one-parameter
+ * difference is the reason, and it is recorded here so the two are not re-merged.
+ *
+ * The tradeoff is a component name an agent must choose between rather than one shared component.
+ * That is the lesser cost: an agent that picks the wrong query schema still gets a working request,
+ * whereas a parameter that promises a walk it will never perform is a promise it cannot keep.
+ */
+export const propertiesQuerySchema = z
+	.object({
+		path: pathQueryField,
+		max_bytes: maxBytesQueryField,
+		max_results: maxResultsQueryField,
+	})
+	.openapi('NotePropertiesQuery');
 
 /**
  * A property map, as a schema.

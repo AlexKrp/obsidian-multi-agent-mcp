@@ -173,9 +173,14 @@ export function registerNoteStructure(mount: RouteMount, services: ResolvedAppSe
 			const vault = requireVault(services);
 			const snapshot = await snapshotOf(vault, path);
 
-			// Charged before anything is serialised, for the same reason as on `/v1/note`: a
-			// caller who cannot afford the inbound walk has to learn it from `inbound: null`.
-			const links = await linkCountsFor(vault, path, createBudget(query.max_bytes, query.max_results));
+			// Two budgets, because the walk is work and the response is a page. The walk is
+			// charged before anything is serialised, so a caller who cannot afford it learns it
+			// from `inbound: null` — but it is charged against `max_inbound_rows`, not against the
+			// `max_results` they asked for. One budget serving both meant asking for more items
+			// silently raised the walk ceiling, and capping the walk silently capped the page.
+			const page = createBudget(query.max_bytes, query.max_results);
+			const walk = createBudget(query.max_bytes, query.max_inbound_rows);
+			const links = await linkCountsFor(vault, path, walk);
 
 			const narrowed = narrowProperties(snapshot.parsed.properties);
 			const candidate: StructureCandidate = {
@@ -187,7 +192,7 @@ export function registerNoteStructure(mount: RouteMount, services: ResolvedAppSe
 				unrepresentableProperties: narrowed.unrepresentable,
 			};
 
-			const fit = fitStructure(path, links.budget, candidate, links.inboundIncomplete);
+			const fit = fitStructure(path, page, candidate, links.inboundIncomplete);
 			const warnings = advisoryWarnings({
 				inboundIncomplete: links.inboundIncomplete,
 				unrepresentableProperties: narrowed.unrepresentable,

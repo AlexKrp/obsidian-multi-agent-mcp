@@ -4,8 +4,10 @@ The complete plan for renaming the request budget knobs, written before any of i
 is executed. Every number here was extracted from the code and from
 `api/openapi.json`, not remembered.
 
-**Status: planned, not started.** The branch is `refactor/budget-knob-names`.
-No rename has been applied.
+**Status: changes 2 and 3 applied.** The branch is `refactor/budget-knob-names`.
+Change 2 (`max_items` → `max_results`) is committed as `6f4d9f1`. Change 3
+(`max_inbound_rows`) is in the commit that follows it. Changes 1 and 4 and the docs
+commit are not started.
 
 ## Read this first — two namespaces share these words
 
@@ -50,6 +52,22 @@ wrong, and the correction changed the shape of the fix. There are **two**:
 | `GET /v1/audit` | 50 | journal entries returned | `routes/audit.ts:532` |
 | `GET /v1/note` | 2000 | returned items **only** | `routes/note.ts:218` |
 | `GET /v1/note/properties` | 2000 | returned items **only** | `routes/properties.ts:172` |
+| `GET /v1/note` and `/v1/note/properties` | — | published `max_inbound_rows`, have no walk | **avoided** — see below |
+
+### The second trap, found while implementing
+
+`GET /v1/note/properties` shared `structureQuerySchema` with `GET /v1/note/structure`, which
+was correct while the two were field-for-field identical. Adding `max_inbound_rows` to the shared
+schema **published a walk knob on an endpoint that never walks** — the same error this document
+warns about three sections above, made by the mechanism this document itself recommends.
+
+It is why sharing a schema is a coupling, not just a convenience: two operations with identical
+*parameters today* are not two operations with identical *behaviour*, and a parameter is part of
+the behaviour.
+
+Resolved by splitting `propertiesQuerySchema` out of `structureQuerySchema`. The cost is two
+component names an agent must choose between rather than one; the benefit is that no endpoint
+promises a walk it will not perform.
 | `GET /v1/note/structure` | 2000 | returned items **and the inbound walk** | `routes/structure.ts:178` |
 | `GET /v1/note/links` | 2000 | returned items **and the inbound walk** | `routes/links.ts:474` |
 

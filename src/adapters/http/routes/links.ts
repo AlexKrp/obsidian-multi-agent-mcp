@@ -108,7 +108,8 @@ import { maxBytesQueryField } from '../budget.js';
 import { contentEnvelope, errorRefusal, jsonBody, readonlyArray } from '../schema.js';
 import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 import {
-	maxItemsQueryField,
+	maxInboundRowsQueryField,
+	maxResultsQueryField,
 	offer,
 	partOmitted,
 	pathQueryField,
@@ -326,7 +327,10 @@ const noteLinksQuerySchema = z
 		path: pathQueryField,
 		direction: directionQueryField,
 		max_bytes: maxBytesQueryField,
-		max_results: maxItemsQueryField,
+		max_results: maxResultsQueryField,
+		// Spent on index rows the response never serialises. Absent from `noteQuerySchema`,
+		// which serves the two note operations that have no inbound walk.
+		max_inbound_rows: maxInboundRowsQueryField,
 	})
 	.openapi('NoteLinksQuery');
 
@@ -471,7 +475,12 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 			// existence check here would be a second rule for the same refusal.
 			const snapshot = await snapshotOf(vault, path);
 
+			// Two budgets, because the walk is work and the response is a page. `budget` is
+			// spent only on parts the caller receives; `walk` is spent only on rows the response
+			// never serialises. One budget serving both meant asking for more items silently
+			// raised the walk ceiling, and capping the walk silently capped the page.
 			let budget = createBudget(query.max_bytes, query.max_results);
+			const walk = createBudget(query.max_bytes, query.max_inbound_rows);
 			const omissions: OmittedItem[] = [];
 
 			// Ascending cost, and the whole-vault part last. Each part is offered whole: a
@@ -501,23 +510,31 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 			}
 
 			if (direction !== 'out') {
-				// The only call that touches the vault-wide index, and the only place items
-				// are spent. `direction=out` never reaches it, which is why its
-				// `returned_items` is zero.
+				// The only call that touches the vault-wide index. It is charged to `walk`,
+				// never to `budget`, so the rows it visits cost the caller the walk allowance
+				// and not one item of the page they asked for. `direction=out` never reaches
+				// it, which is why its `returned_items` is zero.
 				const walked = walkInboundRows(
 					await vault.structure.linkSnapshot(),
 					snapshot.path,
-					budget,
+					walk,
 				);
-				budget = walked.budget;
 
 				if (walked.rows === null) {
-					// A question the budget could not afford to answer, not a part that
+					// A question the walk could not afford to answer, not a part that
 					// failed to fit — so it is declared after the byte passes rather than
 					// among them, and the field is null rather than a partial list.
 					omissions.push(partOmitted(path, 'inbound', 'max_items'));
 					inbound = null;
 				} else {
+					// Bytes against the page budget, because rows are part of the payload.
+					//
+					// **No item charge, and that is the point of the split.** Before it, the walk
+					// spent this budget one item per *row visited* — including rows whose count was
+					// zero and rows that were never returned — so `returned_items` described the
+					// server's work rather than the caller's answer, and `max_results` silently
+					// bounded how many links a graph could contain. Now the visit is paid to
+					// `max_inbound_rows` and this budget pays only for bytes.
 					const takenInbound = offer(budget, walked.rows);
 					budget = takenInbound.budget;
 					if (takenInbound.taken) {

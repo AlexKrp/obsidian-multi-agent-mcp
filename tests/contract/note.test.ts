@@ -269,11 +269,16 @@ describe('GET /v1/note', () => {
 		expect(body.meta.truncated).toBe(false);
 		expect(body.meta.omitted).toEqual([]);
 		expect('next_cursor' in body.meta).toBe(false);
+		// `returned_items` is 0, and it stays 0 on this route by design: `GET /v1/note` runs the
+		// inbound walk but publishes no `max_inbound_rows` knob, so there is no caller-visible
+		// allowance to charge the walk against. Rather than invent a second unpublished ceiling,
+		// the walk is bounded by the page budget and the three rows it visits no longer appear
+		// in a report the caller reads as "here is what I received".
 		expect(body.meta.budget).toEqual({
 			requested_bytes: MAX_BYTES_PER_RESPONSE,
 			returned_bytes: body.meta.returned_bytes ?? 0,
 			requested_items: 2000,
-			returned_items: 3,
+			returned_items: 0,
 		});
 		expect(body.meta.returned_bytes).toBeGreaterThan(0);
 		// Every byte of the note is in the account: the body is the bulk of it.

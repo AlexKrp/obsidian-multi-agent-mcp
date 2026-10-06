@@ -298,8 +298,8 @@
     {
       "path": "src/adapters/http/routes/links.ts",
       "layer": "adapters",
-      "code_lines": 297,
-      "total_lines": 571,
+      "code_lines": 299,
+      "total_lines": 588,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -352,8 +352,8 @@
     {
       "path": "src/adapters/http/routes/note-read.ts",
       "layer": "adapters",
-      "code_lines": 475,
-      "total_lines": 1111,
+      "code_lines": 493,
+      "total_lines": 1175,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -381,7 +381,7 @@
       "path": "src/adapters/http/routes/note.ts",
       "layer": "adapters",
       "code_lines": 164,
-      "total_lines": 283,
+      "total_lines": 288,
       "external_imports": [
         "@hono/zod-openapi",
         "it did\n * not fit"
@@ -512,8 +512,8 @@
     {
       "path": "src/adapters/http/routes/structure.ts",
       "layer": "adapters",
-      "code_lines": 139,
-      "total_lines": 216,
+      "code_lines": 141,
+      "total_lines": 221,
       "external_imports": [
         "@hono/zod-openapi",
         "a ",

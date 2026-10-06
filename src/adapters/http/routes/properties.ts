@@ -66,7 +66,7 @@ import {
 	offer,
 	resolveNotePath,
 	snapshotOf,
-	structureQuerySchema,
+	propertiesQuerySchema,
 } from './note-read.js';
 
 /* ------------------------------------------------------------------------- *
@@ -123,7 +123,7 @@ export const route = createRoute({
 		'counted in meta.warnings; the whole map is budgeted and is absent rather than partial if ' +
 		'it does not fit.',
 	...scopeExtension('vault:read'),
-	request: { query: structureQuerySchema },
+	request: { query: propertiesQuerySchema },
 	responses: {
 		200: {
 			description: 'The note\u2019s properties, with its truncation metadata.',

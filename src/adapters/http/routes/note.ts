@@ -215,6 +215,11 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note');
 
 			const vault = requireVault(services);
+			// `GET /v1/note` runs the inbound walk but publishes no `max_inbound_rows` knob — that
+			// field belongs only to the two operations that let a caller price a walk they
+			// asked for. So the walk is charged against the page budget here, exactly as it
+			// was before the split. The alternative, a fixed internal row limit, would be a
+			// second ceiling nothing publishes.
 			const budget = createBudget(query.max_bytes, query.max_results);
 
 			// One read. `snapshotOf` returns the bytes, the revision of those bytes, and the
@@ -236,7 +241,7 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 				unrepresentableProperties: narrowed.unrepresentable,
 			};
 
-			const fit = fitStructure(path, links.budget, candidate, links.inboundIncomplete);
+			const fit = fitStructure(path, budget, candidate, links.inboundIncomplete);
 			const omissions = [...fit.omitted];
 			const warnings = advisoryWarnings({
 				inboundIncomplete: links.inboundIncomplete,

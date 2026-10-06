@@ -156,12 +156,29 @@ describe('GET /v1/note/structure', () => {
 		const { app } = appWithMockVault(vault());
 
 		const body = await readSuccess<StructureBody>(
-			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_results=1`),
+			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_inbound_rows=1`),
 		);
 
 		expect(body.data.links?.inbound).toBeNull();
 		expect(body.meta.truncated).toBe(true);
 		expect(body.meta.omitted).toContainEqual({ path: ROADMAP, reason: 'max_items', relation: 'inbound' });
+	});
+
+	it('prices the walk and the page separately', async () => {
+		// Before the split one budget served both, so a caller asking for a smaller page also
+		// abandoned the walk. This is the assertion that fails if the two are recombined.
+		const { app } = appWithMockVault(vault());
+
+		const smallPage = await readSuccess<StructureBody>(
+			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_results=1`),
+		);
+		expect(smallPage.data.links?.inbound).toBe(2);
+		expect(smallPage.meta.omitted).toEqual([]);
+
+		const cappedWalk = await readSuccess<StructureBody>(
+			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_inbound_rows=1`),
+		);
+		expect(cappedWalk.data.links?.inbound).toBeNull();
 	});
 
 	it('tells a missing properties block apart from an empty one', async () => {

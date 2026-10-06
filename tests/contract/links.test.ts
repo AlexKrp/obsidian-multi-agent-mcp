@@ -293,8 +293,10 @@ describe('GET /v1/note/links', () => {
 	});
 
 	it('counts what links here, from the link index, with one item per source row', async () => {
-		// `Index.md` and `Projects/Research.md` both link here. Three source rows exist, so three
-		// items are charged — including the note itself, whose own outbound row it does not need.
+		// `Index.md` and `Projects/Research.md` both link here. Three source rows exist, and the
+		// walk visits all three — including the note itself, whose own outbound row it does not
+		// need. That cost is charged to `max_inbound_rows`, and `returned_items` is 0 because a
+		// row is bytes, not an item.
 		const { app } = appWithMockVault(vault());
 
 		const body = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=in')));
@@ -307,7 +309,26 @@ describe('GET /v1/note/links', () => {
 		// absent rather than empty: they were not asked for.
 		expect('outbound' in body.data).toBe(false);
 		expect('unresolved' in body.data).toBe(false);
-		expect(body.meta.budget?.returned_items).toBe(3);
+		expect(body.meta.budget?.returned_items).toBe(0);
+	});
+
+	it('visits every source row for the count, and spends none of them on the page', async () => {
+		// The walk is unchanged: three source rows exist and all three are visited, because a
+		// count assembled from a partial walk is a wrong count wearing a number. What changed is
+		// who pays. `max_inbound_rows=1` abandons the walk and publishes `null`; the default
+		// walks all three and returns two rows at a cost of one item.
+		const { app } = appWithMockVault(vault());
+
+		const capped = await readSuccess<LinksBody>(
+			await app.request(ask(ROADMAP, '&direction=in&max_inbound_rows=1')),
+		);
+		expect(capped.data.inbound).toBeNull();
+		expect(capped.meta.omitted).toContainEqual({ path: ROADMAP, reason: 'max_items', relation: 'inbound' });
+
+		const whole = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=in')));
+		expect(whole.data.inbound).toHaveLength(2);
+		expect(whole.meta.omitted).toEqual([]);
+		expect(whole.meta.budget?.returned_items).toBe(0);
 	});
 
 	it('returns both directions at once, and defaults to out', async () => {
@@ -341,18 +362,30 @@ describe('GET /v1/note/links', () => {
 
 		// The same request with a direction that needs the index does reach it, which is what
 		// makes the count above meaningful rather than an accident of the fixture.
+		//
+		// `returned_items` is 0 in both directions. An inbound row is a *line in a graph*, not
+		// one of the things a caller asked for, so it costs bytes against the page budget and
+		// nothing else. Before the split the walk charged one item per row visited here, which
+		// made `returned_items` a measure of the server's work and `max_results` a bound on how
+		// many links a graph could hold. This is the assertion that fails if the budgets are
+		// recombined.
 		const inbound = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=in')));
 		expect(ledger.linkSnapshots).toBe(1);
-		expect(inbound.meta.budget?.returned_items).toBe(3);
+		expect(inbound.meta.budget?.returned_items).toBe(0);
 	});
 
 	it('reports a walk that did not finish as null, and names what it dropped', async () => {
 		// A walk that stopped halfway has a lower bound, not a count. Publishing the lower bound
 		// would be a wrong answer wearing a number, so the field is null and the omission names
 		// the relation. `direction=out` is unaffected: it never walks the table.
+		//
+		// `max_inbound_rows`, not `max_results`: the walk is work and the response is a page,
+		// and one knob serving both meant asking for fewer results silently abandoned the walk.
 		const { app } = appWithMockVault(vault());
 
-		const body = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=in&max_results=1')));
+		const body = await readSuccess<LinksBody>(
+			await app.request(ask(ROADMAP, '&direction=in&max_inbound_rows=1')),
+		);
 
 		expect(body.data.inbound).toBeNull();
 		expect(body.meta.truncated).toBe(true);
@@ -362,9 +395,27 @@ describe('GET /v1/note/links', () => {
 		expect('outbound' in body.data).toBe(false);
 		expect(body.meta.omitted).toHaveLength(1);
 
-		const cheap = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=out&max_results=1')));
+		const cheap = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=out&max_inbound_rows=1')));
 		expect(cheap.meta.omitted).toEqual([]);
 		expect(cheap.meta.truncated).toBe(false);
+	});
+
+	it('prices the walk and the page separately', async () => {
+		// The point of `max_inbound_rows`: a caller who asks for a *smaller page* must not have
+		// their inbound walk abandoned, and a caller who caps the walk must not have their page
+		// shrunk. Before the split one budget served both, so neither was expressible.
+		const { app } = appWithMockVault(vault());
+
+		const full = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=in')));
+		expect(full.data.inbound).not.toBeNull();
+		expect(full.meta.truncated).toBe(false);
+
+		// A page allowance of 1 does not touch the walk at all.
+		const smallPage = await readSuccess<LinksBody>(
+			await app.request(ask(ROADMAP, '&direction=in&max_results=1')),
+		);
+		expect(smallPage.data.inbound).not.toBeNull();
+		expect(smallPage.meta.truncated).toBe(false);
 	});
 
 	it('omits a part that does not fit rather than returning it in part', async () => {
@@ -388,11 +439,16 @@ describe('GET /v1/note/links', () => {
 		expect(body.meta.truncated).toBe(false);
 		expect(body.meta.omitted).toEqual([]);
 		expect('next_cursor' in body.meta).toBe(false);
+		// `returned_items` is 0 with `direction=both`, which is the clearest statement of the
+		// split: outbound, unresolved and inbound are all *parts*, and a part costs bytes. The
+		// walk visited three source rows and charged them to `max_inbound_rows`, so none of that
+		// appears here. Before the split this was 3 — two rows plus the walk's own cost — which
+		// meant `max_results` silently bounded how many links a graph could hold.
 		expect(body.meta.budget).toEqual({
 			requested_bytes: MAX_BYTES_PER_RESPONSE,
 			returned_bytes: body.meta.returned_bytes ?? 0,
 			requested_items: 2000,
-			returned_items: 3,
+			returned_items: 0,
 		});
 		expect(body.meta.returned_bytes).toBeGreaterThan(0);
 	});

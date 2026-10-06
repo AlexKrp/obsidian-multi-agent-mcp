@@ -2272,10 +2272,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 2000,
-              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index."
+              "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless."
             },
             "required": false,
-            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
+            "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless.",
             "name": "max_results",
             "in": "query"
           }
@@ -2463,11 +2463,23 @@
               "type": "integer",
               "minimum": 1,
               "default": 2000,
-              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index."
+              "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless."
             },
             "required": false,
-            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
+            "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless.",
             "name": "max_results",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 2000,
+              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index. Charged one item per row and no bytes."
+            },
+            "required": false,
+            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index. Charged one item per row and no bytes.",
+            "name": "max_inbound_rows",
             "in": "query"
           }
         ],
@@ -2575,10 +2587,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 2000,
-              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index."
+              "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless."
             },
             "required": false,
-            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
+            "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless.",
             "name": "max_results",
             "in": "query"
           }
@@ -2699,11 +2711,23 @@
               "type": "integer",
               "minimum": 1,
               "default": 2000,
-              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index."
+              "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless."
             },
             "required": false,
-            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
+            "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless.",
             "name": "max_results",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 2000,
+              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index. Charged one item per row and no bytes."
+            },
+            "required": false,
+            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index. Charged one item per row and no bytes.",
+            "name": "max_inbound_rows",
             "in": "query"
           }
         ],
