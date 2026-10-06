@@ -536,6 +536,18 @@ Usage notes:
 <available_skills>
 
 <skill>
+<name>hono</name>
+<description>Hono framework APIs — routing, middleware, context, and testing. Load when editing src/adapters/http/, or anything importing 'hono' or 'hono/*'.</description>
+<location>project</location>
+</skill>
+
+<skill>
+<name>hono-jsx</name>
+<description>Server-rendered UI with hono/jsx, never React. Load only when a task needs Hono-rendered pages, layouts, or forms — the API surfaces here return JSON envelopes, so most work does not need it.</description>
+<location>project</location>
+</skill>
+
+<skill>
 <name>obsidian-dev</name>
 <description>Core development patterns for Obsidian plugins. Load when editing src/main.ts, implementing features, handling API calls, or managing plugin lifecycle.</description>
 <location>project</location>
