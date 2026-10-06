@@ -377,6 +377,42 @@ export function validationHookFor(chain: CheckChain): ValidationHook {
  * never missing. `FEATURE_DISABLED` and `TRANSPORT_DISABLED` are separate for the same
  * reason — same status, different remedy, different actor who has to act.
  */
+/**
+ * Which surfaces **this build** serves, as the check chain reads it.
+ *
+ * ## Why this is a function here and not an arrow in `src/main.ts`
+ *
+ * Because "which transports exist" is a property of the build, and `src/main.ts` had it
+ * answering "whatever the REST setting says" for *every* transport id. That made
+ * `GET /v1/capabilities` report `mcp` as enabled on a build with no MCP route registered — a
+ * discovery document advertising a surface that then answers `OPERATION_NOT_FOUND` for every path.
+ *
+ * An agent reads `/v1/capabilities` to find out what exists, so a transport reported enabled and
+ * then answering "no such endpoint" is the worst available pair of answers. It was caught by
+ * running the API, not by a test, which is exactly the gap this closes: the rule is stated once,
+ * in the module that owns the transport axes, and can be asserted.
+ *
+ * ## MCP is Phase 5
+ *
+ * When the MCP adapter lands, this is the line that changes, and it should change by *removing*
+ * the exclusion rather than by adding a second condition.
+ *
+ * Worth being precise about what a caller actually receives today, because it is **not**
+ * `TRANSPORT_DISABLED`: no MCP route is registered, so a request to `/mcp` is refused by the
+ * router with `OPERATION_NOT_FOUND` and never reaches the check chain at all. The transport
+ * state is what makes that honest rather than confusing — `GET /v1/capabilities` and
+ * `GET /v1/health` both report `mcp` as disabled, so an agent is told the surface is absent
+ * instead of having to infer it from a 404 whose recovery hint points back at capabilities.
+ *
+ * The reader is a function rather than a boolean so a settings change hot-applies without a
+ * reload — `docs/transport.md`'s rule, and the reason `TransportState` is a function at all.
+ */
+export function servedTransports(isRestEnabled: () => boolean): TransportState {
+	return {
+		enabled: (transport) => transport === 'rest' && isRestEnabled(),
+	};
+}
+
 export function createApp(services: AppServices): OpenAPIHono {
 	const resolved = resolveAppServices(services);
 	const chain = createCheckChain(resolved);

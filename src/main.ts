@@ -2,18 +2,56 @@
  * Agentic Obsidian — an AI-first semantic vault API for Obsidian.
  *
  * The plugin entry owns lifecycle only: settings persistence, the settings tab,
- * and the commands. It contains no vault, search, or write logic, because HTTP
- * and MCP must both sit on top of one shared core. See AGENTS.md and
+ * the commands, and **composition**. It contains no vault, search, or write logic,
+ * because HTTP and MCP must both sit on top of one shared core. See AGENTS.md and
  * docs/architecture.md.
+ *
+ * ## This file is the composition root
+ *
+ * Everything the HTTP adapter needs is assembled here and nowhere else, and that
+ * placement is the point rather than an accident of where the imports fell:
+ *
+ * - The app is built from **injected** core services, so `src/adapters/http/` and
+ *   everything under `src/core/` stay testable and bundleable with no editor running.
+ * - `src/contract/document.ts` builds the *same* app from `{}`, so `api/openapi.json`
+ *   describes the contract rather than one installation. If this file were where the
+ *   app were constructed, the committed document would depend on the machine that
+ *   generated it.
+ *
+ * Before this task, `createApp` had exactly one non-test caller — the spec generator —
+ * so a real installation fell through to `NO_RUNTIME`, `UNKNOWN_PLUGIN_VERSION`, and a
+ * `null` vault, and every route answered a refusal. This file is what makes the read
+ * path reachable.
+ *
+ * ## One listener, one runtime, one journal
+ *
+ * `this.runtime` is composed once and shared by everything, deliberately:
+ *
+ * - Two runtimes would be two vault revisions, so `in_flight_scans` would report half the
+ *   truth and a cursor minted under one revision would be validated against another.
+ * - The journal is core's, keyed on `credential_id`, so a client cannot escape its budget
+ *   by switching transports.
+ *
+ * ## Teardown
+ *
+ * The listener is registered through `this.register(...)`, so Obsidian stops it on unload
+ * without this file writing an `onunload` teardown. That is deliberate: a teardown path
+ * that only runs when someone remembers to call it is how a plugin reload leaves a port
+ * held and the next load reporting `PORT_IN_USE` against itself.
  */
 
 import { Notice, Plugin } from 'obsidian';
+import { serve } from '@hono/node-server';
 
 import { buildCapabilityReport, type CapabilityReport } from './core/capabilities/service.js';
-import {
-	NO_DEPENDENCIES,
-	type DependencyStatus,
-} from './core/dependencies.js';
+import { createRuntime, type Runtime } from './core/runtime.js';
+import type { DependencyStatus } from './core/dependencies.js';
+import { createObsidianDependencyProbe } from './integrations/dependencies-obsidian.js';
+import { obsidianNormalise } from './integrations/obsidian-path.js';
+import { createObsidianVaultPorts } from './integrations/obsidian-vault.js';
+import { createApp, servedTransports } from './adapters/http/app.js';
+import { nodePortProbe, startListener, type ListenerDiagnostic, type ListenerHandle, type ListenerStatus } from './adapters/http/listener.js';
+import { TLS_ABSENT } from './adapters/http/transport.js';
 import { AgenticObsidianSettingTab } from './settings.js';
 import { DEFAULT_SETTINGS, type PluginSettings } from './types.js';
 import {
@@ -22,10 +60,43 @@ import {
 	type FeatureId,
 } from './toggles.js';
 
+/**
+ * The shape `@hono/node-server`'s `serve` must have, asserted once.
+ *
+ * `ListenerServeOptions` in `src/adapters/http/listener.ts` is deliberately structural so a
+ * test can supply a fake. The real `serve` is assignable to it with no cast at all —
+ * `no-unnecessary-type-assertion` enforces that, which is the point: the compatibility is a
+ * compile-time fact rather than something a reader has to verify. If a future version of
+ * `@hono/node-server` changed the shape, this line is what fails, and it fails here rather
+ * than at a bind nobody is watching.
+ */
+type ServeFunction = Parameters<typeof startListener>[1]['serve'];
+
 export default class AgenticObsidianPlugin extends Plugin {
 	// Plugin declares `settings?: unknown` for exactly this purpose, so this
 	// narrows it rather than shadowing it.
 	override settings: PluginSettings = { ...DEFAULT_SETTINGS };
+
+	/**
+	 * The live listener, or `null` when the REST transport is switched off.
+	 *
+	 * A field rather than a local because two things need it: teardown, which Obsidian drives
+	 * through the registered callback, and the settings tab, which has to show a bind failure
+	 * that arrives after the save returned.
+	 */
+	private listener: ListenerHandle | null = null;
+
+	/** Unsubscribers for the current listener, so a rebind does not accumulate them. */
+	private statusSubscriptions: Array<() => void> = [];
+
+	/**
+	 * The composed runtime, shared by every request.
+	 *
+	 * Built eagerly in `onload` rather than lazily on first request, so the vault revision is
+	 * already at 1 rather than appearing from nowhere, and so a construction failure surfaces
+	 * at load with a stack trace instead of as a `500` on somebody's first call.
+	 */
+	private readonly runtime: Runtime = createRuntime();
 
 	override async onload(): Promise<void> {
 		await this.loadSettings();
@@ -48,13 +119,23 @@ export default class AgenticObsidianPlugin extends Plugin {
 				);
 			},
 		});
+
+		this.addCommand({
+			id: 'show-server-status',
+			name: 'Show API server status',
+			callback: () => {
+				new Notice(this.describeListener());
+			},
+		});
+
+		await this.startListener();
 	}
 
 	override onunload(): void {
-		// Nothing to tear down yet. When listeners are added they must go through
-		// registerEvent, and servers through this.register(), so Obsidian cleans
-		// them up. Never detach open leaves here: they must reinitialise in place
-		// when the plugin updates.
+		// The listener is torn down through `this.register(...)` below, so there is nothing to
+		// stop here. Never detach open leaves manually: they must reinitialise in place when
+		// the plugin updates.
+		this.releaseStatusSubscriptions();
 	}
 
 	async loadSettings(): Promise<void> {
@@ -63,6 +144,9 @@ export default class AgenticObsidianPlugin extends Plugin {
 		const stored = (await this.loadData()) as {
 			features?: unknown;
 			debugLogging?: unknown;
+			restEnabled?: unknown;
+			restHost?: unknown;
+			restPort?: unknown;
 		} | null;
 		const requested = Array.isArray(stored?.features)
 			? stored.features.filter((value): value is string => typeof value === 'string')
@@ -78,6 +162,15 @@ export default class AgenticObsidianPlugin extends Plugin {
 		this.settings = {
 			features: sanitiseFeatureIds(requested),
 			debugLogging: stored?.debugLogging === true,
+			restEnabled: stored?.restEnabled === true,
+			// Host and port are narrowed rather than trusted. A hand-edited file, or one written
+		// by an older build with a different shape, can hold a number where a string belongs
+		// and a port of `"1e5"`. `startListener`'s validator is the real gate — it refuses a
+		// malformed address and a privileged port — but a value that reaches the validator as
+		// the wrong type fails there as an opaque refusal rather than as the obvious
+		// "that is not a port".
+		restHost: typeof stored?.restHost === 'string' ? stored.restHost : DEFAULT_SETTINGS.restHost,
+		restPort: typeof stored?.restPort === 'number' && Number.isInteger(stored.restPort) ? stored.restPort : DEFAULT_SETTINGS.restPort,
 		};
 	}
 
@@ -105,14 +198,35 @@ export default class AgenticObsidianPlugin extends Plugin {
 	}
 
 	/**
+	 * Replace the transport settings and rebind.
+	 *
+	 * `docs/transport.md`'s hot-application rule: a change takes effect immediately, so this
+	 * stops any existing listener before starting the new one rather than leaving the old port
+	 * held — which would otherwise fail the new bind with `PORT_IN_USE` against itself.
+	 *
+	 * Returns the settled status so a settings save can render a failure inline. It never
+	 * throws: a refused bind is a value, and a settings tab that threw would leave the user
+	 * with no explanation and a port that is not listening.
+	 */
+	async applyTransportSettings(changes: {
+		readonly restEnabled?: boolean;
+		readonly restHost?: string;
+		readonly restPort?: number;
+	}): Promise<ListenerStatus> {
+		this.settings = { ...this.settings, ...changes };
+		await this.saveSettings();
+		await this.stopListener();
+		return this.startListener();
+	}
+
+	/**
 	 * Availability of each third-party plugin.
 	 *
-	 * `src/integrations/` supplies the real probe. Until those adapters land, every
-	 * dependency reports absent, which keeps dependency-gated features honestly
-	 * reported as `INTEGRATION_UNAVAILABLE` instead of appearing to work.
+	 * Read per request rather than cached, so a user enabling Smart Connections mid-session is
+	 * reflected without reloading the plugin.
 	 */
 	dependencyStatus(): DependencyStatus {
-		return { ...NO_DEPENDENCIES };
+		return createObsidianDependencyProbe(this.app).status();
 	}
 
 	capabilities(): CapabilityReport {
@@ -121,5 +235,155 @@ export default class AgenticObsidianPlugin extends Plugin {
 			dependencies: this.dependencyStatus(),
 			pluginVersion: this.manifest.version,
 		});
+	}
+
+	/* ---------------------------------------------------------------------- *
+	 * The listener
+	 * ---------------------------------------------------------------------- */
+
+	/**
+	 * Start the listener if the transport is on, and do nothing if it is off.
+	 *
+	 * Registered with `this.register` so Obsidian stops it on unload. The callback is
+	 * synchronous because `onunload` is, and `stop()` is documented as synchronous for the same
+	 * reason: a teardown that could not complete would leave the port held across a reload.
+	 */
+	private async startListener(): Promise<ListenerStatus> {
+		if (!this.settings.restEnabled) {
+			return {
+				state: 'stopped',
+				host: this.settings.restHost,
+				port: this.settings.restPort,
+			};
+		}
+
+		const app = createApp({
+			// The only place the vault enters the system. `createObsidianVaultPorts` is the
+			// adapter that maps Obsidian's shapes onto core's ports, and it is the only file
+			// allowed to know what a `TFile` is.
+			vault: createObsidianVaultPorts(this.app.vault, this.app.metadataCache),
+
+			// Read per request so a toggle change applies without a reload. Note this is the
+			// *setting*, not the listener's own state: a user who switches the transport off
+			// gets `TRANSPORT_DISABLED` immediately, without waiting for the socket to close.
+			//
+			// `servedTransports` also refuses to advertise MCP, which this build does not serve.
+			// See its comment for why that is stated there rather than here.
+			transport: servedTransports(() => this.settings.restEnabled),
+			features: {
+				enabled: () => this.settings.features,
+				dependencies: () => this.dependencyStatus(),
+			},
+			environment: {
+				now: () => Date.now(),
+				// `req_` shaped as docs/api-contract.md shows. The random component is what makes
+				// it a correlation id rather than a counter: two Obsidian windows must not mint
+				// the same value, and a counter would restart with the window.
+				newRequestId: () => `req_${Math.random().toString(36).slice(2, 10)}`,
+			},
+			runtime: this.runtime,
+			pluginVersion: this.manifest.version,
+			// Delegate to Obsidian's own `normalizePath` rather than our prediction of it. The
+			// probe confirmed the two agree, so this is a preference rather than a risk — see
+			// docs/open-decisions.md, "Provisional and verified".
+			pathNormaliser: obsidianNormalise,
+		});
+
+		const handle = await startListener(
+			{ host: this.settings.restHost, port: this.settings.restPort },
+			{
+				serve,
+				handler: (request) => app.fetch(request),
+				// TLS arrives last, before public release, and is additive by design. Phase 1
+				// binds loopback, where cleartext is acceptable because that traffic cannot be
+				// sniffed off-host — see AGENTS.md, "Security defaults".
+				tls: TLS_ABSENT,
+				portProbe: nodePortProbe(),
+				// Conditional spread rather than `report: maybeUndefined`: `report?` is declared
+				// optional and `exactOptionalPropertyTypes` is on, so an explicit `undefined` is
+				// not assignable to it. Spreading omits the key, which is what "no reporter" means.
+				...(this.settings.debugLogging
+					? { report: (diagnostic: ListenerDiagnostic) => console.warn(`Agentic Obsidian: ${diagnostic.message}`) }
+					: {}),
+			},
+		);
+
+		this.listener = handle;
+
+		// Teardown through `register`, so Obsidian stops the listener on unload without this file
+		// writing one. This is the whole reason it goes through the plugin rather than through
+		// `onunload`: a teardown that only runs when someone remembers to call it is how a plugin
+		// reload leaves a port held and the next load reporting `PORT_IN_USE` against itself.
+		this.register(() => {
+			this.listener?.stop();
+		});
+
+		// One subscription, doing both jobs. Two would be two places a bind failure could be
+		// reported from, and the second is the one that gets forgotten.
+		//
+		// Observed, not thrown. The reference project's failure was a port clash that was only
+		// `console.error`'d, so the plugin looked loaded with no server and no explanation; a
+		// Notice is the difference between a user who knows and a user who files a bug.
+		this.statusSubscriptions.push(
+			handle.subscribe((status) => {
+				if (status.state !== 'failed' || status.failure === undefined) {
+					return;
+				}
+				new Notice(`Agentic Obsidian: ${status.failure.message}`, 0);
+			}),
+		);
+
+		return handle.status();
+	}
+
+	/**
+	 * Stop the current listener, if any.
+	 *
+	 * Status subscriptions are released here rather than in `onunload` alone, because a rebind
+	 * replaces the handle — a subscription left attached to a stopped handle is a closure over a
+	 * dead object, and one per save is a slow leak in a settings tab a user toggles often.
+	 */
+	private async stopListener(): Promise<void> {
+		this.releaseStatusSubscriptions();
+		this.listener?.stop();
+		this.listener = null;
+	}
+
+	private releaseStatusSubscriptions(): void {
+		for (const unsubscribe of this.statusSubscriptions) {
+			unsubscribe();
+		}
+		this.statusSubscriptions = [];
+	}
+
+	/** One sentence about the listener, for the command palette. Never throws. */
+	describeListener(): string {
+		const handle = this.listener;
+		if (handle === null) {
+			return this.settings.restEnabled
+				? 'The API server is not running: the listener has not started.'
+				: 'The API server is switched off. Enable it in Settings → Agentic Obsidian → Server.';
+		}
+		const status = handle.status();
+		switch (status.state) {
+			case 'listening':
+				return `The API server is listening on http://${status.host}:${status.port}.`;
+			case 'failed':
+				return `The API server could not start. ${status.failure?.message ?? ''}`;
+			case 'starting':
+				return 'The API server is starting.';
+			case 'stopped':
+				return 'The API server is stopped.';
+		}
+	}
+
+	/**
+	 * The handle, for the settings tab.
+	 *
+	 * Exposed rather than the status so the tab can subscribe, which is what lets a bind
+	 * failure that lands after the save returned still update the row that asked for it.
+	 */
+	listenerHandle(): ListenerHandle | null {
+		return this.listener;
 	}
 }

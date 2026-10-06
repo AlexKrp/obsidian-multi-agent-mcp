@@ -58,27 +58,137 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		if (key === 'debugLogging') {
 			return this.plugin.settings.debugLogging;
 		}
+		if (key === 'restEnabled') {
+			return this.plugin.settings.restEnabled;
+		}
+		if (key === 'restHost') {
+			return this.plugin.settings.restHost;
+		}
+		if (key === 'restPort') {
+			return this.plugin.settings.restPort;
+		}
 		return undefined;
 	}
 
-	/** Persist a control's new value. */
-	override setControlValue(key: string, value: unknown): Promise<void> {
+	/**
+	 * Persist a control's new value.
+	 *
+	 * The three transport controls do not simply save: they **rebind**. docs/transport.md's hot
+	 * application rule means a change takes effect immediately, so a host or port edit that only
+	 * persisted would leave the API listening on the old address — a settings UI that lies about
+	 * where the server is. `applyTransportSettings` stops the old listener first, or the new bind
+	 * would fail against the port this plugin is itself holding.
+	 */
+	override async setControlValue(key: string, value: unknown): Promise<void> {
 		const feature = featureIdFromKey(key);
 		if (feature) {
-			return this.plugin.setFeatureEnabled(feature, value === true);
+			await this.plugin.setFeatureEnabled(feature, value === true);
+			return;
 		}
 		if (key === 'debugLogging') {
 			this.plugin.settings = {
 				...this.plugin.settings,
 				debugLogging: value === true,
 			};
-			return this.plugin.saveSettings();
+			await this.plugin.saveSettings();
+			return;
 		}
-		return Promise.resolve();
+		if (key === 'restEnabled') {
+			await this.plugin.applyTransportSettings({ restEnabled: value === true });
+			this.update();
+			return;
+		}
+		if (key === 'restHost' && typeof value === 'string' && value.trim().length > 0) {
+			await this.plugin.applyTransportSettings({ restHost: value.trim() });
+			this.update();
+			return;
+		}
+		if (key === 'restPort' && typeof value === 'number' && Number.isInteger(value)) {
+			await this.plugin.applyTransportSettings({ restPort: value });
+			this.update();
+		}
 	}
 
 	override getSettingDefinitions(): SettingDefinitionItem[] {
-		return [this.statusGroup(), this.featuresGroup(), this.diagnosticsGroup()];
+		return [this.statusGroup(), this.serverGroup(), this.featuresGroup(), this.diagnosticsGroup()];
+	}
+
+	/**
+	 * The transport controls, and the live state of the listener.
+	 *
+	 * The state row is the important one. A bind that fails after the save returned is the
+	 * reference project's central operational defect — it was only `console.error`'d, so the
+	 * plugin looked loaded with no server and no explanation. Here a refusal is rendered from
+	 * `ListenerStatus.failure.message`, which `transport.ts` writes as a sentence naming the
+	 * address, the cause, and what to do about it.
+	 */
+	private serverGroup(): SettingDefinitionItem {
+		const handle = this.plugin.listenerHandle();
+		const status = handle?.status();
+
+		const state: SettingDefinition = {
+			name: 'Server status',
+			desc: this.describeStatus(status?.state ?? 'stopped', handle?.host, handle?.port, status?.failure?.message),
+		};
+
+		return {
+			type: 'group',
+			heading: 'Server',
+			items: [
+				{
+					name: 'Enable the API server',
+					desc:
+						'Off by default. When on, this plugin listens for agent requests. Agents are not ' +
+						'browsers and cannot read anything until they hold a credential, but the port is ' +
+						'open from the moment this is switched on.',
+					aliases: ['rest', 'listener', 'http'],
+					control: { type: 'toggle' as const, key: 'restEnabled', defaultValue: false },
+				},
+				{
+					name: 'Address',
+					desc:
+						'Loopback (127.0.0.1) is served in cleartext, which is safe because that traffic ' +
+						'cannot be read off this machine. Any other address is refused until TLS is ' +
+						'available, because a LAN listener in cleartext can be read by anything else on ' +
+						'the network.',
+					aliases: ['host', 'bind'],
+					control: { type: 'text' as const, key: 'restHost', defaultValue: this.plugin.settings.restHost },
+				},
+				{
+					name: 'Port',
+					desc: 'The port to listen on. Changing it restarts the server.',
+					aliases: ['port'],
+					control: { type: 'number' as const, key: 'restPort', defaultValue: this.plugin.settings.restPort },
+				},
+				state,
+			],
+		};
+	}
+
+	/**
+	 * One sentence about the listener.
+	 *
+	 * Never throws and never returns an empty string: an empty description would leave a row
+	 * that looks broken rather than one that says nothing is listening.
+	 */
+	private describeStatus(
+		state: string,
+		host: string | undefined,
+		port: number | undefined,
+		failure: string | undefined,
+	): string {
+		if (state === 'failed') {
+			return failure ?? 'The server could not start, and no reason was reported.';
+		}
+		if (state === 'listening' && host !== undefined && port !== undefined) {
+			return `Listening on http://${host}:${port}.`;
+		}
+		if (state === 'starting') {
+			return 'Starting.';
+		}
+		return this.plugin.settings.restEnabled
+			? 'Not running. The server is enabled but no listener is bound.'
+			: 'Off. Enable the server above to let agents reach this vault.';
 	}
 
 	/** Read-only rows describing what is live right now. */

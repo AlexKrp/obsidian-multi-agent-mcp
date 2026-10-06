@@ -11,10 +11,30 @@ if you want to view the source, please visit the github repository of this plugi
 
 const production = process.argv[2] === 'production';
 
+/**
+ * Node's built-in modules, in both spellings.
+ *
+ * `builtinModules` lists bare names — `'crypto'`, `'net'`, `'http'` — and does **not** include
+ * the `node:`-prefixed forms. The sources import the prefixed spelling (`node:crypto` in
+ * `src/core/vault/revision.ts`, `node:net` in `src/adapters/http/listener.ts`, and `node:http`,
+ * `node:http2`, `node:stream` inside `@hono/node-server`), so externalising only the bare list
+ * leaves every one of them to be resolved as a package. esbuild then fails with
+ * "The package "node:crypto" wasn't found on the file system but is built into node."
+ *
+ * This stayed hidden until the composition root existed. Before it, `src/main.ts` did not import
+ * `src/adapters/http/app.ts`, so nothing reachable from the entry point pulled in `revision.ts`
+ * and the bundle contained no Node built-in at all. Composing the app in `main.ts` was the first
+ * change to put one in the graph, and the incomplete list became a build failure. A gate that
+ * only passes because the code it would have caught is unreachable is not a gate.
+ */
+const nodeBuiltins = [...builtinModules, ...builtinModules.map((name) => `node:${name}`)];
+
 const context = await esbuild.context({
 	banner: { js: banner },
 	entryPoints: ['src/main.ts'],
 	bundle: true,
+	// `obsidian` is external because the host provides it at runtime; the Node built-ins are
+	// external for the same reason, and both must be listed in the spelling the sources use.
 	external: [
 		'obsidian',
 		'electron',
@@ -29,7 +49,7 @@ const context = await esbuild.context({
 		'@lezer/common',
 		'@lezer/highlight',
 		'@lezer/lr',
-		...builtinModules,
+		...nodeBuiltins,
 	],
 	format: 'cjs',
 	target: 'es2022',

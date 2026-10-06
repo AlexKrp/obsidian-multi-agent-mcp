@@ -23,6 +23,13 @@
  */
 import type { BudgetReport, OmittedItem } from './core/budget.js';
 import type { FeatureId } from './toggles.js';
+// The bind defaults are one fact, so they are imported rather than restated. A literal
+// copied here would be a second published block for the same value, which is exactly
+// the drift `src/core/limits.ts` records avoiding when it moved `LIMITS` behind
+// `describeLimits()`. `transport.ts` imports nothing at all, so this pulls in no
+// runtime and creates no cycle; the layering rule that actually matters — nothing under
+// `src/core/` reaches into an adapter — is untouched by it.
+import { DEFAULT_BINDING_HOST, DEFAULT_PORT } from './adapters/http/transport.js';
 
 /**
  * Stable, agent-facing error codes. This list mirrors docs/api-contract.md;
@@ -326,9 +333,25 @@ export interface PluginSettings {
 	readonly features: FeatureId[];
 	/** Emit developer-console diagnostics. Off by default, per the plugin guidelines. */
 	readonly debugLogging: boolean;
+	/**
+	 * Whether the REST listener starts at all.
+	 *
+	 * **Off by default, and that is a security decision rather than a convenience one.**
+	 * docs/transport.md's two axes both default to off, and an API that begins listening
+	 * the moment a plugin is installed is an API the user did not ask for. Enabling it is
+	 * the deliberate act.
+	 */
+	readonly restEnabled: boolean;
+	/** Address to bind. Loopback by default; anything else is refused without TLS. */
+	readonly restHost: string;
+	/** Port to bind. `DEFAULT_PORT` rather than an ephemeral port, so the address is stable. */
+	readonly restPort: number;
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
 	features: [],
 	debugLogging: false,
+	restEnabled: false,
+	restHost: DEFAULT_BINDING_HOST,
+	restPort: DEFAULT_PORT,
 };

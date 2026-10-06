@@ -765,6 +765,22 @@ export class InFlightLimiter {
 		};
 	}
 
+	/**
+	 * Scans holding a slot right now, across every credential.
+	 *
+	 * **Takes no clock, and does not prune.** `globalHeld` is exact as it stands — it is
+	 * incremented on acquire and decremented on release, so it cannot drift. Pruning only
+	 * affects the *queue*, never this number, so skipping it here changes nothing observable
+	 * and avoids having to hand this class a time it does not need.
+	 *
+	 * That is what lets it be the read behind `GET /v1/health`'s `in_flight_scans`, which is
+	 * specified as trivial and synchronous: a health check that needed a clock argument would
+	 * be a health check that could fail for the wrong reason.
+	 */
+	globalInFlight(): number {
+		return this.globalHeld;
+	}
+
 	/** The rotation itself, for diagnostics and for asserting fairness. */
 	rotation(nowMs: number): readonly string[] {
 		this.pruneWaiters(nowMs);
@@ -980,15 +996,47 @@ export class RequestGuard {
 		return new GuardedAdmission(slot, this.limiter, options, admittedAtMs);
 	}
 
+	/**
+	 * The in-flight wait, bounded by a deadline fixed at the first refusal.
+	 *
+	 * ## Why the deadline is held here rather than read fresh each pass
+	 *
+	 * `registerWait` documents the invariant it cannot enforce on its own: "a repeated refusal
+	 * must not extend the deadline, otherwise a caller that polls in a tight loop could wait
+	 * forever". It cannot enforce it, because `tryAcquire` prunes strictly-expired waiter
+	 * records *before* `registerWait` runs — so by the time `registerWait` looks, the waiter it
+	 * is refusing is gone, and it faithfully records a brand new one with a deadline a full
+	 * `maxWaitMs` in the future. Every poll after expiry therefore slid the deadline forward by
+	 * another `maxWaitMs`, and this loop never terminated: an agent that could not get a slot
+	 * waited forever instead of being told `RATE_LIMITED`.
+	 *
+	 * That is not a subtle liveness bug, it is the failure `docs/concurrency.md` names
+	 * explicitly — "a long invisible queue is indistinguishable from a hang" — arriving through
+	 * the one path that was supposed to bound it.
+	 *
+	 * The fix is to hold the first deadline this *call* observed and compare against that. The
+	 * wait is one attempt, so its budget is one number, fixed when the wait began. It is not a
+	 * workaround for the pruning: pruning is correct and necessary (it is what stops an abandoned
+	 * waiter from blocking peers or growing state), and a later independent wait legitimately
+	 * gets a fresh budget. What must not happen is one wait collecting a fresh budget per poll.
+	 */
 	private async waitForSlot(options: AdmissionOptions): Promise<InFlightSlot> {
+		let budgetMs: number | null = null;
+
 		for (;;) {
 			const nowMs = options.now();
 			const slot = this.inFlight.tryAcquire(options.credentialId, nowMs);
 			if (slot !== null) {
 				return slot;
 			}
-			const deadlineMs = this.inFlight.waitDeadline(options.credentialId, nowMs);
-			if (deadlineMs !== null && nowMs >= deadlineMs) {
+
+			// Read the registered deadline only to capture it the first time. Later passes keep
+			// the captured value even when the record has been pruned and re-registered.
+			if (budgetMs === null) {
+				budgetMs = this.inFlight.waitDeadline(options.credentialId, nowMs);
+			}
+
+			if (budgetMs !== null && nowMs >= budgetMs) {
 				this.inFlight.cancelWait(options.credentialId);
 				throw rateLimited(
 					'Too many concurrent scans are already running. Retry after a short delay.',

@@ -80,8 +80,73 @@ error mapping and the middleware chain only.
 | T17a | Bind validator and listener lifecycle | done | `77898a8` |
 | T15b | Search routes, `/v1/search/status`, declared `/semantic` | next | T15 |
 | T16b | `POST /v1/context` route | next | T16 |
-| T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | next | T17a |
-| T18 | Close Phase 1 in the roadmap and the contract table | next | T15b, T16b, T17b |
+| T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | done | this commit |
+| T18 | Close Phase 1 in the roadmap and the contract table | next | T15b, T16b |
+
+### T17b — what the composition root turned out to involve
+
+Wiring `src/main.ts` was not one file. Three findings, two of them defects that had been
+sitting in the tree unreachable.
+
+1. **The build was passing for the wrong reason.** `esbuild.config.mjs` externalised
+   `builtinModules`, which lists **bare** names — `'crypto'`, `'net'` — while the sources
+   import the `node:`-prefixed spelling. Nothing caught it because nothing reachable from
+   `src/main.ts` imported a Node built-in: `main.ts` did not import `app.ts`, so
+   `revision.ts` and its `node:crypto` were never in the bundle graph. Composing the app was
+   the first change to put one there, and the incomplete list became a build failure. Fixed by
+   externalising both spellings. **A gate that only passes because the code it would have
+   caught is unreachable is not a gate.**
+2. **`RequestGuard.waitForSlot` could wait forever.** Found by a unit test for the new runtime
+   module, and it is a real liveness bug rather than a test artefact. `registerWait` documents
+   the invariant "a repeated refusal must not extend the deadline", but `tryAcquire` prunes
+   expired waiter records *before* `registerWait` runs — so every poll after expiry looked like
+   a first refusal and minted a fresh `maxWaitMs` budget, sliding the deadline forward
+   indefinitely. An agent that could not get a slot hung instead of receiving `RATE_LIMITED`,
+   which is the "a long invisible queue is indistinguishable from a hang" failure
+   `docs/concurrency.md` names. Fixed by holding the budget for the duration of one `admit`
+   call, with a regression test and a second test proving a later independent wait still gets a
+   fresh budget.
+3. **`/v1/capabilities` advertised MCP, which does not exist.** `main.ts` answered
+   `enabled: () => restEnabled` for *every* transport id, so health and capabilities reported
+   `mcp` as enabled on a build with no MCP adapter (Phase 5). Found by **running the API**, not
+   by any test — the composition root has no unit coverage by design, so the rule now lives in
+   `servedTransports` in `app.ts` where it can be asserted, with tests.
+
+### What the live API answered
+
+Run against `../test-vault/` on Obsidian 1.14.4, driving the plugin's own
+`applyTransportSettings` rather than reaching past it.
+
+| Request | Answer |
+| --- | --- |
+| `GET /v1/capabilities` | 200, `plugin_version: "0.0.0"` — **not** `UNKNOWN_PLUGIN_VERSION` |
+| `GET /v1/health` | 200, `vault_revision: 1` — **not** `NO_RUNTIME`'s 0 |
+| `GET /v1/note?path=README.md` | 200, revision hash, headings, `links.source: metadata_cache`, budget reported |
+| `GET /v1/note?path=Café.md` | 200 — **and the decomposed spelling also returned 200** |
+| `?path=../secrets.md` | 400 `INVALID_PATH` |
+| `?path=Nope.md` | 404 `NOTE_NOT_FOUND`, recovery `search_vault` |
+| `GET /v1/nope` | 404 `OPERATION_NOT_FOUND`, recovery `read_capabilities` |
+| First bind attempt, port taken | `PORT_IN_USE` with the full explanatory sentence, rendered in the settings row |
+
+The decomposed-spelling result is the probe's finding working in production. The vault does
+**not** normalise a caller's string on read, so `normalizeVaultPath` normalising at the boundary
+is the only reason that lookup succeeds — which is what makes `PathNormaliser` a required
+argument rather than a defaulted one.
+
+Two things noted and **not** fixed here, because they are not this task's to settle:
+
+- **`/v1/audit` is currently empty.** `docs/api-contract.md` promises it is "never an empty
+  endpoint", but the journal observer sits in the middleware, which only sees *chain* refusals
+  (transport, auth, feature, scope). A `NOTE_NOT_FOUND` or `INVALID_PATH` raised inside a handler
+  never reaches it — Hono's `compose()` catches a handler's throw inside `next()` and routes it
+  to `onError`. In Phase 1 there are also no credentials and no feature routes, so no chain
+  refusal is reachable at all. The promise becomes true when T15b and T16b add feature routes
+  that can answer `FEATURE_DISABLED`. Recorded rather than papered over.
+- **`charge(n)` and `stopReason()` diverge for `n > 1`.** `stopReason()` asks `canContinue`, which
+  means "is at least one unit left", while `charge(n)` needs the full `n`. Every caller in this
+  repository charges one at a time, so it is harmless today; an adapter that batched charges
+  would have to carry its own stop reason. Noted in the runtime test rather than widening a core
+  contract to suit a caller that does not exist.
 | T19 | Verify empirically that a throwing `vault.process` callback aborts the write | done | this commit — see "The probe answers" |
 
 T15b and T16b share `src/adapters/http/app.ts`, the route-contract table and the
