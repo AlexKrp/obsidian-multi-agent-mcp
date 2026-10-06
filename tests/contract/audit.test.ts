@@ -257,7 +257,7 @@ describe('GET /v1/audit', () => {
 		const { app, journal } = refusingApp();
 		await refuse(2, journal, app);
 
-		const body = await readSuccess<AuditBody>(await app.request('/v1/audit?max_bytes=5000'));
+		const body = await readSuccess<AuditBody>(await app.request('/v1/audit?max_response_bytes=5000'));
 
 		expect(body.meta.budget?.requested_bytes).toBe(5000);
 		expect(body.meta.budget?.requested_items).toBe(50);
@@ -329,7 +329,7 @@ describe('GET /v1/audit', () => {
 		let largestPage = 0;
 		for (let page = 0; page < 20; page += 1) {
 			const url =
-				cursor === undefined ? '/v1/audit?max_bytes=400' : `/v1/audit?max_bytes=400&cursor=${cursor}`;
+				cursor === undefined ? '/v1/audit?max_response_bytes=400' : `/v1/audit?max_response_bytes=400&cursor=${cursor}`;
 			const body = await readSuccess<AuditBody>(await app.request(url));
 			seen.push(...body.data.entries.map((entry) => entry.sequence));
 			largestPage = Math.max(largestPage, body.meta.returned_bytes ?? 0);
@@ -427,7 +427,7 @@ describe('GET /v1/audit', () => {
 		const { app } = appWithMockVault();
 
 		const body = await readFailure(
-			await app.request(`/v1/audit?max_bytes=${String(MAX_BYTES_PER_RESPONSE + 1)}`),
+			await app.request(`/v1/audit?max_response_bytes=${String(MAX_BYTES_PER_RESPONSE + 1)}`),
 			413,
 			'RESULT_LIMIT_EXCEEDED',
 		);
@@ -435,7 +435,7 @@ describe('GET /v1/audit', () => {
 		expect(body.error.retryable).toBe(false);
 		expect(body.error.recovery).toMatchObject({
 			action: 'reduce_request_budget',
-			parameters: { parameter: 'max_bytes', ceiling: MAX_BYTES_PER_RESPONSE },
+			parameters: { parameter: 'max_response_bytes', ceiling: MAX_BYTES_PER_RESPONSE },
 		});
 	});
 

@@ -59,7 +59,7 @@
  * - **400 `INVALID_ARGUMENT`** — a missing `path`, a malformed budget, or an `include` outside the
  *   accepted set, which the refusal names in `recovery.parameters`.
  * - **404 `NOTE_NOT_FOUND`** — the vault holds no note at that path, with a `search_vault` hint.
- * - **413 `RESULT_LIMIT_EXCEEDED`** — `max_bytes` above the published ceiling.
+ * - **413 `RESULT_LIMIT_EXCEEDED`** — `max_response_bytes` above the published ceiling.
  * - **503 `TRANSPORT_DISABLED`**, **500 `INTERNAL_ERROR`** — as everywhere.
  *
  * No 429: nothing here meters file reads yet. Declaring `RATE_LIMITED` for a limit nothing
@@ -136,7 +136,7 @@ const noteReadSchema = z
 		content: z.string().optional().openapi({
 			description:
 				'The note body, verbatim. Absent when include=metadata was asked for, or when it did ' +
-				'not fit; in the latter case meta.omitted names this path with reason max_bytes.',
+				'not fit; in the latter case meta.omitted names this path with reason max_response_bytes.',
 		}),
 		frontmatter_warnings: frontMatterWarningListSchema.openapi({
 			description: 'Why the properties block could not be read as written. Never absent.',
@@ -210,7 +210,7 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 			const caller = c.get('caller');
 			const query = c.req.valid('query');
 
-			requireAcceptableByteBudget(query.max_bytes);
+			requireAcceptableByteBudget(query.max_response_bytes);
 			const include = requireNoteInclude(query.include, 'read_note');
 			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note');
 
@@ -220,7 +220,7 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 			// asked for. So the walk is charged against the page budget here, exactly as it
 			// was before the split. The alternative, a fixed internal row limit, would be a
 			// second ceiling nothing publishes.
-			const budget = createBudget(query.max_bytes, query.max_results);
+			const budget = createBudget(query.max_response_bytes, query.max_results);
 
 			// One read. `snapshotOf` returns the bytes, the revision of those bytes, and the
 			// structure parsed out of them, so nothing below can reach for a second source.

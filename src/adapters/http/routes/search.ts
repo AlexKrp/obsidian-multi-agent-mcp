@@ -138,7 +138,7 @@ const searchTextRequestSchema = z
 			example: 'release plan',
 		}),
 		filters: textFiltersSchema.optional(),
-		max_bytes: maxBytesField,
+		max_response_bytes: maxBytesField,
 		max_results: maxItemsField,
 		cursor: cursorField,
 	})
@@ -164,7 +164,7 @@ const searchMetadataRequestSchema = z
 		tags: resultList(z.string()).optional().openapi({
 			description: 'Tags that must all be present, matched on a segment boundary as in text search.',
 		}),
-		max_bytes: maxBytesField,
+		max_response_bytes: maxBytesField,
 		max_results: maxItemsField,
 		cursor: cursorField,
 	})
@@ -513,7 +513,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 						// `filters?: SearchFilterInput` and `exactOptionalPropertyTypes` treats an
 						// explicit `undefined` as different from an absent key.
 						...(filters === undefined ? {} : { filters }),
-						max_bytes: request.max_bytes,
+						max_response_bytes: request.max_response_bytes,
 						max_results: request.max_results,
 						...(request.cursor === undefined ? {} : { cursor: request.cursor }),
 						vault_revision: services.runtime.vaultRevision(),
@@ -562,7 +562,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 					{
 						...(request.property === undefined ? {} : { property: request.property }),
 						...(request.tags === undefined ? {} : { tags: request.tags }),
-						max_bytes: request.max_bytes,
+						max_response_bytes: request.max_response_bytes,
 						max_results: request.max_results,
 						...(request.cursor === undefined ? {} : { cursor: request.cursor }),
 						vault_revision: services.runtime.vaultRevision(),

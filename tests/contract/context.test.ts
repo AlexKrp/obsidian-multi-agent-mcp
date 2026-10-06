@@ -419,7 +419,7 @@ describe('refusals', () => {
 	it('refuses a budget above the published ceiling', async () => {
 		const { app } = contextApp();
 		const response = await app.request(
-			post(requestBody('Projects/Roadmap.md', { max_bytes: MAX_BYTES_PER_RESPONSE + 1 })),
+			post(requestBody('Projects/Roadmap.md', { max_response_bytes: MAX_BYTES_PER_RESPONSE + 1 })),
 		);
 
 		expect(response.status).toBe(413);

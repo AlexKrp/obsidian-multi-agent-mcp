@@ -43,7 +43,7 @@
  *
  * ## `successContent`, and why this is the route that needs it
  *
- * A page is budgetable: it can be cut short by `max_results` or by `max_bytes`, and the caller
+ * A page is budgetable: it can be cut short by `max_results` or by `max_response_bytes`, and the caller
  * has to be able to tell a complete page from a partial one. `successContent()` makes
  * `truncated`, `returned_bytes`, `budget`, and `omitted` mandatory at the type level, so this
  * response cannot be assembled without them. `GET /v1/capabilities` and `GET /v1/health` use
@@ -54,7 +54,7 @@
  * Two distinct kinds of omission reach this route, and they are reported differently:
  *
  * 1. **A page stopped by a budget.** The entry the page stopped at is named, with
- *    `max_results` or `max_bytes`. Only that one entry is named; the rest is reachable through
+ *    `max_results` or `max_response_bytes`. Only that one entry is named; the rest is reachable through
  *    `next_cursor`. Enumerating ten thousand omissions would cost more context than the page
  *    it replaced, and a truncation that defeats its own budget is not a truncation.
  * 2. **Entries the journal's retention bound discarded.** `ChangeJournal` drops the oldest
@@ -68,7 +68,7 @@
  * - **400 `INVALID_ARGUMENT`** — a query value that failed the schema, or a cursor this API
  *   did not issue. `src/core/cursor.ts` explains at length why a bad cursor is an argument
  *   problem and not `REVISION_CONFLICT` or `PLAN_EXPIRED`.
- * - **413 `RESULT_LIMIT_EXCEEDED`** — `max_bytes` above the published ceiling. Not 400:
+ * - **413 `RESULT_LIMIT_EXCEEDED`** — `max_response_bytes` above the published ceiling. Not 400:
  *   `errors.ts` fixes this at 413 because exceeding a ceiling the contract publishes is a
  *   size problem, and the ceiling is published in `GET /v1/capabilities`.
  * - **503 `TRANSPORT_DISABLED`**, **500 `INTERNAL_ERROR`** — as everywhere.
@@ -160,7 +160,7 @@ const journalEntrySchema = z
  *
  * ## Shape validation only — the ceiling is enforced by the handler
  *
- * `max_bytes` accepts any positive integer here, and the route raises
+ * `max_response_bytes` accepts any positive integer here, and the route raises
  * `RESULT_LIMIT_EXCEEDED` for one above the published ceiling. A `.max()` on the schema
  * would answer 400 instead, and 400 tells an agent to change its request when the real answer
  * is "that is larger than this API publishes" — a different condition with a different remedy,
@@ -194,7 +194,7 @@ const auditQuerySchema = z
 			.optional()
 			.default(50)
 			.openapi({ description: 'Ceiling on entries returned. Default 50.' }),
-		max_bytes: z
+		max_response_bytes: z
 			.coerce
 			.number()
 			.int()
@@ -457,21 +457,28 @@ function assemblePage(
  *
  * `RESULT_LIMIT_EXCEEDED` rather than `INVALID_ARGUMENT`, per `errors.ts`: exceeding a ceiling
  * the contract publishes is a size problem, and the ceiling is published in
- * `GET /v1/capabilities`. The recovery hint names the ceiling, so an agent can throttle itself
- * without a second discovery call.
+ * `GET /v1/capabilities`, which publishes it as `max_bytes_per_response`. The recovery hint names
+ * the ceiling, so an agent can throttle itself without a second discovery call.
  *
- * ## Only `max_bytes` has one — REPORTED as a deliberate non-invention
+ * ## Only `max_response_bytes` has one — REPORTED as a deliberate non-invention
  *
- * `docs/api-contract.md` groups `max_bytes` and `max_results` under this code, and `errors.ts`
- * names both. There is no published ceiling for `max_results` anywhere:
+ * `docs/api-contract.md` groups `max_response_bytes` and `max_results` under this code, and
+ * `errors.ts` names both. There is no published ceiling for `max_results` anywhere:
  * `src/core/limits.ts` publishes `max_files_per_request` (files *read*, which this route reads
- * none of) and `max_bytes_per_response`. Declaring a ceiling for `max_results` here would
- * invent a published limit no document states, which is worse than leaving the byte ceiling to
- * do the bounding — and it does bound it, because `blockingReasons` refuses an entry that does
- * not fit either way. The parameter is still taken as a name so the second ceiling is one line
- * away once a document states one.
+ * none of) and `max_bytes_per_response`. Declaring a ceiling for `max_results` here would invent a
+ * published limit no document states, which is worse than leaving the byte ceiling to do the
+ * bounding — and it does bound it, because `blockingReasons` refuses an entry that does not fit
+ * either way. The parameter is still taken as a name so the second ceiling is one line away once a
+ * document states one.
  */
-function requireWithinCeiling(parameter: 'max_items' | 'max_bytes', requested: number, ceiling: number): void {
+// `parameter` names the **request knob** the caller can change, so it carries the wire name
+// rather than an internal identifier. `max_items`/`max_bytes` survive only as
+// `meta.omitted[].reason` values, which a caller cannot send.
+function requireWithinCeiling(
+	parameter: 'max_results' | 'max_response_bytes',
+	requested: number,
+	ceiling: number,
+): void {
 	if (requested <= ceiling) {
 		return;
 	}
@@ -511,7 +518,7 @@ export function registerAudit(mount: RouteMount): void {
 		},
 		(c) => {
 			const query = c.req.valid('query');
-			requireWithinCeiling('max_bytes', query.max_bytes, MAX_BYTES_PER_RESPONSE);
+			requireWithinCeiling('max_response_bytes', query.max_response_bytes, MAX_BYTES_PER_RESPONSE);
 
 			// Filters only — no `limit`, which `assemblePage` owns.
 			const filters: JournalFilters = {
@@ -530,7 +537,7 @@ export function registerAudit(mount: RouteMount): void {
 				mount.journal,
 				{ ...filters, ...cursorFilter },
 				query.max_results,
-				query.max_bytes,
+				query.max_response_bytes,
 			);
 			const caller = c.get('caller');
 

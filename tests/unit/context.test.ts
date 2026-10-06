@@ -206,7 +206,7 @@ function request(path: string, include: readonly string[], overrides: Partial<Co
 		path,
 		purpose: 'summarize current state and dependencies',
 		include,
-		max_bytes: 50_000,
+		max_response_bytes: 50_000,
 		max_results: 20,
 		...overrides,
 	};
@@ -579,13 +579,13 @@ describe('the byte budget', () => {
 		expect(charged).toBeLessThanOrEqual(result.report.requested_bytes);
 	});
 
-	it('never exceeds max_bytes, however little room it is given', async () => {
+	it('never exceeds max_response_bytes, however little room it is given', async () => {
 		const { services } = harness(basicVault());
 
 		for (const maxBytes of [0, 1, 50, 200, 1000, 5000]) {
 			const result = await assembleContext(
 				request('Alpha.md', ['properties', 'headings', 'links', 'neighbours', 'content'], {
-					max_bytes: maxBytes,
+					max_response_bytes: maxBytes,
 				}),
 				services,
 			);
@@ -598,7 +598,7 @@ describe('the byte budget', () => {
 
 		// Enough for the headings, not for the properties or the body.
 		const result = await assembleContext(
-			request('Alpha.md', ['headings', 'properties', 'content'], { max_bytes: 60 }),
+			request('Alpha.md', ['headings', 'properties', 'content'], { max_response_bytes: 60 }),
 			services,
 		);
 
@@ -1122,7 +1122,7 @@ describe('request refusals', () => {
 		const { services } = harness(basicVault());
 
 		const error = await assembleContext(
-			request('Alpha.md', ['content'], { max_bytes: 50_001 }),
+			request('Alpha.md', ['content'], { max_response_bytes: 50_001 }),
 			services,
 		).catch((e: unknown) => e);
 
@@ -1137,9 +1137,9 @@ describe('request refusals', () => {
 		// `wouldFit` answers "fits" for it, so a caller bug would be reported as a successful
 		// request rather than as a refusal. A negative and a fractional value are refused for
 		// the same reason — bytes are whole.
-		for (const max_bytes of [-1, 1.5, Number.NaN]) {
+		for (const max_response_bytes of [-1, 1.5, Number.NaN]) {
 			const error = await assembleContext(
-				request('Alpha.md', ['content'], { max_bytes }),
+				request('Alpha.md', ['content'], { max_response_bytes }),
 				services,
 			).catch((e: unknown) => e);
 			expect((error as ApiError).code).toBe('INVALID_ARGUMENT');

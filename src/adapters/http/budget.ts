@@ -16,7 +16,7 @@
  * | The request-side fields | `adapters/http/routes/search-read.ts`, since deleted |
  *
  * The last one was the defect. **Priority 2 was owned, on its request side, by a
- * search route**, which is why `context.ts` had to import `max_bytes` and
+ * search route**, which is why `context.ts` had to import `max_response_bytes` and
  * `max_results` from a module named after an unrelated endpoint. One declaration
  * here fixes that: the request and response sides of one decision, together.
  *
@@ -42,7 +42,7 @@ import { MAX_BYTES_PER_RESPONSE } from '../../core/limits.js';
  * ------------------------------------------------------------------------- */
 
 /**
- * `max_bytes`, on a body rather than a query string.
+ * `max_response_bytes`, on a body rather than a query string.
  *
  * `z.number()` and not `z.coerce.number()`: a JSON body already carries real numbers, and coercion
  * exists only because `URLSearchParams` hands Hono strings. `"50000"` in a JSON body is a *string
@@ -60,12 +60,12 @@ export const maxBytesField = z
 	});
 
 /**
- * `max_bytes`, as a **query parameter** rather than a body field.
+ * `max_response_bytes`, as a **query parameter** rather than a body field.
  *
  * The same published parameter as `maxBytesField`, with the same default and the
  * same ceiling. The **only** difference is `z.coerce.number()`, and that is
  * forced: `c.req.valid('query')` hands Hono the raw `URLSearchParams` values, so
- * `max_bytes=50000` arrives as the string `"50000"` and a bare `z.number()` would
+ * `max_response_bytes=50000` arrives as the string `"50000"` and a bare `z.number()` would
  * refuse every caller who quoted a number correctly.
  *
  * That asymmetry is deliberate in both directions. `maxBytesField` uses

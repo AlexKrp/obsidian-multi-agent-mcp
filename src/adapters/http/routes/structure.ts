@@ -123,7 +123,7 @@ export const route = createRoute({
 	description:
 		'Structure parsed from the bytes this request read, never from the eventually-consistent ' +
 		'metadata cache, so it describes the same revision of the note as the `revision` beside it. ' +
-		'The `links` block is the one cache-backed field and declares its own source. Takes max_bytes ' +
+		'The `links` block is the one cache-backed field and declares its own source. Takes max_response_bytes ' +
 		'and max_results: the property map is the one field a caller cannot bound by asking for less, ' +
 		'so it is budgeted, and anything not returned is named in meta.omitted rather than returned ' +
 		'empty.',
@@ -167,7 +167,7 @@ export function registerNoteStructure(mount: RouteMount, services: ResolvedAppSe
 			const caller = c.get('caller');
 			const query = c.req.valid('query');
 
-			requireAcceptableByteBudget(query.max_bytes);
+			requireAcceptableByteBudget(query.max_response_bytes);
 			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_structure');
 
 			const vault = requireVault(services);
@@ -178,8 +178,8 @@ export function registerNoteStructure(mount: RouteMount, services: ResolvedAppSe
 			// from `inbound: null` — but it is charged against `max_inbound_rows`, not against the
 			// `max_results` they asked for. One budget serving both meant asking for more items
 			// silently raised the walk ceiling, and capping the walk silently capped the page.
-			const page = createBudget(query.max_bytes, query.max_results);
-			const walk = createBudget(query.max_bytes, query.max_inbound_rows);
+			const page = createBudget(query.max_response_bytes, query.max_results);
+			const walk = createBudget(query.max_response_bytes, query.max_inbound_rows);
 			const links = await linkCountsFor(vault, path, walk);
 
 			const narrowed = narrowProperties(snapshot.parsed.properties);

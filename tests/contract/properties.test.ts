@@ -205,7 +205,7 @@ describe('GET /v1/note/properties', () => {
 		const { app } = appWithMockVault(noteWith(`---\n${wide}\n---\n`));
 
 		const body = await readSuccess<PropertiesBody>(
-			await app.request(`/v1/note/properties?path=${encodeURIComponent(ROADMAP)}&max_bytes=200`),
+			await app.request(`/v1/note/properties?path=${encodeURIComponent(ROADMAP)}&max_response_bytes=200`),
 		);
 
 		expect(Object.keys(body.data)).not.toContain('properties');

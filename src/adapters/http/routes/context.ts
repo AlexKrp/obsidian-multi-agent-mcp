@@ -131,7 +131,7 @@ const requestSchema = z
 		 * window. `docs/context-retrieval.md` is explicit that the budget is in bytes because
 		 * "item counts are a proxy, characters are what fill a context window".
 		 */
-		max_bytes: maxBytesField,
+		max_response_bytes: maxBytesField,
 
 		/**
 		 * The item ceiling, which bounds three things: indexed source rows the inbound walk may
@@ -360,7 +360,7 @@ export function registerContext(mount: RouteMount, services: ResolvedAppServices
 				path: normalizeVaultPath(body.path, services.pathNormaliser, 'read_context'),
 				purpose: body.purpose,
 				include: body.include,
-				max_bytes: body.max_bytes,
+				max_response_bytes: body.max_response_bytes,
 				max_results: body.max_results,
 			};
 

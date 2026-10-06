@@ -211,8 +211,8 @@
     {
       "path": "src/adapters/http/routes/audit.ts",
       "layer": "adapters",
-      "code_lines": 265,
-      "total_lines": 580,
+      "code_lines": 269,
+      "total_lines": 587,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -693,8 +693,8 @@
     {
       "path": "src/core/budget.ts",
       "layer": "core",
-      "code_lines": 136,
-      "total_lines": 339,
+      "code_lines": 140,
+      "total_lines": 353,
       "external_imports": [],
       "internal_imports": [
         "src/core/limits.ts",

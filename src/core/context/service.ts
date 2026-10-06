@@ -130,7 +130,7 @@
  *   things in one body, which is how a reader comes to trust the wrong one. The rename is
  *   additive for the doc's example and is the route schema's to declare.
  * - **No cursor.** api-contract.md's "Pagination, limits, and truncation" offers
- *   `max_bytes`, `max_results`, and `cursor` to every content-bearing operation, but
+ *   `max_response_bytes`, `max_results`, and `cursor` to every content-bearing operation, but
  *   docs/context-retrieval.md specifies no cursor for this endpoint, and a cursor over a
  *   strength-and-recency ordering would be a position in a set that changes as the vault
  *   does. Everything not returned is named instead, and the ordering is total
@@ -390,7 +390,7 @@ export interface ContextNeighbour {
 	 * Whether `excerpt` is the whole body or a prefix of it.
 	 *
 	 * Named distinctly from the response-level `meta.truncated` on purpose — see the module
-	 * header. A clipped excerpt is also named in `meta.omitted` with reason `max_bytes`,
+	 * header. A clipped excerpt is also named in `meta.omitted` with reason `max_response_bytes`,
 	 * because `buildContentMeta` cannot let a response report truncation without naming
 	 * evidence for it.
 	 */
@@ -451,7 +451,7 @@ export interface ContextRequest {
 	readonly purpose: string;
 	/** The closed vocabulary, in any order. Duplicates are collapsed. */
 	readonly include: readonly string[];
-	readonly max_bytes: number;
+	readonly max_response_bytes: number;
 	/**
 	 * Bounds three things, all of them the neighbourhood: indexed source rows the inbound
 	 * walk may visit, candidates considered per side, and neighbours returned.
@@ -583,8 +583,8 @@ export async function assembleContext(
 	// amounts are refused there, and `requireAcceptableByteBudget` would otherwise answer
 	// `NaN <= 50000` as false and report a nonsense amount as "above the published ceiling" —
 	// a size complaint about a number that is not a size.
-	const budget = createBudget(request.max_bytes, request.max_results);
-	requireAcceptableByteBudget(request.max_bytes);
+	const budget = createBudget(request.max_response_bytes, request.max_results);
+	requireAcceptableByteBudget(request.max_response_bytes);
 	const include = requireContextIncludes(request.include);
 	const purpose = requirePurpose(request.purpose);
 	// `similar` first, then the feature itself: a request naming an unserved include is
@@ -958,14 +958,14 @@ export const MAX_NEIGHBOUR_CANDIDATES = 200;
  * The largest excerpt one neighbour may contribute, whatever the budget allows.
  *
  * Not a published limit and not caller-controlled in v1: the caller's control is
- * `max_bytes`. The cap exists because a bundle of twenty *whole* notes is a vault ingest
+ * `max_response_bytes`. The cap exists because a bundle of twenty *whole* notes is a vault ingest
  * wearing a different hat, and a note's first screen is what tells an agent whether the rest
  * is worth a second request. 2,000 bytes is roughly a paragraph and a half — enough to
  * recognise a note, small enough that twenty of them stay inside the published 50,000-byte
  * ceiling.
  *
  * An excerpt cut here reports `excerpt_truncated: true` **and** is named in `meta.omitted`
- * with reason `max_bytes`. That is not belt and braces: `buildContentMeta` derives
+ * with reason `max_response_bytes`. That is not belt and braces: `buildContentMeta` derives
  * `truncated` from the omission list, so a clipped item with no omission would report a
  * complete response while having cut text out of one of its items.
  */

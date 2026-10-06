@@ -160,12 +160,12 @@ describe('boundary rejection', () => {
 	it('rejects a negative budget', () => {
 		const error = reject(() => createBudget(-1, 10));
 		expect(error.code).toBe('INVALID_ARGUMENT');
-		expect(error.message).toContain('max_bytes');
+		expect(error.message).toContain('max_response_bytes');
 	});
 
 	it('rejects a negative item ceiling', () => {
 		const error = reject(() => createBudget(10, -1));
-		expect(error.message).toContain('max_items');
+		expect(error.message).toContain('max_results');
 	});
 
 	it('rejects NaN and Infinity ceilings', () => {
@@ -200,7 +200,9 @@ describe('boundary rejection', () => {
 	it('names the offending parameter in the recovery hint', () => {
 		const error = reject(() => createBudget(10, -3));
 		expect(error.recovery?.action).toBe('correct_request_parameters');
-		expect(error.recovery?.parameters).toEqual({ parameter: 'max_items', value: '-3' });
+		// The knob, not the omission reason: a caller can only act on a field it can send, and
+		// `max_items` survives only as a `meta.omitted[].reason` value.
+		expect(error.recovery?.parameters).toEqual({ parameter: 'max_results', value: '-3' });
 		expect(error.retryable).toBe(false);
 	});
 });

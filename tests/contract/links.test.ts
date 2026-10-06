@@ -423,7 +423,7 @@ describe('GET /v1/note/links', () => {
 		// and the caller cannot tell a partial graph from a small one.
 		const { app } = appWithMockVault(vault());
 
-		const body = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=both&max_bytes=60')));
+		const body = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=both&max_response_bytes=60')));
 
 		expect(body.meta.truncated).toBe(true);
 		expect('inbound' in body.data).toBe(false);
@@ -596,14 +596,14 @@ describe('GET /v1/note/links', () => {
 		const { app } = appWithMockVault(vault());
 
 		const body = await readFailure(
-			await app.request(ask(ROADMAP, `&max_bytes=${String(MAX_BYTES_PER_RESPONSE + 1)}`)),
+			await app.request(ask(ROADMAP, `&max_response_bytes=${String(MAX_BYTES_PER_RESPONSE + 1)}`)),
 			413,
 			'RESULT_LIMIT_EXCEEDED',
 		);
 
 		expect(body.error.recovery).toMatchObject({
 			action: 'reduce_request_budget',
-			parameters: { parameter: 'max_bytes', ceiling: MAX_BYTES_PER_RESPONSE },
+			parameters: { parameter: 'max_response_bytes', ceiling: MAX_BYTES_PER_RESPONSE },
 		});
 	});
 

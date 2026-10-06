@@ -326,7 +326,7 @@ const noteLinksQuerySchema = z
 	.object({
 		path: pathQueryField,
 		direction: directionQueryField,
-		max_bytes: maxBytesQueryField,
+		max_response_bytes: maxBytesQueryField,
 		max_results: maxResultsQueryField,
 		// Spent on index rows the response never serialises. Absent from `noteQuerySchema`,
 		// which serves the two note operations that have no inbound walk.
@@ -465,7 +465,7 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 			const caller = c.get('caller');
 			const query = c.req.valid('query');
 
-			requireAcceptableByteBudget(query.max_bytes);
+			requireAcceptableByteBudget(query.max_response_bytes);
 			const direction = requireLinkDirection(query.direction, 'read_note_links');
 			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_links');
 
@@ -479,8 +479,8 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 			// spent only on parts the caller receives; `walk` is spent only on rows the response
 			// never serialises. One budget serving both meant asking for more items silently
 			// raised the walk ceiling, and capping the walk silently capped the page.
-			let budget = createBudget(query.max_bytes, query.max_results);
-			const walk = createBudget(query.max_bytes, query.max_inbound_rows);
+			let budget = createBudget(query.max_response_bytes, query.max_results);
+			const walk = createBudget(query.max_response_bytes, query.max_inbound_rows);
 			const omissions: OmittedItem[] = [];
 
 			// Ascending cost, and the whole-vault part last. Each part is offered whole: a

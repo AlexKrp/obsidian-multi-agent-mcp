@@ -35,7 +35,7 @@
  * ## Budgeted, like the other two structure routes
  *
  * The property map is the one field on these routes a caller cannot bound by asking for less of
- * something else, so it is offered against `max_bytes` and, if it does not fit, is **absent** and
+ * something else, so it is offered against `max_response_bytes` and, if it does not fit, is **absent** and
  * the note is named in `meta.omitted`. An absent `properties` and an empty `properties` are
  * different answers and the schema keeps them distinguishable.
  *
@@ -162,14 +162,14 @@ export function registerNoteProperties(mount: RouteMount, services: ResolvedAppS
 			const caller = c.get('caller');
 			const query = c.req.valid('query');
 
-			requireAcceptableByteBudget(query.max_bytes);
+			requireAcceptableByteBudget(query.max_response_bytes);
 			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_properties');
 
 			const vault = requireVault(services);
 			// No `linkCountsFor` here, so the item budget is never spent and never constrained:
 			// this route answers no graph question, and charging it for one it did not ask would
 			// make `max_results` mean two different things across the four note routes.
-			const budget = createBudget(query.max_bytes, query.max_results);
+			const budget = createBudget(query.max_response_bytes, query.max_results);
 			const snapshot = await snapshotOf(vault, path);
 
 			const narrowed = narrowProperties(snapshot.parsed.properties);

@@ -100,7 +100,7 @@ export const responseMetaSchema = z
  * truncation fields.
  *
  * `budget` and `omitted` come from `./budget.js` rather than being declared here:
- * they are the response side of the budget decision, and `max_bytes` and
+ * they are the response side of the budget decision, and `max_response_bytes` and
  * `max_results` — the request side of that same decision — live in the same module.
  * Declaring them here and there is the one thing this module must not do, so it
  * imports them instead.

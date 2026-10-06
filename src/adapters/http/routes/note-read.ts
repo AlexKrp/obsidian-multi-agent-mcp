@@ -118,7 +118,7 @@ export const pathQueryField = z.string().openapi({
 });
 
 /**
- * `max_bytes` and its sibling query forms live in `../budget.ts`, beside the body form, so the
+ * `max_response_bytes` and its sibling query forms live in `../budget.ts`, beside the body form, so the
  * coercion difference between a query parameter and a JSON body field is stated once. See
  * `maxBytesQueryField` there, and `maxItemsQueryField` below for the one parameter that is *not*
  * a twin of anything in that module.
@@ -1108,7 +1108,7 @@ export const noteQuerySchema = z
 	.object({
 		path: pathQueryField,
 		include: includeQueryField,
-		max_bytes: maxBytesQueryField,
+		max_response_bytes: maxBytesQueryField,
 		max_results: maxResultsQueryField,
 	})
 	.openapi('NoteQuery');
@@ -1122,7 +1122,7 @@ export const noteQuerySchema = z
 export const structureQuerySchema = z
 	.object({
 		path: pathQueryField,
-		max_bytes: maxBytesQueryField,
+		max_response_bytes: maxBytesQueryField,
 		max_results: maxResultsQueryField,
 		max_inbound_rows: maxInboundRowsQueryField,
 	})
@@ -1144,7 +1144,7 @@ export const structureQuerySchema = z
 export const propertiesQuerySchema = z
 	.object({
 		path: pathQueryField,
-		max_bytes: maxBytesQueryField,
+		max_response_bytes: maxBytesQueryField,
 		max_results: maxResultsQueryField,
 	})
 	.openapi('NotePropertiesQuery');

@@ -32,7 +32,7 @@
  * ## `success`, not `successContent`
  *
  * Four fields whose size does not depend on the vault: a 71-character revision, an integer, an
- * integer, and a path. Nothing here can be truncated by a budget, so there is no `max_bytes` and no
+ * integer, and a path. Nothing here can be truncated by a budget, so there is no `max_response_bytes` and no
  * `truncated`. Declaring `truncated: false` would be a field that can never vary, and a field that
  * cannot vary teaches an agent to read it without checking whether it was there —
  * `src/core/envelope.ts` says so, and `tests/contract/capabilities.test.ts` proves the other half.

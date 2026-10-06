@@ -75,7 +75,7 @@
  * vault revision is refused rather than followed: following it would silently skip or
  * repeat results, which is the failure this repository treats as its worst. An item that did
  * not fit the byte budget is **both** named in `omitted` *and* pointed at by the cursor, so
- * a caller raising `max_bytes` resumes exactly there.
+ * a caller raising `max_response_bytes` resumes exactly there.
  *
  * REPORTED: docs/search.md shows `next_cursor` inside `data`; `docs/api-contract.md` puts it
  * in `meta`, which is where `buildContentMeta` requires it. This follows api-contract.md,
@@ -175,7 +175,7 @@ export interface TextSearchRequest {
 	 * to be talking about the same question.
 	 */
 	readonly filters?: SearchFilterInput;
-	readonly max_bytes: number;
+	readonly max_response_bytes: number;
 	readonly max_results: number;
 	/** Opaque cursor from a previous page. Echoed verbatim; never parsed by a caller. */
 	readonly cursor?: string;
@@ -369,7 +369,7 @@ export function textSearchCacheKey(
 		tags: filters.tags,
 		properties,
 		modified_after: filters.modifiedAfter,
-		max_bytes: request.max_bytes,
+		max_response_bytes: request.max_response_bytes,
 		max_results: request.max_results,
 		vault_revision: vaultRevision,
 	});
@@ -392,7 +392,7 @@ export function textSearchCacheKey(
  * 5. Slice the ranked set into a page under the byte and item budgets.
  *
  * @throws ApiError `INVALID_ARGUMENT` for a bad query, cursor, or `max_results`, and
- * `RESULT_LIMIT_EXCEEDED` for `max_bytes` above the published ceiling. Never `RATE_LIMITED`:
+ * `RESULT_LIMIT_EXCEEDED` for `max_response_bytes` above the published ceiling. Never `RATE_LIMITED`:
  * admission already happened elsewhere, and a mid-scan stop is a partial result rather than a
  * refusal.
  */
@@ -401,7 +401,7 @@ export async function searchText(
 	services: TextSearchServices,
 ): Promise<TextSearchAssembly> {
 	const query = requireSearchQuery(request.query);
-	requireAcceptableByteBudget(request.max_bytes);
+	requireAcceptableByteBudget(request.max_response_bytes);
 
 	const filters = createFilters(request.filters, services.normalise);
 	const described = describeFilters(filters);

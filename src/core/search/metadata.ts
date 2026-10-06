@@ -115,7 +115,7 @@ export interface MetadataSearchRequest {
 	 * matches `#project` and `#project/obsidian`, never `#projectile`.
 	 */
 	readonly tags?: readonly string[];
-	readonly max_bytes: number;
+	readonly max_response_bytes: number;
 	readonly max_results: number;
 	/** Opaque cursor from a previous page. */
 	readonly cursor?: string;
@@ -264,7 +264,7 @@ export function metadataSearchCacheKey(
 		property_name: conditions.property?.name ?? null,
 		property_equals: conditions.property?.equals ?? null,
 		tags: conditions.tags,
-		max_bytes: request.max_bytes,
+		max_response_bytes: request.max_response_bytes,
 		max_results: request.max_results,
 		vault_revision: vaultRevision,
 	});
@@ -286,14 +286,14 @@ export function metadataSearchCacheKey(
  * 5. Slice into a page under both budgets.
  *
  * @throws ApiError `INVALID_ARGUMENT` for a bad condition, cursor, or `max_results`, and
- * `RESULT_LIMIT_EXCEEDED` for `max_bytes` above the published ceiling. Never `RATE_LIMITED`:
+ * `RESULT_LIMIT_EXCEEDED` for `max_response_bytes` above the published ceiling. Never `RATE_LIMITED`:
  * this endpoint charges nothing, so an exhausted read bucket is not a refusal it can issue.
  */
 export async function searchMetadata(
 	request: MetadataSearchRequest,
 	services: MetadataSearchServices,
 ): Promise<MetadataSearchAssembly> {
-	requireAcceptableByteBudget(request.max_bytes);
+	requireAcceptableByteBudget(request.max_response_bytes);
 	const conditions = normaliseConditions(request);
 	const described = describeConditions(conditions);
 	const startedAt = services.now();

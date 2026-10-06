@@ -14,7 +14,7 @@
  *
  * A note with a large frontmatter is a real note, and this is the one field on any of these routes
  * a caller cannot bound by asking for less of something else. So the property map is offered against
- * `max_bytes`, and when it does not fit it is **absent** and named — not returned empty, and never
+ * `max_response_bytes`, and when it does not fit it is **absent** and named — not returned empty, and never
  * returned in part. `{}` means the note has no properties; absent means those were not returned.
  */
 
@@ -239,7 +239,7 @@ describe('GET /v1/note/structure', () => {
 		});
 
 		const body = await readSuccess<StructureBody>(
-			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_bytes=200`),
+			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_response_bytes=200`),
 		);
 
 		expect(Object.keys(body.data)).not.toContain('properties');
@@ -283,7 +283,7 @@ describe('GET /v1/note/structure', () => {
 		const { app } = appWithMockVault(vault());
 
 		await readFailure(
-			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_bytes=${String(MAX_BYTES_PER_RESPONSE + 1)}`),
+			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_response_bytes=${String(MAX_BYTES_PER_RESPONSE + 1)}`),
 			413,
 			'RESULT_LIMIT_EXCEEDED',
 		);

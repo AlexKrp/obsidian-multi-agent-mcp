@@ -130,7 +130,7 @@ function harness(mock: MockApp, reads: TextSearchServices['reads']): Harness {
 }
 
 const request = (over: Overrides<TextSearchRequest> = {}): TextSearchRequest =>
-	withOverrides({ query: 'release plan', max_bytes: 50_000, max_results: 20, vault_revision: 1 }, over);
+	withOverrides({ query: 'release plan', max_response_bytes: 50_000, max_results: 20, vault_revision: 1 }, over);
 
 /** The cursor an assembly issued, or a loud failure rather than an `undefined` argument. */
 function cursorOf(assembly: { readonly next_cursor?: string }): string {
@@ -195,7 +195,7 @@ describe('a lexical search', () => {
 
 	it('reports the byte and item budgets it spent, and names every omission reason it uses', async () => {
 		const { services } = harness(threeNotes(), harnessReads());
-		const assembly = await searchText(request({ max_bytes: 5_000, max_results: 20 }), services);
+		const assembly = await searchText(request({ max_response_bytes: 5_000, max_results: 20 }), services);
 
 		const serialised = JSON.stringify(assembly.results);
 		expect(assembly.report.requested_bytes).toBe(5_000);
@@ -651,7 +651,7 @@ describe('paging under the byte budget', () => {
 		const { services } = harness(threeNotes(), harnessReads());
 
 		// Small enough that only the first result fits.
-		const first = await searchText(request({ max_bytes: 320, max_results: 20 }), services);
+		const first = await searchText(request({ max_response_bytes: 320, max_results: 20 }), services);
 
 		expect(first.results).toHaveLength(1);
 		expect(first.omitted[0]?.reason).toBe('max_bytes');
@@ -660,7 +660,7 @@ describe('paging under the byte budget', () => {
 
 		// A caller that raises the budget resumes exactly there rather than starting over.
 		const second = await searchText(
-			request({ max_bytes: 50_000, max_results: 20, cursor: cursorOf(first) }),
+			request({ max_response_bytes: 50_000, max_results: 20, cursor: cursorOf(first) }),
 			services,
 		);
 		expect(second.results.map((item) => item.path)).toEqual(['Notes/Release Plan Draft.md']);
@@ -787,9 +787,9 @@ describe('request validation', () => {
 		expect(mock.reads.total).toBe(0);
 	});
 
-	it('refuses max_bytes above the published ceiling', async () => {
+	it('refuses max_response_bytes above the published ceiling', async () => {
 		const { services } = harness(threeNotes(), harnessReads());
-		await expect(searchText(request({ max_bytes: 50_001 }), services)).rejects.toMatchObject({
+		await expect(searchText(request({ max_response_bytes: 50_001 }), services)).rejects.toMatchObject({
 			code: 'RESULT_LIMIT_EXCEEDED',
 		});
 	});

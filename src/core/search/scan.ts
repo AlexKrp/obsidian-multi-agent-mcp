@@ -230,7 +230,7 @@ export function byteCostOf(value: unknown): number {
 }
 
 /**
- * Refuse a `max_bytes` above the published ceiling with `RESULT_LIMIT_EXCEEDED`.
+ * Refuse a `max_response_bytes` above the published ceiling with `RESULT_LIMIT_EXCEEDED`.
  *
  * REPORTED: this used to be a **third** copy of the check, alongside
  * `src/core/context/service.ts` and `src/adapters/http/routes/note-read.ts`, and it
@@ -255,7 +255,7 @@ export function byteCostOf(value: unknown): number {
  * honouring a position in a set that no longer exists.
  */
 export interface PageRequest {
-	readonly max_bytes: number;
+	readonly max_response_bytes: number;
 	readonly max_results: number;
 	/** Opaque cursor from a previous page. Absent for the first one. */
 	readonly cursor?: string;
@@ -279,8 +279,8 @@ export interface Page<T> {
  *
  * - **`max_results` reached** — not an omission. The remaining items are on the next page,
  *   addressed by the cursor, so naming them would claim they were lost when they were not.
- * - **the item does not fit the byte budget** — an omission with reason `max_bytes` *and* a
- *   cursor pointing at that item, so a caller raising `max_bytes` resumes exactly there and a
+ * - **the item does not fit the byte budget** — an omission with reason `max_response_bytes` *and* a
+ *   cursor pointing at that item, so a caller raising `max_response_bytes` resumes exactly there and a
  *   caller who does not knows precisely which result was too expensive. Nothing is silently
  *   dropped, which is the one answer `ContentMeta`'s derivation of `truncated` makes
  *   impossible to express.
@@ -302,7 +302,7 @@ export function takePage<T extends { readonly path: string }>(
 	items: readonly T[],
 	request: PageRequest,
 ): Page<T> {
-	let budget = createBudget(request.max_bytes, request.max_results);
+	let budget = createBudget(request.max_response_bytes, request.max_results);
 	const offset =
 		request.cursor === undefined
 			? 0
@@ -325,7 +325,7 @@ export function takePage<T extends { readonly path: string }>(
 		const blocked = blockingReasons(budget, cost, 1);
 		if (blocked.length > 0) {
 			// `max_results` cannot be the blocker here — the loop bound above already refused
-			// that — so this is a byte refusal, and `max_bytes` is the honest reason to name.
+			// that — so this is a byte refusal, and `max_response_bytes` is the honest reason to name.
 			omissions.push(omitted(item.path, blocked.includes('max_bytes') ? 'max_bytes' : 'max_items'));
 			next = index;
 			break;

@@ -246,7 +246,7 @@ describe('GET /v1/note', () => {
 			],
 		});
 
-		const body = await readSuccess<NoteBody>(await app.request(`/v1/note?path=${encodeURIComponent(ROADMAP)}&max_bytes=200`));
+		const body = await readSuccess<NoteBody>(await app.request(`/v1/note?path=${encodeURIComponent(ROADMAP)}&max_response_bytes=200`));
 
 		expect(body.meta.truncated).toBe(true);
 		expect(Object.keys(body.data)).not.toContain('content');
@@ -371,14 +371,14 @@ describe('GET /v1/note', () => {
 		const { app } = appWithMockVault(vault());
 
 		const body = await readFailure(
-			await app.request(`/v1/note?path=${encodeURIComponent(ROADMAP)}&max_bytes=${String(MAX_BYTES_PER_RESPONSE + 1)}`),
+			await app.request(`/v1/note?path=${encodeURIComponent(ROADMAP)}&max_response_bytes=${String(MAX_BYTES_PER_RESPONSE + 1)}`),
 			413,
 			'RESULT_LIMIT_EXCEEDED',
 		);
 
 		expect(body.error.recovery).toMatchObject({
 			action: 'reduce_request_budget',
-			parameters: { parameter: 'max_bytes', ceiling: MAX_BYTES_PER_RESPONSE },
+			parameters: { parameter: 'max_response_bytes', ceiling: MAX_BYTES_PER_RESPONSE },
 		});
 	});
 

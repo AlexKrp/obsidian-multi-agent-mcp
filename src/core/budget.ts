@@ -56,9 +56,9 @@ import { MAX_BYTES_PER_RESPONSE } from './limits.js';
  * | --- | --- | --- |
  * | `code` | `RESULT_LIMIT_EXCEEDED` | `RESULT_LIMIT_EXCEEDED` |
  * | `recovery.action` | `reduce_request_budget` | `correct_request_parameters` |
- * | `details` | `{ parameter, requested, ceiling }` | `{ parameter, max_bytes, limit }` |
+ * | `details` | `{ parameter, requested, ceiling }` | `{ parameter, max_response_bytes, limit }` |
  *
- * So the same request — `max_bytes` above the published ceiling — was refused with
+ * So the same request — `max_response_bytes` above the published ceiling — was refused with
  * two different remedies depending on which endpoint received it, and an agent told
  * to *correct its parameters* for a value that is perfectly well formed. That is
  * priority 2 of `AGENTS.md` failing one layer up: the recovery hint has to be as
@@ -88,14 +88,20 @@ import { MAX_BYTES_PER_RESPONSE } from './limits.js';
  * too, and a ceiling one adapter remembers is a ceiling the other does not have.
  */
 export function requireAcceptableByteBudget(requested: number): void {
+	// Every string here names the **request knob**, so every one moved with the rename to
+	// `max_response_bytes`. That is distinct from `OMISSION_REASONS` in this same file, which
+	// publishes `'max_bytes'` as a *response* value in `meta.omitted[].reason` and did not move.
+	// Leaving these behind would tell an agent to fix a parameter that no longer exists — and
+	// the gate would not catch it, because `details` and `recovery.parameters` are free-form
+	// records rather than enumerated fields.
 	if (typeof requested !== 'number' || !Number.isFinite(requested)) {
-		throw new ApiError('INVALID_ARGUMENT', 'max_bytes must be a number.', {
+		throw new ApiError('INVALID_ARGUMENT', 'max_response_bytes must be a number.', {
 			retryable: false,
 			recovery: {
 				action: 'correct_request_parameters',
-				parameters: { parameter: 'max_bytes' },
+				parameters: { parameter: 'max_response_bytes' },
 			},
-			details: { max_bytes: String(requested) },
+			details: { max_response_bytes: String(requested) },
 		});
 	}
 	if (requested <= MAX_BYTES_PER_RESPONSE) {
@@ -103,14 +109,18 @@ export function requireAcceptableByteBudget(requested: number): void {
 	}
 	throw new ApiError(
 		'RESULT_LIMIT_EXCEEDED',
-		`max_bytes is ${String(requested)}, which is above the published ceiling of ${String(MAX_BYTES_PER_RESPONSE)}.`,
+		`max_response_bytes is ${String(requested)}, which is above the published ceiling of ${String(MAX_BYTES_PER_RESPONSE)}.`,
 		{
 			retryable: false,
 			recovery: {
 				action: 'reduce_request_budget',
-				parameters: { parameter: 'max_bytes', requested, ceiling: MAX_BYTES_PER_RESPONSE },
+				parameters: {
+					parameter: 'max_response_bytes',
+					requested,
+					ceiling: MAX_BYTES_PER_RESPONSE,
+				},
 			},
-			details: { parameter: 'max_bytes', requested, ceiling: MAX_BYTES_PER_RESPONSE },
+			details: { parameter: 'max_response_bytes', requested, ceiling: MAX_BYTES_PER_RESPONSE },
 		},
 	);
 }
@@ -224,8 +234,12 @@ function requireCount(name: string, value: number): number {
  */
 export function createBudget(maxBytes: number, maxItems: number): Budget {
 	return Object.freeze({
-		maxBytes: requireCount('max_bytes', maxBytes),
-		maxItems: requireCount('max_items', maxItems),
+		// These two name the **request knobs**, so they moved with the rename. Distinct from
+		// `OMISSION_REASONS` above, where `'max_bytes'` and `'max_items'` are published response
+		// values and stay. A refusal here has to name the field the caller can actually change,
+		// so leaving them would make the error unactionable.
+		maxBytes: requireCount('max_response_bytes', maxBytes),
+		maxItems: requireCount('max_results', maxItems),
 		spentBytes: 0,
 		spentItems: 0,
 	});

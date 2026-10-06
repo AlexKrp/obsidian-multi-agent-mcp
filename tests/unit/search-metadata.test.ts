@@ -60,7 +60,7 @@ function harness(mock: MockApp, reads: MetadataSearchServices['reads'], clock = 
 }
 
 /** The budgets every request in this file starts from. */
-const BUDGETS = { max_bytes: 50_000, max_results: 50, vault_revision: 1 };
+const BUDGETS = { max_response_bytes: 50_000, max_results: 50, vault_revision: 1 };
 
 /** The request docs/search.md's example shows: one property condition. */
 function request(over: Overrides<MetadataSearchRequest> = {}): MetadataSearchRequest {
@@ -281,9 +281,9 @@ describe('conditions', () => {
 		).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
 	});
 
-	it('refuses max_bytes above the published ceiling', async () => {
+	it('refuses max_response_bytes above the published ceiling', async () => {
 		const { services } = harness(mixedVault(), alwaysPermit());
-		await expect(searchMetadata(request({ max_bytes: 50_001 }), services)).rejects.toMatchObject({
+		await expect(searchMetadata(request({ max_response_bytes: 50_001 }), services)).rejects.toMatchObject({
 			code: 'RESULT_LIMIT_EXCEEDED',
 		});
 	});

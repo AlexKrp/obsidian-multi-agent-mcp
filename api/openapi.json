@@ -427,7 +427,7 @@
             "maxItems": 6,
             "description": "Parts to assemble. Accepted: content, properties, headings, links, neighbours, similar."
           },
-          "max_bytes": {
+          "max_response_bytes": {
             "type": "integer",
             "minimum": 1,
             "default": 50000,
@@ -1169,7 +1169,7 @@
           },
           "content": {
             "type": "string",
-            "description": "The note body, verbatim. Absent when include=metadata was asked for, or when it did not fit; in the latter case meta.omitted names this path with reason max_bytes."
+            "description": "The note body, verbatim. Absent when include=metadata was asked for, or when it did not fit; in the latter case meta.omitted names this path with reason max_response_bytes."
           },
           "frontmatter_warnings": {
             "type": "array",
@@ -1549,7 +1549,7 @@
             },
             "description": "Tags that must all be present, matched on a segment boundary as in text search."
           },
-          "max_bytes": {
+          "max_response_bytes": {
             "type": "integer",
             "minimum": 1,
             "default": 50000,
@@ -1795,7 +1795,7 @@
           "filters": {
             "$ref": "#/components/schemas/TextSearchFilters"
           },
-          "max_bytes": {
+          "max_response_bytes": {
             "type": "integer",
             "minimum": 1,
             "default": 50000,
@@ -2151,7 +2151,7 @@
             },
             "required": false,
             "description": "Ceiling on returned bytes. Default and maximum 50000.",
-            "name": "max_bytes",
+            "name": "max_response_bytes",
             "in": "query"
           },
           {
@@ -2264,7 +2264,7 @@
             },
             "required": false,
             "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
-            "name": "max_bytes",
+            "name": "max_response_bytes",
             "in": "query"
           },
           {
@@ -2429,7 +2429,7 @@
           "notes"
         ],
         "summary": "Report a note’s properties, tags, headings, and link counts, with no body.",
-        "description": "Structure parsed from the bytes this request read, never from the eventually-consistent metadata cache, so it describes the same revision of the note as the `revision` beside it. The `links` block is the one cache-backed field and declares its own source. Takes max_bytes and max_results: the property map is the one field a caller cannot bound by asking for less, so it is budgeted, and anything not returned is named in meta.omitted rather than returned empty.",
+        "description": "Structure parsed from the bytes this request read, never from the eventually-consistent metadata cache, so it describes the same revision of the note as the `revision` beside it. The `links` block is the one cache-backed field and declares its own source. Takes max_response_bytes and max_results: the property map is the one field a caller cannot bound by asking for less, so it is budgeted, and anything not returned is named in meta.omitted rather than returned empty.",
         "x-scopes": [
           "vault:read",
           "links:read"
@@ -2455,7 +2455,7 @@
             },
             "required": false,
             "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
-            "name": "max_bytes",
+            "name": "max_response_bytes",
             "in": "query"
           },
           {
@@ -2579,7 +2579,7 @@
             },
             "required": false,
             "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
-            "name": "max_bytes",
+            "name": "max_response_bytes",
             "in": "query"
           },
           {
@@ -2703,7 +2703,7 @@
             },
             "required": false,
             "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
-            "name": "max_bytes",
+            "name": "max_response_bytes",
             "in": "query"
           },
           {

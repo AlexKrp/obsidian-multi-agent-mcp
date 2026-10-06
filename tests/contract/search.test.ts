@@ -308,10 +308,10 @@ describe('POST /v1/search/text', () => {
 		expect(body.error.code).toBe('INVALID_ARGUMENT');
 	});
 
-	it('refuses a max_bytes above the published response ceiling', async () => {
+	it('refuses a max_response_bytes above the published response ceiling', async () => {
 		const app = appOver(VAULT);
 		const response = await app.request(
-			postJson('/v1/search/text', { query: 'release', max_bytes: MAX_BYTES_PER_RESPONSE + 1 }),
+			postJson('/v1/search/text', { query: 'release', max_response_bytes: MAX_BYTES_PER_RESPONSE + 1 }),
 		);
 
 		expect(response.status).toBe(413);
@@ -330,7 +330,7 @@ describe('POST /v1/search/text', () => {
 	it('names the same remedy for an over-ceiling budget as every other route', async () => {
 		const app = appOver(VAULT);
 		const response = await app.request(
-			postJson('/v1/search/text', { query: 'release', max_bytes: MAX_BYTES_PER_RESPONSE + 1 }),
+			postJson('/v1/search/text', { query: 'release', max_response_bytes: MAX_BYTES_PER_RESPONSE + 1 }),
 		);
 
 		const body = (await response.json()) as {
@@ -338,7 +338,7 @@ describe('POST /v1/search/text', () => {
 		};
 		expect(body.error.recovery).toMatchObject({
 			action: 'reduce_request_budget',
-			parameters: { parameter: 'max_bytes', ceiling: MAX_BYTES_PER_RESPONSE },
+			parameters: { parameter: 'max_response_bytes', ceiling: MAX_BYTES_PER_RESPONSE },
 		});
 	});
 
