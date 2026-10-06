@@ -27,8 +27,65 @@
  * This module imports nothing from `obsidian`.
  */
 
+import type { ContextInclude } from './context/includes.js';
 import type { ErrorCode } from '../types.js';
-import type { ContextJournal, ContextReadRecord } from './context/service.js';
+
+/**
+ * What one context read records for audit.
+ *
+ * **Here, beside the journal, rather than in `core/context/service.ts`.** It is what this module
+ * writes, and it is the parameter of the port below — so it belongs with the thing that consumes
+ * it. It sat in the assembler because that is where the record is *built*, which forced the
+ * journal to import its own consumer to name its own type.
+ *
+ * The `include` field is a `ContextInclude` from `./context/includes.js` rather than a plain
+ * string, which is why the vocabulary is its own module: it is a fact about the **contract**,
+ * shared by the request schema, the assembler, and this entry, and importing either end to reach
+ * it would have reintroduced the cycle in the other direction.
+ */
+export interface ContextReadRecord {
+	/**
+	 * Who asked, as the check chain resolved them.
+	 *
+	 * Required, and not defaulted to an anonymous sentinel, because a read journal that cannot
+	 * name its reader is not an audit record: "why was this note read" and "who read it" are the
+	 * two questions the entry exists to answer, and answering only the first is how a log
+	 * becomes a log. `docs/security.md` requires actor identity on every journal entry for the
+	 * same reason. Phase 1's caller is the anonymous identity, and that is a real identity
+	 * rather than a placeholder — see `ANONYMOUS_CREDENTIAL_ID`.
+	 */
+	readonly actor: JournalActor;
+	readonly path: string;
+	readonly purpose: string;
+	readonly include: readonly ContextInclude[];
+	readonly returnedBytes: number;
+	readonly returnedItems: number;
+	readonly omitted: number;
+}
+
+/**
+ * The journal seam a context assembler needs.
+ *
+ * ## Why this is a port and not `ChangeJournal`
+ *
+ * A served read is not a `request_rejected` (nothing was refused), not a `write_planned`, and
+ * above all not a `write_applied`. None of the original five operations is an honest label for
+ * one, and the journal is the coordination substrate `undo` is defined against — an entry there
+ * that misdescribes what happened cannot be told apart from a real one afterwards.
+ *
+ * So a sixth operation, `context_served`, was added to `JOURNAL_OPERATIONS` above. That is
+ * additive — it widens `GET /v1/audit`'s `operation` enum with a value no existing filter
+ * matched — so it is not a breaking change, and the committed OpenAPI document regenerates from
+ * it rather than being edited.
+ *
+ * **The port stays anyway**, for one reason: required rather than optional. A journal dependency
+ * a caller may omit makes "purpose is recorded" true only when somebody remembered, which is not
+ * a property. It also keeps the assembler independent of the journal's storage, so the assembler
+ * can be tested without one.
+ */
+export interface ContextJournal {
+	recordContextRead(record: ContextReadRecord, nowMs: number): void;
+}
 
 /**
  * Operations the journal can name. Closed, so a filter is exhaustive.

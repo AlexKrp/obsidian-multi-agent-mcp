@@ -468,7 +468,7 @@ describe('refusals', () => {
 
 describe('the declared schema', () => {
 	it('names every include the contract advertises, so a caller is never surprised by an enum', async () => {
-		const { CONTEXT_INCLUDE_VALUES } = await import('../../src/core/context/service.js');
+		const { CONTEXT_INCLUDE_VALUES } = await import('../../src/core/context/includes.js');
 		const document = (await import('../../src/contract/document.js')).buildContract().document;
 		const schema = document.components?.schemas?.['ContextRequest'] as
 			| { properties?: { include?: { items?: { enum?: string[] } } } }

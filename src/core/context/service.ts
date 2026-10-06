@@ -80,13 +80,17 @@
  *
  * The vocabulary in docs/context-retrieval.md is `content`, `properties`, `headings`,
  * `links`, `neighbours`, "and later `similar`". So `similar` is in
- * `CONTEXT_INCLUDE_VALUES` — a caller that sends it must not meet `INVALID_ARGUMENT` for a
- * value the contract itself names — but nothing assembles it, and asking for it is a typed
- * refusal rather than a silently absent list (rule 3 of the core + N model: never a partial
- * result). Two conditions, two answers: `search` switched off is `FEATURE_DISABLED` naming
- * the toggle that fixes it, and `search` switched on in a build with no semantic expansion
- * is `OPERATION_NOT_FOUND`. The docs' "gated by the `search` feature toggle" is the first
- * half of that only, and the difference is REPORTED in the module header.
+ * `similar` is in `CONTEXT_INCLUDE_VALUES` — a caller that sends it must not meet
+ * `INVALID_ARGUMENT` for a value the contract itself names — but nothing assembles it, and
+ * asking for it is a typed refusal rather than a silently absent list (rule 3 of the core + N
+ * model: never a partial result). Two conditions, two answers: `search` switched off is
+ * `FEATURE_DISABLED` naming the toggle that fixes it, and `search` switched on in a build with
+ * no semantic expansion is `OPERATION_NOT_FOUND`. The docs' "gated by the `search` feature
+ * toggle" is the first half of that only, and the difference is REPORTED in the module header.
+ *
+ * The vocabulary itself lives in `./includes.ts`, not here, because the journal has to name it:
+ * `ContextReadRecord.include` is a `ContextInclude`, and the journal now owns that record. See
+ * that module for the cycle it prevents.
  *
  * ## Omission budget — why `omitted` is itself bounded
  *
@@ -173,7 +177,14 @@ import {
 	type OmittedItem,
 } from '../budget.js';
 import { assertFeatureEnabled, requireFeature, type GateContext } from '../features/gate.js';
-import type { JournalActor } from '../journal.js';
+import {
+	ACCEPTED_CONTEXT_INCLUDES,
+	CONTEXT_INCLUDE_VALUES,
+	requireContextIncludes,
+	SERVED_CONTEXT_INCLUDES,
+	type ContextInclude,
+} from './includes.js';
+import type { ContextJournal, ContextReadRecord, JournalActor } from '../journal.js';
 import { MAX_BYTES_PER_RESPONSE } from '../limits.js';
 import type { AbortReason } from '../ratelimit.js';
 import { parseNote, type FrontMatterWarning, type ParsedNote } from '../vault/markdown.js';
@@ -186,84 +197,6 @@ import {
 } from '../vault/ports.js';
 import { revisionOf } from '../vault/revision.js';
 
-/**
- * Every `include` value `POST /v1/context` accepts.
- *
- * The full vocabulary docs/context-retrieval.md names, including `similar`. Declaring the
- * value here is what lets a caller that sends it get a typed, actionable refusal instead of
- * `INVALID_ARGUMENT` for something the contract itself lists — and it is what makes the
- * addition of semantic expansion purely additive, with no new vocabulary for an agent to
- * learn.
- */
-export const CONTEXT_INCLUDE_VALUES = [
-	'content',
-	'properties',
-	'headings',
-	'links',
-	'neighbours',
-	'similar',
-] as const;
-
-export type ContextInclude = (typeof CONTEXT_INCLUDE_VALUES)[number];
-
-/**
- * The includes this build assembles.
- *
- * `satisfies readonly ContextInclude[]` rather than a plain `as const` list, so removing a
- * value from the contract vocabulary is a compile error here instead of a silent divergence.
- */
-export const SERVED_CONTEXT_INCLUDES = [
-	'content',
-	'properties',
-	'headings',
-	'links',
-	'neighbours',
-] as const satisfies readonly ContextInclude[];
-
-/** The accepted set as prose, for a schema description and a refusal message. */
-export const ACCEPTED_CONTEXT_INCLUDES = CONTEXT_INCLUDE_VALUES.join(', ');
-
-/** The served set as prose, so a refusal says what the caller *can* have. */
-export const SERVED_CONTEXT_INCLUDES_TEXT = SERVED_CONTEXT_INCLUDES.join(', ');
-
-const INCLUDE_SET: ReadonlySet<string> = new Set<string>(CONTEXT_INCLUDE_VALUES);
-
-/** Whether a caller-supplied value is one this endpoint's vocabulary names. */
-export function isContextInclude(value: string): value is ContextInclude {
-	return INCLUDE_SET.has(value);
-}
-
-/**
- * Narrow a caller's `include` to the closed vocabulary, de-duplicated and in vocabulary
- * order.
- *
- * De-duplicated because a caller sending `["content", "content"]` must not be charged twice
- * for one part, and ordered by the vocabulary rather than by the request so two requests
- * asking the same thing produce the same bundle.
- *
- * **The rejected value is not echoed.** It is caller-supplied and unbounded, and
- * docs/security.md forbids replaying one into whichever transcript or log the response lands
- * in — while telling the agent nothing it does not already know, since it sent the value.
- *
- * @throws ApiError `INVALID_ARGUMENT` naming the accepted set in `recovery.parameters`.
- */
-export function requireContextIncludes(requested: readonly string[]): readonly ContextInclude[] {
-	const chosen = new Set<ContextInclude>();
-	for (const value of requested) {
-		if (!isContextInclude(value)) {
-			throw new ApiError('INVALID_ARGUMENT', `include accepts ${ACCEPTED_CONTEXT_INCLUDES}, and nothing else.`, {
-				retryable: false,
-				recovery: {
-					action: 'correct_request_parameters',
-					parameters: { parameter: 'include', accepted: [...CONTEXT_INCLUDE_VALUES] },
-				},
-				details: { parameter: 'include', accepted: [...CONTEXT_INCLUDE_VALUES] },
-			});
-		}
-		chosen.add(value);
-	}
-	return CONTEXT_INCLUDE_VALUES.filter((value) => chosen.has(value));
-}
 
 /**
  * The largest `purpose` this endpoint records.
@@ -480,50 +413,27 @@ export interface ReadBudget {
 	stopReason(): AbortReason | null;
 }
 
-/** What one context read records for audit. */
-export interface ContextReadRecord {
-	/**
-	 * Who asked, as the check chain resolved them.
-	 *
-	 * Required, and not defaulted to an anonymous sentinel here, because a read journal that
-	 * cannot name its reader is not an audit record: "why was this note read" and "who read
-	 * it" are the two questions the entry exists to answer, and answering only the first is
-	 * how a log becomes a log. `docs/security.md` requires actor identity on every journal
-	 * entry for the same reason. Phase 1's caller is the anonymous identity, and that is a
-	 * real identity rather than a placeholder — see `ANONYMOUS_CREDENTIAL_ID`.
-	 */
-	readonly actor: JournalActor;
-	readonly path: string;
-	readonly purpose: string;
-	readonly include: readonly ContextInclude[];
-	readonly returnedBytes: number;
-	readonly returnedItems: number;
-	readonly omitted: number;
-}
-
 /**
  * The journal seam this assembler needs.
  *
- * ## Why this is a port and not `ChangeJournal`
+ * **Declared in `src/core/journal.ts`, beside `ChangeJournal`, and re-exported here.**
  *
- * A served read is not a `request_rejected` (nothing was refused), not a `write_planned`, and
- * above all not a `write_applied`. None of the original five operations is an honest label for
- * one, and the journal is the coordination substrate `undo` is defined against — an entry
- * there that misdescribes what happened cannot be told apart from a real one afterwards.
+ * A port belongs to its implementation: the consumer holds the interface, the implementation
+ * conforms to it. It sat here because that is where it is used, which made `journal.ts` import
+ * this module to satisfy `ChangeJournal implements ContextJournal` — while this module imported
+ * `journal.ts` for `ChangeJournal`. A cycle, in either direction, from a one-method interface
+ * being in the wrong file.
  *
- * So a sixth operation, `context_served`, was added to `JOURNAL_OPERATIONS` in
- * `src/core/journal.ts`. That is additive — it widens `GET /v1/audit`'s `operation` enum with a
- * value no existing filter matched — so it is not a breaking change, and the committed OpenAPI
- * document regenerates from it rather than being edited.
- *
- * **The port stays anyway**, for one reason: required rather than optional. A journal
- * dependency a caller may omit makes "purpose is recorded" true only when somebody remembered,
- * which is not a property. It also keeps this module independent of the journal's storage, so
- * the assembler can be tested without one.
+ * Re-exported rather than moved outright so no consumer of this module changes, and so the
+ * assembler still reads as depending on a *port* rather than on the journal's storage. See
+ * `src/core/context/includes.ts` for why the shared vocabulary had to be split out too.
  */
-export interface ContextJournal {
-	recordContextRead(record: ContextReadRecord, nowMs: number): void;
-}
+// The journal port, its record, and `JournalActor` live in `src/core/journal.ts`, beside the
+// implementation they describe. Re-exported rather than moved outright so no consumer of this
+// module changes, and so the assembler still reads as depending on a *port* rather than on the
+// journal's storage. See `src/core/context/includes.ts` for why the shared vocabulary had to be
+// split out as well.
+export type { ContextJournal, ContextReadRecord, JournalActor };
 
 /** Everything the assembler needs besides the request. */
 export interface ContextServices {

@@ -137,13 +137,16 @@ KNOWN_CYCLES: tuple[tuple[str, ...], ...] = (
     # bind defaults from a leaf, which closes the loop against `budget.ts`'s own
     # value import of `ApiError`. Both edges are documented in `types.ts`.
     ("src/core/budget.ts", "src/types.ts"),
-    # Type-only in both directions, so there is no runtime edge; still a cycle for
-    # a reader and for this checker.
-    ("src/core/context/service.ts", "src/core/journal.ts"),
     # The plugin lifecycle and the settings tab, which reads the shape `main.ts`
     # composes.
     ("src/main.ts", "src/settings.ts"),
 )
+#
+# Removed: `core/context/service.ts` ↔ `core/journal.ts`. The `ContextJournal` port was declared
+# beside its *consumer*, so the journal imported the assembler to satisfy
+# `ChangeJournal implements ContextJournal` while the assembler imported the journal for
+# `ChangeJournal`. The port now lives beside its implementation and the shared `include`
+# vocabulary in `core/context/includes.ts`, so the dependency runs one way.
 
 IMPORT_SPECIFIER = re.compile(r"""from\s+['"](\.[^'"]+)['"]""")
 EXTERNAL_SPECIFIER = re.compile(r"""from\s+['"]([^.'"][^'"]*)['"]""")

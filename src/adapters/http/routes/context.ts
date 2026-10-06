@@ -15,10 +15,14 @@
  *
  * ## The vocabulary comes from core, not from here
  *
- * `CONTEXT_INCLUDE_VALUES` and `SERVED_CONTEXT_INCLUDES` are imported from the service and used to
- * build the schema's enum. A hand-written list beside them would be a second definition of one
- * closed set, free to disagree — which is how an agent ends up sending a value the contract
- * documents and the server rejects as unknown.
+ * `CONTEXT_INCLUDE_VALUES` and `SERVED_CONTEXT_INCLUDES` are imported from
+ * `src/core/context/includes.js` and used to build the schema's enum. A hand-written list
+ * beside them would be a second definition of one closed set, free to disagree — which is how an
+ * agent ends up sending a value the contract documents and the server rejects as unknown.
+ *
+ * They are imported from `includes.js` rather than from `service.ts` because the journal needs
+ * the same vocabulary: it is what `ContextReadRecord.include` is, and the journal must be able to
+ * name it without importing the assembler that consumes the port. One definition, three readers.
  *
  * ## `similar` is declared and refused, not absent
  *
@@ -56,11 +60,14 @@ import { createRoute, z } from '@hono/zod-openapi';
 
 import { scopeExtension } from '../../../core/auth/scopes.js';
 import {
-	CONTEXT_INCLUDE_VALUES,
 	PURPOSE_MAX_CHARS,
-	ACCEPTED_CONTEXT_INCLUDES,
 } from '../../../core/context/service.js';
 import { successContent } from '../../../core/envelope.js';
+import {
+	ACCEPTED_CONTEXT_INCLUDES,
+	CONTEXT_INCLUDE_VALUES,
+	type ContextInclude,
+} from '../../../core/context/includes.js';
 import { normalizeVaultPath } from '../../../core/vault/paths.js';
 import { assembleContext, type ContextAssembly } from '../../../core/context/service.js';
 import { maxBytesField, maxItemsField, omittedItemSchema } from '../budget.js';

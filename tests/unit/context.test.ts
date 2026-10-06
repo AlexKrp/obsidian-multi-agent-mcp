@@ -15,14 +15,16 @@ import { linkSnapshot } from '../../src/core/vault/ports.js';
 import {
 	ACCEPTED_CONTEXT_INCLUDES,
 	CONTEXT_INCLUDE_VALUES,
+	requireContextIncludes,
+	SERVED_CONTEXT_INCLUDES,
+} from '../../src/core/context/includes.js';
+import {
 	MAX_NEIGHBOUR_CANDIDATES,
 	NEIGHBOUR_EXCERPT_MAX_BYTES,
 	assembleContext,
 	compareCandidates,
 	excerptOf,
-	requireContextIncludes,
 	requirePurpose,
-	SERVED_CONTEXT_INCLUDES,
 	type ContextJournal,
 	type ContextReadRecord,
 	type ContextRequest,

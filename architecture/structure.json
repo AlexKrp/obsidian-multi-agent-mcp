@@ -10,17 +10,17 @@
     "entry": "src root"
   },
   "counts": {
-    "modules": 59,
+    "modules": 60,
     "by_layer": {
       "adapters": 25,
       "contract": 4,
-      "core": 22,
+      "core": 23,
       "entry": 4,
       "features": 0,
       "integrations": 4
     },
-    "internal_edges": 242,
-    "known_cycles": 4,
+    "internal_edges": 245,
+    "known_cycles": 3,
     "over_size_threshold": 8
   },
   "size_threshold_code_lines": 300,
@@ -41,10 +41,6 @@
     [
       "src/core/budget.ts",
       "src/types.ts"
-    ],
-    [
-      "src/core/context/service.ts",
-      "src/core/journal.ts"
     ],
     [
       "src/main.ts",
@@ -255,8 +251,8 @@
     {
       "path": "src/adapters/http/routes/context.ts",
       "layer": "adapters",
-      "code_lines": 233,
-      "total_lines": 476,
+      "code_lines": 236,
+      "total_lines": 483,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -268,6 +264,7 @@
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/schema.ts",
         "src/core/auth/scopes.ts",
+        "src/core/context/includes.ts",
         "src/core/context/service.ts",
         "src/core/envelope.ts",
         "src/core/vault/paths.ts"
@@ -734,15 +731,31 @@
       ]
     },
     {
+      "path": "src/core/context/includes.ts",
+      "layer": "core",
+      "code_lines": 40,
+      "total_lines": 119,
+      "external_imports": [],
+      "internal_imports": [
+        "src/types.ts"
+      ],
+      "importers": [
+        "src/adapters/http/routes/context.ts",
+        "src/core/context/service.ts",
+        "src/core/journal.ts"
+      ]
+    },
+    {
       "path": "src/core/context/service.ts",
       "layer": "core",
-      "code_lines": 515,
-      "total_lines": 1183,
+      "code_lines": 472,
+      "total_lines": 1093,
       "external_imports": [
         "asked for and got nothing"
       ],
       "internal_imports": [
         "src/core/budget.ts",
+        "src/core/context/includes.ts",
         "src/core/features/gate.ts",
         "src/core/journal.ts",
         "src/core/limits.ts",
@@ -753,8 +766,7 @@
         "src/types.ts"
       ],
       "importers": [
-        "src/adapters/http/routes/context.ts",
-        "src/core/journal.ts"
+        "src/adapters/http/routes/context.ts"
       ]
     },
     {
@@ -833,11 +845,11 @@
     {
       "path": "src/core/journal.ts",
       "layer": "core",
-      "code_lines": 142,
-      "total_lines": 314,
+      "code_lines": 154,
+      "total_lines": 371,
       "external_imports": [],
       "internal_imports": [
-        "src/core/context/service.ts",
+        "src/core/context/includes.ts",
         "src/types.ts"
       ],
       "importers": [
@@ -1243,6 +1255,7 @@
         "src/contract/document.ts",
         "src/core/budget.ts",
         "src/core/capabilities/service.ts",
+        "src/core/context/includes.ts",
         "src/core/context/service.ts",
         "src/core/cursor.ts",
         "src/core/envelope.ts",
