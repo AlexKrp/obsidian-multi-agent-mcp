@@ -106,8 +106,12 @@ function readHeader(request: Request, header: string): string | null {
  * credential *value* could arrive, which is why "Authentication failures are journalled as
  * counts only" is structural rather than a promise — docs/credentials.md, "Authentication
  * mechanics".
+ *
+ * **Exported** because `POST /v1/context` attributes a served read the same way, and a second
+ * mapping from identity to actor would be two answers to "who read this note" free to disagree —
+ * which is the exact question the journal exists to answer.
  */
-function actorOf(identity: CallerIdentity | null, request: Request): JournalActor {
+export function actorOf(identity: CallerIdentity | null, request: Request): JournalActor {
 	const clientId = readHeader(request, CLIENT_ID_HEADER);
 	const sessionId = readHeader(request, SESSION_ID_HEADER);
 

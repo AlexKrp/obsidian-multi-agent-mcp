@@ -29,7 +29,14 @@ import { expect } from 'vitest';
 import type { CachedMetadata } from 'obsidian';
 
 import { createApp, type AppServices } from '../../src/adapters/http/app.js';
+import { ApiError } from '../../src/types.js';
 import { ChangeJournal } from '../../src/core/journal.js';
+import { noResultCache } from '../../src/core/search/cache.js';
+import { createFallbackMatcher } from '../../src/core/search/matcher.js';
+import type { ScannedResult } from '../../src/core/search/scan.js';
+import type { TextSearchItem } from '../../src/core/search/text.js';
+import type { MetadataSearchItem } from '../../src/core/search/metadata.js';
+import type { SearchRuntime } from '../../src/adapters/http/routes/search-runtime.js';
 import { structureOf } from '../../src/integrations/obsidian-vault.js';
 import type { VaultFile, VaultPorts, VaultReader } from '../../src/core/vault/ports.js';
 import { linkSnapshot } from '../../src/core/vault/ports.js';
@@ -106,7 +113,18 @@ function portsOver(app: MockApp): VaultPorts {
 		read: (path) => {
 			const file = app.vault.getFileByPath(path);
 			if (file === null) {
-				return Promise.reject(new Error(`no such file: ${path}`));
+				// **The same typed refusal the real adapter raises**, not a bare `Error`.
+				// `src/integrations/obsidian-vault.ts:278` documents this as `NOTE_NOT_FOUND`, and a
+				// bare `Error` reduces to `INTERNAL_ERROR` — so before this was fixed, every test of
+				// a missing note asserted the *test harness's* behaviour while production returned
+				// 404. A harness that violates the port contract makes its tests less strict than
+				// the system, which is the one thing a harness must not do.
+				return Promise.reject(
+					new ApiError('NOTE_NOT_FOUND', 'No note exists at that path in the vault.', {
+						retryable: false,
+						details: { path },
+					}),
+				);
 			}
 			// The snapshot carries its own stat, matching the adapter: `size` is the byte
 			// length of the bytes actually returned, so a fixture whose declared size
@@ -164,6 +182,36 @@ export interface MockVaultApp {
  * The journal and the clock are created here and passed in rather than left to the defaults,
  * so a test can inspect the journal directly and two tests cannot see each other's refusals.
  */
+/**
+ * An app over the mock vault, with a search runtime that never refuses.
+ *
+ * The runtime is composed here because **two routes need one** — `POST /v1/search/*` and
+ * `POST /v1/context` — and a route that requires a seam the default fixture does not provide is a
+ * route whose tests each re-assemble the same object. `search.test.ts` and `context.test.ts` both
+ * did, and a test harness is exactly the place where a copy is free to drift from the real
+ * composition in `src/main.ts`.
+ *
+ * `noResultCache()` rather than an LRU, so `meta.scan.result_cache` reads honestly as `miss` and a
+ * test reading it is reading the service's accounting rather than a second run of the same query.
+ * The LRU is exercised where it belongs, in `tests/unit/search-cache.test.ts`.
+ *
+ * The admission permits everything, so a test that needs a refusal passes its own `admit` through
+ * `overrides` — `search.test.ts` does, for the mid-scan stop case.
+ */
+function defaultSearchRuntime(): SearchRuntime {
+	return {
+		matcher: createFallbackMatcher(),
+		textCache: noResultCache<ScannedResult<TextSearchItem>>(),
+		metadataCache: noResultCache<ScannedResult<MetadataSearchItem>>(),
+		admit: async () => ({
+			charge: () => true,
+			stopReason: () => null,
+			rateLimitOmission: () => ({ reason: 'rate_limit' as const, retry_after_ms: 250 }),
+			release: () => undefined,
+		}),
+	};
+}
+
 export function appWithMockVault(
 	fixture: Parameters<typeof createMockApp>[0] = {},
 	overrides: AppServices = {},
@@ -179,6 +227,9 @@ export function appWithMockVault(
 			journal,
 			environment,
 			pluginVersion: '0.0.0-test',
+			search: defaultSearchRuntime(),
+			// **Before `...overrides`, deliberately**, so a test can replace the admission with one
+			// that refuses. After the spread, a test could not.
 			...overrides,
 		}),
 		mock,

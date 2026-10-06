@@ -79,9 +79,9 @@ error mapping and the middleware chain only.
 | T16 | Context assembly service | done | `3f0755f` |
 | T17a | Bind validator and listener lifecycle | done | `77898a8` |
 | T15b | Search routes, `/v1/search/status`; no `/semantic` | done | this commit |
-| T16b | `POST /v1/context` route | next | T16 |
+| T16b | `POST /v1/context` route | done | this commit |
 | T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | done | this commit |
-| T18 | Close Phase 1 in the roadmap and the contract table | next | T16b |
+| T18 | Close Phase 1 in the roadmap and the contract table | next | — |
 
 ### T15b — no semantic search in v1, and what removing it taught
 
@@ -140,6 +140,50 @@ part is what did **not** change: a real `app.get(...)` with no schema still fail
 
 This is the fix `routes/mount.ts` predicted when it first hit the `ALL`-entry problem and declined
 to work around by hiding the check chain. The same reasoning applies, and this is that fix.
+
+### T16b — three defects the tests found, and one the tests could not
+
+`POST /v1/context` is registered, contracted, and green. Three of the four problems below were
+found by the contract tests rather than by reading, which is the case for writing them first.
+
+**Traversal was not rejected at all.** The handler called `services.pathNormaliser(body.path)`, which
+is the injected **NFC** normaliser: it fixes a spelling and enforces nothing. Traversal and
+`.obsidian` denial live in `normalizeVaultPath`, so the route accepted `../escape.md` and answered
+`404`. The contract test that caught it is the reason this is fixed rather than shipped. This is the
+worst of the four — a security boundary that compiled cleanly and did nothing.
+
+**The test harness violated the vault port contract.** `tests/contract/fixtures.ts` rejected a read
+of a missing note with a bare `Error` where `src/integrations/obsidian-vault.ts:278` raises
+`ApiError('NOTE_NOT_FOUND')`. A bare `Error` reduces to `INTERNAL_ERROR`, so **every test of a
+missing note was asserting the harness's behaviour while production returned 404** — the suite was
+less strict than the system, which is the one thing a harness must not be. Fixed in the fixture.
+
+**`FEATURE_DISABLED` is 503, not the 409 this route first declared.** `errors.ts` shares the status
+with `TRANSPORT_DISABLED` because the shape is identical and only the remedy's owner differs — the
+user flips a toggle either way. Inventing a fourth status for "a feature is off" would have split a
+closed mapping on one endpoint. `OPERATION_NOT_FOUND` is 404, matching everywhere else.
+
+**The fourth is still open.** `advisoryWarnings` takes `{ inboundIncomplete, unrepresentableProperties,
+frontmatterWarnings }` and `ContextAssembly` carries only the third. The route currently passes
+`false` and `0` for the first two, which are **assertions rather than measurements** — and asserting
+facts in an advisory is how a warning stops meaning anything. Either `ContextAssembly` should carry
+them, or the route renders its own frontmatter lines and accepts the duplication
+`src/core/context/service.ts:452` explicitly warns against. Not resolved here.
+
+Two smaller decisions worth recording:
+
+- **The chain requirement declares scopes only, not `feature`.** AGENTS.md rule 5 puts feature
+  enforcement in the core service layer "so HTTP and MCP cannot disagree", and the assembler already
+  calls `requireFeature('context', …)`. Declaring it in the chain too would be a second enforcement
+  point free to drift. The consequence is that the toggle refusal happens on the handler's failure
+  path — **the path `e78ed01` fixed** — and `tests/contract/context.test.ts` is what keeps it
+  working. Verified: removing the reporting line from `errorHandlerFor` fails that test and nothing
+  else in the suite.
+- **`include: ["similar"]` answers two different codes by condition.** `search` off is
+  `FEATURE_DISABLED` (503, "flip this switch"); `search` on is `OPERATION_NOT_FOUND` (404, "this build
+  cannot serve that"). `assertServed` runs before the toggle is consulted so the second wins, because
+  telling a caller to flip a switch that will not fix it is the worse mistake. It is **not**
+  `INVALID_ARGUMENT`: `similar` is in the contract, so a value the contract names is never unknown.
 
 ### T17b — what the composition root turned out to involve
 

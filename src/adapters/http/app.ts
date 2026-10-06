@@ -63,6 +63,7 @@ import { registerHealth } from './routes/health.js';
 import { registerNoteLinks } from './routes/links.js';
 import { registerSearchRoutes } from './routes/search.js';
 import { registerSearchStatus } from './routes/search-status.js';
+import { registerContext } from './routes/context.js';
 import type { SearchRuntime } from './routes/search-runtime.js';
 import { registerNote } from './routes/note.js';
 import { registerNoteProperties } from './routes/properties.js';
@@ -516,6 +517,7 @@ export function createApp(services: AppServices): OpenAPIHono {
 	registerNoteLinks(mount, resolved);
 	registerSearchRoutes(mount, resolved);
 	registerSearchStatus(mount, resolved);
+	registerContext(mount, resolved);
 
 	return app;
 }

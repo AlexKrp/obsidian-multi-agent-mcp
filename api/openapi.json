@@ -210,6 +210,264 @@
           "omitted"
         ]
       },
+      "ContextBundle": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The note this bundle is for."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Content revision of the note, as read for this response."
+          },
+          "content": {
+            "type": "string",
+            "description": "Note body. Present when include names content."
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Frontmatter properties. Present when include names properties."
+          },
+          "headings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContextHeading"
+            },
+            "description": "Heading structure. Present when include names headings."
+          },
+          "graph": {
+            "$ref": "#/components/schemas/ContextGraph"
+          },
+          "neighbours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContextNeighbour"
+            },
+            "description": "First-hop neighbours. Present when include names neighbours."
+          },
+          "omitted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OmittedItem"
+            },
+            "description": "Candidates dropped for budget or readability, each with a reason."
+          }
+        },
+        "required": [
+          "path",
+          "revision",
+          "omitted"
+        ]
+      },
+      "ContextGraph": {
+        "type": "object",
+        "properties": {
+          "outbound": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContextOutboundEdge"
+            },
+            "description": "What this note links to."
+          },
+          "inbound": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContextInboundEdge"
+            },
+            "description": "What links to this note."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "metadata_cache"
+            ],
+            "description": "Where the graph came from. Inbound edges come from Obsidian's link index, which is eventually consistent; outbound edges are derived from this response's own read."
+          }
+        },
+        "required": [
+          "outbound",
+          "inbound",
+          "source"
+        ],
+        "description": "Link graph. Present when include names links or neighbours."
+      },
+      "ContextHeading": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Heading level, 1 for an H1."
+          },
+          "text": {
+            "type": "string",
+            "description": "Heading text, without the leading hashes."
+          }
+        },
+        "required": [
+          "level",
+          "text"
+        ]
+      },
+      "ContextInboundEdge": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Vault-relative path of a note that links here."
+          },
+          "link_count": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "How many times that note links here."
+          }
+        },
+        "required": [
+          "source",
+          "link_count"
+        ]
+      },
+      "ContextNeighbour": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Vault-relative path of the neighbour."
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "outbound",
+              "inbound",
+              "mutual"
+            ],
+            "description": "How this note relates to it."
+          },
+          "link_count": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Links between the two notes."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Content revision of the neighbour."
+          },
+          "excerpt": {
+            "type": "string",
+            "description": "Opening excerpt of the neighbour, for context."
+          },
+          "excerpt_truncated": {
+            "type": "boolean",
+            "description": "True when the excerpt was cut short rather than the note being short."
+          },
+          "mtime": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Neighbour modification time, epoch milliseconds."
+          }
+        },
+        "required": [
+          "path",
+          "relation",
+          "link_count",
+          "revision",
+          "excerpt",
+          "excerpt_truncated",
+          "mtime"
+        ]
+      },
+      "ContextOutboundEdge": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "Vault-relative path this note links to."
+          },
+          "link_count": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "How many times this note links there."
+          }
+        },
+        "required": [
+          "target",
+          "link_count"
+        ]
+      },
+      "ContextRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Vault-relative path of the note to read."
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "Why this context is being fetched. Recorded in the audit journal; it does not change retrieval today."
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "content",
+                "properties",
+                "headings",
+                "links",
+                "neighbours",
+                "similar"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "Parts to assemble. Accepted: content, properties, headings, links, neighbours, similar."
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 50000,
+            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+          },
+          "max_items": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 20,
+            "description": "Most results one page may hold. The byte ceiling bounds the response regardless."
+          }
+        },
+        "required": [
+          "path",
+          "purpose",
+          "include"
+        ]
+      },
+      "ContextResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/ContextBundle"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ContentMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
       "ErrorEnvelope": {
         "type": "object",
         "properties": {
@@ -2719,6 +2977,121 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchStatusResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/context": {
+      "post": {
+        "operationId": "read_context",
+        "tags": [
+          "context"
+        ],
+        "summary": "Assemble a byte-budgeted context bundle for one note.",
+        "description": "Everything an agent needs to reason about one note, in one round trip, with every omission declared. The alternative — assembling context client-side from several endpoints — costs three to five round trips per note and produces *undeclared partiality*: a client that stops at its own limit cannot say what it never fetched, and reports a partial picture as a complete one. This route enforces the budget server-side and names what it dropped. Everything is opt-in through `include`, so a caller pays only for what it uses. Neighbour expansion is the most expensive operation in the API — one file read per neighbour — and draws on the same per-credential read budget, in-flight cap, and deadline as search. Gated by the `context` feature toggle, which is off by default; `similar` is in the contract and not served in this build, and asking for it is a typed refusal rather than an unknown field. See docs/context-retrieval.md.",
+        "x-scopes": [
+          "vault:read",
+          "search:read"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The bundle, plus truncation and budget metadata in `meta`. Content, so every `meta` field core builds — `truncated`, `omitted`, `budget` — is required here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed request, or a path the vault does not hold. One of: INVALID_ARGUMENT, INVALID_PATH.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A credential too narrow for this route. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault does not hold that path, or `similar` is not served in this build. One of: NOTE_NOT_FOUND, OPERATION_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A Content-Type other than application/json. One of: UNSUPPORTED_MEDIA_TYPE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget or the in-flight cap is exhausted. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
