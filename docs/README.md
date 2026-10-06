@@ -16,6 +16,7 @@ the vault at once — not only for a single agent in a pipeline.
 | [Roadmap](roadmap.md) | Deciding what to build next |
 | [Phase 1 tracker](phase-1-tracker.md) | Picking up the next task, or checking what is in flight |
 | [Phase 1 findings](phase-1-issues.md) | A known divergence, or what a structural review already settled |
+| [Budget knob rename map](budget-knob-names-mapping.md) | Before renaming a request knob — the two namespaces sharing these words, and what must not change |
 
 ## The contract
 

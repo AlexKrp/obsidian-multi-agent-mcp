@@ -248,6 +248,7 @@ you find yourself trusting a fact that only prose attests, that is the gap.
 | `docs/roadmap.md` | Deciding what to build next |
 | `docs/phase-1-tracker.md` | Picking up the next atomic task, or checking what is in flight or blocked |
 | `docs/phase-1-issues.md` | A known contract divergence, or what a structural review already settled |
+| `docs/budget-knob-names-mapping.md` | Renaming a request knob, or before touching `OMISSION_REASONS` |
 | `docs/compatibility.md` | Anything involving `../obsidian-api` |
 | `docs/knowledge-api-needs.md` | Governed knowledge, evidence, and exception workflows |
 | `docs/open-decisions.md` | Before assuming an unresolved decision |
