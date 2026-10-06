@@ -193,9 +193,13 @@ a tree, a status line, a table of what is planned — treat it as unverified and
 open the code instead. The module docstrings in `src/` are the most current
 documentation here, because they are written next to the code they describe.
 
-**Not fixed:** `.opencode/skills/project/SKILL.md`, outside this repository, still
-carries a `Status: scaffolded` line and a target layout marked `[planned]`. It is
-the first file an agent loads and it is now wrong about most of the tree.
+**Not fixed, outside this repository:** `../.opencode/skills/project/SKILL.md`
+still carries a `Status: scaffolded` line and a target layout marked `[planned]`.
+It is a stale *copy* rather than the tracked one — `.agent/skills/project/SKILL.md`
+is the file this repository keeps, and `contract:lint` reads that one — so the
+duplicate is a harness-config question, not a repository defect. Whoever owns the
+parent workspace's `.opencode` directory should delete it or re-sync it, because
+an agent that loads it starts from a false picture of the tree.
 
 ### F8 — Four import cycles, all declared
 

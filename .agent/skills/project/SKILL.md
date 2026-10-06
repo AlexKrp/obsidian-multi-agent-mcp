@@ -28,10 +28,13 @@ general Obsidian development patterns.
 - **Identity**: product `Agentic Obsidian API`, plugin display name
   `Agentic Obsidian`, plugin ID `agentic-obsidian-api`, MCP server
   `agentic-obsidian`, API version `v1`. Never reuse the reference's `rest-api` ID.
-- **Status**: scaffolded and documented. `manifest.json`, the toolchain, the
-  toggle registry, the capability report, and the core primitives exist. The
-  HTTP adapter, MCP adapter, vault services, and `src/integrations/` do not.
-  Phase 1 is the core read path; see `docs/roadmap.md`.
+- **Status**: Phase 1 core read path is built and contract-tested. The HTTP
+  adapter, `src/integrations/`, the vault and search services, the budget and
+  rate-limit machinery, the change journal, the OpenAPI generator, and the
+  contract auditor all exist. **The MCP adapter does not** — it is Phase 5, and
+  `src/features/` is still empty. See `docs/roadmap.md` and
+  `docs/phase-1-tracker.md` for what is in flight; `docs/phase-1-issues.md`
+  records known divergences and what a structural review already settled.
 - **Stack**: TypeScript `strict` with `noUncheckedIndexedAccess` and
   `exactOptionalPropertyTypes`, esbuild emitting CJS `main.js`, vitest, and eslint
   with `eslint-plugin-obsidianmd`. Details in `docs/tooling.md`.
@@ -72,50 +75,74 @@ Do not re-litigate these without a reason; each is recorded with its reasoning i
   evidence tables, no publication state. An existing rules layer is a consumer.
   See `docs/architecture.md` for the `prepare` seam.
 
-## Target source layout
+## Source layout
 
-The scaffold established this shape. Extend it rather than inventing a new one.
+**Read `architecture/structure.json` for what exists.** It is generated from
+`src/` by `scripts/check-boundaries.py` and regenerated and byte-compared by
+`task architecture:spec:check`, so it cannot drift. Do not trust a hand-written
+tree, including this one — an earlier version of this section listed eight
+directories that do not exist and omitted four that do.
+
+Why generated: a document that cites `src/core/vault/paths.ts` breaks when the
+file is renamed, so somebody notices. A tree of *planned* directories never
+breaks, because planned directories do not exist to break. **Staleness lives
+exactly where there is no mechanical check.**
+
+The shape, in words:
 
 ```text
 src/
-  main.ts              plugin entry, lifecycle, settings, commands
-  settings.ts          declarative settings tab (Obsidian 1.13.0+)
-  toggles.ts           the typed feature-toggle registry (imports nothing)
-  types.ts             error codes, ApiError, envelope types, settings shape
-  core/                the only place with vault, search, and write logic
-    envelope.ts        the shared success/error envelope
-    dependencies.ts    the DependencyProbe port and DependencyStatus
-    capabilities/      the capability report behind GET /v1/capabilities
-    features/          the feature gate — toggle enforcement lives here
-    vault/             read, write, revisions, path policy        [planned]
-    search/            semantic adapter, lexical fallback         [planned]
-    context/           context assembly and budgets               [planned]
-    changes/           plan / apply / verify / undo, audit        [planned]
-  features/            one directory per toggleable feature      [planned]
-    <feature>/
-      service.ts       feature logic, gated by its own toggle
+  main.ts, settings.ts   plugin lifecycle and the declarative settings tab
+  toggles.ts             the typed feature-toggle registry
+  types.ts               error codes, ApiError, envelope types
+  core/                  the only place with vault, search, and budget logic
+    budget.ts            accounting, and the byte-ceiling refusal
+    envelope.ts          the shared success/error envelope
+    limits.ts            published limits — imports nothing, deliberately
+    ratelimit.ts, runtime.ts   per-credential and global concurrency
+    journal.ts           the change journal
+    cursor.ts            opaque pagination
+    auth/scopes.ts       scopes and tiers
+    dependencies.ts      the DependencyProbe port
+    capabilities/, features/   the capability report; toggle enforcement
+    vault/, search/, context/  paths, revisions, markdown, scanning
+  contract/              the OpenAPI generator and the contract auditor
   adapters/
-    http/              routes, auth, envelope, error mapping      [planned]
-    mcp/               tool definitions and argument mapping     [planned]
-  integrations/        the only place that may import `obsidian`   [exists]
-                       obsidian-path.ts; adapters for Smart
-                       Connections, Templater, Dataview follow
+    http/                routes, schemas, error mapping, listener
+      routes/            one file per route, plus the registered siblings
+      budget.ts          max_bytes, max_items, and the response-side budget
+      search-schema.ts   search provenance, modes, providers, cursor
+    mcp/                 NOT BUILT — Phase 5
+  integrations/          the only place that may import `obsidian`
+  features/              NOT BUILT — empty; one directory per toggleable feature
 tests/
-  contract/            API and MCP contract tests                 [planned]
-  unit/                registry, gate, and capability tests       [exists]
+  contract/, unit/, mocks/, support/, fixtures/
 ```
 
-**Layering invariants** — enforce these, they are what keep HTTP and MCP honest:
+Fifty-four percent of `src/` is comment and that density is an asset, not bloat:
+it is why `core/vault/paths.ts` records why it reimplements `normalizePath` and
+why `core/runtime.ts` explains why the revision counter starts at 1. **Those
+module docstrings are the most current documentation in this repository**, because
+they are written next to the code they describe. Prefer them over any prose
+summary, including this file.
 
-- `core/` never imports from `adapters/`.
-- `features/<f>/service.ts` never imports another feature. Cross-feature work
-  goes through `core/`.
-- Only `integrations/` touches `app.plugins.*` or `app.internalPlugins.*`.
-  The core declares the `DependencyProbe` port; `integrations/` implements it.
-- The toggle check lives in the feature service, so both adapters inherit it
-  rather than each re-implementing it.
-- `src/toggles.ts`, `src/types.ts`, and everything under `src/core/` import
-  nothing from `obsidian`, which is what makes them testable without a runtime.
+**Layering invariants** — `task architecture:spec:check` enforces all of these,
+so they are facts rather than promises. It runs in the fast tier.
+
+- `core/` imports nothing from `adapters/`, `integrations/`, `contract/`, or
+  `features/`. Cross-feature work goes through `core/`.
+- `features/<f>/service.ts` never imports another feature.
+- Only `integrations/`, `main.ts`, and `settings.ts` may import `obsidian`.
+  Everything else reaches Obsidian through a core port.
+- A route imports no other route, except three named siblings in
+  `check-boundaries.py`. Each exemption is a failure waiting to be resolved by a
+  vertical move, not a permanent allowance.
+- Every internal import specifier resolves to a real file.
+- The set of import cycles matches a declared `KNOWN_CYCLES` baseline, so a new
+  cycle fails and a removed one requires a deliberate edit.
+
+A layering violation typechecks, lints, and passes every test. That is why the
+check exists and why it is cheap enough to run on every commit.
 
 ## Core + N features
 
@@ -156,14 +183,18 @@ consequences for you as an implementer:
 ## Key Files
 
 - `AGENTS.md` — orientation, hard rules, reference-project policy, done gate
+- `architecture/structure.json` — **generated** module graph, sizes, cycles
 - `docs/api-contract.md` — endpoints, envelope, error codes, limits
-- `docs/architecture.md` — the one-core-two-adapters rule
+- `docs/architecture.md` — the one-core-two-adapters rule and the source layout
+- `docs/phase-1-issues.md` — known divergences, and what review already settled
+- `docs/phase-1-tracker.md` — the atomic task ledger and its findings
 - `docs/write-model.md` — plan/apply/undo semantics
 - `docs/security.md` — scopes and defaults
 - `docs/compatibility.md` — rules for using `../obsidian-api`
 - `../obsidian-api/obsidian-api-audit-report-2026-09-22.md` — the NO-GO audit;
   read it before proposing any design that "the old one already does"
-- `manifest.json`, `package.json` — to be created; keep versions in sync
+- `manifest.json`, `package.json`, `versions.json` — exist, and `manifest:check`
+  fails if they disagree
 
 ## Maintenance Tasks
 
@@ -179,12 +210,25 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
 - `task manifest:check` — manifest structure, semver shape, agreement between
   `package.json` / `manifest.json` / `versions.json`, and that `main.js` is
   never committed.
+- `task architecture:spec` / `task architecture:spec:check` — regenerate and
+  verify `architecture/structure.json`, enforcing the layering invariants, the
+  cycle baseline, and the `obsidian` quarantine. Run the check after any import
+  change; run the spec when the artifact is legitimately stale.
+- `task api:spec` / `task api:spec:check` — regenerate and byte-verify
+  `api/openapi.json` from the routes. A schema move that changes the contract
+  fails here rather than in review.
+- `task contract:check` — every route has a schema, the generated document is
+  not stale, no breaking change since `HEAD`, and every error code and scope it
+  names exists. Subsumes `api:spec:check`.
 - `task deps:node` — `npm ci` for the locked tooling dependencies.
 - `task deps:add` / `task deps:add-dev` — the only path to a raw `npm install`.
   A runtime dependency additionally needs a settled row in
   `docs/open-decisions.md`, which `contract:lint` enforces.
 - `task typecheck` / `task lint` / `task test` / `task build` / `task check` —
   the plugin gate. `task check` is all four in order.
+- `task e2e:up` / `e2e:down` / `e2e:status` / `e2e:reset` — the harness that
+  runs the plugin in an isolated Obsidian against a test vault. The only way to
+  observe behaviour that needs a real editor.
 - `task dev` — esbuild watch, no HMR into Obsidian. Reload the plugin manually.
 - `task verify` — the full local gate, and the precondition for committing.
 - `task git:stage` / `task git:commit` / `task git:push` — the only supported
