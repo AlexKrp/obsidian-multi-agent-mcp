@@ -250,20 +250,50 @@ deliberate disclosure, recorded rather than incidental.
 Every content-bearing operation accepts and reports:
 
 ```json
-{ "max_bytes": 50000, "max_items": 20, "cursor": null }
+{ "max_response_bytes": 50000, "max_results": 20, "cursor": null }
 ```
 
 **Bytes are the honest unit.** Item counts are a proxy; characters are what fill
 a context window. Both are accepted, and the response reports what each cost.
 
-`max_bytes` is bounded by the published `max_bytes_per_response` and exceeding it
-is `RESULT_LIMIT_EXCEEDED`. **`max_items` currently has no published ceiling of
-its own**, and none is invented: the byte ceiling bounds the response regardless,
-so a second number would be a limit an agent could reason about and the server
-would not enforce. One that wants `max_items` to be published states the value
-here and in `src/core/limits.ts` together — a ceiling the document states and
+`max_response_bytes` is bounded by the published `max_bytes_per_response` and
+exceeding it is `RESULT_LIMIT_EXCEEDED`. **`max_results` currently has no published
+ceiling of its own**, and none is invented: the byte ceiling bounds the response
+regardless, so a second number would be a limit an agent could reason about and the
+server would not enforce. One that wants `max_results` to be published states the
+value here and in `src/core/limits.ts` together — a ceiling the document states and
 the code does not apply is worse than none, because an agent will pace itself
 against it.
+
+### The three budget knobs, and what each one bounds
+
+Every content-bearing operation takes `max_response_bytes` and `max_results`, and each
+means one thing everywhere it appears:
+
+| Knob | Bounds | Unit | Ceiling |
+| --- | --- | --- | --- |
+| `max_response_bytes` | the response | bytes | `max_bytes_per_response`, published |
+| `max_results` | the items one response carries | items | none published |
+| `max_inbound_rows` | the indexed rows the **inbound link walk** may visit | rows | none published |
+
+`max_inbound_rows` appears on **`GET /v1/note/structure` and `GET /v1/note/links` only** —
+the two operations that walk the link index. It is separate from `max_results` because the walk
+is a cost of *work* and the response is a cost of *size*: while one knob served both, asking
+for a smaller page silently abandoned the walk and capping the walk silently capped the page.
+The walk is charged one item per row and **no bytes**, because a row the response never
+serialises cost nothing in bytes.
+
+`GET /v1/note` runs the same walk but publishes no `max_inbound_rows`: there is no knob to
+price it with, and inventing an unpublished ceiling would be worse than leaving the walk on
+the page budget.
+
+`GET /v1/note/properties` publishes no `max_inbound_rows` either — it never walks. Its query
+parameters are otherwise identical to `/v1/note/structure`'s, and it carries a separately named
+schema (`NotePropertiesQuery`) for exactly that reason.
+
+**Neither `max_results` nor `max_inbound_rows` has a published ceiling.** Recorded as
+[phase-1-issues.md](phase-1-issues.md), F13. Adding one is a `RESULT_LIMIT_EXCEEDED` refusal
+rather than a schema `.max()`, because 400 tells an agent to fix a request that was not wrong.
 
 Every response states whether it was truncated and **names what it omitted**:
 
@@ -279,12 +309,33 @@ Every response states whether it was truncated and **names what it omitted**:
 }
 ```
 
+### `max_items` and `max_bytes` are also omission reasons — a different namespace
+
+The two request knobs used to carry these names. They no longer do, but the **response**
+vocabulary did not move, and the overlap is deliberate rather than accidental:
+
+| Namespace | Where it appears | Renamed? |
+| --- | --- | --- |
+| Request knobs | `max_response_bytes`, `max_results`, `max_inbound_rows` | yes |
+| **Omission reasons** | `meta.omitted[].reason` below | **no** |
+| **Published limits** | `max_bytes_per_response` in `GET /v1/capabilities` | **no** |
+
+So a response can carry `"reason": "max_items"` while the request that produced it asked for
+`max_results`. **The reason names the *kind* of limit that bit; the knob names the field the
+caller sends.** Conflating them would make a refusal name a parameter that no longer exists,
+and an omission reason unmatchable against the request that caused it.
+
 Omission reasons are drawn from a fixed set:
 
 ```text
 max_items      max_bytes      deadline      rate_limit
 path_filter    depth_limit    cursor        not_cached
 ```
+
+Note `returned_items` on the two walk-bearing note routes is `0` even when a page is returned.
+An inbound row is a *line* in a graph, charged bytes like `outbound` and `unresolved`, not an
+item — so `returned_items` reports what the caller received, and the walk's own cost is spent
+against `max_inbound_rows` and does not appear there.
 
 This is the single most important property in the contract. An agent that cannot
 distinguish a complete result from a partial one will confidently report a

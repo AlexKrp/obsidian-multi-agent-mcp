@@ -4,10 +4,17 @@ The complete plan for renaming the request budget knobs, written before any of i
 is executed. Every number here was extracted from the code and from
 `api/openapi.json`, not remembered.
 
-**Status: changes 2 and 3 applied.** The branch is `refactor/budget-knob-names`.
-Change 2 (`max_items` → `max_results`) is committed as `6f4d9f1`. Change 3
-(`max_inbound_rows`) is in the commit that follows it. Changes 1 and 4 and the docs
-commit are not started.
+**Status: all four changes applied.** Branch `refactor/budget-knob-names`:
+
+| # | Change | Commit |
+| --- | --- | --- |
+| 2 | `max_items` → `max_results` | `6f4d9f1` |
+| 3 | `max_inbound_rows` split out | `1b706d7` |
+| 4 | `max_bytes` → `max_response_bytes` | `pvXyRTSK` |
+| 5 | documentation | the commit after that |
+
+`max_entries` was dropped in favour of `max_results` on `GET /v1/audit` too: it was a vocabulary
+distinction rather than a semantic one, and one page-size rule is better than two.
 
 ## Read this first — two namespaces share these words
 
@@ -230,6 +237,37 @@ Each commit regenerates `api/openapi.json`, and each is expected to be silent on
 Order rationale: `max_response_bytes` last, because it touches every operation
 including those changed in 1–3, so it is cheapest against a settled tree. Change 4
 is additive and lands before the renames it depends on being settled.
+
+### The third namespace, which I missed and the gate caught
+
+This document catalogued two namespaces. There are **three**, and the third is
+`max_bytes_per_response` — the published limit on `GET /v1/capabilities`, which an agent
+**paces against** rather than sends.
+
+Change 4's rename reached it and produced `max_response_bytes_per_response`, which
+`task contract:check` rejected immediately:
+
+```
+[breaking] removed_field: #/components/schemas/PublishedLimits declares max_bytes_per_response
+in the baseline at HEAD and no longer declares it
+```
+
+The cause is worth recording: this document's own justification for `max_response_bytes` was
+that it *aligns with* `max_bytes_per_response`. So the string sat inside the pattern being
+replaced. It is a good reminder that the sentence endorsing a name is not a rule about which
+names exist.
+
+Note the asymmetry, because it is the whole gate story in one line: this was a **response-side**
+rename and `contract:check` saw it instantly. Every request-side rename in changes 2 through 4
+passed the same gate silently.
+
+The three namespaces, complete:
+
+| Namespace | Where | Renamed |
+| --- | --- | --- |
+| Request knobs | `max_response_bytes`, `max_results`, `max_inbound_rows` | yes |
+| Omission reasons | `meta.omitted[].reason` — `max_items`, `max_bytes` | **no** |
+| Published limits | `max_bytes_per_response`, `max_files_per_request` | **no** |
 
 ## A note on this document's own accuracy
 

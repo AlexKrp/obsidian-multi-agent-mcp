@@ -88,8 +88,12 @@ Removing an entry from the list is a deliberate edit to
 It was four. The fourth was `search-read.ts`, which held `max_bytes` and
 `max_items` — priority 2 of `AGENTS.md`, owned on its request side by a search
 route, which is why `context.ts` had to import budget fields from a module named
-after an unrelated endpoint. Those fields and the two response schemas now sit in
-`adapters/http/budget.ts`, and what remained is `adapters/http/search-schema.ts`:
+after an unrelated endpoint. Both fields have since been renamed
+(`max_response_bytes`, `max_results`) and the third knob split out as
+`max_inbound_rows`; the reasoning is in
+[phase-1-issues.md](phase-1-issues.md) F12. Those fields and the two response
+schemas now sit in `adapters/http/budget.ts`, and what remained is
+`adapters/http/search-schema.ts`:
 search vocabulary at the adapter level, so no route reaches sideways into
 `routes/` to get it. See [phase-1-issues.md](phase-1-issues.md), F2 and F3.
 

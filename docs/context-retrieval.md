@@ -32,8 +32,8 @@ POST /v1/context
   "path": "Projects/Roadmap.md",
   "purpose": "summarize current state and dependencies",
   "include": ["properties", "headings", "links", "neighbours"],
-  "max_bytes": 50000,
-  "max_items": 20
+  "max_response_bytes": 50000,
+  "max_results": 20
 }
 ```
 
@@ -90,7 +90,7 @@ later `similar`. Everything is opt-in so a caller pays only for what it uses.
   "meta": {
     "request_id": "req_8",
     "api_version": "v1",
-    "warnings": ["1 neighbour omitted by max_items"],
+    "warnings": ["1 neighbour omitted by max_results"],
     "truncated": true,
     "budget": {
       "requested_bytes": 50000,
@@ -157,5 +157,5 @@ neighbour is a file read. It draws on the same file-read budget and in-flight ca
 as search — see [concurrency.md](concurrency.md) — and is subject to the same
 request deadline, the same cooperative yielding, and the same result cache.
 
-`max_items` and `max_bytes` are both accepted, and the response reports both the
+`max_results` and `max_response_bytes` are both accepted, and the response reports both the
 requested and the returned values.

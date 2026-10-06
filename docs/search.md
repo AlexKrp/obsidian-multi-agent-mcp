@@ -68,8 +68,8 @@ POST /v1/search/text
 ```json
 {
   "query": "release plan",
-  "max_items": 20,
-  "max_bytes": 50000,
+  "max_results": 20,
+  "max_response_bytes": 50000,
   "filters": {
     "path_prefix": "Projects/",
     "tags": ["project/obsidian"],
@@ -107,7 +107,7 @@ POST /v1/search/metadata
 {
   "property": { "name": "status", "equals": "active" },
   "tags": ["project/obsidian"],
-  "max_items": 50
+  "max_results": 50
 }
 ```
 
@@ -214,8 +214,8 @@ reasoning about cost needs it on every response, not on the ones that remembered
 
 ## Budgets
 
-Both search endpoints and `GET /v1/search/status` accept `max_items` and
-`max_bytes` and report what they spent. **Bytes are the honest unit** — item
+Both search endpoints and `GET /v1/search/status` accept `max_results` and
+`max_response_bytes` and report what they spent. **Bytes are the honest unit** — item
 counts are a proxy, characters are what fill a context window. Anything dropped is
 named in `meta.omitted` with a reason, so a caller can request the remainder.
 

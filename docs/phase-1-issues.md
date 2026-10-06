@@ -292,11 +292,13 @@ and lowering it to cap an expensive walk silently capped the page.
 | Now | Replaces | Scope |
 | --- | --- | --- |
 | `max_results` | `max_items` | all 8 operations — one meaning: what comes back |
+| `max_response_bytes` | `max_bytes` | all 8 operations — the response size ceiling |
 | `max_inbound_rows` | *nothing* | `note/structure` and `note/links` only, default 2000 |
 
-`max_bytes` is still `max_bytes`; renaming it to `max_response_bytes` is planned and not
-yet applied. See [budget-knob-names-mapping.md](budget-knob-names-mapping.md) for the full
-plan, the per-file work, and the two gaps that make this unsafe to do without reading it.
+The byte knob was renamed on the reasoning that `GET /v1/capabilities` publishes the limit as
+`max_bytes_per_response` and the knob should carry the same word. See
+[budget-knob-names-mapping.md](budget-knob-names-mapping.md) for the full plan, the per-file
+work, and the **three** namespaces that share these words.
 
 Three things this cost, recorded so they are not repeated:
 
@@ -322,6 +324,10 @@ Both are recorded in `docs/open-decisions.md` and neither is closed:
   *response* values in `OmittedItem.reason`, unrelated to the request knobs. A repo-wide
   rename would have broken every agent reading `meta.omitted`, and enum narrowing is
   undetectable by the auditor. 221 occurrences were renamed and 77 deliberately left.
+- **`max_bytes_per_response` is a third namespace**, the published limit on
+  `GET /v1/capabilities`. The `max_bytes` → `max_response_bytes` rename reached it, and this
+  gate caught it — the one case in the series where a rename was visible here, because it was
+  on the **response** side. Reverted; `PublishedLimits` is unchanged.
 
 ### F13 — Neither budget knob has a published ceiling
 
