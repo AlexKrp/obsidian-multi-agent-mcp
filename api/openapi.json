@@ -433,7 +433,7 @@
             "default": 50000,
             "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
           },
-          "max_items": {
+          "max_results": {
             "type": "integer",
             "minimum": 1,
             "default": 20,
@@ -917,7 +917,7 @@
               "null"
             ],
             "minimum": 0,
-            "description": "Link occurrences pointing at this note, or null when the whole-table walk did not finish inside max_items. Null is not zero: it means \"not counted\", and the reason appears in meta.omitted with relation \"inbound\"."
+            "description": "Link occurrences pointing at this note, or null when the whole-table walk did not finish inside max_results. Null is not zero: it means \"not counted\", and the reason appears in meta.omitted with relation \"inbound\"."
           },
           "unresolved": {
             "type": "integer",
@@ -971,7 +971,7 @@
             "items": {
               "$ref": "#/components/schemas/InboundLink"
             },
-            "description": "What links here, from the whole-vault link index, which is the only place backlinks exist. Absent for direction=out and when the budget refused it. Null means the walk did not finish inside max_items, which is why meta.omitted then names this path with relation \"inbound\" — null is not zero and not a lower bound."
+            "description": "What links here, from the whole-vault link index, which is the only place backlinks exist. Absent for direction=out and when the budget refused it. Null means the walk did not finish inside max_results, which is why meta.omitted then names this path with relation \"inbound\" — null is not zero and not a lower bound."
           },
           "unresolved": {
             "type": "array",
@@ -1555,7 +1555,7 @@
             "default": 50000,
             "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
           },
-          "max_items": {
+          "max_results": {
             "type": "integer",
             "minimum": 1,
             "default": 20,
@@ -1801,7 +1801,7 @@
             "default": 50000,
             "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
           },
-          "max_items": {
+          "max_results": {
             "type": "integer",
             "minimum": 1,
             "default": 20,
@@ -2139,7 +2139,7 @@
             },
             "required": false,
             "description": "Ceiling on entries returned. Default 50.",
-            "name": "max_items",
+            "name": "max_results",
             "in": "query"
           },
           {
@@ -2276,7 +2276,7 @@
             },
             "required": false,
             "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
-            "name": "max_items",
+            "name": "max_results",
             "in": "query"
           }
         ],
@@ -2429,7 +2429,7 @@
           "notes"
         ],
         "summary": "Report a note’s properties, tags, headings, and link counts, with no body.",
-        "description": "Structure parsed from the bytes this request read, never from the eventually-consistent metadata cache, so it describes the same revision of the note as the `revision` beside it. The `links` block is the one cache-backed field and declares its own source. Takes max_bytes and max_items: the property map is the one field a caller cannot bound by asking for less, so it is budgeted, and anything not returned is named in meta.omitted rather than returned empty.",
+        "description": "Structure parsed from the bytes this request read, never from the eventually-consistent metadata cache, so it describes the same revision of the note as the `revision` beside it. The `links` block is the one cache-backed field and declares its own source. Takes max_bytes and max_results: the property map is the one field a caller cannot bound by asking for less, so it is budgeted, and anything not returned is named in meta.omitted rather than returned empty.",
         "x-scopes": [
           "vault:read",
           "links:read"
@@ -2467,7 +2467,7 @@
             },
             "required": false,
             "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
-            "name": "max_items",
+            "name": "max_results",
             "in": "query"
           }
         ],
@@ -2579,7 +2579,7 @@
             },
             "required": false,
             "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
-            "name": "max_items",
+            "name": "max_results",
             "in": "query"
           }
         ],
@@ -2654,7 +2654,7 @@
           "notes"
         ],
         "summary": "Report what one note links to, what links to it, and what it points at that does not exist.",
-        "description": "`outbound` and `unresolved` are parsed from the bytes this request read and resolved relative to this note, so they describe the note as stored rather than whatever the eventually-consistent cache currently believes, and each resolved entry names the file in the vault it resolves to. `inbound` cannot be: Obsidian indexes links only forwards, so counting backlinks means walking every source row of the index, and that walk is charged one item per row against max_items. Each part is offered whole or not at all, a refused part is absent rather than partial and is named in meta.omitted, and an inbound walk that did not finish returns null rather than a lower bound. direction=out is the cheap direction: it reads the note, resolves nothing, and never touches the link index.",
+        "description": "`outbound` and `unresolved` are parsed from the bytes this request read and resolved relative to this note, so they describe the note as stored rather than whatever the eventually-consistent cache currently believes, and each resolved entry names the file in the vault it resolves to. `inbound` cannot be: Obsidian indexes links only forwards, so counting backlinks means walking every source row of the index, and that walk is charged one item per row against max_results. Each part is offered whole or not at all, a refused part is absent rather than partial and is named in meta.omitted, and an inbound walk that did not finish returns null rather than a lower bound. direction=out is the cheap direction: it reads the note, resolves nothing, and never touches the link index.",
         "x-scopes": [
           "vault:read",
           "links:read"
@@ -2703,7 +2703,7 @@
             },
             "required": false,
             "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index.",
-            "name": "max_items",
+            "name": "max_results",
             "in": "query"
           }
         ],

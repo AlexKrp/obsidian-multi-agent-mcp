@@ -275,7 +275,7 @@ describe('GET /v1/audit', () => {
 		const seen: number[] = [];
 		let cursor: string | undefined;
 		for (let page = 0; page < 10; page += 1) {
-			const url = cursor === undefined ? '/v1/audit?max_items=2' : `/v1/audit?max_items=2&cursor=${cursor}`;
+			const url = cursor === undefined ? '/v1/audit?max_results=2' : `/v1/audit?max_results=2&cursor=${cursor}`;
 			const body = await readSuccess<AuditBody>(await app.request(url));
 			seen.push(...body.data.entries.map((entry) => entry.sequence));
 			cursor = body.meta.next_cursor;
@@ -293,7 +293,7 @@ describe('GET /v1/audit', () => {
 		const { app, journal } = refusingApp();
 		await refuse(4, journal, app);
 
-		const body = await readSuccess<AuditBody>(await app.request('/v1/audit?max_items=2'));
+		const body = await readSuccess<AuditBody>(await app.request('/v1/audit?max_results=2'));
 
 		expect(body.data.entries.map((entry) => entry.sequence)).toEqual([4, 3]);
 		expect(body.meta.truncated).toBe(true);
@@ -309,7 +309,7 @@ describe('GET /v1/audit', () => {
 		const { app, journal } = refusingApp();
 		await refuse(2, journal, app);
 
-		const body = await readSuccess<AuditBody>(await app.request('/v1/audit?max_items=2'));
+		const body = await readSuccess<AuditBody>(await app.request('/v1/audit?max_results=2'));
 
 		expect(body.data.entries).toHaveLength(2);
 		expect(body.meta.truncated).toBe(false);
@@ -410,9 +410,12 @@ describe('GET /v1/audit', () => {
 	it('refuses a malformed query value with the field named', async () => {
 		const { app } = appWithMockVault();
 
-		const body = await readFailure(await app.request('/v1/audit?max_items=0'), 400, 'INVALID_ARGUMENT');
+		const body = await readFailure(await app.request('/v1/audit?max_results=0'), 400, 'INVALID_ARGUMENT');
 
-		expect(body.error.recovery?.parameters).toMatchObject({ fields: ['max_items'] });
+		// The field named is the **request knob**, so it moves with the rename. Distinct from
+		// `meta.omitted[].reason`, which is the published omission vocabulary and still says
+		// `max_items` — the two share a word and are not the same thing.
+		expect(body.error.recovery?.parameters).toMatchObject({ fields: ['max_results'] });
 		// Not a 500: without the validation hook a rejected query reaches `app.onError` as an
 		// unrecognised error and the caller is told to look at the server.
 		expect(body.error.code).not.toBe('INTERNAL_ERROR');
@@ -454,7 +457,7 @@ describe('GET /v1/audit', () => {
 		const { app, journal } = refusingApp();
 		await refuse(3, journal, app);
 
-		const first = await readSuccess<AuditBody>(await app.request('/v1/audit?max_items=1'));
+		const first = await readSuccess<AuditBody>(await app.request('/v1/audit?max_results=1'));
 		expect(first.data.entries.map((entry) => entry.sequence)).toEqual([3]);
 		const cursor = first.meta.next_cursor;
 		expect(typeof cursor).toBe('string');
@@ -469,7 +472,7 @@ describe('GET /v1/audit', () => {
 		const seen: number[] = [];
 		let next: string | undefined = cursor;
 		for (let page = 0; page < 10 && next !== undefined; page += 1) {
-			const body = await readSuccess<AuditBody>(await app.request(`/v1/audit?max_items=1&cursor=${next}`));
+			const body = await readSuccess<AuditBody>(await app.request(`/v1/audit?max_results=1&cursor=${next}`));
 			seen.push(...body.data.entries.map((entry) => entry.sequence));
 			next = body.meta.next_cursor;
 		}

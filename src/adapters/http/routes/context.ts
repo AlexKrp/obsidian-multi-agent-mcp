@@ -141,7 +141,7 @@ const requestSchema = z
 		 * caller raise the neighbour count without raising the walk bound and defeat the point of
 		 * having a bound.
 		 */
-		max_items: maxItemsField,
+		max_results: maxItemsField,
 	})
 	.openapi('ContextRequest');
 
@@ -361,7 +361,7 @@ export function registerContext(mount: RouteMount, services: ResolvedAppServices
 				purpose: body.purpose,
 				include: body.include,
 				max_bytes: body.max_bytes,
-				max_items: body.max_items,
+				max_results: body.max_results,
 			};
 
 			const caller = c.get('caller');

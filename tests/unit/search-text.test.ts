@@ -130,7 +130,7 @@ function harness(mock: MockApp, reads: TextSearchServices['reads']): Harness {
 }
 
 const request = (over: Overrides<TextSearchRequest> = {}): TextSearchRequest =>
-	withOverrides({ query: 'release plan', max_bytes: 50_000, max_items: 20, vault_revision: 1 }, over);
+	withOverrides({ query: 'release plan', max_bytes: 50_000, max_results: 20, vault_revision: 1 }, over);
 
 /** The cursor an assembly issued, or a loud failure rather than an `undefined` argument. */
 function cursorOf(assembly: { readonly next_cursor?: string }): string {
@@ -195,7 +195,7 @@ describe('a lexical search', () => {
 
 	it('reports the byte and item budgets it spent, and names every omission reason it uses', async () => {
 		const { services } = harness(threeNotes(), harnessReads());
-		const assembly = await searchText(request({ max_bytes: 5_000, max_items: 20 }), services);
+		const assembly = await searchText(request({ max_bytes: 5_000, max_results: 20 }), services);
 
 		const serialised = JSON.stringify(assembly.results);
 		expect(assembly.report.requested_bytes).toBe(5_000);
@@ -421,7 +421,7 @@ describe('the pre-filter, through the service', () => {
 		const mock = createMockApp({ files });
 		const { services } = harness(mock, harnessReads());
 
-		const assembly = await searchText(request({ max_items: 1 }), services);
+		const assembly = await searchText(request({ max_results: 1 }), services);
 
 		expect(assembly.scan.files_considered).toBe(MAX_FILES_PER_REQUEST);
 		expect(assembly.scan.files_read).toBe(MAX_FILES_PER_REQUEST);
@@ -537,7 +537,7 @@ describe('cooperative yielding', () => {
 		const mock = createMockApp({ files });
 		const { services, yields } = harness(mock, harnessReads());
 
-		await searchText(request({ max_items: 1 }), services);
+		await searchText(request({ max_results: 1 }), services);
 
 		// Twenty candidates in batches of eight: two boundary hand-backs before the last
 		// partial batch, which is what keeps a 2,000-file scan from holding the event loop.
@@ -612,13 +612,13 @@ describe('paging under the item budget', () => {
 	it('pages with a cursor and never repeats a result across pages', async () => {
 		const { services } = harness(threeNotes(), harnessReads());
 
-		const first = await searchText(request({ max_items: 1 }), services);
+		const first = await searchText(request({ max_results: 1 }), services);
 		expect(first.results).toHaveLength(1);
 		// A full page is not a truncated answer: the rest is reachable, so nothing is named.
 		expect(first.omitted).toEqual([]);
 		expect(cursorOf(first)).toBeDefined();
 
-		const second = await searchText(request({ max_items: 1, cursor: cursorOf(first) }), services);
+		const second = await searchText(request({ max_results: 1, cursor: cursorOf(first) }), services);
 		expect(second.results.map((item) => item.path)).toEqual(['Notes/Release Plan Draft.md']);
 		expect(second.next_cursor).toBeUndefined();
 
@@ -626,9 +626,9 @@ describe('paging under the item budget', () => {
 		expect(paths.size).toBe(2);
 	});
 
-	it('returns nothing and names nothing when max_items is zero, but still pages', async () => {
+	it('returns nothing and names nothing when max_results is zero, but still pages', async () => {
 		const { services } = harness(threeNotes(), harnessReads());
-		const assembly = await searchText(request({ max_items: 0 }), services);
+		const assembly = await searchText(request({ max_results: 0 }), services);
 
 		expect(assembly.results).toEqual([]);
 		expect(assembly.omitted).toEqual([]);
@@ -638,10 +638,10 @@ describe('paging under the item budget', () => {
 
 	it('refuses a cursor minted against another vault revision', async () => {
 		const { services } = harness(threeNotes(), harnessReads());
-		const first = await searchText(request({ max_items: 1 }), services);
+		const first = await searchText(request({ max_results: 1 }), services);
 
 		await expect(
-			searchText(request({ max_items: 1, cursor: cursorOf(first), vault_revision: 2 }), services),
+			searchText(request({ max_results: 1, cursor: cursorOf(first), vault_revision: 2 }), services),
 		).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
 	});
 });
@@ -651,7 +651,7 @@ describe('paging under the byte budget', () => {
 		const { services } = harness(threeNotes(), harnessReads());
 
 		// Small enough that only the first result fits.
-		const first = await searchText(request({ max_bytes: 320, max_items: 20 }), services);
+		const first = await searchText(request({ max_bytes: 320, max_results: 20 }), services);
 
 		expect(first.results).toHaveLength(1);
 		expect(first.omitted[0]?.reason).toBe('max_bytes');
@@ -660,7 +660,7 @@ describe('paging under the byte budget', () => {
 
 		// A caller that raises the budget resumes exactly there rather than starting over.
 		const second = await searchText(
-			request({ max_bytes: 50_000, max_items: 20, cursor: cursorOf(first) }),
+			request({ max_bytes: 50_000, max_results: 20, cursor: cursorOf(first) }),
 			services,
 		);
 		expect(second.results.map((item) => item.path)).toEqual(['Notes/Release Plan Draft.md']);
@@ -738,8 +738,8 @@ describe('the shared result cache', () => {
 		const mock = threeNotes();
 		const { services } = harness(mock, harnessReads());
 
-		await searchText(request({ max_items: 1 }), services);
-		const second = await searchText(request({ max_items: 2 }), services);
+		await searchText(request({ max_results: 1 }), services);
+		const second = await searchText(request({ max_results: 2 }), services);
 
 		expect(second.scan.result_cache).toBe('miss');
 	});

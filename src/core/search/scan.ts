@@ -256,7 +256,7 @@ export function byteCostOf(value: unknown): number {
  */
 export interface PageRequest {
 	readonly max_bytes: number;
-	readonly max_items: number;
+	readonly max_results: number;
 	/** Opaque cursor from a previous page. Absent for the first one. */
 	readonly cursor?: string;
 	readonly vault_revision: number;
@@ -277,7 +277,7 @@ export interface Page<T> {
  * Shared by both search services because the cursor rule is a **contract** rule and two
  * copies of it would be free to disagree about when an item counts as dropped:
  *
- * - **`max_items` reached** — not an omission. The remaining items are on the next page,
+ * - **`max_results` reached** — not an omission. The remaining items are on the next page,
  *   addressed by the cursor, so naming them would claim they were lost when they were not.
  * - **the item does not fit the byte budget** — an omission with reason `max_bytes` *and* a
  *   cursor pointing at that item, so a caller raising `max_bytes` resumes exactly there and a
@@ -286,7 +286,7 @@ export interface Page<T> {
  *   impossible to express.
  * - **the set is exhausted** — no cursor, nothing omitted, `truncated: false`.
  *
- * The cursor is minted whenever items remain, **including for `max_items: 0`**, so a caller
+ * The cursor is minted whenever items remain, **including for `max_results: 0`**, so a caller
  * asking for no items gets an empty page *with* a cursor rather than an empty page and no way
  * to learn there was anything there.
  *
@@ -302,7 +302,7 @@ export function takePage<T extends { readonly path: string }>(
 	items: readonly T[],
 	request: PageRequest,
 ): Page<T> {
-	let budget = createBudget(request.max_bytes, request.max_items);
+	let budget = createBudget(request.max_bytes, request.max_results);
 	const offset =
 		request.cursor === undefined
 			? 0
@@ -317,14 +317,14 @@ export function takePage<T extends { readonly path: string }>(
 		if (item === undefined) {
 			break;
 		}
-		if (taken.length >= request.max_items) {
+		if (taken.length >= request.max_results) {
 			next = index;
 			break;
 		}
 		const cost = byteCostOf(item);
 		const blocked = blockingReasons(budget, cost, 1);
 		if (blocked.length > 0) {
-			// `max_items` cannot be the blocker here — the loop bound above already refused
+			// `max_results` cannot be the blocker here — the loop bound above already refused
 			// that — so this is a byte refusal, and `max_bytes` is the honest reason to name.
 			omissions.push(omitted(item.path, blocked.includes('max_bytes') ? 'max_bytes' : 'max_items'));
 			next = index;

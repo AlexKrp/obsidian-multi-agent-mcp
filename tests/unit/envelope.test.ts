@@ -242,10 +242,10 @@ describe('successContent', () => {
 	it('keeps the caller-supplied warnings beside the structured declarations', () => {
 		const envelope = successContent(
 			{ path: 'n.md' },
-			{ requestId: 'req_9', warnings: ['1 neighbour omitted by max_items'] },
+			{ requestId: 'req_9', warnings: ['1 neighbour omitted by max_results'] },
 			{ report: REPORT, omitted: [omitted('Projects/Old-Plan.md', 'max_items')] },
 		);
-		expect(envelope.meta.warnings).toEqual(['1 neighbour omitted by max_items']);
+		expect(envelope.meta.warnings).toEqual(['1 neighbour omitted by max_results']);
 		expect(envelope.meta.truncated).toBe(true);
 		expect(envelope.meta.omitted).toHaveLength(1);
 	});
@@ -255,7 +255,7 @@ describe('successContent', () => {
 		// left out" — the property that makes a partial answer usable.
 		const envelope = successContent(
 			{ path: 'Projects/Roadmap.md' },
-			{ requestId: 'req_8', warnings: ['1 neighbour omitted by max_items'] },
+			{ requestId: 'req_8', warnings: ['1 neighbour omitted by max_results'] },
 			{
 				report: REPORT,
 				omitted: [

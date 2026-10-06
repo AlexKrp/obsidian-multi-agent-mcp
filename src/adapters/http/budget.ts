@@ -17,7 +17,7 @@
  *
  * The last one was the defect. **Priority 2 was owned, on its request side, by a
  * search route**, which is why `context.ts` had to import `max_bytes` and
- * `max_items` from a module named after an unrelated endpoint. One declaration
+ * `max_results` from a module named after an unrelated endpoint. One declaration
  * here fixes that: the request and response sides of one decision, together.
  *
  * It sits at the adapter level rather than in `core/` for one reason: `core/`
@@ -91,12 +91,12 @@ export const maxBytesQueryField = z.coerce
 	});
 
 /**
- * `max_items`, and what it bounds.
+ * `max_results`, and what it bounds.
  *
- * **REPORTED as a deliberate non-invention.** No document publishes a ceiling for `max_items`, so
+ * **REPORTED as a deliberate non-invention.** No document publishes a ceiling for `max_results`, so
  * this has none — the same conclusion `GET /v1/note` reaches for the same reason. Inventing a
  * published limit no document states would be worse than letting the byte ceiling do the bounding,
- * which it does regardless of what `max_items` says.
+ * which it does regardless of what `max_results` says.
  */
 export const maxItemsField = z
 	.number()

@@ -215,7 +215,7 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note');
 
 			const vault = requireVault(services);
-			const budget = createBudget(query.max_bytes, query.max_items);
+			const budget = createBudget(query.max_bytes, query.max_results);
 
 			// One read. `snapshotOf` returns the bytes, the revision of those bytes, and the
 			// structure parsed out of them, so nothing below can reach for a second source.

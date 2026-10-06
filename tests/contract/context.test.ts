@@ -171,10 +171,10 @@ describe('declared partiality', () => {
 		// The central property. Without it, an agent that includes 2 of 5 neighbours and reports
 		// "the project depends on X and Y" is indistinguishable from one that checked everything.
 		const { app } = contextApp();
-		// `max_items: 1` with two linked notes: one is returned, the other cannot be, and the
+		// `max_results: 1` with two linked notes: one is returned, the other cannot be, and the
 		// caller is told which and why rather than receiving a short list that looks complete.
 		const response = await app.request(
-			post(requestBody('Projects/Roadmap.md', { include: ['neighbours'], max_items: 1 })),
+			post(requestBody('Projects/Roadmap.md', { include: ['neighbours'], max_results: 1 })),
 		);
 		const body = await readSuccess<ContextData>(response);
 
@@ -202,7 +202,7 @@ describe('declared partiality', () => {
 		// every other route in this API reports it. An agent reading either must get the same answer.
 		const { app } = contextApp();
 		const response = await app.request(
-			post(requestBody('Projects/Roadmap.md', { include: ['neighbours'], max_items: 1 })),
+			post(requestBody('Projects/Roadmap.md', { include: ['neighbours'], max_results: 1 })),
 		);
 		const body = await readSuccess<ContextData>(response);
 

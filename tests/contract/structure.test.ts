@@ -156,7 +156,7 @@ describe('GET /v1/note/structure', () => {
 		const { app } = appWithMockVault(vault());
 
 		const body = await readSuccess<StructureBody>(
-			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_items=1`),
+			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_results=1`),
 		);
 
 		expect(body.data.links?.inbound).toBeNull();

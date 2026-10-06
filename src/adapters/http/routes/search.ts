@@ -139,7 +139,7 @@ const searchTextRequestSchema = z
 		}),
 		filters: textFiltersSchema.optional(),
 		max_bytes: maxBytesField,
-		max_items: maxItemsField,
+		max_results: maxItemsField,
 		cursor: cursorField,
 	})
 	.openapi('SearchTextRequest');
@@ -165,7 +165,7 @@ const searchMetadataRequestSchema = z
 			description: 'Tags that must all be present, matched on a segment boundary as in text search.',
 		}),
 		max_bytes: maxBytesField,
-		max_items: maxItemsField,
+		max_results: maxItemsField,
 		cursor: cursorField,
 	})
 	.openapi('SearchMetadataRequest');
@@ -514,7 +514,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 						// explicit `undefined` as different from an absent key.
 						...(filters === undefined ? {} : { filters }),
 						max_bytes: request.max_bytes,
-						max_items: request.max_items,
+						max_results: request.max_results,
 						...(request.cursor === undefined ? {} : { cursor: request.cursor }),
 						vault_revision: services.runtime.vaultRevision(),
 					},
@@ -563,7 +563,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 						...(request.property === undefined ? {} : { property: request.property }),
 						...(request.tags === undefined ? {} : { tags: request.tags }),
 						max_bytes: request.max_bytes,
-						max_items: request.max_items,
+						max_results: request.max_results,
 						...(request.cursor === undefined ? {} : { cursor: request.cursor }),
 						vault_revision: services.runtime.vaultRevision(),
 					},

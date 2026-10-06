@@ -57,7 +57,7 @@
  * | State | Meaning |
  * | --- | --- |
  * | key absent | `direction=out`, so inbound was not asked for. Not an omission: nothing requested was refused |
- * | `null` | Asked for, and the walk did not finish inside `max_items`. A lower bound is not a count, so none is published, and `meta.omitted` names it with `relation: "inbound"` |
+ * | `null` | Asked for, and the walk did not finish inside `max_results`. A lower bound is not a count, so none is published, and `meta.omitted` names it with `relation: "inbound"` |
  * | an array | Asked for, and the walk finished. Every source in it genuinely links here |
  *
  * An empty array and `null` are different answers and are never collapsed: `[]` means "nothing
@@ -309,7 +309,7 @@ const noteLinksSchema = z
 			description:
 				'What links here, from the whole-vault link index, which is the only place backlinks ' +
 				'exist. Absent for direction=out and when the budget refused it. Null means the walk ' +
-				'did not finish inside max_items, which is why meta.omitted then names this path with ' +
+				'did not finish inside max_results, which is why meta.omitted then names this path with ' +
 				'relation "inbound" — null is not zero and not a lower bound.',
 		}),
 		unresolved: readonlyArray(unresolvedLinkSchema).optional().openapi({
@@ -326,7 +326,7 @@ const noteLinksQuerySchema = z
 		path: pathQueryField,
 		direction: directionQueryField,
 		max_bytes: maxBytesQueryField,
-		max_items: maxItemsQueryField,
+		max_results: maxItemsQueryField,
 	})
 	.openapi('NoteLinksQuery');
 
@@ -345,7 +345,7 @@ export const route = createRoute({
 		'eventually-consistent cache currently believes, and each resolved entry names the file in ' +
 		'the vault it resolves to. `inbound` cannot be: Obsidian indexes links only forwards, so ' +
 		'counting backlinks means walking every source row of the index, and that walk is charged ' +
-		'one item per row against max_items. Each part is offered whole or not at all, a refused ' +
+		'one item per row against max_results. Each part is offered whole or not at all, a refused ' +
 		'part is absent rather than partial and is named in meta.omitted, and an inbound walk that ' +
 		'did not finish returns null rather than a lower bound. direction=out is the cheap ' +
 		'direction: it reads the note, resolves nothing, and never touches the link index.',
@@ -471,7 +471,7 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 			// existence check here would be a second rule for the same refusal.
 			const snapshot = await snapshotOf(vault, path);
 
-			let budget = createBudget(query.max_bytes, query.max_items);
+			let budget = createBudget(query.max_bytes, query.max_results);
 			const omissions: OmittedItem[] = [];
 
 			// Ascending cost, and the whole-vault part last. Each part is offered whole: a
@@ -565,7 +565,7 @@ function linkWarnings(inboundIncomplete: boolean): readonly string[] {
 	return Object.freeze([
 		'Inbound links are null rather than a list: Obsidian indexes links in one direction, so ' +
 			'counting backlinks means walking every source row in the index, and the walk did not ' +
-			'finish within max_items. Raise max_items, or ask for direction=out if you only need ' +
+			'finish within max_results. Raise max_results, or ask for direction=out if you only need ' +
 			'what this note points at.',
 	]);
 }

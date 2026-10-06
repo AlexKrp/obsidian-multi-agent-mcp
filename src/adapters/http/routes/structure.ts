@@ -8,7 +8,7 @@
  * back a subset, and a caller that has to reason about whether it received the whole note has to
  * check `meta.truncated` before using it. A route whose answer is "the shape of this note, with
  * every shape field budgeted and anything refused named" is still budgeted — the property map is
- * the one field a caller cannot bound by choosing a smaller `max_items` — so the honest difference
+ * the one field a caller cannot bound by choosing a smaller `max_results` — so the honest difference
  * is smaller than it looks, and it is stated here rather than left for an agent to discover.
  *
  * What this route genuinely does not carry is `content`, `mtime`, and `size`. A body needs its stat
@@ -124,7 +124,7 @@ export const route = createRoute({
 		'Structure parsed from the bytes this request read, never from the eventually-consistent ' +
 		'metadata cache, so it describes the same revision of the note as the `revision` beside it. ' +
 		'The `links` block is the one cache-backed field and declares its own source. Takes max_bytes ' +
-		'and max_items: the property map is the one field a caller cannot bound by asking for less, ' +
+		'and max_results: the property map is the one field a caller cannot bound by asking for less, ' +
 		'so it is budgeted, and anything not returned is named in meta.omitted rather than returned ' +
 		'empty.',
 	...scopeExtension('vault:read', 'links:read'),
@@ -175,7 +175,7 @@ export function registerNoteStructure(mount: RouteMount, services: ResolvedAppSe
 
 			// Charged before anything is serialised, for the same reason as on `/v1/note`: a
 			// caller who cannot afford the inbound walk has to learn it from `inbound: null`.
-			const links = await linkCountsFor(vault, path, createBudget(query.max_bytes, query.max_items));
+			const links = await linkCountsFor(vault, path, createBudget(query.max_bytes, query.max_results));
 
 			const narrowed = narrowProperties(snapshot.parsed.properties);
 			const candidate: StructureCandidate = {

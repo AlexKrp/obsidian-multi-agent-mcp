@@ -352,7 +352,7 @@ describe('GET /v1/note/links', () => {
 		// the relation. `direction=out` is unaffected: it never walks the table.
 		const { app } = appWithMockVault(vault());
 
-		const body = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=in&max_items=1')));
+		const body = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=in&max_results=1')));
 
 		expect(body.data.inbound).toBeNull();
 		expect(body.meta.truncated).toBe(true);
@@ -362,7 +362,7 @@ describe('GET /v1/note/links', () => {
 		expect('outbound' in body.data).toBe(false);
 		expect(body.meta.omitted).toHaveLength(1);
 
-		const cheap = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=out&max_items=1')));
+		const cheap = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=out&max_results=1')));
 		expect(cheap.meta.omitted).toEqual([]);
 		expect(cheap.meta.truncated).toBe(false);
 	});

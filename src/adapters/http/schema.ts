@@ -78,7 +78,7 @@ import { budgetReportSchema, omittedItemSchema } from './budget.js';
  *
  * ## Response schemas only
  *
- * Never use this for a request-side array. `max_items` is a number, and a future route
+ * Never use this for a request-side array. `max_results` is a number, and a future route
  * that takes a list would want it writable. That distinction is the whole reason this is
  * a named function rather than a convention.
  */
@@ -101,7 +101,7 @@ export const responseMetaSchema = z
  *
  * `budget` and `omitted` come from `./budget.js` rather than being declared here:
  * they are the response side of the budget decision, and `max_bytes` and
- * `max_items` — the request side of that same decision — live in the same module.
+ * `max_results` — the request side of that same decision — live in the same module.
  * Declaring them here and there is the one thing this module must not do, so it
  * imports them instead.
  *

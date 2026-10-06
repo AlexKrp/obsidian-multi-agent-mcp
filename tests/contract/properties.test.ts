@@ -229,7 +229,7 @@ describe('GET /v1/note/properties', () => {
 	});
 
 	it('spends no item budget, because it answers no graph question', async () => {
-		// `max_items` means something specific per route — rows visited, items returned — so a route
+		// `max_results` means something specific per route — rows visited, items returned — so a route
 		// that reports no rows must report no rows spent rather than a borrowed number.
 		const { app } = appWithMockVault({
 			files: [
@@ -239,7 +239,7 @@ describe('GET /v1/note/properties', () => {
 		});
 
 		const body = await readSuccess<PropertiesBody>(
-			await app.request(`/v1/note/properties?path=${encodeURIComponent(ROADMAP)}&max_items=1`),
+			await app.request(`/v1/note/properties?path=${encodeURIComponent(ROADMAP)}&max_results=1`),
 		);
 
 		expect(body.data.properties).toEqual({ status: 'active' });

@@ -176,7 +176,7 @@ export interface TextSearchRequest {
 	 */
 	readonly filters?: SearchFilterInput;
 	readonly max_bytes: number;
-	readonly max_items: number;
+	readonly max_results: number;
 	/** Opaque cursor from a previous page. Echoed verbatim; never parsed by a caller. */
 	readonly cursor?: string;
 	/**
@@ -370,7 +370,7 @@ export function textSearchCacheKey(
 		properties,
 		modified_after: filters.modifiedAfter,
 		max_bytes: request.max_bytes,
-		max_items: request.max_items,
+		max_results: request.max_results,
 		vault_revision: vaultRevision,
 	});
 }
@@ -391,7 +391,7 @@ export function textSearchCacheKey(
  *    predicate, rank.
  * 5. Slice the ranked set into a page under the byte and item budgets.
  *
- * @throws ApiError `INVALID_ARGUMENT` for a bad query, cursor, or `max_items`, and
+ * @throws ApiError `INVALID_ARGUMENT` for a bad query, cursor, or `max_results`, and
  * `RESULT_LIMIT_EXCEEDED` for `max_bytes` above the published ceiling. Never `RATE_LIMITED`:
  * admission already happened elsewhere, and a mid-scan stop is a partial result rather than a
  * refusal.

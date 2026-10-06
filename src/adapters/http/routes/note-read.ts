@@ -125,10 +125,10 @@ export const pathQueryField = z.string().openapi({
  */
 
 /**
- * `max_items`, and what it bounds on these routes.
+ * `max_results`, and what it bounds on these routes.
  *
  * **This is not the same parameter as `maxItemsField` in `../budget.ts`,** despite the shared
- * wire name `max_items`. That one caps how many *results* a page holds and defaults to 20. This
+ * wire name `max_results`. That one caps how many *results* a page holds and defaults to 20. This
  * one caps how many indexed source rows the **inbound** link walk may visit and defaults to
  * `max_files_per_request`. Same name, two meanings, two defaults — see
  * `docs/phase-1-issues.md`, F12, which needs a decision this file deliberately does not pre-empt.
@@ -136,11 +136,11 @@ export const pathQueryField = z.string().openapi({
  * It is left here rather than moved beside `maxItemsField` because doing so would assert that it
  * *is* a budget item count, which is the question still open.
  *
- * **REPORTED as a deliberate non-invention.** No document publishes a ceiling for `max_items`,
+ * **REPORTED as a deliberate non-invention.** No document publishes a ceiling for `max_results`,
  * so this parameter has none: `GET /v1/audit` reaches the same conclusion for the same reason and
  * declares only the byte ceiling. Inventing a published limit no document states is worse than
  * leaving the byte ceiling to do the bounding — and it does bound this route, because every part
- * of the payload is offered against the byte budget regardless of what `max_items` says.
+ * of the payload is offered against the byte budget regardless of what `max_results` says.
  *
  * Here it bounds one thing: how many indexed source rows the **inbound** link walk may visit. See
  * `linkCountsFor`. The default is `max_files_per_request` reused rather than a second number
@@ -400,7 +400,7 @@ function byteCostOf(value: unknown): number {
  * Offer one part to the budget, whole or not at all.
  *
  * `items` is `0` for every data part: a field of a note is not one of the "items" a
- * `max_items` ceiling is about, and charging it as one would make `budget.returned_items` count
+ * `max_results` ceiling is about, and charging it as one would make `budget.returned_items` count
  * properties rather than results.
  *
  * A part that does not fit is reported as `null` rather than trimmed, which is what makes
@@ -769,7 +769,7 @@ export const noteLinkCountsSchema = z
 			.openapi({
 				description:
 					'Link occurrences pointing at this note, or null when the whole-table walk did not ' +
-					'finish inside max_items. Null is not zero: it means "not counted", and the reason ' +
+					'finish inside max_results. Null is not zero: it means "not counted", and the reason ' +
 					'appears in meta.omitted with relation "inbound".',
 			}),
 		unresolved: z
@@ -806,7 +806,7 @@ export type NoteLinkCountsValue = {
  *
  * That walk is unbounded by anything in the request, which is why it is the one thing on these
  * routes that is budgeted by *items* rather than by bytes: each row visited is charged one item
- * against `max_items`, so a caller who needs inbound over a large vault asks for more rows (or a
+ * against `max_results`, so a caller who needs inbound over a large vault asks for more rows (or a
  * vault search), and a caller who does not gets a declared `null` rather than a wait.
  *
  * ## `null` rather than a partial count
@@ -854,7 +854,7 @@ export interface InboundLinkRow {
 /**
  * The inbound walk: every source row, in sorted order, one item each.
  *
- * `rows` is `null` — not a partial list — when the walk did not finish inside `max_items`, for the
+ * `rows` is `null` — not a partial list — when the walk did not finish inside `max_results`, for the
  * reason `linkCountsFor` gives: a walk that stopped halfway has a lower bound, and publishing a
  * lower bound as an answer is a wrong answer wearing a number. Sources whose count is zero are
  * left out entirely, so every row returned is a source that genuinely links here.
@@ -1034,7 +1034,7 @@ export function advisoryWarnings(input: {
 		lines.push(
 			'Inbound link count is null rather than a number: Obsidian indexes links in one direction, ' +
 				'so counting backlinks means walking every source row in the index, and the walk did not ' +
-				'finish within max_items. Raise max_items, or ask GET /v1/note/links for one direction.',
+				'finish within max_results. Raise max_results, or ask GET /v1/note/links for one direction.',
 		);
 	}
 
@@ -1067,7 +1067,7 @@ export const noteQuerySchema = z
 		path: pathQueryField,
 		include: includeQueryField,
 		max_bytes: maxBytesQueryField,
-		max_items: maxItemsQueryField,
+		max_results: maxItemsQueryField,
 	})
 	.openapi('NoteQuery');
 
@@ -1081,7 +1081,7 @@ export const structureQuerySchema = z
 	.object({
 		path: pathQueryField,
 		max_bytes: maxBytesQueryField,
-		max_items: maxItemsQueryField,
+		max_results: maxItemsQueryField,
 	})
 	.openapi('NoteStructureQuery');
 

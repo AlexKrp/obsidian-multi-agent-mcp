@@ -79,7 +79,7 @@ describe('wouldFit', () => {
 		expect(wouldFit(spend(budget, 90, 1), 11, 1)).toBe(false);
 	});
 
-	it('charges one item by default, so a caller cannot overrun max_items', () => {
+	it('charges one item by default, so a caller cannot overrun max_results', () => {
 		expect(wouldFit(spend(budget, 1, 3), 1)).toBe(false);
 		expect(wouldFit(spend(budget, 1, 3), 1, 0)).toBe(true);
 	});

@@ -32,7 +32,7 @@
  * | `PLAN_EXPIRED` | 409 | The plan no longer describes the vault. Re-planning is a conflict with current state, not a `410 Gone` — the note it referred to is usually still there. |
  * | `WRITE_CONFLICT` | 409 | A concurrent write won. Retry with a fresh read. |
  * | `RATE_LIMITED` | 429 | docs/concurrency.md fixes this at 429 with `retry_after`. |
- * | `RESULT_LIMIT_EXCEEDED` | 413 | The **request** asked for more than a published ceiling (`max_bytes`, `max_items`), so the entity the caller sent is too large. Not 507 and not 400: the ceiling is published in `GET /v1/capabilities`, and exceeding a published ceiling is a size problem. |
+ * | `RESULT_LIMIT_EXCEEDED` | 413 | The **request** asked for more than a published ceiling (`max_bytes`, `max_results`), so the entity the caller sent is too large. Not 507 and not 400: the ceiling is published in `GET /v1/capabilities`, and exceeding a published ceiling is a size problem. |
  * | `INTEGRATION_UNAVAILABLE` | 503 | A required third-party plugin is not installed. AGENTS.md rule 8 forbids a generic 500 here; 503 says "install it and it works". |
  * | `COMMAND_NOT_ALLOWED` | 403 | The command is not on the allowlist. An authorization refusal with its own code and its own remedy, per docs/api-contract.md. |
  * | `TEMPLATE_NOT_ALLOWED` | 403 | As above, for a template. |

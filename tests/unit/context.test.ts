@@ -207,7 +207,7 @@ function request(path: string, include: readonly string[], overrides: Partial<Co
 		purpose: 'summarize current state and dependencies',
 		include,
 		max_bytes: 50_000,
-		max_items: 20,
+		max_results: 20,
 		...overrides,
 	};
 }
@@ -658,10 +658,10 @@ describe('the byte budget', () => {
 		});
 		const { services } = harness(mock);
 
-		// `max_items: 1`, and the mock gives each declared file a later mtime than the last,
+		// `max_results: 1`, and the mock gives each declared file a later mtime than the last,
 		// so `Three` is the most recent and wins on recency. The other two are named rather
 		// than dropped.
-		const result = await assembleContext(request('Alpha.md', ['neighbours'], { max_items: 1 }), services);
+		const result = await assembleContext(request('Alpha.md', ['neighbours'], { max_results: 1 }), services);
 
 		expect(result.bundle.neighbours).toHaveLength(1);
 		expect(result.bundle.neighbours?.[0]?.path).toBe('Three.md');
@@ -680,7 +680,7 @@ describe('the byte budget', () => {
 		});
 		const { services } = harness(mock);
 
-		await assembleContext(request('Alpha.md', ['neighbours'], { max_items: 1 }), services);
+		await assembleContext(request('Alpha.md', ['neighbours'], { max_results: 1 }), services);
 
 		// `Two` is declared last, so it has the newest mtime, is read first, and is the one
 		// returned. `One` is the candidate the item ceiling has already refused, so it is
@@ -702,7 +702,7 @@ describe('the byte budget', () => {
 		});
 		const { services } = harness(mock);
 
-		const result = await assembleContext(request('Alpha.md', ['neighbours'], { max_items: 1 }), services);
+		const result = await assembleContext(request('Alpha.md', ['neighbours'], { max_results: 1 }), services);
 
 		expect(result.omitted.length).toBeGreaterThan(0);
 		for (const entry of result.omitted) {
@@ -826,15 +826,15 @@ describe('bounded candidate selection', () => {
 		});
 		const { services } = harness(mock);
 
-		// `max_items: 1`, and three candidates inside the server-side cap — so all three are
+		// `max_results: 1`, and three candidates inside the server-side cap — so all three are
 		// considered and two are refused. docs/context-retrieval.md is explicit that each
 		// refused neighbour is named with its reason; that only works because the candidate
-		// cap is a separate, larger number than `max_items`.
-		const result = await assembleContext(request('Alpha.md', ['neighbours'], { max_items: 1 }), services);
+		// cap is a separate, larger number than `max_results`.
+		const result = await assembleContext(request('Alpha.md', ['neighbours'], { max_results: 1 }), services);
 
 		expect(result.bundle.neighbours).toHaveLength(1);
 		// One and Two each have two links; Three has one, so the strongest is picked on
-		// strength alone and Three is refused with `max_items`.
+		// strength alone and Three is refused with `max_results`.
 		expect(result.bundle.neighbours?.[0]?.link_count).toBe(2);
 		const refused = result.omitted.filter((entry) => entry.path !== 'Alpha.md');
 		expect(refused).toHaveLength(2);
@@ -858,9 +858,9 @@ describe('bounded candidate selection', () => {
 		}
 		const { services } = harness(createMockApp({ files }));
 
-		// `max_items: 1`, so exactly one of the 200 considered candidates is returned and the
+		// `max_results: 1`, so exactly one of the 200 considered candidates is returned and the
 		// paths below the candidate cut are never examined at all.
-		const result = await assembleContext(request('Alpha.md', ['neighbours'], { max_items: 1 }), services);
+		const result = await assembleContext(request('Alpha.md', ['neighbours'], { max_results: 1 }), services);
 
 		expect(result.omitted).toContainEqual({ path: 'Alpha.md', reason: 'max_items', relation: 'outbound' });
 		expect(result.warnings.join(' ')).toContain('strongest');
@@ -882,7 +882,7 @@ describe('bounded candidate selection', () => {
 		}
 		const { services } = harness(createMockApp({ files }));
 
-		const result = await assembleContext(request('Alpha.md', ['neighbours', 'links'], { max_items: 1 }), services);
+		const result = await assembleContext(request('Alpha.md', ['neighbours', 'links'], { max_results: 1 }), services);
 
 		// The same declaration the note routes use for an inbound walk that did not finish:
 		// named against the note, with the direction in `relation`, so one entry covers both
@@ -1149,9 +1149,9 @@ describe('request refusals', () => {
 	it('refuses a nonsense item ceiling by hand', async () => {
 		const { services } = harness(basicVault());
 
-		for (const max_items of [-1, 1.5, Number.NaN]) {
+		for (const max_results of [-1, 1.5, Number.NaN]) {
 			const error = await assembleContext(
-				request('Alpha.md', ['neighbours'], { max_items }),
+				request('Alpha.md', ['neighbours'], { max_results }),
 				services,
 			).catch((e: unknown) => e);
 			expect((error as ApiError).code).toBe('INVALID_ARGUMENT');

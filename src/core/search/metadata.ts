@@ -49,7 +49,7 @@
  * checks the deadline in batches and stops with a `deadline` omission naming the first
  * candidate it did not judge — a partial, labelled, pageable answer, never an error.
  *
- * REPORTED: docs/search.md's metadata example declares `property`, `tags`, and `max_items`
+ * REPORTED: docs/search.md's metadata example declares `property`, `tags`, and `max_results`
  * only. It does not say whether a `path_prefix` filter narrows this endpoint too, though text
  * search has one and it would cost nothing here. It is **not** implemented, because inventing
  * an undeclared filter is how a contract grows a shape nobody agreed to. The omission is
@@ -116,7 +116,7 @@ export interface MetadataSearchRequest {
 	 */
 	readonly tags?: readonly string[];
 	readonly max_bytes: number;
-	readonly max_items: number;
+	readonly max_results: number;
 	/** Opaque cursor from a previous page. */
 	readonly cursor?: string;
 	/**
@@ -265,7 +265,7 @@ export function metadataSearchCacheKey(
 		property_equals: conditions.property?.equals ?? null,
 		tags: conditions.tags,
 		max_bytes: request.max_bytes,
-		max_items: request.max_items,
+		max_results: request.max_results,
 		vault_revision: vaultRevision,
 	});
 }
@@ -285,7 +285,7 @@ export function metadataSearchCacheKey(
  * 4. Otherwise list (no reads), judge every candidate against the cache, rank by path.
  * 5. Slice into a page under both budgets.
  *
- * @throws ApiError `INVALID_ARGUMENT` for a bad condition, cursor, or `max_items`, and
+ * @throws ApiError `INVALID_ARGUMENT` for a bad condition, cursor, or `max_results`, and
  * `RESULT_LIMIT_EXCEEDED` for `max_bytes` above the published ceiling. Never `RATE_LIMITED`:
  * this endpoint charges nothing, so an exhausted read bucket is not a refusal it can issue.
  */

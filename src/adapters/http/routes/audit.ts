@@ -43,7 +43,7 @@
  *
  * ## `successContent`, and why this is the route that needs it
  *
- * A page is budgetable: it can be cut short by `max_items` or by `max_bytes`, and the caller
+ * A page is budgetable: it can be cut short by `max_results` or by `max_bytes`, and the caller
  * has to be able to tell a complete page from a partial one. `successContent()` makes
  * `truncated`, `returned_bytes`, `budget`, and `omitted` mandatory at the type level, so this
  * response cannot be assembled without them. `GET /v1/capabilities` and `GET /v1/health` use
@@ -54,7 +54,7 @@
  * Two distinct kinds of omission reach this route, and they are reported differently:
  *
  * 1. **A page stopped by a budget.** The entry the page stopped at is named, with
- *    `max_items` or `max_bytes`. Only that one entry is named; the rest is reachable through
+ *    `max_results` or `max_bytes`. Only that one entry is named; the rest is reachable through
  *    `next_cursor`. Enumerating ten thousand omissions would cost more context than the page
  *    it replaced, and a truncation that defeats its own budget is not a truncation.
  * 2. **Entries the journal's retention bound discarded.** `ChangeJournal` drops the oldest
@@ -176,7 +176,7 @@ const journalEntrySchema = z
  * ## `z.coerce.number()`, and why it is not a convenience
  *
  * A query string is text. `c.req.valid('query')` hands Hono the raw `URLSearchParams` values,
- * so `max_items=50` arrives as `"50"`, and a bare `z.number()` would reject every caller that
+ * so `max_results=50` arrives as `"50"`, and a bare `z.number()` would reject every caller that
  * quoted a number correctly. Coercion happens here — at the boundary, in the schema — rather
  * than in the handler, so the schema the document publishes is the schema that validated the
  * request. `min(1)` still catches the empty string, which coerces to `0`.
@@ -186,7 +186,7 @@ const auditQuerySchema = z
 		credential_id: z.string().min(1).optional().openapi({ description: 'Only entries from this actor.' }),
 		path: z.string().min(1).optional().openapi({ description: 'Only entries naming this vault path.' }),
 		operation: z.enum(JOURNAL_OPERATIONS).optional().openapi({ description: 'Only entries for this operation.' }),
-		max_items: z
+		max_results: z
 			.coerce
 			.number()
 			.int()
@@ -287,7 +287,7 @@ function toWire(entry: JournalEntry): WireEntry {
  *
  * `OmittedItem.path` is required and its meaning is "where the omitted item can be found
  * again". A discarded entry is gone — there is no path to it — so the honest locator is a
- * named sentinel rather than an invented one. `max_items` is the reason because the bound
+ * named sentinel rather than an invented one. `max_results` is the reason because the bound
  * that dropped them is an item count, and it is one of the eight reasons
  * `OMISSION_REASONS` declares.
  */
@@ -462,10 +462,10 @@ function assemblePage(
  *
  * ## Only `max_bytes` has one — REPORTED as a deliberate non-invention
  *
- * `docs/api-contract.md` groups `max_bytes` and `max_items` under this code, and `errors.ts`
- * names both. There is no published ceiling for `max_items` anywhere:
+ * `docs/api-contract.md` groups `max_bytes` and `max_results` under this code, and `errors.ts`
+ * names both. There is no published ceiling for `max_results` anywhere:
  * `src/core/limits.ts` publishes `max_files_per_request` (files *read*, which this route reads
- * none of) and `max_bytes_per_response`. Declaring a ceiling for `max_items` here would
+ * none of) and `max_bytes_per_response`. Declaring a ceiling for `max_results` here would
  * invent a published limit no document states, which is worse than leaving the byte ceiling to
  * do the bounding — and it does bound it, because `blockingReasons` refuses an entry that does
  * not fit either way. The parameter is still taken as a name so the second ceiling is one line
@@ -529,7 +529,7 @@ export function registerAudit(mount: RouteMount): void {
 			const assembled = assemblePage(
 				mount.journal,
 				{ ...filters, ...cursorFilter },
-				query.max_items,
+				query.max_results,
 				query.max_bytes,
 			);
 			const caller = c.get('caller');

@@ -284,12 +284,12 @@ describe('GET /v1/note', () => {
 
 	it('reports inbound as null and names it when the walk does not fit', async () => {
 		// `resolvedLinks` is a forward-link index keyed by source, so counting backlinks means
-		// visiting every source row. `max_items=1` cannot, and a partial count published as a
+		// visiting every source row. `max_results=1` cannot, and a partial count published as a
 		// count would be a wrong answer wearing a number.
 		const { app } = appWithMockVault(vault());
 
 		const body = await readSuccess<NoteBody>(
-			await app.request(`/v1/note?path=${encodeURIComponent(ROADMAP)}&max_items=1`),
+			await app.request(`/v1/note?path=${encodeURIComponent(ROADMAP)}&max_results=1`),
 		);
 
 		expect(body.data.links?.inbound).toBeNull();

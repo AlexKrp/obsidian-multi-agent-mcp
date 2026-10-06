@@ -60,7 +60,7 @@ function harness(mock: MockApp, reads: MetadataSearchServices['reads'], clock = 
 }
 
 /** The budgets every request in this file starts from. */
-const BUDGETS = { max_bytes: 50_000, max_items: 50, vault_revision: 1 };
+const BUDGETS = { max_bytes: 50_000, max_results: 50, vault_revision: 1 };
 
 /** The request docs/search.md's example shows: one property condition. */
 function request(over: Overrides<MetadataSearchRequest> = {}): MetadataSearchRequest {
@@ -436,13 +436,13 @@ describe('paging', () => {
 	it('pages in path order with a cursor and never repeats a note', async () => {
 		const { services } = harness(mixedVault(), alwaysPermit());
 
-		const first = await searchMetadata(tagRequest(['project'], { max_items: 1 }), services);
+		const first = await searchMetadata(tagRequest(['project'], { max_results: 1 }), services);
 		expect(first.results.map((item) => item.path)).toEqual(['Projects/Alpha.md']);
 		expect(cursorOf(first)).toBeDefined();
 		expect(first.omitted).toEqual([]);
 
 		const second = await searchMetadata(
-			tagRequest(['project'], { max_items: 1, cursor: cursorOf(first) }),
+			tagRequest(['project'], { max_results: 1, cursor: cursorOf(first) }),
 			services,
 		);
 		expect(second.results.map((item) => item.path)).toEqual(['Projects/Beta.md']);
@@ -451,10 +451,10 @@ describe('paging', () => {
 
 	it('refuses a cursor from another vault revision', async () => {
 		const { services } = harness(mixedVault(), alwaysPermit());
-		const first = await searchMetadata(request({ max_items: 1 }), services);
+		const first = await searchMetadata(request({ max_results: 1 }), services);
 
 		await expect(
-			searchMetadata(request({ max_items: 1, cursor: cursorOf(first), vault_revision: 9 }), services),
+			searchMetadata(request({ max_results: 1, cursor: cursorOf(first), vault_revision: 9 }), services),
 		).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
 	});
 });

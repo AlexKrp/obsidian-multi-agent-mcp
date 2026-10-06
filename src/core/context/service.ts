@@ -72,7 +72,7 @@
  * `request_id`, and its own omission list. `depth_limit` is in `OMISSION_REASONS` and this
  * module never produces it: there is no depth to exceed.
  *
- * The selection itself is bounded four ways, all of them the caller's `max_items`:
+ * The selection itself is bounded four ways, all of them the caller's `max_results`:
  * indexed source rows the inbound walk may visit, candidates considered per side, and
  * neighbours returned. Nothing here walks the index without a ceiling.
  *
@@ -93,12 +93,12 @@
  * `OmittedItem` is per-path, and a note with 5,000 inbound links has 5,000 candidates.
  * Naming all of them would produce a larger response than the budget it is reporting, which
  * is the same failure one level up. So the candidate set is bounded *before* any neighbour is
- * named: the strongest `max_items` candidates per side are considered, and a side that had
+ * named: the strongest `max_results` candidates per side are considered, and a side that had
  * more is declared once, against the note itself, with `relation: "outbound"` or
  * `relation: "inbound"` — the exact declaration the note routes already use for an inbound
  * walk that did not finish (`linkCountsFor`). Within the considered set every candidate is
  * either returned or named individually, so nothing is dropped unsaid; the count of
- * individual names is bounded by `max_items` plus one per clipped excerpt.
+ * individual names is bounded by `max_results` plus one per clipped excerpt.
  *
  * ## The gate
  *
@@ -130,7 +130,7 @@
  *   things in one body, which is how a reader comes to trust the wrong one. The rename is
  *   additive for the doc's example and is the route schema's to declare.
  * - **No cursor.** api-contract.md's "Pagination, limits, and truncation" offers
- *   `max_bytes`, `max_items`, and `cursor` to every content-bearing operation, but
+ *   `max_bytes`, `max_results`, and `cursor` to every content-bearing operation, but
  *   docs/context-retrieval.md specifies no cursor for this endpoint, and a cursor over a
  *   strength-and-recency ordering would be a position in a set that changes as the vault
  *   does. Everything not returned is named instead, and the ordering is total
@@ -456,7 +456,7 @@ export interface ContextRequest {
 	 * Bounds three things, all of them the neighbourhood: indexed source rows the inbound
 	 * walk may visit, candidates considered per side, and neighbours returned.
 	 */
-	readonly max_items: number;
+	readonly max_results: number;
 }
 
 /**
@@ -583,7 +583,7 @@ export async function assembleContext(
 	// amounts are refused there, and `requireAcceptableByteBudget` would otherwise answer
 	// `NaN <= 50000` as false and report a nonsense amount as "above the published ceiling" —
 	// a size complaint about a number that is not a size.
-	const budget = createBudget(request.max_bytes, request.max_items);
+	const budget = createBudget(request.max_bytes, request.max_results);
 	requireAcceptableByteBudget(request.max_bytes);
 	const include = requireContextIncludes(request.include);
 	const purpose = requirePurpose(request.purpose);
@@ -790,14 +790,14 @@ interface GraphScan {
  * counting or listing inbound links means visiting every source row, which is why this walk
  * carries the only ceiling in the method and why its incompleteness is declared.
  *
- * ## The row ceiling is `max_items`, and it is not charged to the response budget
+ * ## The row ceiling is `max_results`, and it is not charged to the response budget
  *
  * The rows visited are *considered*, not returned, so charging them one item each — which is
- * what `linkCountsFor` does on the note routes, where `max_items` bounds nothing else — would
+ * what `linkCountsFor` does on the note routes, where `max_results` bounds nothing else — would
  * spend this endpoint's item ceiling on an answer the caller never receives and leave nothing
- * for the neighbours. So `max_items` caps the walk at `max_items` rows and the response
+ * for the neighbours. So `max_results` caps the walk at `max_results` rows and the response
  * budget is left to describe what was returned. The declared reason is still literally true:
- * `max_items` is the number that stopped it.
+ * `max_results` is the number that stopped it.
  *
  * Rows are visited in sorted order (`linkedSources` sorts), so the edges found before the
  * ceiling are the same on every run rather than whatever the key iteration reached first.
@@ -940,16 +940,16 @@ export function compareCandidates(left: Candidate, right: Candidate): number {
  * 2. **The omission list.** `omitted` is a *response*, so an unbounded candidate set produces
  *    a list larger than the budget it is reporting — the same defect one level up.
  *
- * 200 rather than the caller's `max_items`, deliberately. `max_items` bounds what is
+ * 200 rather than the caller's `max_results`, deliberately. `max_results` bounds what is
  * **returned**; this bounds what is **considered**, and the two must not be the same number:
- * if they were, a caller asking for `max_items: 1` on a note with three links would get one
+ * if they were, a caller asking for `max_results: 1` on a note with three links would get one
  * neighbour and one aggregate omission naming the *note*, when docs/context-retrieval.md is
  * explicit that each refused neighbour is named with its reason. With the cap above the
  * caller's, every refused neighbour inside it is named individually, which is the contract,
  * and the aggregate declaration is reserved for the rare case where the candidate set itself
  * was larger than the server will consider.
  *
- * Sized well above any realistic `max_items` (which has no published ceiling) so the common
+ * Sized well above any realistic `max_results` (which has no published ceiling) so the common
  * case never reaches it.
  */
 export const MAX_NEIGHBOUR_CANDIDATES = 200;
@@ -985,7 +985,7 @@ interface NeighbourAssembly {
  *
  * The cost of a neighbour is its excerpt, which is unknown until the file has been read — so
  * a naive loop reads every candidate and then discovers the budget was spent. That is up to
- * `max_items` file reads on the user's event loop for an answer the caller will never see.
+ * `max_results` file reads on the user's event loop for an answer the caller will never see.
  * Here the ceilings are checked first: a candidate that cannot be afforded at all is named
  * without being read, and only the survivors are charged and read.
  *
@@ -1157,7 +1157,7 @@ type PartOffer =
  * Offer one part to the budget, whole or not at all.
  *
  * `items` is 0 for every part of the note itself: a field of a note is not one of the "items"
- * a `max_items` ceiling is about, and charging it as one would make `budget.returned_items`
+ * a `max_results` ceiling is about, and charging it as one would make `budget.returned_items`
  * count properties rather than neighbours. Only a neighbour costs an item.
  *
  * A part that does not fit is refused whole, which is what keeps `returned_bytes` describing
