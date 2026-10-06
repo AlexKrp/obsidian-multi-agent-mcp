@@ -270,11 +270,25 @@ against it.
 Every content-bearing operation takes `max_response_bytes` and `max_results`, and each
 means one thing everywhere it appears:
 
-| Knob | Bounds | Unit | Ceiling |
+| Knob | Bounds | Unit | Default |
 | --- | --- | --- | --- |
-| `max_response_bytes` | the response | bytes | `max_bytes_per_response`, published |
-| `max_results` | the items one response carries | items | none published |
-| `max_inbound_rows` | the indexed rows the **inbound link walk** may visit | rows | none published |
+| `max_response_bytes` | the response | bytes | `max_bytes_per_response`, also its ceiling |
+| `max_results` | the items one response carries | items | 20 on search and context, 2000 on the note routes |
+| `max_inbound_rows` | the indexed rows the **inbound link walk** may visit | rows | `max_link_rows_walked` (2000) |
+
+**Only `max_response_bytes` has a published ceiling**, and exceeding it is
+`RESULT_LIMIT_EXCEEDED`. The other two are defaults, not ceilings: a larger value is honoured.
+
+That is deliberate rather than an omission, and it follows from what each walk costs.
+`max_inbound_rows` bounds an iteration of `metadataCache.resolvedLinks`, which is **already in
+memory** — one map lookup per row, no file read. `max_files_per_request` therefore never governed
+it, which is why the walk's own limit is published separately as `max_link_rows_walked` rather
+than reusing that number under a second name. What actually bounds the walk is
+`request_deadline_ms` and `concurrent_scans`, both of which it is subject to.
+
+`/v1/context` caps its inbound walk at 200 for a different reason: its walk costs an `mtime` stat
+per candidate — real I/O — so its cap is a guard on I/O and does not transfer to the note routes.
+See [phase-1-issues.md](phase-1-issues.md), F13.
 
 `max_inbound_rows` appears on **`GET /v1/note/structure` and `GET /v1/note/links` only** —
 the two operations that walk the link index. It is separate from `max_results` because the walk
@@ -291,9 +305,10 @@ the page budget.
 parameters are otherwise identical to `/v1/note/structure`'s, and it carries a separately named
 schema (`NotePropertiesQuery`) for exactly that reason.
 
-**Neither `max_results` nor `max_inbound_rows` has a published ceiling.** Recorded as
-[phase-1-issues.md](phase-1-issues.md), F13. Adding one is a `RESULT_LIMIT_EXCEEDED` refusal
-rather than a schema `.max()`, because 400 tells an agent to fix a request that was not wrong.
+**Adding a ceiling to either knob would be a contract change, not a schema `.max()`.** A
+`.max()` answers 400, which tells an agent to fix a request that was not wrong; the real answer
+would be 413, which is `requireAcceptableByteBudget`'s shape. Neither is warranted while the
+walk is memory-only. Recorded rather than left for a reader to infer.
 
 Every response states whether it was truncated and **names what it omitted**:
 
@@ -377,6 +392,7 @@ agent what exists, what it may do, and what things cost:
     "limits": {
       "max_files_per_request": 2000,
       "max_bytes_per_response": 50000,
+      "max_link_rows_walked": 2000,
       "file_reads": {
         "per_credential": { "burst": 2000, "refill_per_second": 500 },
         "global": { "burst": 10000, "refill_per_second": 2000 }

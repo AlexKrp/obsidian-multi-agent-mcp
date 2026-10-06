@@ -75,7 +75,7 @@ import {
 	type BudgetOmissionReason,
 	type OmittedItem,
 } from '../../../core/budget.js';
-import { MAX_BYTES_PER_RESPONSE, MAX_FILES_PER_REQUEST } from '../../../core/limits.js';
+import { MAX_BYTES_PER_RESPONSE, MAX_LINK_ROWS_WALKED } from '../../../core/limits.js';
 import { parseNote, type FrontMatterWarning, type ParsedNote } from '../../../core/vault/markdown.js';
 import { normalizeVaultPath, type PathNormaliser } from '../../../core/vault/paths.js';
 import { frontMatterWarnings } from '../advisories.js';
@@ -135,11 +135,15 @@ export const pathQueryField = z.string().openapi({
  * leaving the byte ceiling to do the bounding — and it does bound this route, because every part
  * of the payload is offered against the byte budget regardless of what `max_results` says.
  *
- * The default is `max_files_per_request`, reused rather than a second number invented. It is
- * inherited from when this one knob also governed the inbound walk, so the number was the scale
- * of a vault-wide scan rather than the scale of a page — see `maxInboundRowsQueryField`, which is
- * what that scale was actually for. Kept at 2000 rather than lowered: lowering a published default
- * is a behaviour change an agent may have planned around, and this change is a rename.
+ * The default is **2000**, which is `max_link_rows_walked` — the same number as before this
+ * knob was split out, when it was borrowed from `max_files_per_request`. It is deliberately
+ * *not* that limit now, because it describes a different operation: this walk reads no files.
+ *
+ * The number is inherited rather than chosen for a page. 2000 rows of inbound graph is a
+ * generous page allowance, and lowering it would change what every hub note returns; `max_results`
+ * has no published ceiling and the byte ceiling bounds the response either way. Kept at 2000
+ * because this change is a rename, and lowering a published default is a behaviour change an
+ * agent may have planned around. See [phase-1-issues.md](../../../docs/phase-1-issues.md) F13.
  *
  * ## What it used to do as well
  *
@@ -153,11 +157,12 @@ export const maxResultsQueryField = z.coerce
 	.int()
 	.min(1)
 	.optional()
-	.default(MAX_FILES_PER_REQUEST)
+	.default(MAX_LINK_ROWS_WALKED)
 	.openapi({
 		description:
 			'Ceiling on the items one response may carry. Default ' +
-			`${MAX_FILES_PER_REQUEST}. The byte ceiling bounds the response regardless.`,
+			`${MAX_LINK_ROWS_WALKED}. No published ceiling; the byte ceiling bounds the response ` +
+			'regardless.',
 	});
 
 /**
@@ -173,28 +178,33 @@ export const maxResultsQueryField = z.coerce
  * response never serialises cost nothing in bytes. So this budget needs an item allowance only,
  * and it is spent before the page budget is consulted.
  *
- * The default reuses `max_files_per_request`, which is the scale it names: the walk visits one row
- * per note that links anywhere. `GET /v1/note` and `GET /v1/note/properties` have **no inbound
- * walk** and do not publish this field — declaring it there would describe something those
- * endpoints never do.
+ * The default is `max_link_rows_walked`, published in `GET /v1/capabilities` for exactly this
+ * walk. It is a **default and not a ceiling**: no request is refused for exceeding it, and
+ * `request_deadline_ms` and `concurrent_scans` bound the cost regardless. `GET /v1/note` and
+ * `GET /v1/note/properties` have **no inbound walk** and do not publish this field — declaring it
+ * there would describe something those endpoints never do.
  *
- * **REPORTED as a known gap.** Neither this field nor `max_results` has a ceiling, so a caller may
- * ask for more rows than `max_files_per_request` and the walk will honour it. The request deadline
- * and the in-flight cap bound the cost in practice, so this is recorded rather than fixed here —
- * and adding a ceiling means a 413 refusal, which is a contract addition deserving its own
- * decision.
+ * **No ceiling, deliberately.** A caller may ask for more rows than `max_link_rows_walked` and
+ * the walk will honour it, which is correct: this walk costs one map lookup per row against a
+ * table already in memory, so the controls that bound it are `request_deadline_ms` and
+ * `concurrent_scans`, not a refusal. Refusing here would reject a request the server can serve
+ * safely, and `RESULT_LIMIT_EXCEEDED` for a request that is not too large is a lie.
+ *
+ * `/v1/context` caps its inbound walk at 200, and that number does **not** transfer: its walk
+ * costs an `mtime` stat per candidate — real I/O — while this one costs a lookup. A cap chosen
+ * for I/O would be arbitrary here.
  */
 export const maxInboundRowsQueryField = z.coerce
 	.number()
 	.int()
 	.min(1)
 	.optional()
-	.default(MAX_FILES_PER_REQUEST)
+	.default(MAX_LINK_ROWS_WALKED)
 	.openapi({
 		description:
 			'Ceiling on the indexed source rows the inbound link walk may visit. Default ' +
-			`${MAX_FILES_PER_REQUEST}, matching max_files_per_request: the walk visits one row per ` +
-			'note in the link index. Charged one item per row and no bytes.',
+			`${MAX_LINK_ROWS_WALKED}, matching max_link_rows_walked. This is a default rather than a ` +
+			'ceiling: a larger value is honoured. Charged one item per row and no bytes.',
 	});
 
 /**

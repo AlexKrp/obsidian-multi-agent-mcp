@@ -1354,6 +1354,9 @@
           "max_bytes_per_response": {
             "type": "integer"
           },
+          "max_link_rows_walked": {
+            "type": "integer"
+          },
           "max_request_body_bytes": {
             "type": "integer"
           },
@@ -1433,6 +1436,7 @@
         "required": [
           "max_files_per_request",
           "max_bytes_per_response",
+          "max_link_rows_walked",
           "max_request_body_bytes",
           "file_reads",
           "concurrent_scans",
@@ -2272,10 +2276,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 2000,
-              "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless."
+              "description": "Ceiling on the items one response may carry. Default 2000. No published ceiling; the byte ceiling bounds the response regardless."
             },
             "required": false,
-            "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless.",
+            "description": "Ceiling on the items one response may carry. Default 2000. No published ceiling; the byte ceiling bounds the response regardless.",
             "name": "max_results",
             "in": "query"
           }
@@ -2463,10 +2467,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 2000,
-              "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless."
+              "description": "Ceiling on the items one response may carry. Default 2000. No published ceiling; the byte ceiling bounds the response regardless."
             },
             "required": false,
-            "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless.",
+            "description": "Ceiling on the items one response may carry. Default 2000. No published ceiling; the byte ceiling bounds the response regardless.",
             "name": "max_results",
             "in": "query"
           },
@@ -2475,10 +2479,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 2000,
-              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index. Charged one item per row and no bytes."
+              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes."
             },
             "required": false,
-            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index. Charged one item per row and no bytes.",
+            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes.",
             "name": "max_inbound_rows",
             "in": "query"
           }
@@ -2587,10 +2591,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 2000,
-              "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless."
+              "description": "Ceiling on the items one response may carry. Default 2000. No published ceiling; the byte ceiling bounds the response regardless."
             },
             "required": false,
-            "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless.",
+            "description": "Ceiling on the items one response may carry. Default 2000. No published ceiling; the byte ceiling bounds the response regardless.",
             "name": "max_results",
             "in": "query"
           }
@@ -2711,10 +2715,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 2000,
-              "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless."
+              "description": "Ceiling on the items one response may carry. Default 2000. No published ceiling; the byte ceiling bounds the response regardless."
             },
             "required": false,
-            "description": "Ceiling on the items one response may carry. Default 2000. The byte ceiling bounds the response regardless.",
+            "description": "Ceiling on the items one response may carry. Default 2000. No published ceiling; the byte ceiling bounds the response regardless.",
             "name": "max_results",
             "in": "query"
           },
@@ -2723,10 +2727,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 2000,
-              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index. Charged one item per row and no bytes."
+              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes."
             },
             "required": false,
-            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_files_per_request: the walk visits one row per note in the link index. Charged one item per row and no bytes.",
+            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes.",
             "name": "max_inbound_rows",
             "in": "query"
           }

@@ -109,6 +109,26 @@ export interface PublishedLimits {
 	readonly max_files_per_request: number;
 	readonly max_bytes_per_response: number;
 	/**
+	 * Most indexed link rows the inbound walk may visit, which is what `max_inbound_rows`
+	 * defaults to.
+	 *
+	 * Published under its own name, and the value is unchanged from when the default reused
+	 * `max_files_per_request`. That reuse was a naming defect rather than a numerical one:
+	 * `max_files_per_request` bounds **file reads**, and this walk reads none — it iterates
+	 * `metadataCache.resolvedLinks`, which is already in memory, at one map lookup per row. An
+	 * agent reading `max_files_per_request` and `max_inbound_rows` was reading the same number
+	 * under two names that describe different operations, and could not tell whether raising one
+	 * raised the other.
+	 *
+	 * **Not the same bound as `/v1/context`'s neighbour cap.** That walk costs an `mtime` stat per
+	 * candidate — real I/O — and is capped at 200 for that reason. This one costs a map lookup, so
+	 * its cap is a guard on the request's own event loop rather than on I/O, and it is already
+	 * bounded twice over by `request_deadline_ms` and `concurrent_scans`. That is why this is a
+	 * published default and **not** a ceiling: no request is refused for exceeding it, and none
+	 * should be. See [phase-1-issues.md](../docs/phase-1-issues.md) F13.
+	 */
+	readonly max_link_rows_walked: number;
+	/**
 	 * Most bytes one request **body** may carry.
 	 *
 	 * Published rather than kept as a private constant because `errors.ts` documents
@@ -158,6 +178,8 @@ export const LIMITS = deepFreeze({
 	max_files_per_request: 2000,
 	/** Most bytes one response may carry. The context-window budget ceiling. */
 	max_bytes_per_response: 50000,
+	/** Most indexed link rows the inbound walk may visit. A default, not a ceiling. */
+	max_link_rows_walked: 2000,
 	/**
 	 * Most bytes one request body may carry. Small on purpose: a body holds a query and
 	 * filters, never note content.
@@ -191,6 +213,7 @@ export const LIMITS = deepFreeze({
 
 export const MAX_FILES_PER_REQUEST = LIMITS.max_files_per_request;
 export const MAX_BYTES_PER_RESPONSE = LIMITS.max_bytes_per_response;
+export const MAX_LINK_ROWS_WALKED = LIMITS.max_link_rows_walked;
 export const MAX_REQUEST_BODY_BYTES = LIMITS.max_request_body_bytes;
 
 export const FILE_READS_PER_CREDENTIAL_BURST = LIMITS.file_reads.per_credential.burst;

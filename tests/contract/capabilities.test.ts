@@ -331,9 +331,18 @@ describe('the published limits block', () => {
 		const properties = (document.components as { schemas?: Record<string, { properties?: Record<string, unknown> }> } | undefined)
 			?.schemas?.['PublishedLimits']?.properties ?? {};
 
-		for (const group of ['max_files_per_request', 'max_bytes_per_response', 'file_reads',
-			'concurrent_scans', 'request_deadline_ms', 'in_flight_wait_ms']) {
+		for (const group of ['max_files_per_request', 'max_bytes_per_response', 'max_link_rows_walked',
+			'max_request_body_bytes', 'file_reads', 'concurrent_scans', 'request_deadline_ms', 'in_flight_wait_ms']) {
 			expect(Object.keys(properties), `${group} is missing from the document`).toContain(group);
 		}
+	});
+
+	it('separates the row count from the file count, which bound different things', () => {
+		// `max_link_rows_walked` and `max_files_per_request` are both 2000 and both appear as
+		// published limits, which is exactly why they need two names: the inbound walk reads no
+		// files at all, so an agent reading them as one number cannot tell whether raising one
+		// raises the other. Sharing the value is not a reason to share the name.
+		expect(LIMITS.max_link_rows_walked).toBe(LIMITS.max_files_per_request);
+		expect(LIMITS).toHaveProperty('max_link_rows_walked');
 	});
 });

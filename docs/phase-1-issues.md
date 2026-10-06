@@ -329,26 +329,42 @@ Both are recorded in `docs/open-decisions.md` and neither is closed:
   gate caught it — the one case in the series where a rename was visible here, because it was
   on the **response** side. Reverted; `PublishedLimits` is unchanged.
 
-### F13 — Neither budget knob has a published ceiling
+### F13 — The inbound walk's default was a file-read limit wearing a row count's name
 
-**Open. Found while splitting the walk budget; deliberately not fixed in the same change.**
+**Fixed. Corrected on the cost model, then resolved by naming, not by capping.**
 
-`max_results` and `max_inbound_rows` both carry `.min(1)` and a default, and **no maximum**. A
-caller may therefore ask for more rows than `max_files_per_request` and the walk will honour it,
-spending an item per source row across the whole link index.
+**The original framing was wrong, and worth recording why.** It read: *neither knob has a
+ceiling, so a caller can make the server walk the whole link index.* That assumes the walk is
+expensive. It is not:
 
-The request deadline and the global in-flight cap bound the cost in practice, so this is not an
-outage risk today. It is an unmetered one: the vault-wide walk is exactly the operation the
-concurrency controls exist to slow down, and the one knob that governs it is uncapped.
+```ts
+// src/integrations/obsidian-vault.ts — the entire cost of the walk
+linkSnapshot(): Promise<LinkSnapshot> {
+  return Promise.resolve(linkSnapshot(metadataCache.resolvedLinks, metadataCache.unresolvedLinks));
+}
+```
 
-**Why it is not fixed here.** A `.max()` on the field would answer **400**, and 400 tells an
-agent to fix a request that was not wrong — the real answer is "larger than this API publishes",
-which `errors.ts` maps to **413**. So a ceiling is a `RESULT_LIMIT_EXCEEDED` refusal with a
-recovery hint, in the shape `requireAcceptableByteBudget` already has for bytes. That is a
-contract addition, not a rename, and it deserves its own decision.
+`resolvedLinks` is already in memory. The walk deep-freezes a copy, then does one map lookup per
+row. **No file is read**, so `max_files_per_request` — a limit on file reads — never governed it
+in the first place, and the controls that *do* bound this walk (`request_deadline_ms`,
+`concurrent_scans`) were already doing the job.
 
-`max_bytes` does have this ceiling, and has had one all along — it is the only one of the three
-that does.
+**What was actually wrong:** `max_inbound_rows` defaulted to `max_files_per_request`. One number
+under two names describing different operations, so an agent could not tell whether raising one
+raised the other.
+
+**Resolution:** `max_link_rows_walked: 2000` is now published in `GET /v1/capabilities`, with the
+value unchanged. Nothing about any response moves. The knob's own description now says it is a
+default rather than a ceiling, so an agent does not pace itself as though exceeding it is refused.
+
+**Why no 413 ceiling.** `RESULT_LIMIT_EXCEEDED` for a request that is not too large is a lie, and
+the request is not too large — it is bounded twice over by deadline and in-flight cap. Refusing
+would reject something the server can serve safely.
+
+**The precedent that settled it.** `/v1/context` caps its own inbound walk at 200, and that
+number does **not** transfer: its walk costs an `mtime` stat per candidate — real I/O — while this
+one costs a lookup. A cap borrowed from the I/O case would have been arbitrary here. Two inbound
+walks, two costs, two numbers, and `limits.ts` now says why.
 
 ### What the state was before the fix
 
@@ -390,6 +406,6 @@ agent can reason about its budget; this is where the two met.
 ## What this document is not
 
 It is not a task list. F1, F2, F3, F9, F10, F11, and F12 were fixed during this
-review; F6, F8, and F13 are open; F4, F5, and F7 are recorded so they are not
+review; F6 and F8 are open; F4, F5, F7, and F13 are recorded so they are not
 re-diagnosed from scratch. `docs/roadmap.md` decides what gets built next, and
 `docs/open-decisions.md` records anything that changes the agreed direction.
