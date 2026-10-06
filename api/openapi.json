@@ -571,6 +571,57 @@
           "detail"
         ]
       },
+      "MetadataPropertyCondition": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Property name. An empty name is refused rather than matching every note."
+          },
+          "equals": {
+            "description": "The value to match. Compared against a third-party index whose value type is unknown, so it is narrowed by core rather than typed by this contract."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "MetadataSearchResult": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Vault-relative path."
+          },
+          "title": {
+            "type": "string",
+            "description": "File name without the extension."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "Modification time from the vault listing. Coarser than a text result, deliberately: this endpoint reads no bytes, so there is no stat to take beside content."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every tag the metadata cache holds, leading `#` included, so a caller can check which tag satisfied a hierarchical match instead of trusting it."
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Only the property the request asked about, when it asked."
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "updated_at",
+          "tags"
+        ]
+      },
       "NoteHeading": {
         "type": "object",
         "properties": {
@@ -1045,6 +1096,9 @@
           "max_bytes_per_response": {
             "type": "integer"
           },
+          "max_request_body_bytes": {
+            "type": "integer"
+          },
           "file_reads": {
             "type": "object",
             "properties": {
@@ -1121,6 +1175,7 @@
         "required": [
           "max_files_per_request",
           "max_bytes_per_response",
+          "max_request_body_bytes",
           "file_reads",
           "concurrent_scans",
           "request_deadline_ms",
@@ -1221,6 +1276,419 @@
           "ok",
           "data",
           "meta"
+        ]
+      },
+      "SearchMetadataRequest": {
+        "type": "object",
+        "properties": {
+          "property": {
+            "$ref": "#/components/schemas/MetadataPropertyCondition"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tags that must all be present, matched on a segment boundary as in text search."
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 50000,
+            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+          },
+          "max_items": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 20,
+            "description": "Most results one page may hold. The byte ceiling bounds the response regardless."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+            "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+          }
+        }
+      },
+      "SearchMetadataResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MetadataSearchResult"
+                }
+              }
+            },
+            "required": [
+              "results"
+            ]
+          },
+          "meta": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentMeta"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "$ref": "#/components/schemas/SearchProvenance"
+                  },
+                  "scan": {
+                    "$ref": "#/components/schemas/SearchScan"
+                  }
+                },
+                "required": [
+                  "search",
+                  "scan"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
+      "SearchProvenance": {
+        "type": "object",
+        "properties": {
+          "requested_mode": {
+            "type": "string",
+            "enum": [
+              "text",
+              "metadata"
+            ],
+            "description": "The mode named in the request path."
+          },
+          "used_mode": {
+            "type": "string",
+            "enum": [
+              "text",
+              "metadata"
+            ],
+            "description": "The mode that produced these results. Equal to requested_mode on every response this build can produce: an unavailable mode fails with a typed error rather than silently answering with another one."
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "obsidian-core"
+            ],
+            "description": "`obsidian-core` means no index was involved, which is how a caller tells a fast lexical answer from a semantic one without reading prose."
+          },
+          "index_revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The semantic index revision these results were served from, or null when no index was involved — which is the ordinary case for a lexical search."
+          },
+          "degraded": {
+            "type": "boolean",
+            "enum": [
+              false
+            ],
+            "description": "Whether the answer is worse than what was asked for. Always false, because a degraded answer fails with a typed error instead. Published so a caller can assert on it and be proven right when this API grows a fallback."
+          }
+        },
+        "required": [
+          "requested_mode",
+          "used_mode",
+          "provider",
+          "index_revision",
+          "degraded"
+        ]
+      },
+      "SearchScan": {
+        "type": "object",
+        "properties": {
+          "files_considered": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Candidates the pre-filter left, after the per-request file ceiling."
+          },
+          "files_read": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "File reads this request performed. 0 on a cache hit, and 0 for metadata search."
+          },
+          "pre_filter": {
+            "type": "string",
+            "description": "What narrowed the candidate set, readable without parsing prose: `properties.status=active`, `path_prefix=Projects/`. Absent when nothing narrowed, which is the \"drop the filters for exactness\" case."
+          },
+          "pre_filter_stale": {
+            "type": "boolean",
+            "description": "True when a cache-backed narrower ran, so the answer can miss a file whose properties changed since Obsidian indexed it. Absent otherwise."
+          },
+          "unindexed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Candidates the metadata cache held no entry for, excluded by a filter because there was nothing to judge them against."
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Wall time this request spent. Zero on a cache hit, because no scan ran."
+          },
+          "result_cache": {
+            "type": "string",
+            "enum": [
+              "hit",
+              "miss"
+            ],
+            "description": "Whether the ranked set came from the shared cache."
+          }
+        },
+        "required": [
+          "files_considered",
+          "files_read",
+          "elapsed_ms",
+          "result_cache"
+        ]
+      },
+      "SearchStatus": {
+        "type": "object",
+        "properties": {
+          "routes": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "enum": [
+                  "/v1/search/text"
+                ]
+              },
+              "metadata": {
+                "type": "string",
+                "enum": [
+                  "/v1/search/metadata"
+                ]
+              }
+            },
+            "required": [
+              "text",
+              "metadata"
+            ],
+            "description": "Every search path this build serves."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "obsidian-core"
+              ]
+            },
+            "description": "The providers that can answer a search in this build."
+          },
+          "rest_enabled": {
+            "type": "boolean",
+            "description": "Whether the REST listener is accepting requests."
+          }
+        },
+        "required": [
+          "routes",
+          "providers",
+          "rest_enabled"
+        ]
+      },
+      "SearchStatusResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/SearchStatus"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
+      "SearchTextRequest": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Space-separated words, all of which must appear. Refused when empty rather than treated as \"match everything\": that is the most expensive request this API serves, and a caller who wants the whole vault has /v1/search/metadata.",
+            "example": "release plan"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/TextSearchFilters"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 50000,
+            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+          },
+          "max_items": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 20,
+            "description": "Most results one page may hold. The byte ceiling bounds the response regardless."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+            "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "SearchTextResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TextSearchResult"
+                }
+              }
+            },
+            "required": [
+              "results"
+            ]
+          },
+          "meta": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentMeta"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "$ref": "#/components/schemas/SearchProvenance"
+                  },
+                  "scan": {
+                    "$ref": "#/components/schemas/SearchScan"
+                  }
+                },
+                "required": [
+                  "search",
+                  "scan"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
+      "TextSearchFilters": {
+        "type": "object",
+        "properties": {
+          "path_prefix": {
+            "type": "string",
+            "description": "Vault-relative prefix, normalised in the delegated form before comparison, so a prefix written in another Unicode form still matches. The vault root is the empty string, which matches everything.",
+            "example": "Projects/"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tags that must all be present. Each matches on a segment boundary: `project` matches `#project` and `#project/obsidian`, never `#projectile`. The leading `#` is optional."
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Frontmatter values that must match exactly, as a name-to-value map. Applied against the metadata cache before any file is read, and therefore eventually consistent: a note whose properties changed moments ago may be missed. That staleness is reported in meta.scan. Drop the filters for exactness.",
+            "example": {
+              "status": "active"
+            }
+          },
+          "modified_after": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Epoch milliseconds; a candidate must have been modified at or after this. A number rather than an ISO string because this is a comparison and core holds no date-format opinion."
+          }
+        }
+      },
+      "TextSearchResult": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Vault-relative path, as the vault addresses it."
+          },
+          "title": {
+            "type": "string",
+            "description": "File name without the extension."
+          },
+          "score": {
+            "type": "number",
+            "description": "The provider's own score, which is a relevance order and not a probability. Comparing it across providers is meaningless, which is why `provider` sits beside it in meta."
+          },
+          "snippet": {
+            "type": "string",
+            "description": "Text around the first match, byte-bounded, prefixed and/or suffixed with `…` when the window does not reach the ends of the note."
+          },
+          "headings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 12 heading texts in document order. Fenced code is skipped."
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Exactly the properties the request filtered on. Absent when it named none."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "mtime of the bytes read for this result, as UTC ISO 8601."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Content hash of those bytes, so this result can be written against."
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "score",
+          "snippet",
+          "headings",
+          "updated_at",
+          "revision"
         ]
       },
       "Transport": {
@@ -2018,6 +2486,239 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search/text": {
+      "post": {
+        "operationId": "search_text",
+        "tags": [
+          "search"
+        ],
+        "summary": "Search the vault lexically.",
+        "description": "The expensive path: Obsidian has no Vault.search(), so this reads the text of every candidate file and a search is a bulk read — which is why every result is offered whole and anything dropped is named in meta.omitted. Narrowing filters are applied against the in-memory metadata cache before any file is read, so a filter can reduce thousands of candidates to a few dozen at no I/O cost; what the pre-filter matched is reported in meta.scan, along with the staleness that cache-backed narrowing implies. A budget that empties mid-scan returns a truncated result with reason rate_limit rather than an error, because work already done is worth keeping. Lexical results are never presented as semantic: the provider and both modes are in meta.search.",
+        "x-scopes": [
+          "search:read"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchTextRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching notes, with provenance and truncation metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchTextResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not valid JSON, or a field this API does not accept. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling, or a body over the body limit. One of: RESULT_LIMIT_EXCEEDED, FILE_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A Content-Type other than application/json. One of: UNSUPPORTED_MEDIA_TYPE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget or the concurrency cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search/metadata": {
+      "post": {
+        "operationId": "search_metadata",
+        "tags": [
+          "search"
+        ],
+        "summary": "Find notes by property or tag, without reading any file.",
+        "description": "The cheap path, and the one to reach for when the question is structured — \"every note where status is active\". Served entirely from the in-memory metadata cache, so meta.scan.files_read is 0 and this is cheap under a swarm of agents. Returns identities and matching properties rather than note bodies, so a caller can page a large result set cheaply and then read only what it needs; there is deliberately no revision here, because nothing was read to hash. With neither a property nor tags this is a bounded, paged listing of the vault, which is a legitimate thing to want. The cache is eventually consistent, so a note whose frontmatter changed moments ago may be missing; that staleness is reported in meta.scan.",
+        "x-scopes": [
+          "search:read"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchMetadataRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching notes, with provenance and truncation metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchMetadataResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not valid JSON, an empty property name, or a field this API does not accept. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling, or a body over the body limit. One of: RESULT_LIMIT_EXCEEDED, FILE_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A Content-Type other than application/json. One of: UNSUPPORTED_MEDIA_TYPE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget or the concurrency cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search/status": {
+      "get": {
+        "operationId": "read_search_status",
+        "tags": [
+          "search"
+        ],
+        "summary": "Report that this vault can be searched, and by which provider.",
+        "description": "Whether search is possible in this vault right now. Core, and deliberately not behind the `search` feature toggle: a caller must be able to ask whether search is possible before trying, and gating this behind the thing it would report would make it answer FEATURE_DISABLED when switched off — true, and useless, because the toggle is the one thing a caller cannot see from outside. Reports availability rather than results, which is why it needs `metadata:read` and not `vault:read`. This build has no semantic provider, so there is no semantic entry here at all: a status document listing a capability that cannot be enabled in this version invites a caller to plan around it, and what a build does not have is an absence rather than a status. The `search` feature still appears in GET /v1/capabilities with the reason it is unavailable.",
+        "x-scopes": [
+          "metadata:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Search availability. Nothing here is content, so nothing here can be truncated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchStatusResponse"
                 }
               }
             }

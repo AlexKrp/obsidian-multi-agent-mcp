@@ -108,6 +108,21 @@ export interface RequestDeadlineLimits {
 export interface PublishedLimits {
 	readonly max_files_per_request: number;
 	readonly max_bytes_per_response: number;
+	/**
+	 * Most bytes one request **body** may carry.
+	 *
+	 * Published rather than kept as a private constant because `errors.ts` documents
+	 * `FILE_TOO_LARGE` as the answer when "the request's payload exceeds a ceiling the contract
+	 * publishes". A ceiling an agent cannot read is a ceiling it cannot pace itself against, and
+   * this one exists because `docs/security.md` requires a real per-route body cap — the reference
+	 * project registered a catch-all parser that would buffer any unmatched content type up to
+	 * 256 MiB, which is a memory-exhaustion vector for any authenticated client.
+	 *
+	 * Far below `max_bytes_per_response`, and deliberately so: a request body carries a query and
+	 * filters, not content. Anything larger is a caller sending something this API does not accept,
+	 * and refusing it early is cheaper than parsing it.
+	 */
+	readonly max_request_body_bytes: number;
 	readonly file_reads: FileReadLimits;
 	readonly concurrent_scans: ConcurrentScanLimits;
 	readonly request_deadline_ms: RequestDeadlineLimits;
@@ -144,6 +159,11 @@ export const LIMITS = deepFreeze({
 	/** Most bytes one response may carry. The context-window budget ceiling. */
 	max_bytes_per_response: 50000,
 	/**
+	 * Most bytes one request body may carry. Small on purpose: a body holds a query and
+	 * filters, never note content.
+	 */
+	max_request_body_bytes: 16384,
+	/**
 	 * File reads, not requests, are the unit of cost: one search touches thousands
 	 * of files and one health check touches none. The global bucket is the control
 	 * that protects the editor — per-credential limits alone would allow ten agents
@@ -171,6 +191,7 @@ export const LIMITS = deepFreeze({
 
 export const MAX_FILES_PER_REQUEST = LIMITS.max_files_per_request;
 export const MAX_BYTES_PER_RESPONSE = LIMITS.max_bytes_per_response;
+export const MAX_REQUEST_BODY_BYTES = LIMITS.max_request_body_bytes;
 
 export const FILE_READS_PER_CREDENTIAL_BURST = LIMITS.file_reads.per_credential.burst;
 export const FILE_READS_PER_CREDENTIAL_REFILL_PER_SECOND =

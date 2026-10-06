@@ -78,10 +78,68 @@ error mapping and the middleware chain only.
 | T15 | Search services: matcher port, pre-filter, text, metadata, result cache | done | `a2d9eb3` |
 | T16 | Context assembly service | done | `3f0755f` |
 | T17a | Bind validator and listener lifecycle | done | `77898a8` |
-| T15b | Search routes, `/v1/search/status`, declared `/semantic` | next | T15 |
+| T15b | Search routes, `/v1/search/status`; no `/semantic` | done | this commit |
 | T16b | `POST /v1/context` route | next | T16 |
 | T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | done | this commit |
-| T18 | Close Phase 1 in the roadmap and the contract table | next | T15b, T16b |
+| T18 | Close Phase 1 in the roadmap and the contract table | next | T16b |
+
+### T15b — no semantic search in v1, and what removing it taught
+
+**Scope change, at the user's direction.** T15b was scoped as "the four search routes" including
+a declared-and-gated `POST /v1/search/semantic`. There is no semantic search in v1, so that route
+is not built, not declared, and not gated — it simply does not exist. `docs/search.md`,
+`docs/api-contract.md`, and `docs/roadmap.md` are corrected to match, and the `search` toggle stays
+in the registry with a description that says plainly it has no effect yet.
+
+The reasoning is recorded in `docs/search.md` because it is the reason this is a decision and not
+an omission: **a declared-but-unreachable endpoint is a promise the version cannot keep, and it
+costs a round trip to learn what `GET /v1/capabilities` could have said outright.** An agent
+reading the capability report sees no feature worth enabling and never tries; `OPERATION_NOT_FOUND`
+at call time is worse than the endpoint not existing. The contract test asserts the route is
+absent from the generated document, so a later draft cannot quietly reintroduce it.
+
+Three findings, all of them corrections to work already done.
+
+**`@hono/zod-openapi` reads the request body before the handler runs.** The first draft of the body
+handling read and measured the body inside the route handler, which surfaced as
+`TypeError: Invalid state: ReadableStream is locked`. This is not an incidental framework quirk: the
+validator buffers the declared body first, so **a body-size cap enforced in a handler bounds
+nothing** — the memory is already spent, which is exactly the reference project's 256 MiB defect
+with a smaller number attached. The cap had to move to app-level middleware.
+
+**Hono's own `bodyLimit` is not a real cap.** Its source short-circuits on `Content-Length` when
+that header is present:
+
+```js
+if (headers.has('content-length') && !hasTransferEncoding)
+  return parseInt(headers.get('content-length')) > maxSize ? onError(c) : next();
+```
+
+`Content-Length` is caller-supplied, so a client that understates it passes the check and the body
+is then buffered unbounded. `guardRequestBody` in `src/adapters/http/body.ts` has no such fast
+path: it measures the stream with a running total, refuses at the ceiling, and puts the bytes back
+on `c.req.raw` so the validator still sees a body. The lying-header test is the control that proves
+it, and it fails against `bodyLimit`.
+
+**The breaking-change detector refused every new endpoint.** `task contract:check` reported
+`added_required_field` for `SearchTextRequest.query` and `MetadataPropertyCondition.name` — both on
+schemas that **did not exist at HEAD**. The check read "absent from the baseline" as "was optional",
+so the repository's first genuinely additive change could not pass its own gate. A detector that
+refuses every new endpoint is one agents learn to bypass, which is worse than no gate. Fixed to skip
+locations the baseline never had, with two tests pinning it: a new endpoint with a required field,
+and the same through a `$ref` to a new component.
+
+### Two existing tests asserted the mechanism, not the invariant
+
+`middleware.test.ts` asserted the app registers **no** `ALL` entry, and `openapi.test.ts` asserted
+the route table equals the documented operations exactly. Both were standing in for a real
+invariant — "every operation is documented" — and both broke the moment the API needed app-level
+middleware. They now exclude `ALL` explicitly and say why: `ALL` is Hono's marker for middleware, not
+an OpenAPI method, so it can never be described and `auditRouteSchemas` exempts it. The important
+part is what did **not** change: a real `app.get(...)` with no schema still fails check 1.
+
+This is the fix `routes/mount.ts` predicted when it first hit the `ALL`-entry problem and declined
+to work around by hiding the check chain. The same reasoning applies, and this is that fix.
 
 ### T17b — what the composition root turned out to involve
 
@@ -140,8 +198,9 @@ Two things noted and **not** fixed here, because they are not this task's to set
   (transport, auth, feature, scope). A `NOTE_NOT_FOUND` or `INVALID_PATH` raised inside a handler
   never reaches it — Hono's `compose()` catches a handler's throw inside `next()` and routes it
   to `onError`. In Phase 1 there are also no credentials and no feature routes, so no chain
-  refusal is reachable at all. The promise becomes true when T15b and T16b add feature routes
-  that can answer `FEATURE_DISABLED`. Recorded rather than papered over.
+  refusal is reachable at all. **T15b does not change this**: neither search route is feature-gated,
+  so neither can answer `FEATURE_DISABLED`. The promise becomes true when T16b lands a route that
+  can. Recorded rather than papered over.
 - **`charge(n)` and `stopReason()` diverge for `n > 1`.** `stopReason()` asks `canContinue`, which
   means "is at least one unit left", while `charge(n)` needs the full `n`. Every caller in this
   repository charges one at a time, so it is harmless today; an adapter that batched charges

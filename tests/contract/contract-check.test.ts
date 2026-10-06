@@ -449,6 +449,59 @@ describe('check 3: no breaking change against the baseline at HEAD', () => {
 		expect(comparison.findings[0]?.detail).toContain('expected_revision');
 	});
 
+	it('passes when a required field arrives on a location the baseline never had', () => {
+		// **The additive case, and the one the first search commit tripped.** A brand-new endpoint
+		// requires a `query`, and there is no prior caller that could have been omitting it. Reading
+		// "absent from the baseline" as "was optional" made the gate reject the repository's first
+		// genuinely additive change — and a gate that refuses every new endpoint is a gate agents
+		// learn to bypass, which is worse than no gate.
+		const baseline = documentFrom(shell({ paths: { '/v1/note': { get: respondsWith(object({ ok: BOOLEAN }, ['ok'])) } } }));
+		const document = documentFrom(
+			shell({
+				paths: {
+					'/v1/note': { get: respondsWith(object({ ok: BOOLEAN }, ['ok'])) },
+					'/v1/search/text': { post: accepts(object({ query: STRING }, ['query'])) },
+				},
+			}),
+		);
+
+		const comparison = compareBaseline(baseline, document);
+
+		expect(comparison.status).toBe('compatible');
+		expect(comparison.findings).toEqual([]);
+	});
+
+	it('passes when a new component schema requires a field it did not exist to omit', () => {
+		// The same fact through a `$ref`. This is the shape that actually failed: adding a route
+		// pulls in new components, and a required field on a *new* component is still additive,
+		// because nothing at HEAD referenced it.
+		const baseline = documentFrom(
+			shell({
+				paths: { '/v1/note': { get: respondsWith(object({ ok: BOOLEAN }, ['ok'])) } },
+				components: { schemas: { NoteRead: object({ path: STRING }, ['path']) } },
+			}),
+		);
+		const document = documentFrom(
+			shell({
+				paths: {
+					'/v1/note': { get: respondsWith(object({ ok: BOOLEAN }, ['ok'])) },
+					'/v1/search/text': { post: accepts({ $ref: '#/components/schemas/SearchTextRequest' }) },
+				},
+				components: {
+					schemas: {
+						NoteRead: object({ path: STRING }, ['path']),
+						SearchTextRequest: object({ query: STRING }, ['query']),
+					},
+				},
+			}),
+		);
+
+		const comparison = compareBaseline(baseline, document);
+
+		expect(comparison.status).toBe('compatible');
+		expect(comparison.findings).toEqual([]);
+	});
+
 	it('fails as removed_field when a response stops declaring a field', () => {
 		const baseline = pair(object({ ok: BOOLEAN, status: STRING }, ['ok']), object({ path: STRING }, ['path']));
 		const document = pair(object({ ok: BOOLEAN }, ['ok']), object({ path: STRING }, ['path']));

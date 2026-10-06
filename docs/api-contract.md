@@ -52,16 +52,23 @@ GET  /v1/note/links?path=&direction=out|in|both
 
 POST /v1/search/text
 POST /v1/search/metadata
-POST /v1/search/semantic
 GET  /v1/search/status
 
 POST /v1/context
 ```
 
 Search is split by path rather than by a `mode` parameter, so the URL itself
-guarantees what the caller receives. An agent cannot ask for semantic search and
-silently get lexical results, because they are different URLs.
-`/v1/search/semantic` is gated by the `search` feature toggle.
+guarantees what the caller receives, and a mode this version cannot serve is not
+offered at all.
+
+**There is no semantic search in v1.** `POST /v1/search/semantic` was specified in
+an earlier draft, declared and gated behind the `search` feature toggle so an agent
+asking for it would be told it was unavailable rather than infer it from a 404. It
+is not in v1: a declared-but-unreachable endpoint is a promise the version cannot
+keep, and it costs a round trip to learn what `GET /v1/capabilities` could have
+said outright. Both search endpoints are core — no plugin, no toggle, no index. The
+`search` feature stays in the registry for a later phase and says in its own
+description that it has no effect yet. See [search.md](search.md).
 
 `properties` is Obsidian's own term for YAML frontmatter. The API uses
 Obsidian's vocabulary rather than the internal method name.
@@ -443,10 +450,11 @@ Three separate endpoints rather than one endpoint with a mode parameter:
 | --- | --- | --- |
 | `POST /v1/search/text` | Core | Lexical. No third-party plugin. |
 | `POST /v1/search/metadata` | Core | Structured property and tag matching |
-| `POST /v1/search/semantic` | `search` feature | Requires Smart Connections |
+| `GET /v1/search/status` | Core | Reports the two above |
 
-Search parameters, filters, response shape, and the rule that lexical results are
-never presented as semantic are defined in [search.md](search.md).
+No semantic endpoint in v1. Search parameters, filters, response shape, and the
+rule that lexical results are never presented as semantic are defined in
+[search.md](search.md).
 
 ## Context
 

@@ -85,8 +85,22 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 	{
 		id: 'search',
 		label: 'Semantic search',
+		/**
+		 * Says plainly that this build does not serve it.
+		 *
+		 * **Registered but not served in v1**, and the description is where that has to be honest.
+		 * The id stays so a stored setting and the capability vocabulary remain stable when the
+		 * feature arrives, but a description promising similarity search over an index this build has
+		 * no way to produce would be the same defect as a declared-but-unreachable route: an agent
+		 * reads `/v1/capabilities`, sees the feature, enables it, and gets `OPERATION_NOT_FOUND`.
+		 *
+		 * The settings UI renders this string verbatim, so "Not available in this version" reaches
+		 * the person who would otherwise wonder why enabling it does nothing.
+		 */
 		description:
-			'Similarity search over the vault index. Never falls back to lexical results silently.',
+			'Similarity search over a semantic index. Not available in this version: v1 searches are ' +
+			'lexical and metadata only, served by Obsidian itself with no plugin and no index. Enabling ' +
+			'this has no effect until the retrieval index lands.',
 		defaultEnabled: false,
 		scopes: ['search:read'],
 		dependencies: ['smart-connections'],

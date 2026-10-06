@@ -193,7 +193,16 @@ describe('the generated document', () => {
 			}
 		}
 
-		expect(routes.map((route) => `${route.method} ${route.path}`).sort()).toEqual(
+		// `ALL` entries are excluded because they are **middleware, not operations**. Hono records
+		// `app.use(...)` as `ALL <path>`, there is no OpenAPI method for it, and `auditRouteSchemas`
+		// exempts them for exactly that reason — `guardRequestBody` is one, and it has to be
+		// app-level to bound a body before the per-route validator buffers it. Comparing the raw
+		// tables instead would assert that this API can never register middleware, which is a
+		// constraint nobody chose and one that would push the body cap into a handler, where it
+		// bounds nothing.
+		const operations = routes.filter((route) => route.method !== 'ALL');
+
+		expect(operations.map((route) => `${route.method} ${route.path}`).sort()).toEqual(
 			[...documented].sort(),
 		);
 		expect(routes.length).toBeGreaterThan(0);

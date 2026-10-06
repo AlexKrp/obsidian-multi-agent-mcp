@@ -49,6 +49,7 @@
 
 import { OpenAPIHono, type OpenAPIHonoOptions } from '@hono/zod-openapi';
 import type { Env } from 'hono';
+import { guardRequestBody } from './body.js';
 
 import { ApiError } from '../../types.js';
 import { ChangeJournal } from '../../core/journal.js';
@@ -60,6 +61,9 @@ import { registerCapabilities } from './routes/capabilities.js';
 import { registerAudit } from './routes/audit.js';
 import { registerHealth } from './routes/health.js';
 import { registerNoteLinks } from './routes/links.js';
+import { registerSearchRoutes } from './routes/search.js';
+import { registerSearchStatus } from './routes/search-status.js';
+import type { SearchRuntime } from './routes/search-runtime.js';
 import { registerNote } from './routes/note.js';
 import { registerNoteProperties } from './routes/properties.js';
 import { registerNoteStructure } from './routes/structure.js';
@@ -169,6 +173,31 @@ export interface AppServices {
 	 * `src/main.ts` passes `this.manifest.version`.
 	 */
 	readonly pluginVersion?: string;
+	/**
+	 * What the search routes need that a note read does not: a matcher, the shared result
+	 * caches, and per-request admission.
+	 *
+	 * **Optional and `null`-defaulted rather than defaulted to stand-ins.** A cache that reported
+	 * `noResultCache` would make `meta.scan.result_cache` say "miss" for every request, which is
+	 * true but hides a missing composition; a matcher with no real implementation would score
+	 * differently from the one that ships. `requireSearchRuntime` turns the absence into one loud
+	 * `INTERNAL_ERROR` naming the gap, which is the same treatment `requireVault` gives the vault
+	 * ports and for the same reason.
+	 *
+	 * It is a single member rather than four because all four are composed together in
+	 * `src/main.ts` from the same limits and the same runtime; four optional members would mean four
+	 * defaults to keep honest and four ways to compose half of them.
+	 */
+	readonly search?: SearchRuntime | null;
+	/**
+	 * How a request yields the event loop mid-scan.
+	 *
+	 * A seam rather than a direct `setTimeout` because `docs/concurrency.md`'s cooperative yielding
+	 * is a policy the host owns: Obsidian is a single event loop the user is typing on, so the yield
+	 * has to be a real macrotask boundary. It is also what makes a scan's deadline and its rate-limit
+	 * check reachable, since both are observed between batches.
+	 */
+	readonly yieldToEventLoop?: () => Promise<void>;
 }
 
 /**
@@ -184,6 +213,8 @@ export interface ResolvedAppServices extends CheckServices {
 	readonly runtime: RuntimeStatus;
 	readonly pluginVersion: string;
 	readonly pathNormaliser: PathNormaliser;
+	readonly search: SearchRuntime | null;
+	readonly yieldToEventLoop: () => Promise<void>;
 }
 
 /**
@@ -217,6 +248,17 @@ export function resolveAppServices(services: AppServices): ResolvedAppServices {
 		// A function reference, not a value read off an injected object: choosing which normal form
 		// is composed in is the same act as choosing which transport state is, and it reads nothing.
 		pathNormaliser: services.pathNormaliser ?? nfcNormalise,
+		// `null` rather than a stand-in, for the reason `vault` is: a search runtime that reported
+		// "no cache, no matcher" would answer a plausible-looking empty result instead of naming the
+		// missing composition.
+		search: services.search ?? null,
+		// The host owns its event loop, so yielding is the host's to define. The default is a real
+		// macrotask boundary rather than a resolved promise, because a yield that does not actually
+		// yield would let a long scan run to its deadline without the deadline ever being observed
+		// — the cooperative checks between batches would all land in the same tick.
+		yieldToEventLoop:
+			services.yieldToEventLoop ??
+			(() => new Promise<void>((resolve) => setTimeout(resolve, 0))),
 	};
 }
 
@@ -417,6 +459,21 @@ export function createApp(services: AppServices): OpenAPIHono {
 	const resolved = resolveAppServices(services);
 	const chain = createCheckChain(resolved);
 	const app = new OpenAPIHono({ defaultHook: validationHookFor(chain) });
+
+	// The request-body cap, upstream of every route and therefore upstream of the per-route body
+	// validator.
+	//
+	// **This is the only thing bounding a request body, and it has to be here.** `@hono/zod-openapi`
+	// parses and validates the declared body before the handler runs, so a limit enforced inside a
+	// handler would arrive after the body had already been buffered — bounding nothing, which is the
+	// reference project's 256 MiB defect with a smaller number attached. `docs/security.md` requires
+	// a real cap and this is it.
+	//
+	// `app.use` records an `ALL *` entry in Hono's route table, which check 1 of
+	// `task contract:check` compares against the document's operations. That check now ignores `ALL`
+	// entries, because `ALL` is Hono's marker for middleware and not an HTTP method — see
+	// `auditRouteSchemas` in `src/contract/audit.ts`. `routes/mount.ts` predicted this exact fix.
+	app.use('*', guardRequestBody);
 	attachCheckChain(app, chain);
 	app.onError(errorHandlerFor(chain));
 	app.notFound(notFoundHandlerFor(chain));
@@ -430,6 +487,8 @@ export function createApp(services: AppServices): OpenAPIHono {
 	registerNoteStructure(mount, resolved);
 	registerNoteProperties(mount, resolved);
 	registerNoteLinks(mount, resolved);
+	registerSearchRoutes(mount, resolved);
+	registerSearchStatus(mount, resolved);
 
 	return app;
 }

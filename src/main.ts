@@ -45,11 +45,17 @@ import { serve } from '@hono/node-server';
 
 import { buildCapabilityReport, type CapabilityReport } from './core/capabilities/service.js';
 import { createRuntime, type Runtime } from './core/runtime.js';
+import { LruResultCache } from './core/search/cache.js';
+import { createFallbackMatcher } from './core/search/matcher.js';
+import type { ScannedResult } from './core/search/scan.js';
+import type { TextSearchItem } from './core/search/text.js';
+import type { MetadataSearchItem } from './core/search/metadata.js';
 import type { DependencyStatus } from './core/dependencies.js';
 import { createObsidianDependencyProbe } from './integrations/dependencies-obsidian.js';
 import { obsidianNormalise } from './integrations/obsidian-path.js';
 import { createObsidianVaultPorts } from './integrations/obsidian-vault.js';
 import { createApp, servedTransports } from './adapters/http/app.js';
+import type { SearchRuntime } from './adapters/http/routes/search-runtime.js';
 import { nodePortProbe, startListener, type ListenerDiagnostic, type ListenerHandle, type ListenerStatus } from './adapters/http/listener.js';
 import { TLS_ABSENT } from './adapters/http/transport.js';
 import { AgenticObsidianSettingTab } from './settings.js';
@@ -238,6 +244,41 @@ export default class AgenticObsidianPlugin extends Plugin {
 	}
 
 	/* ---------------------------------------------------------------------- *
+	 * Search services
+	 * ---------------------------------------------------------------------- */
+
+	/**
+	 * The `SearchRuntime` the search routes are handed.
+	 *
+	 * A method rather than a field so each listener gets its own caches: the cache is keyed on the
+	 * vault revision, which makes stale entries *unreachable* rather than *wrong*, so sharing one
+	 * across a restart would only cost memory — but sharing one across two live listeners during a
+	 * settings change would mean two listeners evicting each other's entries for no benefit.
+	 *
+	 * Two caches rather than one, because they hold differently-typed values. One cache of
+	 * `unknown` would need a cast at every read, and a cast is where a schema stops being enforced.
+	 */
+	private searchRuntime(): SearchRuntime {
+		return {
+			matcher: createFallbackMatcher(),
+			textCache: new LruResultCache<ScannedResult<TextSearchItem>>(),
+			metadataCache: new LruResultCache<ScannedResult<MetadataSearchItem>>(),
+			// `deadlineAtMs` is `number | null` at the adapter's edge and `number | undefined`
+			// in core. Null and absent both mean "no deadline", and the conversion is written out
+			// rather than `?? undefined` because the two shapes are different types on purpose: a
+			// caller should not be able to pass one meaning as the other by accident.
+			admit: async (request) =>
+				this.runtime.admit({
+					credentialId: request.credentialId,
+					expectedCost: request.expectedCost,
+					...(request.deadlineAtMs === null ? {} : { deadlineAtMs: request.deadlineAtMs }),
+					now: request.now,
+					yieldToEventLoop: request.yieldToEventLoop,
+				}),
+		};
+	}
+
+	/* ---------------------------------------------------------------------- *
 	 * The listener
 	 * ---------------------------------------------------------------------- */
 
@@ -282,6 +323,26 @@ export default class AgenticObsidianPlugin extends Plugin {
 				newRequestId: () => `req_${Math.random().toString(36).slice(2, 10)}`,
 			},
 			runtime: this.runtime,
+
+			// The search services. Built per listener rather than held on the plugin, so a
+			// settings change that restarts the transport does not silently swap the caches out
+			// from under an in-flight request.
+			//
+			// `admit` delegates to `this.runtime.admit` rather than reaching for the limiter
+			// directly. That is the whole reason `Runtime.admit` exists: the slot is taken first
+			// and released first on refusal, and a composition site that could call the two
+			// halves separately would eventually get that order wrong on one path.
+			search: this.searchRuntime(),
+
+			// Yield to the event loop between candidate reads so a vault-wide scan cannot
+			// monopolise the single loop the user is typing in. `setTimeout(0)` is the yield;
+			// `requestAnimationFrame` is unavailable because Obsidian's renderer is not the
+			// desktop browser's.
+			yieldToEventLoop: () =>
+				new Promise<void>((resolve) => {
+					setTimeout(resolve, 0);
+				}),
+
 			pluginVersion: this.manifest.version,
 			// Delegate to Obsidian's own `normalizePath` rather than our prediction of it. The
 			// probe confirmed the two agree, so this is a preference rather than a risk — see

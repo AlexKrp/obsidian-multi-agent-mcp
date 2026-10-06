@@ -309,6 +309,23 @@ export function documentedOperations(document: JsonObject): ReadonlySet<string> 
  * `routes` comes from the app's own route table, which is why it is a parameter:
  * a route registered with `app.get(...)` is real, reachable, and absent from the
  * document, and nothing else in the system knows it exists.
+ *
+ * ## Why `ALL` entries are skipped
+ *
+ * `app.use(path, handler)` registers an `ALL <path>` entry, and `ALL` is **not an HTTP
+ * method** — it is Hono's marker for "middleware that runs for these paths". There is no
+ * operation to describe, no schema to declare, and no agent that can call it. Reporting one as
+ * `missing_schema` would be a false finding about a contract that is complete.
+ *
+ * The distinction that makes this safe: `ALL` can only be introduced by `app.use`, never by
+ * `app.get` / `app.post` / etc. Skipping it therefore cannot hide an undocumented *operation* — it
+ * can only exempt middleware, which is by definition not one. A route that wanted to be callable
+ * would be registered with a real method and would be checked like any other.
+ *
+ * This exemption is what lets `src/adapters/http/app.ts` register `bodyLimit` as app-level
+ * middleware, which is the **only** thing bounding a request body before the framework's per-route
+ * validator buffers it. `routes/mount.ts` named this fix when it first hit the `ALL`-entry problem
+ * for the check chain and declined to work around it by hiding the chain; this is that fix.
  */
 export function auditRouteSchemas(
 	routes: readonly RegisteredRoute[],
@@ -316,6 +333,8 @@ export function auditRouteSchemas(
 ): readonly ContractFinding[] {
 	const documented = documentedOperations(document);
 	return routes
+		// `ALL` is Hono's middleware marker, not a method. See the comment above.
+		.filter((route) => route.method.toUpperCase() !== 'ALL')
 		.filter((route) => !documented.has(`${route.method.toUpperCase()} ${route.path}`))
 		.map((route) => ({
 			check: 'routes' as const,
@@ -534,8 +553,23 @@ function addedRequiredRequestFields(
 
 	for (const [location, fields] of [...after].sort(byLocation)) {
 		const previous = before.get(location);
+		// A location the baseline never had is **new**, not "previously permissive". A required
+		// field there breaks nobody, because there is no prior caller that could have been sending
+		// without it — which is the entire meaning of this check, which is about existing clients.
+		//
+		// This is not hypothetical. Adding `POST /v1/search/text` introduced
+		// `#/components/schemas/SearchTextRequest`, whose `query` is required, and the previous
+		// reading of `previous === undefined` reported it as a breaking change — so the first
+		// genuinely additive commit in the repository's history could not pass its own gate. A
+		// detector that refuses every new endpoint is a detector agents learn to bypass.
+		//
+		// The existing case it must not swallow: a location the baseline *did* have, that simply did
+		// not list the field. That is a real caller being tightened, and `previous` is defined there.
+		if (previous === undefined) {
+			continue;
+		}
 		for (const field of [...fields.required].sort()) {
-			if (previous === undefined || !previous.required.includes(field)) {
+			if (!previous.required.includes(field)) {
 				findings.push({
 					check: 'breaking',
 					code: 'added_required_field',

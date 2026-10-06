@@ -29,9 +29,14 @@ Everything here works with **zero third-party plugins**.
 - Contract generation from schemas, plus `task contract:check`
 - Route contract tests and the generated OpenAPI document
 
-The semantic endpoint ships as a **declared, gated** surface from the start: it
-exists in the contract, returns `FEATURE_DISABLED`, and starts working when the
-toggle and the integration are both present.
+The semantic endpoint is **not part of v1**. It was previously specified as a
+declared, gated surface — present in the contract, answering `FEATURE_DISABLED` —
+on the reasoning that a declared endpoint beats a 404. It is dropped: a
+declared-but-unreachable endpoint is a promise the version cannot keep, and it
+costs a round trip to learn what `GET /v1/capabilities` could have said outright.
+Both shipped searches are core, needing no plugin, no toggle, and no index. The
+`search` feature stays in the registry for Phase 6 and says so in its own
+description. See [search.md](search.md).
 
 ## Phase 2 — Swarm controls
 

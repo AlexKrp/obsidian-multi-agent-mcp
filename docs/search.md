@@ -7,8 +7,34 @@ Search is split across three endpoints, all defined in
 | --- | --- | --- |
 | `POST /v1/search/text` | Core | `obsidian-core` |
 | `POST /v1/search/metadata` | Core | `obsidian-core` |
-| `POST /v1/search/semantic` | `search` feature toggle | `smart-connections` |
-| `GET  /v1/search/status` | Core | reports all of the above |
+| `GET  /v1/search/status` | Core | reports the two above |
+
+Both search endpoints need no plugin, no toggle, and no index. Searching this
+vault is core.
+
+## There is no semantic search in v1
+
+This is a scope decision, not an unfinished feature, and it is recorded here
+because an earlier draft of this document promised otherwise.
+
+v1 ships lexical and metadata search only. An earlier draft also specified
+`POST /v1/search/semantic`, declared and gated behind the `search` feature toggle,
+on the reasoning that an agent asking for semantic search should be told it was
+unavailable rather than infer it from a 404. That route is not in v1.
+
+The reasoning for dropping it: **a declared-but-unreachable endpoint is a promise
+this version cannot keep, and it costs a round trip to learn what
+`GET /v1/capabilities` could have said outright.** An agent reading the capability
+report sees no `search` feature worth enabling and never tries the endpoint.
+Listing the capability instead invites a caller to plan around it, and
+`OPERATION_NOT_FOUND` at call time is a worse experience than the endpoint not
+existing.
+
+The `search` feature toggle remains in the registry so the id and the stored
+settings stay stable when the feature arrives, and its description says plainly
+that it has no effect in this version. Adding semantic search later is additive: a
+new path, a new value in `meta.search`'s closed sets, and the rule below becomes
+enforceable rather than aspirational.
 
 ## Why separate endpoints
 
@@ -17,18 +43,21 @@ default was `semantic`. That is a trap: the default is the one that is usually
 unavailable, so the most common call fails, and a single `mode` enum conflates
 two unrelated axes — retrieval strategy and filtering style.
 
-Splitting by path makes the guarantee structural instead of conventional. An
-agent cannot request semantic search and silently receive lexical results,
-because those are different URLs. The caller who wants lexical search says so in
-the path.
+Splitting by path makes the guarantee structural instead of conventional. The
+caller who wants a lexical search says so in the path, and a mode this version
+cannot serve is not offered at all rather than offered and refused. It also keeps
+working when a third mode arrives: adding a path is additive to the contract,
+whereas adding a `mode` member would change what an existing URL means.
 
 ## The rule
 
 **Lexical results are never presented as semantic results.** Every search
 response states which mode was requested, which was used, which provider produced
-it, whether the index is stale, whether results were truncated, and whether a
-fallback occurred. If semantic search is requested and unavailable, the request
-fails with a typed error. It does not degrade quietly.
+it, whether results were truncated, and whether a fallback occurred. Both sets are
+closed enums, so a caller switches on them rather than parsing prose. In v1 the
+only provider is `obsidian-core` and the only modes are `text` and `metadata`,
+which makes the rule structural rather than merely stated — there is no code path
+that can return a lexical result labelled as anything else.
 
 ## Text search
 
@@ -88,19 +117,6 @@ no file reads and is cheap under a swarm.
 
 Returns identities and matching properties rather than note bodies, so a caller
 can page a large result set cheaply and then read only what it needs.
-
-## Semantic search
-
-```http
-POST /v1/search/semantic
-```
-
-Gated by the `search` feature toggle, which is **off by default** and requires
-Smart Connections. When the toggle is off the endpoint returns
-`FEATURE_DISABLED` naming the toggle; when the toggle is on but the plugin is
-missing or still indexing, it returns `INTEGRATION_UNAVAILABLE` with the reason.
-
-Integration detail is in [integrations.md](integrations.md).
 
 ## Response
 
@@ -198,33 +214,44 @@ reasoning about cost needs it on every response, not on the ones that remembered
 
 ## Budgets
 
-All three endpoints accept `max_items` and `max_bytes` and report what they
-spent. **Bytes are the honest unit** — item counts are a proxy, characters are
-what fill a context window. Anything dropped is named in `meta.omitted` with a
-reason, so a caller can request the remainder.
+Both search endpoints and `GET /v1/search/status` accept `max_items` and
+`max_bytes` and report what they spent. **Bytes are the honest unit** — item
+counts are a proxy, characters are what fill a context window. Anything dropped is
+named in `meta.omitted` with a reason, so a caller can request the remainder.
 
-Defaults and ceilings are published in `GET /v1/capabilities` under `limits`.
+Defaults and ceilings are published in `GET /v1/capabilities` under `limits`,
+including `max_request_body_bytes` — the ceiling on a request body, which is
+separate from the response ceiling and much smaller, because a body carries a
+query and filters rather than note content.
 
 ## Index freshness
 
-Semantic index state is part of the contract, reported by
-`GET /v1/search/status`:
+There is no semantic index in v1, so there is no index state to report.
+`GET /v1/search/status` publishes the paths and the provider and nothing else:
 
 ```json
 {
-  "semantic_search": {
-    "status": "indexing",
-    "vault_revision": "vault_20",
-    "index_revision": "index_19",
-    "pending_changes": 14,
-    "last_indexed_at": "2026-09-26T13:58:02Z",
-    "stale": true
-  }
+  "ok": true,
+  "data": {
+    "routes": { "text": "/v1/search/text", "metadata": "/v1/search/metadata" },
+    "providers": ["obsidian-core"],
+    "rest_enabled": true
+  },
+  "meta": { "request_id": "req_5", "api_version": "v1", "warnings": [] }
 }
 ```
 
-A caller can then wait, continue with a warning, request an explicit fallback, or
-report that its results are stale. The API does not decide for it.
+**An earlier draft published a `semantic_index` block reporting `indexing`, and a
+`smart-connections` provider reporting itself unavailable.** Both were removed, and
+the reason is worth keeping: they were honest and useless. A status document
+listing a capability this version cannot enable invites a caller to plan around
+it, and "what a build does not have is not a status, it is an absence." A caller
+reading `/v1/capabilities` sees no such feature and never asks.
+
+The two stale fields that *do* remain are the ones that can honestly be stale in
+v1: the metadata cache behind the pre-filter, and the filters built on it. Both are
+reported per response in `meta.scan` as `pre_filter_stale`, and `meta.search`'s
+`index_revision` is `null` on every v1 response because no index was consulted.
 
 ## Result caching
 

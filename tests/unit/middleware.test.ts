@@ -789,21 +789,32 @@ describe('the app', () => {
 		expect(checkChainOf(app).steps.map((step) => step.name)).toEqual([...CHECK_STEPS]);
 	});
 
-	it('registers no middleware entry, so check 1 of the contract gate stays honest', () => {
-		// `app.use('*', …)` records an `ALL *` entry in Hono's route table. An `ALL` entry
-		// is not an OpenAPI method, so it can never appear in the document, and check 1 of
-		// `task contract:check` would report the chain's own middleware as a route with no
-		// schema. The chain therefore travels on each route's `middleware` list instead —
-		// see `attachCheckChain` for the full argument, and `routes/mount.ts` for how.
+	it('registers middleware that check 1 of the contract gate exempts by design', () => {
+		// `app.use('*', …)` records an `ALL *` entry in Hono's route table, and `ALL` is not an
+		// OpenAPI method — so it can never appear in the document, and a route check that did not
+		// exempt it would report the API's own middleware as a route with no schema. That is why
+		// the check chain travels on each route's `middleware` list instead; see
+		// `attachCheckChain` and `routes/mount.ts`.
 		//
-		// What this asserts is the invariant, not a route list: the app's own table must
-		// carry nothing but real operations, whatever routes are registered on it. Pinning
-		// the route list here would break every time a route is added, and this file is
-		// about the chain rather than the surface.
+		// **The app does now register one app-level middleware**, `guardRequestBody`, and the
+		// exemption in `auditRouteSchemas` exists for it. It has to be app-level: `@hono/zod-openapi`
+		// parses and validates the declared request body *before* the handler runs, so a body-size
+		// cap enforced in a handler would bound nothing — the memory is already spent, which is the
+		// reference project's 256 MiB defect with a smaller number attached.
+		//
+		// So this no longer asserts "no middleware", which was an accident of there being no
+		// middleware to register. It asserts the invariant that actually protects check 1: the only
+		// entries in the table that the document cannot describe are `ALL` ones, and every real
+		// operation is a real operation.
 		const routes = createApp({}).routes;
+		const operations = routes.filter((route) => route.method !== 'ALL');
+		const middleware = routes.filter((route) => route.method === 'ALL');
 
-		expect(routes.filter((route) => route.method === 'ALL')).toEqual([]);
-		expect(routes.length).toBeGreaterThan(0);
+		expect(middleware).toHaveLength(1);
+		expect(operations.length).toBeGreaterThan(0);
+		// Nothing that is not `ALL` may reach the document check unexamined. A future
+		// `app.get(...)` would land here and be caught by check 1, not silently exempted.
+		expect(operations.every((route) => route.path.startsWith('/v1/'))).toBe(true);
 	});
 
 	it('reads no service while it is being assembled', () => {

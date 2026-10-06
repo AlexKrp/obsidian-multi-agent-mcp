@@ -54,15 +54,13 @@ const PLUGIN_IDS: Readonly<Record<PluginDependency, string>> = Object.freeze({
 /**
  * What counts as "this dependency is usable", per dependency.
  *
- * Presence alone is not availability. Smart Connections is the case that matters in Phase 1
- * because `POST /v1/search/semantic` is gated on it: the plugin can be installed, enabled,
- * and loaded while its index is still building or its adapter surface is not attached yet,
- * and a feature gated on that would answer as though it could serve results.
- *
- * The check is deliberately structural — "does the object expose something we would call" —
- * rather than a version comparison. Version support is open decision 2 in
- * `docs/open-decisions.md` and is not asserted yet, so asserting it here would be inventing
- * a compatibility claim the project has not made.
+ * Presence alone is not availability. The case that matters is the `search` feature, which is
+ * registered but **not served in v1**: the plugin can be installed, enabled, and loaded while
+ * nothing in this build calls it, so treating "installed" as "a feature works" would be a probe
+ * answering a question nobody asked. The check is therefore structural — "does the object expose
+ * something" — and it is deliberately *not* a version comparison: version support is open decision
+ * 2 in `docs/open-decisions.md` and is not asserted yet, so asserting it here would be inventing a
+ * compatibility claim the project has not made.
  */
 type AvailabilityProbe = (plugin: unknown) => boolean;
 

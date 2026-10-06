@@ -104,6 +104,7 @@ const publishedLimitsSchema = z
 	.object({
 		max_files_per_request: z.number().int(),
 		max_bytes_per_response: z.number().int(),
+		max_request_body_bytes: z.number().int(),
 		file_reads: z.object({
 			per_credential: z.object({ burst: z.number().int(), refill_per_second: z.number().int() }),
 			global: z.object({ burst: z.number().int(), refill_per_second: z.number().int() }),
@@ -118,6 +119,7 @@ const publishedLimitsSchema = z
 const PUBLISHED_LIMIT_SHAPES = [
 	['max_files_per_request', 'number'],
 	['max_bytes_per_response', 'number'],
+	['max_request_body_bytes', 'number'],
 	['file_reads.per_credential.burst', 'number'],
 	['file_reads.per_credential.refill_per_second', 'number'],
 	['file_reads.global.burst', 'number'],
