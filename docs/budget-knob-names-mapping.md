@@ -10,16 +10,27 @@ is executed. Every number here was extracted from the code and from
 | --- | --- | --- |
 | 2 | `max_items` → `max_results` | `6f4d9f1` |
 | 3 | `max_inbound_rows` split out | `1b706d7` |
-| 4 | `max_bytes` → `max_response_bytes` | `pvXyRTSK` |
-| 5 | documentation | the commit after that |
+| 4 | `max_bytes` → `max_response_bytes` | `0d09c3d` |
+| 5 | documentation | `924d82c` |
+| — | `max_link_rows_walked` published (F13) | `54d3501` |
 
 `max_entries` was dropped in favour of `max_results` on `GET /v1/audit` too: it was a vocabulary
 distinction rather than a semantic one, and one page-size rule is better than two.
 
-## Read this first — two namespaces share these words
+## Read this first — three namespaces share these words
 
-`max_items` and `max_bytes` are **both** request knob names **and** published
-*response* values. They are different things and only one of them is being renamed.
+`max_items` and `max_bytes` name **three different things** across this repository, and only one
+of them is a request knob:
+
+| Namespace | Where | Renamed? |
+| --- | --- | --- |
+| Request knobs | `max_response_bytes`, `max_results`, `max_inbound_rows` | **yes** |
+| Omission reasons | `meta.omitted[].reason` | **no** |
+| Published limits | `max_bytes_per_response`, `max_files_per_request`, `max_link_rows_walked` | **no** |
+
+The omission reasons are the trap. They are quoted string literals, so a mechanical rename skips
+them — but a rename that *did* reach them would break every agent reading `meta.omitted`, and
+`contract:check` would not notice, because enum narrowing is undetectable by the auditor.
 
 ```ts
 // core/budget.ts — the published RESPONSE vocabulary. DO NOT RENAME.
@@ -36,7 +47,8 @@ document publishes. **Renaming them would break every agent that reads
 records in its own header that enum narrowing is undetectable.
 
 Measured exposure: **221 occurrences to rename, 77 to leave alone**, and the two
-sets are interleaved in the same files and often the same line:
+sets are interleaved in the same files and often the same line. Change 4 added a
+third set on top: `max_bytes_per_response` in `LIMITS` and `GET /v1/capabilities`.
 
 ```ts
 // core/context/service.ts — both kinds on adjacent lines
@@ -105,7 +117,7 @@ separated.
 | --- | --- | --- | --- |
 | 1 | `max_bytes` → **`max_response_bytes`** | breaking rename | all 8 operations |
 | 2 | `max_items` → **`max_results`** | breaking rename | `search/text`, `search/metadata`, `context`, `note`, `note/structure`, `note/properties`, `note/links` |
-| 3 | `max_items` → **`max_entries`** | breaking rename | `audit` only |
+| 3 | ~~`max_items` → `max_entries`~~ — **dropped**, see status | — | — |
 | 4 | **`max_inbound_rows`** | **additive, optional** | `note/structure`, `note/links` only |
 
 Defaults are unchanged: 50000, 20, 50, 2000, and `max_inbound_rows` defaults to
@@ -160,7 +172,7 @@ Counts are rename-to-do / leave-alone. Source paths are repository-relative.
 | --- | --- | --- |
 | `adapters/http/routes/search.ts` | 141, 142, 167, 168 | `SearchTextRequest`, `SearchMetadataRequest`: both keys |
 | `adapters/http/routes/context.ts` | 134, 144 | `ContextRequest`: both keys |
-| `adapters/http/routes/audit.ts` | 189, 197 | both keys, renamed separately to `max_entries` / `max_response_bytes` |
+| `adapters/http/routes/audit.ts` | 189, 197 | both keys — `max_results` / `max_response_bytes` |
 | `adapters/http/routes/links.ts` | 328, 329 | both keys |
 | `adapters/http/routes/note-read.ts` | 1069, 1070, 1083, 1084 | `NoteQuery`, `NoteStructureQuery`: both keys |
 
@@ -226,17 +238,20 @@ and one each in `tests/contract/properties.test.ts` and `tests/contract/search.t
 Each commit regenerates `api/openapi.json`, and each is expected to be silent on
 `contract:check` — see the gate table above.
 
-| # | Commit | Contents |
-| --- | --- | --- |
-| 1 | `refactor(http): rename max_items to max_results on the content routes` | change 2; search, context, and the three note routes that share `noteQuerySchema` |
-| 2 | `refactor(http): rename max_items to max_entries on audit` | change 3 |
-| 3 | `feat(http): separate the inbound walk budget into max_inbound_rows` | change 4; the behaviour change in `structure` and `links`, plus its contract tests |
-| 4 | `refactor(http): rename max_bytes to max_response_bytes` | change 1 across all 8 operations |
-| 5 | `docs(contract): document the budget knobs and their units` | `api-contract.md`, `search.md`, `context-retrieval.md`, `phase-1-issues.md` |
+As executed, on `refactor/budget-knob-names`:
 
-Order rationale: `max_response_bytes` last, because it touches every operation
-including those changed in 1–3, so it is cheapest against a settled tree. Change 4
-is additive and lands before the renames it depends on being settled.
+| Commit | Contents |
+| --- | --- |
+| `6f4d9f1` | `max_items` → `max_results` across all 8 operations |
+| `1b706d7` | `max_inbound_rows` split out; `linkCountsFor` no longer returns a budget |
+| `0d09c3d` | `max_bytes` → `max_response_bytes` across all 8 operations |
+| `54d3501` | `max_link_rows_walked` published — the walk's default had been borrowing a file-read limit's name |
+
+with `87056aa` (this document), `217cad1`, and `924d82c` recording the reasoning as each step landed.
+
+Order rationale: `max_response_bytes` last of the renames, because it touches every operation
+including those already changed, so it is cheapest against a settled tree. The additive split
+lands before the renames it depends on being settled.
 
 ### The third namespace, which I missed and the gate caught
 
