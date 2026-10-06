@@ -308,6 +308,64 @@ describe('the journal records both outcomes', () => {
 		const operations = journal.query({ limit: 10 }).entries.map((entry) => entry.operation);
 		expect(operations.sort()).toEqual(['context_served', 'request_rejected']);
 	});
+
+	/**
+	 * `meta.warnings` says only what this route measured.
+	 *
+	 * An earlier draft of this route called the note route's `advisoryWarnings` and passed
+	 * `inboundIncomplete: false, unrepresentableProperties: 0`. That was not a neutral placeholder:
+	 * the context assembler **already reports the truncated inbound walk itself**, with its own
+	 * omission and its own wording, so the `false` was a claim about a condition it never checked,
+	 * fed to a function whose entire purpose is honesty.
+	 *
+	 * Asserted as an absence, on a note whose frontmatter **does** produce a warning — so the
+	 * advisory path is exercised rather than skipped. On a note with clean frontmatter the list is
+	 * empty and the assertion would hold whatever the route put there, which is the version of this
+	 * test that passed while the fabricated pair was still in the code.
+	 */
+	it('reports no warning about a narrowing pass this route does not perform', async () => {
+		const { app } = appWithMockVault(
+			{ files: [{ path: 'Projects/Broken.md', content: '---\ntitle: x\n\n# Body\n' }] },
+			{ transport: TRANSPORT_ON, features: { enabled: () => ['context'], dependencies: () => NO_DEPENDENCIES } },
+		);
+		const response = await app.request(
+			post({
+				path: 'Projects/Broken.md',
+				purpose: 'test',
+				include: ['content', 'properties'],
+			}),
+		);
+		const body = await readSuccess<ContextData>(response);
+
+		// A warning *is* present here — the frontmatter one — so this is a check on the list's
+		// contents rather than on the list being empty.
+		expect(body.meta.warnings.length).toBeGreaterThan(0);
+		const warnings = body.meta.warnings.join(' ').toLowerCase();
+		expect(warnings).not.toContain('could not be represented');
+		expect(warnings).not.toContain('inbound link count');
+		expect(warnings).not.toContain('max_items');
+	});
+
+	it('surfaces a frontmatter warning, because this route reads frontmatter', async () => {
+		// The one warning this route genuinely can have. It is rendered by the **shared** prose in
+		// `advisories.ts`, not a second copy of it — `src/core/context/service.ts:452` returns ids
+		// rather than prose precisely so two renderings cannot drift.
+		const { app } = appWithMockVault(
+			{ files: [{ path: 'Projects/Broken.md', content: '---\ntitle: x\n\n# Body\n' }] },
+			{ transport: TRANSPORT_ON, features: { enabled: () => ['context'], dependencies: () => NO_DEPENDENCIES } },
+		);
+		const response = await app.request(
+			post({
+				path: 'Projects/Broken.md',
+				purpose: 'test',
+				include: ['content', 'properties'],
+			}),
+		);
+		const body = await readSuccess<ContextData>(response);
+
+		expect(body.meta.warnings.length).toBeGreaterThan(0);
+		expect(body.meta.warnings.join(' ').toLowerCase()).toContain('never closed');
+	});
 });
 
 describe('refusals', () => {

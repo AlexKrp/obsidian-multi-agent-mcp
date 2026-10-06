@@ -172,12 +172,27 @@ test would notice going missing, which is a contract promising a distinction and
 Two tests now cover it, one of which asserts both outcomes land in the same journal and stay
 distinguishable by `operation`.
 
-**The fourth is still open.** `advisoryWarnings` takes `{ inboundIncomplete, unrepresentableProperties,
-frontmatterWarnings }` and `ContextAssembly` carries only the third. The route currently passes
-`false` and `0` for the first two, which are **assertions rather than measurements** — and asserting
-facts in an advisory is how a warning stops meaning anything. Either `ContextAssembly` should carry
-them, or the route renders its own frontmatter lines and accepts the duplication
-`src/core/context/service.ts:452` explicitly warns against. Not resolved here.
+**`advisoryWarnings` was a note-route function wearing a shared name.** The context route called it
+and passed `inboundIncomplete: false, unrepresentableProperties: 0`. Those looked like neutral
+placeholders and were not:
+
+- **The context assembler already reports the truncated inbound walk itself** — its own omission and
+  its own wording at `src/core/context/service.ts:635`. Passing `false` stated a fact about a
+  condition the route never checked, to a function whose only job is not to do that.
+- **`unrepresentableProperties: 0` described a narrowing pass context does not perform.** It returns
+  `Record<string, unknown>` raw where `GET /v1/note` counts values it could not represent.
+
+So the fix was not to add the two fields to `ContextAssembly` — it was to stop passing facts a route
+did not measure. `frontMatterWarnings` moved to a new `src/adapters/http/advisories.ts` and both
+routes call it, which keeps the promise `src/core/context/service.ts:452` makes by returning ids
+rather than prose: one renderer per warning, not two to keep in step. The two note-specific
+conditions stayed in `note-read.ts`, where they are actually measured; moving them would have made
+the new module the place to pass unmeasured facts, which is the defect being fixed.
+
+The guard against a repeat is asserted as an **absence on a note whose frontmatter does warn** — the
+first version of that test used a clean note, so the advisory list was empty and it passed while the
+fabricated pair was still in the code. Verified by re-injecting the warning: the test fails, and the
+message names the sentence that should not be there.
 
 Two smaller decisions worth recording:
 

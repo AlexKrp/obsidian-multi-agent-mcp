@@ -64,7 +64,7 @@ import { successContent } from '../../../core/envelope.js';
 import { normalizeVaultPath } from '../../../core/vault/paths.js';
 import { assembleContext, type ContextAssembly } from '../../../core/context/service.js';
 import { maxBytesField, maxItemsField } from './search-read.js';
-import { advisoryWarnings } from './note-read.js';
+import { frontMatterWarnings } from '../advisories.js';
 import { contentEnvelope, errorRefusal, jsonBody, omittedItemSchema } from '../schema.js';
 import {
 	actorOf,
@@ -457,16 +457,15 @@ function contextBody(input: {
 			// and two places writing to it would be two orderings an agent has to guess at.
 			warnings: [
 				...input.assembly.warnings,
-				...advisoryWarnings({
-				// Two conditions `GET /v1/note` can have and this route cannot. Its inbound side is
-				// bounded by candidate walking rather than by a count, and a dropped property is
-				// already in `omitted` with a reason — so both would be assertions here rather than
-				// measurements, and asserting them in an advisory is how a warning stops meaning
-				// anything.
-					inboundIncomplete: false,
-					unrepresentableProperties: 0,
-					frontmatterWarnings: input.assembly.frontmatterWarnings,
-				}),
+				// **Frontmatter prose only, and only because it is measured.**
+				//
+				// This route has neither of the two conditions `GET /v1/note` reports. Its inbound walk
+				// *can* stop early — and the assembler already reports that itself, with its own omission
+				// and its own wording at `src/core/context/service.ts:635` — and it returns
+				// `Record<string, unknown>` rather than narrowing values, so there is no unrepresentable
+				// count to report. Passing `false` and `0` into the note route's helper stated facts this
+				// route never measured, to a function whose only job is not to do that.
+				...frontMatterWarnings(input.assembly.frontmatterWarnings),
 			],
 		},
 		{

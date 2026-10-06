@@ -78,6 +78,7 @@ import {
 import { MAX_BYTES_PER_RESPONSE, MAX_FILES_PER_REQUEST } from '../../../core/limits.js';
 import { parseNote, type FrontMatterWarning, type ParsedNote } from '../../../core/vault/markdown.js';
 import { normalizeVaultPath, type PathNormaliser } from '../../../core/vault/paths.js';
+import { frontMatterWarnings } from '../advisories.js';
 import { revisionOf } from '../../../core/vault/revision.js';
 import {
 	linkedSources,
@@ -1067,23 +1068,12 @@ export function advisoryWarnings(input: {
 		);
 	}
 
-	for (const warning of input.frontmatterWarnings) {
-		lines.push(frontMatterWarningText(warning));
-	}
+	// The frontmatter prose lives in `advisories.ts` because `POST /v1/context` reads frontmatter
+	// too and needs the same sentences. `src/core/context/service.ts:452` returns ids rather than
+	// prose precisely so this can be one renderer rather than two.
+	lines.push(...frontMatterWarnings(input.frontmatterWarnings));
 
 	return Object.freeze(lines);
-}
-
-/** One frontmatter warning, said in a sentence an agent can act on. */
-function frontMatterWarningText(warning: FrontMatterWarning): string {
-	switch (warning) {
-		case 'unterminated':
-			return 'A properties block opened with --- and never closed, so the whole note was read as body.';
-		case 'not_a_mapping':
-			return 'The properties block is valid YAML but not a key: value mapping, so no properties were read.';
-		case 'unparseable':
-			return 'The properties block is not valid YAML. Readable top-level scalar pairs were salvaged and the rest was skipped.';
-	}
 }
 
 /* ------------------------------------------------------------------------- *
