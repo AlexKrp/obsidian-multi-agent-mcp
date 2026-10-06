@@ -123,6 +123,33 @@ newer API. The linter will tell you when you must — for APIs that carry an
 `@since` tag. The three this project uses that do not are listed above and need a
 manual decision.
 
+### Why `isDesktopOnly` is `true`, and what would have to change
+
+`manifest.json` sets `isDesktopOnly: true`, which is correct, but the reason is not
+obvious from the code and is worth stating once.
+
+The obvious candidate is `src/adapters/http/listener.ts`, which imports `node:net`
+and binds a TCP socket. That is genuinely desktop-only. It is **not** the binding
+constraint.
+
+The binding constraint is **`node:crypto` in `src/core/vault/revision.ts`**. A hash
+function inside the application core is the least expected place to spend a
+platform, which is why it went unrecorded: the guidance about avoiding Node APIs
+reads as being about the adapter layer, and `revisionOf` sits in `core/` beside pure
+functions.
+
+Mobile is therefore foreclosed by a single import, and undoing it is not a one-line
+change. Web Crypto's `crypto.subtle.digest` is the right primitive on mobile, and
+it is **asynchronous** — which would make `revisionOf` asynchronous, and that is far
+larger than it sounds. Revisions are read synchronously throughout, and
+`AGENTS.md` makes content-derived revisions synchronous precisely so that
+read-your-writes holds: a caller must see its own writes, and a cache invalidated
+behind an `await` is the failure the whole design avoids.
+
+So the options are to accept desktop-only, or to replace the digest with a
+synchronous pure-JS hash — which weakens the collision resistance a content
+revision depends on and is slower on large files. Neither is casual.
+
 ## Lint
 
 `eslint.config.mts` with `eslint-plugin-obsidianmd`'s recommended config, which

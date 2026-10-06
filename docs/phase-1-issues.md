@@ -223,17 +223,39 @@ expected.
 The next agent to add a digest to core will not know the platform has been spent.
 Worth a row in `docs/tooling.md` beside the manual `minAppVersion` floors.
 
-### F10 — `tsconfig.json` sets no `types`, which breaks on TypeScript 6
+### F10 — `tsconfig.json` set no `types`, which breaks on TypeScript 6
 
-**Open. Cheap.**
+**Fixed.**
 
-TypeScript 6.0 changes `types` to default to `[]`. This repository does not set
-it, so it currently relies on every `@types/*` package in `node_modules` being
-picked up automatically. On upgrade, `node:*` imports and anything depending on
-Node globals fail to resolve.
+TypeScript 6.0 changes `types` to default to `[]`. The repository set nothing, so it
+relied on every `@types/*` package in `node_modules` being picked up implicitly. On
+upgrade, `node:*` imports and anything depending on Node globals would stop
+resolving — as a wall of errors with no obvious cause.
 
-`"types": ["node"]` should be set before the upgrade rather than as part of it,
-while the cause is still known.
+`"types": ["node"]` is now explicit. It is the only `@types` package the source
+needs: nothing declares a triple-slash `reference types`, `globals` is `false` in
+vitest so no test-global types are wanted, and `@types/js-yaml` is reached through
+its import rather than through the global scope. Setting it explicitly also stops
+every transitive `@types` package in the tree from being loaded.
+
+Verified rather than assumed: `task typecheck` and `task verify` both pass with it
+set, so nothing was relying on the implicit enumeration.
+
+### F9 — `node:crypto` in core permanently forecloses mobile
+
+**Fixed. Now recorded in `docs/tooling.md`.**
+
+`src/core/vault/revision.ts` imports `node:crypto`. `manifest.json` correctly sets
+`isDesktopOnly: true`, but the reason was not written down, and it is not
+`listener.ts` — the HTTP listener is obviously desktop. It is a **hash function in
+the core**, which is the one place the guidance about avoiding Node APIs is least
+expected. The next agent to add a digest to core would not know the platform had
+been spent.
+
+The alternative was considered and is expensive rather than easy: Web Crypto's
+`crypto.subtle.digest` is the correct primitive on mobile and it is asynchronous,
+which would make `revisionOf` asynchronous and would break the synchronous,
+content-derived revision that read-your-writes depends on.
 
 ### F11 — `max_bytes` is declared twice, in two forms, for no stated reason
 
@@ -252,7 +274,7 @@ Left out of the F1 and F2 commits to keep each one about one decision.
 
 ## What this document is not
 
-It is not a task list. F1, F2, and F3 were fixed during this review; F6, F8, F9,
-F10, and F11 are open; F4, F5, and F7 are recorded so they are not re-diagnosed
-from scratch. `docs/roadmap.md` decides what gets built next, and
+It is not a task list. F1, F2, F3, F9, and F10 were fixed during this review; F6,
+F8, and F11 are open; F4, F5, and F7 are recorded so they are not re-diagnosed from
+scratch. `docs/roadmap.md` decides what gets built next, and
 `docs/open-decisions.md` records anything that changes the agreed direction.
