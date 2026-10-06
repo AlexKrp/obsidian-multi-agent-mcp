@@ -82,9 +82,14 @@ tasks:
       - sh scripts/contract-output.sh secrets:history sh scripts/secret-scan.sh history
 
   verify:
-    desc: Run every local validation applicable before a commit
+    desc: Run every local validation applicable before a commit or a push
     cmds:
       - sh scripts/contract-output.sh verify sh scripts/verify.sh
+
+  verify:commit:
+    desc: Run the fast validation gate before a commit (contract checks and typecheck)
+    cmds:
+      - sh scripts/contract-output.sh verify:commit sh scripts/verify-commit.sh
 
   git:stage:
     desc: Stage all repository changes for review

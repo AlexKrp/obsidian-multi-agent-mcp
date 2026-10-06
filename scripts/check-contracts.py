@@ -73,6 +73,12 @@ REQUIRED_TASKS = (
     "secrets:staged",
     "secrets:history",
     "verify",
+    # The fast gate the pre-commit hook runs. Pinned because the hook is the only thing
+    # standing between a commit and a contract that does not typecheck — the reference
+    # project's release-gate failure #1 was a missing typecheck, and ten type errors shipped
+    # silently because esbuild transpiles regardless. Removing this contract while the hook
+    # still called it would fail the hook rather than silently skipping the gate.
+    "verify:commit",
     "git:stage",
     "git:stage-paths",
     "git:commit",
@@ -245,10 +251,25 @@ def check_hook_delegation() -> None:
         fail(".husky/commit-msg must delegate to the commit:check contract")
 
     pre_commit = read(".githooks/pre-commit")
-    if "task verify" not in pre_commit:
-        fail(".githooks/pre-commit must run the verify contract")
+    # `verify:commit`, and specifically that — not "task verify". The fast gate's name contains
+    # the full gate's name as a substring, so a plain `"task verify" in pre_commit` test would
+    # keep passing after the split and would no longer be checking anything. The gate has to
+    # assert the contract the hook is actually supposed to run.
+    if "task verify:commit" not in pre_commit:
+        fail(".githooks/pre-commit must run the verify:commit contract")
     if "secrets:staged" not in pre_commit:
         fail(".githooks/pre-commit must run the secrets:staged contract")
+
+    # The split is only sound while the expensive half is still enforced somewhere. The pre-push
+    # hook reaches it through `push:check`, so the guarantee to hold is that `push:check` runs
+    # the full `verify`. Without this, deleting that one line would quietly move `lint`, `test`,
+    # and `build` from "before every commit" to "never", and every contract would still pass.
+    push_check = read("scripts/push-check.sh")
+    if "task verify" not in push_check:
+        fail(
+            "scripts/push-check.sh must run the full verify contract; it is the only thing "
+            "enforcing lint, test, and build since the pre-commit hook moved to verify:commit"
+        )
 
     pre_push = read(".githooks/pre-push")
     if "push:check" not in pre_push:

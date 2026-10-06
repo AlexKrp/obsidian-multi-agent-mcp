@@ -104,7 +104,7 @@ sh scripts/contract-output.sh LABEL COMMAND [ARG...]
 1. Run `task contracts:list` to discover the available checks.
 2. Run the smallest relevant contract while working, such as `task docs:check`
    after editing documentation or `task contract:lint` after touching tooling.
-3. Run `task verify` before committing.
+3. Run `task verify:commit` before committing, or `task verify` for the full gate.
 4. Stage the intended change set with `task git:stage`.
 5. Commit with `task git:commit MESSAGE='type(scope): subject'`.
 6. Push with `task git:push` only when the task explicitly requires publication.
@@ -121,8 +121,30 @@ example `docs(contracts): add the repository contract surface`.
 `.githooks/` holds the durable hook implementations and `.husky/` holds the thin
 entry points Husky installs. `task hooks:install` reinstalls the integration
 after a fresh clone. Do not edit the generated `.husky/_/` state; it is ignored
-and recreated on install. The pre-commit hook runs `task verify` and the staged
-secret scan; the pre-push hook checks the outgoing commit range and scans history.
+and recreated on install.
+
+**The gate is split by cost, not by importance.** The pre-commit hook runs
+`task verify:commit` — the five Python contract checks plus `typecheck`, about 15
+seconds — and the staged secret scan. The pre-push hook runs `task verify` in
+full, through `push:check`, so `lint`, `test`, and `build` are still enforced
+before anything is published. They are simply not run before every local commit.
+
+That split exists because the full gate takes about 91 seconds, roughly 76 of them
+in `lint`, `test`, and `build`. Making every commit pay that price pushes work
+toward batching several changes into one commit, which produces larger, harder-to-
+review commits. The fast tier is defined once, in `scripts/verify-commit.sh`, which
+`scripts/verify.sh` calls rather than repeating, so the two cannot drift.
+
+**The honest cost:** after this split a commit can land on a branch that fails
+lint, tests, or the build, and you find out at push. `task verify` remains one
+command when the full gate is wanted before committing. `typecheck` stays in the
+fast tier deliberately — the reference project's release-gate failure #1 was
+having no `typecheck` at all, so ten type errors shipped silently because esbuild
+transpiles regardless of types.
+
+`scripts/check-contracts.py` enforces both halves of this: the pre-commit hook must
+name `verify:commit`, and `push-check.sh` must still run the full `verify`. Delete
+either line and the split silently becomes "the slow checks never run".
 
 **Phase gate**
 
