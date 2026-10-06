@@ -163,6 +163,15 @@ with `TRANSPORT_DISABLED` because the shape is identical and only the remedy's o
 user flips a toggle either way. Inventing a fourth status for "a feature is off" would have split a
 closed mapping on one endpoint. `OPERATION_NOT_FOUND` is 404, matching everywhere else.
 
+**A promised distinction nothing guarded.** `docs/context-retrieval.md` decides in a named section
+that a served read is journalled under `context_served` rather than one of the five write and
+rejection operations, and the sixth value was added to the published `operation` enum. **No test
+asserted any of it.** A probe confirmed the service records the entry correctly, with purpose,
+include, and bytes — and the point stands regardless: `/v1/audit` published a filter value that no
+test would notice going missing, which is a contract promising a distinction and never making one.
+Two tests now cover it, one of which asserts both outcomes land in the same journal and stay
+distinguishable by `operation`.
+
 **The fourth is still open.** `advisoryWarnings` takes `{ inboundIncomplete, unrepresentableProperties,
 frontmatterWarnings }` and `ContextAssembly` carries only the third. The route currently passes
 `false` and `0` for the first two, which are **assertions rather than measurements** — and asserting

@@ -31,7 +31,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MAX_BYTES_PER_RESPONSE } from '../../src/core/limits.js';
-import type { ChangeJournal } from '../../src/core/journal.js';
+import { ChangeJournal } from '../../src/core/journal.js';
 import type { FeatureId } from '../../src/toggles.js';
 import { TRANSPORT_ON, appWithMockVault, readFailure, readSuccess } from './fixtures.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
@@ -259,6 +259,54 @@ describe('the context feature toggle', () => {
 		expect(entries[0]?.code).toBe('FEATURE_DISABLED');
 		// Per-route attribution, which the hop through `onError` could have lost.
 		expect(entries[0]?.detail['operation_id']).toBe('read_context');
+	});
+});
+
+describe('the journal records both outcomes', () => {
+	/**
+	 * A **served** read is journalled too, under its own operation.
+	 *
+	 * `docs/context-retrieval.md` decides this explicitly: a served read is not
+	 * `request_rejected` (nothing was refused), not `write_planned`, and above all not
+	 * `write_applied`. The journal is the substrate `undo` is defined against, so an entry that
+	 * misdescribes what happened cannot be told apart from a real one afterwards.
+	 *
+	 * Asserted here because the promise is otherwise unguarded: the operation is in the published
+	 * enum, so a reader of `/v1/audit` sees a filter value that nothing ever writes. That is a
+	 * contract that promises a distinction and then never makes one.
+	 */
+	it('records a served read under its own operation, with the purpose and the spend', async () => {
+		const journal = new ChangeJournal();
+		const { app } = contextApp(journal);
+
+		const response = await app.request(
+			post(requestBody('Projects/Roadmap.md', { purpose: 'summarise dependencies' })),
+		);
+		expect(response.status).toBe(200);
+
+		const entries = journal.query({ limit: 10 }).entries;
+		expect(entries).toHaveLength(1);
+		const [entry] = entries;
+		expect(entry?.operation).toBe('context_served');
+		expect(entry?.result).toBe('accepted');
+		expect(entry?.path).toBe('Projects/Roadmap.md');
+		// The two questions the entry exists to answer: why, and what it cost.
+		expect(entry?.detail['purpose']).toBe('summarise dependencies');
+		expect(entry?.detail['returned_bytes'] ?? 0).toBeGreaterThan(0);
+	});
+
+	it('keeps the two entry kinds distinguishable in one journal', async () => {
+		// The refusal and the success land in the same log, so they have to be told apart by
+		// `operation` and not merely by `result`. Before the `e78ed01` fix the refusal produced no
+		// entry at all, and a journal holding only successes looks exactly like a journal where the
+		// feature is always on.
+		const journal = new ChangeJournal();
+		const off = appWithMockVault(VAULT, { transport: TRANSPORT_ON, journal });
+		await off.app.request(post(requestBody('Projects/Roadmap.md')));
+		await contextApp(journal).app.request(post(requestBody('Projects/Roadmap.md')));
+
+		const operations = journal.query({ limit: 10 }).entries.map((entry) => entry.operation);
+		expect(operations.sort()).toEqual(['context_served', 'request_rejected']);
 	});
 });
 
