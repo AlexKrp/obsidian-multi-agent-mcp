@@ -464,9 +464,48 @@ agent can reason about its budget; this is where the two met.
   almost every real note. Converging the *semantics* was the fix; converging the *numbers* was
   not.
 
+### F14 — `docs:check` resolved no code references at all
+
+**Fixed. 71 references now checked, up from zero.**
+
+`check_code_references()` skipped every token starting with a `CODE_PREFIX` — and `src/` was the
+first member of that tuple. So **all 101 backticked `src/`, `scripts/`, and `.githooks/`
+references in the documentation set were unchecked**, which is the staleness pattern of F7
+reproduced inside the very check written to prevent it.
+
+The skip predated the rule and was there so illustrative snippets like
+`` `./.agent/skills/<name>/SKILL.md` `` would not be resolved. It exempted the references most
+likely to rot: a `file:line` goes stale the moment anything above it moves, and nothing said so.
+
+**What it found on first run:**
+
+| Broken reference | Where | Nature |
+| --- | --- | --- |
+| `src/core/context/service.ts:635` | `phase-1-tracker.md` | moved by the F8 port move — now a banner comment |
+| `src/core/context/service.ts:452` | `phase-1-tracker.md` | same |
+| `src/integrations/obsidian-vault.ts:278` | `phase-1-tracker.md` | still correct, but line-pinned |
+| two `scripts/` entries | `knowledge-api-needs.md` | **never existed here** — another system's files |
+
+The three line references were **dropped to bare file paths** rather than renumbered. That tracker
+is a historical log: an entry recording "the harness violated the vault port contract" is history,
+and rewriting it to point at today's line 278 would make the record claim something it never said.
+A file path carries the same information and cannot rot.
+
+`knowledge-api-needs.md` turned out to be a **whole-table problem**, not two bad links: it maps
+the API onto a knowledge-governance system whose `config/`, `validators/`, `evidence/`,
+`templater/`, and `scripts/` all live in that system's vault. Twenty-one paths, none of them in
+this repository. The document now says so above the table, and the checker exempts **that document
+by name** rather than by prefix — a prefix exemption would silently disable the check for any
+document that happened to mention `scripts/`, which is the hole this item closed.
+
+Two things deliberately not done: no `file:line` is checked *for accuracy* (only the file part is
+resolved), because a line that moved without its file moving cannot be detected without parsing the
+claim; and `.agent/skills/**` is excluded as vendored, since those documents describe their own
+projects' trees.
+
 ## What this document is not
 
 It is not a task list. F1, F2, F3, F9, F10, F11, and F12 were fixed during this
-review; F6 is open; F4, F5, F7, F8, and F13 are recorded so they are not
+review; F6 is open; F4, F5, F7, F8, F13, and F14 are recorded so they are not
 re-diagnosed from scratch. `docs/roadmap.md` decides what gets built next, and
 `docs/open-decisions.md` records anything that changes the agreed direction.

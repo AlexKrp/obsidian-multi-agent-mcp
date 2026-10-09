@@ -290,7 +290,7 @@ The durable gate. Checkers are standard-library Python and add no dependency.
 | `api:spec:check` | The committed document is byte-identical to what the routes generate |
 | `architecture:spec` | Regenerate `architecture/structure.json` from `src/` |
 | `architecture:spec:check` | The layering invariants hold, no new import cycle, the structure artifact is current |
-| `docs:check` | Every document indexed in all three places, every reference resolves |
+| `docs:check` | Every document indexed in all three places, every reference resolves, every backticked `src/`, `scripts/`, and `.githooks/` path exists |
 | `manifest:check` | Manifest structure, version agreement, `main.js` never committed |
 | `deps:add`, `deps:add-dev` | A runtime or development dependency enters the lockfile only through a contract, never a raw `npm` call |
 | `git:stage`, `git:stage-paths` | Staging goes through a contract; the second stages one path set so a commit can be reviewed while unrelated work is in the tree |

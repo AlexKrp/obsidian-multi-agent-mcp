@@ -153,7 +153,7 @@ is the injected **NFC** normaliser: it fixes a spelling and enforces nothing. Tr
 worst of the four — a security boundary that compiled cleanly and did nothing.
 
 **The test harness violated the vault port contract.** `tests/contract/fixtures.ts` rejected a read
-of a missing note with a bare `Error` where `src/integrations/obsidian-vault.ts:278` raises
+of a missing note with a bare `Error` where `src/integrations/obsidian-vault.ts` raises
 `ApiError('NOTE_NOT_FOUND')`. A bare `Error` reduces to `INTERNAL_ERROR`, so **every test of a
 missing note was asserting the harness's behaviour while production returned 404** — the suite was
 less strict than the system, which is the one thing a harness must not be. Fixed in the fixture.
@@ -177,14 +177,14 @@ and passed `inboundIncomplete: false, unrepresentableProperties: 0`. Those looke
 placeholders and were not:
 
 - **The context assembler already reports the truncated inbound walk itself** — its own omission and
-  its own wording at `src/core/context/service.ts:635`. Passing `false` stated a fact about a
+  its own wording in `src/core/context/service.ts`. Passing `false` stated a fact about a
   condition the route never checked, to a function whose only job is not to do that.
 - **`unrepresentableProperties: 0` described a narrowing pass context does not perform.** It returns
   `Record<string, unknown>` raw where `GET /v1/note` counts values it could not represent.
 
 So the fix was not to add the two fields to `ContextAssembly` — it was to stop passing facts a route
 did not measure. `frontMatterWarnings` moved to a new `src/adapters/http/advisories.ts` and both
-routes call it, which keeps the promise `src/core/context/service.ts:452` makes by returning ids
+routes call it, which keeps the promise `src/core/context/service.ts` makes by returning ids
 rather than prose: one renderer per warning, not two to keep in step. The two note-specific
 conditions stayed in `note-read.ts`, where they are actually measured; moving them would have made
 the new module the place to pass unmeasured facts, which is the defect being fixed.

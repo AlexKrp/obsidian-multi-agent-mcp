@@ -451,6 +451,18 @@ The knowledge API must not initially provide:
 
 ## Source-of-truth mapping
 
+**The paths in this table are not in this repository.** They are the knowledge-governance
+system's own files — `config/`, `validators/`, `evidence/`, `templater/`, `scripts/` — living
+in the vault that system runs in. They are named here to say *what the API must wrap*, not to
+point at code in `agentic-obsidian-api`, and several have never existed under this repository's
+root at all.
+
+`task docs:check` resolves backticked `src/`, `scripts/`, and `.githooks/` paths against this
+repository, so it would report every one of them as missing. It is told this table is external
+rather than being taught to skip a prefix, because the rule a reader needs is "these names
+belong to another tree", and a prefix exemption would hide the same confusion in a document that
+*is* about this repository.
+
 | API capability | Existing source |
 | --- | --- |
 | Template contract | `config/template-routes.yml`, `config/note-types.yml`, `schemas/` |

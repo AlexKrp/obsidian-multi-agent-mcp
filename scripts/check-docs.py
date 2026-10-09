@@ -180,6 +180,90 @@ def check_code_references() -> int:
     return checked
 
 
+#: Documents whose `src/` and `scripts/` paths name **another repository's** files.
+#:
+#: `docs/knowledge-api-needs.md` maps the API onto an existing knowledge-governance system —
+#: its `config/`, `validators/`, `evidence/`, `templater/`, and `scripts/` all live in that
+#: system's vault, and several have never existed under this repository's root. The document says
+#: so at the head of the table.
+#:
+#: Named per document rather than exempted by prefix, because the rule a reader needs is "these
+#: particular names belong to a different tree". A prefix exemption would silently disable the
+#: check for any document that happened to use `scripts/`, which is exactly the hole this work
+#: closed. The list is meant to stay short: a second entry means a document is documenting paths
+#: it does not own, which is worth fixing rather than excepting.
+EXTERNAL_CODE_REFERENCE_DOCS = ("docs/knowledge-api-needs.md",)
+
+
+def is_vendored(relative: str) -> bool:
+    """Whether a document's code references describe another project.
+
+    `.agent/skills/` holds third-party skill documentation whose `src/` examples are about
+    *their* repositories — an Obsidian plugin's `src/scss/`, a Hono app's `src/client.ts`.
+    Resolving those against this repository would fail permanently and correctly, so they are
+    excluded rather than "fixed": the reference is not wrong, it answers to a different tree.
+    """
+    return relative.startswith(".")
+
+
+def source_reference(token: str) -> str | None:
+    """The path part of a backticked code reference, or None if it is not one.
+
+    Strips a trailing `:line` or `:line-line` so `src/core/budget.ts:243` checks the file.
+    A reference with no line suffix is returned unchanged.
+    """
+    head = token.split(":", 1)[0]
+    return head if head.startswith(CODE_PREFIXES) else None
+
+
+def check_source_references() -> int:
+    """Backticked `src/`, `scripts/`, and `.githooks/` paths must resolve.
+
+    ## Why this exists separately from `check_code_references`
+
+    That function skips `CODE_PREFIXES`, so **every** code reference in the documentation set
+    went unchecked — 101 of them at the time this was written. The skip predates the rule and
+    was there so illustrative snippets like `` `./.agent/skills/<name>/SKILL.md` `` would not be
+    resolved. It had the effect of exempting the references most likely to rot: a `file:line`
+    into a source file goes stale the moment anything above it moves, and nothing said so.
+
+    ## The scope is every document, not only the linked ones
+
+    The code references live mostly in documents outside `LINKED` — `phase-1-issues.md` alone
+    has 20. Checking only the linked set would have passed while leaving the densest set of
+    references unchecked, which is the same error in a new place.
+
+    ## What it found
+
+    Three stale `file:line` references in `docs/phase-1-tracker.md`, moved by the F8 port and
+    error-vocabulary moves, and two scripts in `docs/knowledge-api-needs.md` that were never
+    written. Both are recorded in `docs/phase-1-issues.md`.
+    """
+    checked = 0
+    for path in sorted(DOCS.glob("*.md")):
+        relative = f"docs/{path.name}"
+        if is_vendored(relative) or relative in EXTERNAL_CODE_REFERENCE_DOCS:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for token in sorted(set(BACKTICKED_PATH.findall(text))):
+            if is_illustrative(token):
+                continue
+            candidate = source_reference(token)
+            if candidate is None:
+                continue
+            if any(part in candidate.split("/") for part in IGNORED_PARTS):
+                continue
+            if candidate.endswith("/"):
+                # A directory mentioned as a destination rather than a file. Existence is
+                # still checked, because naming a directory that does not exist is the same
+                # error as naming a file that does not.
+                pass
+            if not (ROOT / candidate).exists():
+                fail(f"{relative} references {candidate}, which does not exist")
+            checked += 1
+    return checked
+
+
 def check_structure(docs: set[str]) -> None:
     readme = DOCS / "README.md"
     if readme.is_file() and "Status" not in readme.read_text(encoding="utf-8"):
@@ -198,6 +282,7 @@ def main() -> int:
     check_indexes(docs)
     links = check_links()
     code_refs = check_code_references()
+    source_refs = check_source_references()
     check_structure(docs)
 
     for message in failures:
@@ -209,6 +294,7 @@ def main() -> int:
 
     print(
         f"docs check ok documents={len(docs)} links={links} references={code_refs}"
+        f" sources={source_refs}"
     )
     return 0
 
