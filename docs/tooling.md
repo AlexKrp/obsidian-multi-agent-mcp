@@ -190,9 +190,32 @@ What the gate checks:
 | Core imports no other layer | The dependency-inversion rule, as a fact |
 | A feature imports no other feature | Cross-feature work routed through `core/` |
 | `obsidian` imported only by `integrations/` and the plugin edge | An Obsidian API call reaching the core, which is what would make it untestable without a runtime |
-| A route imports no other route but four named siblings | The request-lifecycle flowchart, with the exceptions as a to-do list |
+| A route imports no other route but three named siblings | The request-lifecycle flowchart, with the exceptions as a to-do list |
 | Every internal specifier resolves | A broken edge, which is not an external dependency |
 | The cycle set matches `KNOWN_CYCLES` | A new cycle, and a stale declaration that would hide the next one |
+
+### Why these rules live in Python and not in ESLint
+
+The obvious home for import-boundary rules is `no-restricted-imports`, and it was the plan
+before the first version shipped. It was replaced, deliberately, for three reasons.
+
+**One home per graph.** The cycle baseline and the layering rules describe the same import
+graph. In ESLint they would live in `eslint.config.mts`; here they live in the same Python file,
+so the route-sibling allowlist and `KNOWN_CYCLES` cannot drift apart — and both are places where
+a stale entry is worse than no entry, because the checker fails on a stale one in either
+direction.
+
+**Contract tooling stays standard-library only.** `AGENTS.md` requires it, so the checker adds
+no dependency and needs no lockfile change to stay honest.
+
+**The gate that matters already runs.** A layering violation fails `verify:commit`, which is the
+pre-commit hook. That is the guarantee that stops one landing.
+
+**The cost, stated plainly:** a violation shows nothing in an editor and nothing under `task lint`
+— it is caught at commit time rather than while writing. Two rules were fixed; four remain and
+all four are green. If editor feedback is ever wanted, the fix is to have ESLint *read* the
+allowlist from `check-boundaries.py` rather than to restate it, because a restated list is a
+second thing to edit.
 
 `architecture:spec:check` runs in the **fast tier**. It is standard-library Python
 over the source tree, so it costs milliseconds, and a layering violation is cheap

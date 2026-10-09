@@ -15,6 +15,7 @@
 		"noPropertyAccessFromIndexSignature": false,
 		"exactOptionalPropertyTypes": true,
 		"isolatedModules": true,
+		"verbatimModuleSyntax": true,
 		"skipLibCheck": true,
 		"forceConsistentCasingInFileNames": true,
 		"allowSyntheticDefaultImports": true,
