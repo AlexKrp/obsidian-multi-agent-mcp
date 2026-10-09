@@ -148,12 +148,16 @@ lines, 8 of 58 modules are over 300 and 17 are over 200:
 | --- | --- | --- |
 | 713 | 1231 | `src/contract/audit.ts` |
 | 611 | 1051 | `src/core/ratelimit.ts` |
-| 531 | 1202 | `src/core/context/service.ts` |
-| 500 | 1133 | `src/adapters/http/routes/note-read.ts` |
+| 494 | 1185 | `src/adapters/http/routes/note-read.ts` |
+| 472 | 1110 | `src/core/context/service.ts` — was 515 before F8 moved the journal port out |
 | 445 | 1076 | `src/core/vault/markdown.ts` |
-| 400 | 603 | `src/adapters/http/routes/search.ts` |
-| 370 | 743 | `src/core/search/text.ts` |
+| 395 | 598 | `src/adapters/http/routes/search.ts` |
+| 369 | 742 | `src/core/search/text.ts` |
 | 361 | 924 | `src/adapters/http/middleware.ts` |
+
+Live figures — regenerate with `task architecture:spec` rather than trusting this table, since
+nothing checks it. The count is still 8, because F8 and F13 moved code *out* of two files and
+`includes.ts` plus `errors.ts` landed well under the threshold.
 
 Fifty-four percent of `src/` is comment and blank line. That density is a
 deliberate asset — it is why `paths.ts` records why it reimplements `normalizePath`
@@ -162,7 +166,15 @@ threshold must exclude comments. A `wc -l` rule would flag 27 files and measure
 documentation quality instead of complexity.
 
 `note-read.ts` is the one with a mixed load: query schemas, note assembly, the
-inbound link walk, and response shaping in a single module.
+inbound link walk, and response shaping in a single module. It also shrank during this review —
+the budget fields and the walk knob moved out — so its remaining bulk is more clearly one concern
+split into two files than it was.
+
+Suggested order, easiest first so the risky work lands on a settled tree: `contract/audit.ts`
+(pure functions over two documents, so splitting cannot change behaviour), then `core/search/text.ts`,
+`adapters/http/middleware.ts`, `core/vault/markdown.ts`, `core/ratelimit.ts`,
+`adapters/http/routes/note-read.ts`, `adapters/http/routes/search.ts`, and `core/context/service.ts`
+**last** — widest blast radius, and the file F8 already touched once.
 
 **Deliberately not a gate.** Nothing fails on size yet. The threshold needs
 calibrating against real decomposition work first, or it blocks every unrelated
@@ -201,7 +213,7 @@ duplicate is a harness-config question, not a repository defect. Whoever owns th
 parent workspace's `.opencode` directory should delete it or re-sync it, because
 an agent that loads it starts from a false picture of the tree.
 
-### F8 — Four import cycles, all declared
+### F8 — Four import cycles, two of them worth breaking
 
 **Both breakable cycles are now fixed. `KNOWN_CYCLES` is down to two, both deliberate.**
 
@@ -277,16 +289,19 @@ and what broke it. A silent deletion would hide the next one.
 
 ### F9 — `node:crypto` in core permanently forecloses mobile
 
-**Open. One line of documentation.**
+**Fixed. Now recorded in `docs/tooling.md`.**
 
 `src/core/vault/revision.ts` imports `node:crypto`. `manifest.json` correctly sets
-`isDesktopOnly: true`, but the reason is not written down, and it is not
+`isDesktopOnly: true`, but the reason was not written down, and it is not
 `listener.ts` — the HTTP listener is obviously desktop. It is a **hash function in
 the core**, which is the one place the guidance about avoiding Node APIs is least
-expected.
+expected. The next agent to add a digest to core would not know the platform had
+been spent.
 
-The next agent to add a digest to core will not know the platform has been spent.
-Worth a row in `docs/tooling.md` beside the manual `minAppVersion` floors.
+The alternative was considered and is expensive rather than easy: Web Crypto's
+`crypto.subtle.digest` is the correct primitive on mobile and it is asynchronous,
+which would make `revisionOf` asynchronous and would break the synchronous,
+content-derived revision that read-your-writes depends on.
 
 ### F10 — `tsconfig.json` set no `types`, which breaks on TypeScript 6
 
@@ -305,22 +320,6 @@ every transitive `@types` package in the tree from being loaded.
 
 Verified rather than assumed: `task typecheck` and `task verify` both pass with it
 set, so nothing was relying on the implicit enumeration.
-
-### F9 — `node:crypto` in core permanently forecloses mobile
-
-**Fixed. Now recorded in `docs/tooling.md`.**
-
-`src/core/vault/revision.ts` imports `node:crypto`. `manifest.json` correctly sets
-`isDesktopOnly: true`, but the reason was not written down, and it is not
-`listener.ts` — the HTTP listener is obviously desktop. It is a **hash function in
-the core**, which is the one place the guidance about avoiding Node APIs is least
-expected. The next agent to add a digest to core would not know the platform had
-been spent.
-
-The alternative was considered and is expensive rather than easy: Web Crypto's
-`crypto.subtle.digest` is the correct primitive on mobile and it is asynchronous,
-which would make `revisionOf` asynchronous and would break the synchronous,
-content-derived revision that read-your-writes depends on.
 
 ### F11 — `max_bytes` was declared twice, in two forms, for no stated reason
 
@@ -505,7 +504,7 @@ projects' trees.
 
 ## What this document is not
 
-It is not a task list. F1, F2, F3, F9, F10, F11, and F12 were fixed during this
-review; F6 is open; F4, F5, F7, F8, F13, and F14 are recorded so they are not
+It is not a task list. **F1, F2, F3, F8, F9, F10, F11, F12, F13, and F14 were fixed
+during this review.** F6 is the only open finding. F4, F5, and F7 are recorded so they are not
 re-diagnosed from scratch. `docs/roadmap.md` decides what gets built next, and
 `docs/open-decisions.md` records anything that changes the agreed direction.
