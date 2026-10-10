@@ -14,6 +14,7 @@
  */
 
 import {
+	Notice,
 	PluginSettingTab,
 	type App,
 	type SettingDefinition,
@@ -96,6 +97,16 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		if (key === 'restEnabled') {
 			await this.plugin.applyTransportSettings({ restEnabled: value === true });
 			this.update();
+			// Said once, at the moment it becomes true, because that is the only moment the
+			// user can act on it. `docs/audit-repository.md` R-004: the transport defaults to
+			// off, and no credential is composed yet, so enabling this makes every note in the
+			// vault readable by any process that can reach the loopback port. The capability
+			// report says so too; a Notice says it to the person holding the vault.
+			if (value === true) {
+				new Notice(
+					'The API is now serving your vault to any local process: no credential is required yet.',
+				);
+			}
 			return;
 		}
 		if (key === 'restHost' && typeof value === 'string' && value.trim().length > 0) {

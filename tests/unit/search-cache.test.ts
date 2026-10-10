@@ -157,15 +157,22 @@ describe('the LRU discipline', () => {
 		expect(cache.get('k9', 1)).toBeDefined();
 	});
 
-	it('keeps one entry even when it is larger than the whole bound', () => {
-		const cache = new LruResultCache<TestScan>({ capacity: 10, maxBytes: 10 });
-		cache.store('huge', 1, { complete: true, filler: 'x'.repeat(1_000) });
+	it('refuses an entry larger than the whole bound, rather than holding it alone', () => {
+		const cache = new LruResultCache<TestScan>({ capacity: 10, maxBytes: 200 });
+		const stored = cache.store('huge', 1, { complete: true, filler: 'x'.repeat(1_000) });
 
-		// A complete scan is worth a slot even when it cannot coexist with anything, and the
-		// next store evicts it again.
-		expect(cache.get('huge', 1)).toBeDefined();
-		cache.store('other', 1, scanOf());
+		// An entry that cannot coexist with anything also cannot evict anything useful: the
+		// eviction loop is guarded on a non-empty map, so admitting one leaves `heldBytes`
+		// reporting whatever the entry cost and the published bound describing nothing. A
+		// refused store is a miss, which the caller already handles by scanning again.
+		expect(stored).toBe(false);
 		expect(cache.get('huge', 1)).toBeUndefined();
+		expect(cache.stats.heldBytes).toBe(0);
+		expect(cache.stats.entries).toBe(0);
+
+		// And the refusal must not poison the cache: a value that does fit still lands.
+		expect(cache.store('small', 1, scanOf())).toBe(true);
+		expect(cache.stats.heldBytes).toBeLessThanOrEqual(200);
 	});
 
 	it('accounts for evicted bytes, so the total never drifts upwards', () => {

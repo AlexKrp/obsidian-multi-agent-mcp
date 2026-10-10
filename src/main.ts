@@ -109,6 +109,30 @@ export default class AgenticObsidianPlugin extends Plugin {
 
 		this.addSettingTab(new AgenticObsidianSettingTab(this.app, this));
 
+		/**
+		 * The vault revision, advanced on every change.
+		 *
+		 * These four registrations are the only invalidation mechanism the result cache has.
+		 * Without them the revision stays at 1 for the life of the process, so a search repeated
+		 * after an edit is served the pre-edit answer under a `result_cache: "hit"` — the
+		 * confidently wrong answer this repository is organised against. See
+		 * `docs/audit-repository.md`, R-001.
+		 *
+		 * `registerEvent`, not a bare `on`: Obsidian tears plugin event handlers down with the
+		 * plugin, so this needs no `onunload` counterpart and cannot outlive a reload.
+		 *
+		 * Four names rather than one, because `Vault` has no "anything changed" event, and no
+		 * coalescing on purpose: `src/core/runtime.ts` argues the conservative direction, where a
+		 * spurious bump costs a rescan and a missed one costs a wrong answer. Written out rather
+		 * than looped because `Vault.on` has one overload per name, so a union argument matches
+		 * none of them.
+		 */
+		const bumpRevision = (): number => this.runtime.revision.bump();
+		this.registerEvent(this.app.vault.on('create', bumpRevision));
+		this.registerEvent(this.app.vault.on('modify', bumpRevision));
+		this.registerEvent(this.app.vault.on('delete', bumpRevision));
+		this.registerEvent(this.app.vault.on('rename', bumpRevision));
+
 		// A command rather than a ribbon icon: there is no view to surface yet, and
 		// a ribbon icon with nothing behind it is noise. No default hotkey, per the
 		// plugin guidelines.

@@ -472,7 +472,23 @@ async function scanVault(
 		structure: services.vault.structure,
 		filters,
 		normalise: services.normalise,
+		reads: services.reads,
+		yieldToEventLoop: () => services.yieldToEventLoop(),
 	});
+
+	// A pre-filter that stopped early narrowed a subset of the vault, and saying so is the
+	// difference between a partial answer and an answer that merely looks complete. The
+	// omission carries the first file this request never judged, which is the one thing a
+	// caller can act on — candidates are path-ordered, so a `path_prefix` at or after it
+	// reaches the rest. `docs/audit-repository.md` R-002.
+	if (outcome.stoppedAt !== null) {
+		omissions.push(omitted(outcome.stoppedAt, 'rate_limit'));
+		warnings.push(
+			'The read budget or the deadline stopped the pre-filter, so files from ' +
+				`${outcome.stoppedAt} onward were never narrowed and could match. The first is named in ` +
+				'meta.omitted; ask again with a path_prefix that starts at or after it.',
+		);
+	}
 
 	if (outcome.unindexed > 0) {
 		warnings.push(

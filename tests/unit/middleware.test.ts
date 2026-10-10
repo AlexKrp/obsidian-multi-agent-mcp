@@ -796,21 +796,21 @@ describe('the app', () => {
 		// the check chain travels on each route's `middleware` list instead; see
 		// `attachCheckChain` and `routes/mount.ts`.
 		//
-		// **The app does now register one app-level middleware**, `guardRequestBody`, and the
-		// exemption in `auditRouteSchemas` exists for it. It has to be app-level: `@hono/zod-openapi`
-		// parses and validates the declared request body *before* the handler runs, so a body-size
-		// cap enforced in a handler would bound nothing — the memory is already spent, which is the
-		// reference project's 256 MiB defect with a smaller number attached.
+		// **There are no `ALL` entries at all now.** `guardRequestBody` used to be the one
+		// app-level middleware, which meant it read and parsed every body ahead of transport,
+		// authentication, feature and scope, and its refusals escaped unjournalled because the
+		// reporter is published downstream of it. It is now composed by `middlewareFor`, after the
+		// chain passes and before the handler, which is still early enough for the cap — the
+		// property that made it app-level is "before the handler", not "before the routes" — and
+		// is the fix in `docs/audit-hono-http.md` HTTP-001.
 		//
-		// So this no longer asserts "no middleware", which was an accident of there being no
-		// middleware to register. It asserts the invariant that actually protects check 1: the only
-		// entries in the table that the document cannot describe are `ALL` ones, and every real
-		// operation is a real operation.
+		// So this asserts the strongest form of the invariant: every entry in the table is a real
+		// operation, so check 1 needs no `ALL` exemption to pass.
 		const routes = createApp({}).routes;
 		const operations = routes.filter((route) => route.method !== 'ALL');
 		const middleware = routes.filter((route) => route.method === 'ALL');
 
-		expect(middleware).toHaveLength(1);
+		expect(middleware).toHaveLength(0);
 		expect(operations.length).toBeGreaterThan(0);
 		// Nothing that is not `ALL` may reach the document check unexamined. A future
 		// `app.get(...)` would land here and be caught by check 1, not silently exempted.

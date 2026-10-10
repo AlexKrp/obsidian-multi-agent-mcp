@@ -258,13 +258,20 @@ export interface MockFolder extends MockAbstractFile {
 }
 
 /**
- * The read surface of `Vault`.
+ * The read surface of `Vault`, plus its change events.
  *
  * Only reads. `create`, `modify`, `process`, `append`, `delete`, `trash`,
- * `rename`, the binary methods, `adapter`, and the event bus are absent on
- * purpose: a caller that wants one gets a compile error naming it, which is a far
- * better failure than a fake method that returns `undefined` and lets a write test
- * pass without having written anything.
+ * `rename`, the binary methods, and `adapter` are absent on purpose: a caller that
+ * wants one gets a compile error naming it, which is a far better failure than a
+ * fake method that returns `undefined` and lets a write test pass without having
+ * written anything.
+ *
+ * `on` is present because the plugin's vault-revision wiring is nothing but an
+ * event subscription (`src/main.ts`), and a harness that cannot subscribe cannot
+ * test it. Firing one is done through the `emitVaultEvent` function below rather
+ * than through a method here, so this interface stays a subset of the real `Vault`
+ * — which `AppSurfaceIsReal` below enforces at compile time, and which a harness
+ * verb added to this interface would break.
  */
 export interface MockVault {
 	readonly configDir: string;
@@ -278,6 +285,60 @@ export interface MockVault {
 	getAllLoadedFiles(): readonly MockAbstractFile[];
 	read(file: MockFile): Promise<string>;
 	cachedRead(file: MockFile): Promise<string>;
+	/**
+	 * Subscribe to a change event.
+	 *
+	 * One shape for every name, unlike the real per-name overloads, because the
+	 * plugin registers the same zero-argument callback for all four and reproducing
+	 * the overload union would be the harness re-implementing a type no test here
+	 * is about. `src/main.ts` typechecks against the real overloads regardless.
+	 */
+	on(name: string, callback: (file: MockAbstractFile, oldPath?: string) => unknown): EventRef;
+}
+
+/**
+ * What `Vault.on` returns, and what `Plugin.registerEvent` accepts.
+ *
+ * Empty, and identical to Obsidian's own empty `EventRef`. An earlier version gave
+ * the mock's ref an `id` for realism and `task typecheck` rejected it, which is
+ * `AppSurfaceIsReal` doing exactly its job: the real type carries nothing, so
+ * anything the mock adds is an API this harness invented.
+ */
+export type EventRef = object
+
+/**
+ * Subscribers per vault, keyed by the vault itself.
+ *
+ * A `WeakMap` rather than a field so the harness's own bookkeeping stays out of
+ * `MockVault`, which is held to being a subset of Obsidian's `Vault`.
+ */
+type VaultListener = (file: MockAbstractFile, oldPath?: string) => unknown;
+type ListenersByName = Map<string, VaultListener[]>;
+
+const eventListeners = new WeakMap<MockVault, ListenersByName>();
+
+/**
+ * Fire a change event at every current subscriber of `vault`.
+ *
+ * Returns how many handlers ran, which is how a test asserts that a subscription
+ * exists without holding the callback itself.
+ */
+export function emitVaultEvent(
+	vault: MockVault,
+	name: string,
+	file: MockAbstractFile,
+	oldPath?: string,
+): number {
+	const registered = [...(eventListeners.get(vault)?.get(name) ?? [])];
+	for (const callback of registered) {
+		callback(file, oldPath);
+	}
+	return registered.length;
+}
+
+/** How many handlers are currently subscribed to `name` on `vault`. */
+export function vaultSubscribers(vault: MockVault, name: string): number {
+	return eventListeners.get(vault)?.get(name)?.length ?? 0;
 }
 
 /**
@@ -652,7 +713,17 @@ export function createMockApp(fixture: MockVaultFixture = {}): MockApp {
 		getAllLoadedFiles: () => [...orderedFolders, ...orderedFiles],
 		read: (file) => readContent(file, 'read'),
 		cachedRead: (file) => readContent(file, 'cachedRead'),
+		on: (name, callback) => {
+			const byName: ListenersByName = eventListeners.get(vault) ?? new Map<string, VaultListener[]>();
+			const registered = byName.get(name) ?? [];
+			registered.push(callback);
+			byName.set(name, registered);
+			eventListeners.set(vault, byName);
+			return {};
+		},
 	};
+
+	eventListeners.set(vault, new Map<string, VaultListener[]>());
 
 	function makeFolder(path: string, parent: MockFolder | null): MockFolder {
 		return {

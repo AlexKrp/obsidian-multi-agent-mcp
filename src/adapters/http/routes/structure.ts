@@ -42,6 +42,7 @@ import { scopeExtension } from '../../../core/auth/scopes.js';
 import { successContent } from '../../../core/envelope.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
 import { contentEnvelope, errorRefusal, jsonBody } from '../schema.js';
+import { admitVaultRead } from './search-runtime.js';
 import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 import {
 	advisoryWarnings,
@@ -137,6 +138,7 @@ export const route = createRoute({
 		400: errorRefusal(400, ['INVALID_PATH', 'INVALID_ARGUMENT'], 'A path that failed the path policy, or a missing one.'),
 		404: errorRefusal(404, ['NOTE_NOT_FOUND'], 'The vault holds no note at that path.'),
 		413: errorRefusal(413, ['RESULT_LIMIT_EXCEEDED'], 'A budget above the published ceiling.'),
+		429: errorRefusal(429, ['RATE_LIMITED'], 'The read budget or the in-flight cap refused on arrival.'),
 		503: errorRefusal(503, ['TRANSPORT_DISABLED'], 'The REST listener is switched off.'),
 		500: errorRefusal(500, ['INTERNAL_ERROR'], 'A fault on this side.'),
 	},
@@ -165,6 +167,10 @@ export function registerNoteStructure(mount: RouteMount, services: ResolvedAppSe
 		},
 		async (c) => {
 			const caller = c.get('caller');
+
+			// Admission before any vault access, so a refused request costs one in-flight
+			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
+			await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
 			const query = c.req.valid('query');
 
 			requireAcceptableByteBudget(query.max_response_bytes);

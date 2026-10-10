@@ -75,6 +75,7 @@ interface CapabilitiesBody {
 	}[];
 	readonly transports: readonly { readonly id: string; readonly enabled: boolean; readonly base_path: string }[];
 	readonly limits: typeof LIMITS;
+	readonly authentication_required: boolean;
 	readonly caller?: unknown;
 }
 
@@ -305,6 +306,35 @@ describe('GET /v1/capabilities', () => {
  * Both directions are asserted. Checking only one is how a number ends up in the
  * document that nothing enforces.
  */
+describe('the published authentication posture', () => {
+	/**
+	 * `docs/audit-repository.md` R-004.
+	 *
+	 * Phase 1 composes `anonymousAuthenticator`, so every caller holds every scope and any
+	 * local process that can reach the loopback port reads the whole vault. The transport
+	 * defaults to off, which is most of the risk — but "off until switched on" only helps a
+	 * user who knows what switching on costs, so the capability report has to say it where an
+	 * agent reads it before sending anything.
+	 */
+	it('says no credential is required while the anonymous authenticator is composed', async () => {
+		const { app } = appWithMockVault();
+		const response = await app.request('/v1/capabilities');
+		const body = await readSuccess<{ authentication_required: boolean }>(response);
+
+		expect(body.data.authentication_required).toBe(false);
+	});
+
+	it('omits the caller block for an unauthenticated request, consistently with it', async () => {
+		const { app } = appWithMockVault();
+		const response = await app.request('/v1/capabilities');
+		const body = await readSuccess<{ authentication_required: boolean; caller?: unknown }>(response);
+
+		// Two statements about the same fact, and they must not disagree: the report says no
+		// credential is required, and this request produced no caller.
+		expect(body.data.caller).toBeUndefined();
+	});
+});
+
 describe('the published limits block', () => {
 	it('declares exactly the limits core publishes', () => {
 		expect([...declaredLimitPaths()].sort()).toEqual([...publishedLimitLeaves().keys()].sort());

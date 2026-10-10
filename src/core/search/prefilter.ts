@@ -67,6 +67,7 @@
  */
 
 import { isWithinPrefix, type PathNormaliser } from '../vault/paths.js';
+import type { ScanReadBudget } from './scan.js';
 import {
 	propertyStringList,
 	type CachedStructure,
@@ -396,6 +397,14 @@ export interface PreFilterOutcome {
 	 * narrower, and equal to `cacheMisses` when there is one.
 	 */
 	readonly unindexed: number;
+	/**
+	 * The first candidate this phase did not consider, because the admitted budget had already
+	 * stopped, or `null` when it considered every file.
+	 *
+	 * Named rather than implied: without it the scan would go on to answer from a subset and
+	 * `meta.scan` would report nothing about the files that narrowing never reached.
+	 */
+	readonly stoppedAt: string | null;
 }
 
 /** The candidates, the index they are judged against, and the normal form to judge in. */
@@ -409,9 +418,36 @@ export interface PreFilterInput {
 	 * compile. See the module header.
 	 */
 	readonly normalise: PathNormaliser;
+	/**
+	 * The already-admitted read budget, consulted for its **stop reason only**.
+	 *
+	 * ## Why the pre-filter needs it at all
+	 *
+	 * `docs/audit-repository.md` R-002: this loop walked the whole listing, awaiting a
+	 * `getStructure` per candidate, with no charge, no yield and no deadline check — so the
+	 * `request_deadline_ms` the caller set was not observed here at all, and on a large vault
+	 * this phase alone could hold the editor's event loop for the whole pass.
+	 *
+	 * **`stopReason()`, never `charge()`.** This phase reads the metadata cache and no file
+	 * bytes, and every survivor is charged again by the scan loop that follows. Charging
+	 * here would bill the caller twice for one note and make the published
+	 * `per_credential` figure a worse promise than an unbounded loop.
+	 */
+	readonly reads: ScanReadBudget;
+	/** Injected event-loop yield, on the same batching the scan loop uses. */
+	readonly yieldToEventLoop: () => Promise<void>;
 }
 
 const NO_CANDIDATES: readonly VaultFile[] = Object.freeze([]);
+
+/**
+ * Files considered between two event-loop yields.
+ *
+ * The same value `text.ts` uses for its scan loop. Deliberately not shared: this module
+ * takes no dependency on a scan service, and two constants of the same size in two
+ * different loops is not a rule worth centralising.
+ */
+export const PREFILTER_BATCH_SIZE = 8;
 
 /**
  * Narrow `files` using the metadata cache, reading no bytes.
@@ -432,7 +468,7 @@ const NO_CANDIDATES: readonly VaultFile[] = Object.freeze([]);
  * asserts the ranking is reproducible, and this is where reproducibility starts.
  */
 export async function preFilter(input: PreFilterInput): Promise<PreFilterOutcome> {
-	const { files, structure, filters, normalise } = input;
+	const { files, structure, filters, normalise, reads, yieldToEventLoop } = input;
 	const byPrefix = filters.pathPrefix.length > 0;
 	const byMtime = filters.modifiedAfter !== null;
 	const byTag = filters.tags.length > 0;
@@ -445,8 +481,26 @@ export async function preFilter(input: PreFilterInput): Promise<PreFilterOutcome
 	let droppedByProperty = 0;
 	let droppedByMtime = 0;
 	let unindexed = 0;
+	let stoppedAt: string | null = null;
 
-	for (const file of files) {
+	for (let index = 0; index < files.length; index += 1) {
+		const file = files[index];
+		if (file === undefined) {
+			break;
+		}
+
+		// Cooperative, and on the same two controls the scan loop uses. Yielding first means a
+		// candidate that cannot be narrowed cannot skip the hand-back; the stop check is
+		// per-candidate and therefore tighter than "per batch", and the batch only decides
+		// where the loop gives the event loop back.
+		if (index > 0 && index % PREFILTER_BATCH_SIZE === 0) {
+			await yieldToEventLoop();
+		}
+		if (reads.stopReason() !== null) {
+			stoppedAt = file.path;
+			break;
+		}
+
 		// A path and a stat the listing already carried: no cache, no read, and therefore
 		// no possible staleness.
 		if (byPrefix && !isWithinPrefix(file.path, filters.pathPrefix, normalise)) {
@@ -489,6 +543,7 @@ export async function preFilter(input: PreFilterInput): Promise<PreFilterOutcome
 		droppedByProperty,
 		droppedByMtime,
 		unindexed: cacheBacked ? unindexed : 0,
+		stoppedAt,
 	});
 }
 

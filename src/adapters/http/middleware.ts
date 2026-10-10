@@ -77,6 +77,7 @@ import type { RequestContext } from '../../core/envelope.js';
 import { ApiError } from '../../errors.js';
 import type { FeatureId } from '../../toggles.js';
 import { errorResponse, reduceToApiError } from './errors.js';
+import { guardRequestBody } from './body.js';
 
 /* ------------------------------------------------------------------------- *
  * Ports
@@ -835,7 +836,16 @@ export function middlewareFor(
 			const caller = await chain.run(begun, context.req.raw, requirement);
 			identity = caller.identity;
 			context.set('caller', caller);
-			await next();
+			// The body guard, here rather than as `app.use('*', …)`.
+			//
+			// It still runs before the route handler and so before the declared body is
+			// validated, which is the only property the cap depends on — a limit enforced
+			// *inside* the handler would arrive after the body was buffered, bounding nothing.
+			// What moving it here buys is everything that runs between: transport,
+			// authentication, feature and scope now all refuse before a byte is read, and the
+			// refusal reaches the observer set above instead of escaping unmetered and
+			// unrecorded. See `docs/audit-hono-http.md` HTTP-001.
+			await guardRequestBody(context, next);
 		} catch (error: unknown) {
 			const refusal = reduceToApiError(error);
 			notifyObserver(observer, {

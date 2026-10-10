@@ -53,6 +53,7 @@ import {
 	type TextSearchRequest,
 	type TextSearchServices,
 } from '../../src/core/search/text.js';
+import { PREFILTER_BATCH_SIZE } from '../../src/core/search/prefilter.js';
 import { createMockApp, type MockApp, type MockFileFixture } from '../mocks/obsidian.js';
 import {
 	NORMALISE,
@@ -539,10 +540,13 @@ describe('cooperative yielding', () => {
 
 		await searchText(request({ max_results: 1 }), services);
 
-		// Twenty candidates in batches of eight: two boundary hand-backs before the last
-		// partial batch, which is what keeps a 2,000-file scan from holding the event loop.
-		expect(yields.calls).toBe(2);
+		// Twenty candidates in batches of eight, through **two** batched loops: the pre-filter
+		// (R-002 made it cooperative too) and the scan. Each yields twice before its last
+		// partial batch, so four hand-backs in total — which is what keeps a 2,000-file request
+		// from holding the editor's event loop.
+		expect(yields.calls).toBe(4);
 		expect(SCAN_BATCH_SIZE).toBe(8);
+		expect(PREFILTER_BATCH_SIZE).toBe(SCAN_BATCH_SIZE);
 	});
 
 	it('still yields when every candidate in a batch was filtered out unreadable', async () => {
@@ -558,7 +562,10 @@ describe('cooperative yielding', () => {
 
 		// A candidate that could not be read must not skip the hand-back: that `continue` used
 		// to bypass it, and the fix is asserted here rather than remembered.
-		expect(yields.calls).toBe(1);
+		//
+		// Two, not one: nine candidates cross a batch boundary in the pre-filter as well as in
+		// the scan loop, and both yield there.
+		expect(yields.calls).toBe(2);
 		expect(assembly.omitted).toHaveLength(9);
 	});
 });

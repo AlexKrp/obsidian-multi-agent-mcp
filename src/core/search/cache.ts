@@ -233,9 +233,17 @@ export class LruResultCache<T extends CacheableValue> implements ResultCache<T> 
 		}
 
 		const bytes = byteCostOf(value);
-		// Evicting before inserting, so the bound holds the moment the entry lands. An entry
-		// larger than the whole bound still goes in: a complete scan is worth one slot even when
-		// it cannot coexist with anything, and the next store evicts it again.
+		// A result that cannot fit the cache at all is refused, not admitted. Without this the
+		// eviction loop below cannot run — it is guarded on a non-empty map — so an oversized
+		// entry lands whatever the bound says, and `heldBytes` reports whatever the entry cost.
+		// The caller is already scanning, so it already has the answer; the cache exists to make
+		// the *second* identical question cheap, and one entry that shares with nothing has no
+		// second. Refusing costs a repeat scan and keeps the published bound true.
+		if (bytes > this.maxBytes) {
+			return false;
+		}
+
+		// Evicting before inserting, so the bound holds the moment the entry lands.
 		while (this.entries.size > 0 && this.wouldOverflow(bytes)) {
 			this.evictOldest();
 		}

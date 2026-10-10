@@ -488,20 +488,20 @@ export function createApp(services: AppServices): OpenAPIHono {
 	const chain = createCheckChain(resolved);
 	const app = new OpenAPIHono({ defaultHook: validationHookFor(chain) });
 
-	// The request-body cap, upstream of every route and therefore upstream of the per-route body
-	// validator.
+	// **The request-body cap is no longer registered here.** It used to be `app.use('*',
+	// guardRequestBody)`, ahead of every route and therefore ahead of every check, so a body
+	// was read and parsed before transport, authentication, feature and scope ran — and a
+	// refusal escaped with no journal entry, because the reporter that records one is only
+	// published by the per-route middleware downstream of this line.
 	//
-	// **This is the only thing bounding a request body, and it has to be here.** `@hono/zod-openapi`
-	// parses and validates the declared body before the handler runs, so a limit enforced inside a
-	// handler would arrive after the body had already been buffered — bounding nothing, which is the
-	// reference project's 256 MiB defect with a smaller number attached. `docs/security.md` requires
-	// a real cap and this is it.
+	// `middlewareFor` now calls `guardRequestBody` itself, after the chain passes and before
+	// the handler. That keeps the one property the cap depends on — it runs ahead of the
+	// handler, and so ahead of the declared body `@hono/zod-openapi` would otherwise buffer,
+	// which is the reference project's 256 MiB defect — while losing nothing. See
+	// `docs/audit-hono-http.md` HTTP-001 and `docs/audit-repository.md`, A12.
 	//
-	// `app.use` records an `ALL *` entry in Hono's route table, which check 1 of
-	// `task contract:check` compares against the document's operations. That check now ignores `ALL`
-	// entries, because `ALL` is Hono's marker for middleware and not an HTTP method — see
-	// `auditRouteSchemas` in `src/contract/audit.ts`. `routes/mount.ts` predicted this exact fix.
-	app.use('*', guardRequestBody);
+	// It also removes the `ALL *` entry this line put in Hono's route table, which check 1 of
+	// `task contract:check` compares against the document's operations.
 	attachCheckChain(app, chain);
 	app.onError(errorHandlerFor(chain));
 	app.notFound(notFoundHandlerFor(chain));

@@ -280,7 +280,19 @@ function analyse(rawInput: string, normalise: PathNormaliser): PathAnalysis {
 	// Collapsing first means `.` and `..` are only ever compared as whole
 	// segments, so a filename that merely contains dots is untouched.
 	const collapsed = input.replace(SEPARATOR_RUN, '/');
-	const rooted = LEADING_SEPARATOR.test(input) || DRIVE_ROOT.test(collapsed);
+	// **`rawInput`, not `input`, for the leading separator.** Obsidian's `normalizePath`
+	// "removes leading and trailing forward and backward slashes", so testing the
+	// normalised string could never see one: `/Projects/Alpha.md` is already
+	// `Projects/Alpha.md` by the time it is tested, `rooted` comes out false, and the
+	// published `absolute` refusal is unreachable in production — the caller gets a
+	// relocated vault-relative path instead. A UNC root collapses the same way.
+	//
+	// The drive letter is tested on `collapsed` because normalisation does not alter it.
+	// Both checks read the string the caller actually sent, which is the only place the
+	// evidence still exists; everything below reads `input`, so the policy and the returned
+	// path still agree about which vault-relative path was meant. See
+	// `docs/audit-obsidian-api.md` OBS-API-001.
+	const rooted = LEADING_SEPARATOR.test(rawInput) || DRIVE_ROOT.test(collapsed);
 
 	const segments: string[] = [];
 	let traversal = false;

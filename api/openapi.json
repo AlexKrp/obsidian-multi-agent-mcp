@@ -130,6 +130,10 @@
           "limits": {
             "$ref": "#/components/schemas/PublishedLimits"
           },
+          "authentication_required": {
+            "type": "boolean",
+            "description": "False while no credential is composed, which means every caller is the anonymous caller holding every scope and any local process can read the vault. True once the credential store lands."
+          },
           "caller": {
             "$ref": "#/components/schemas/Caller"
           }
@@ -140,7 +144,8 @@
           "core",
           "features",
           "transports",
-          "limits"
+          "limits",
+          "authentication_required"
         ]
       },
       "CapabilityResponse": {
@@ -1551,7 +1556,8 @@
             "items": {
               "type": "string"
             },
-            "description": "Tags that must all be present, matched on a segment boundary as in text search."
+            "maxItems": 32,
+            "description": "Tags that must all be present, matched on a segment boundary as in text search. At most 32 values."
           },
           "max_response_bytes": {
             "type": "integer",
@@ -1886,7 +1892,8 @@
             "items": {
               "type": "string"
             },
-            "description": "Tags that must all be present. Each matches on a segment boundary: `project` matches `#project` and `#project/obsidian`, never `#projectile`. The leading `#` is optional."
+            "maxItems": 32,
+            "description": "Tags that must all be present. Each matches on a segment boundary: `project` matches `#project` and `#project/obsidian`, never `#projectile`. The leading `#` is optional. At most 32 values."
           },
           "properties": {
             "type": "object",
@@ -2325,6 +2332,16 @@
               }
             }
           },
+          "429": {
+            "description": "The read budget or the in-flight cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "500": {
             "description": "A fault on this side. One of: INTERNAL_ERROR.",
             "content": {
@@ -2395,6 +2412,16 @@
           },
           "404": {
             "description": "The vault holds no note at that path. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget or the in-flight cap refused on arrival. One of: RATE_LIMITED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2528,6 +2555,16 @@
               }
             }
           },
+          "429": {
+            "description": "The read budget or the in-flight cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "500": {
             "description": "A fault on this side. One of: INTERNAL_ERROR.",
             "content": {
@@ -2632,6 +2669,16 @@
           },
           "413": {
             "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget or the in-flight cap refused on arrival. One of: RATE_LIMITED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2768,6 +2815,16 @@
           },
           "413": {
             "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget or the in-flight cap refused on arrival. One of: RATE_LIMITED.",
             "content": {
               "application/json": {
                 "schema": {

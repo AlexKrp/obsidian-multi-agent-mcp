@@ -119,6 +119,63 @@ export async function admitSearch(
 	}
 }
 
+/**
+ * The slice of the composed services an admission needs.
+ *
+ * Declared structurally rather than imported from `app.ts` so this module keeps no
+ * edge toward the composition root, which imports the routes that import this.
+ */
+export interface AdmissionClock {
+	now(): number;
+}
+
+export interface AdmissionServices {
+	readonly search: SearchRuntime | null;
+	readonly environment: AdmissionClock;
+	readonly yieldToEventLoop: () => Promise<void>;
+}
+
+/**
+ * Admit one vault read, or refuse it with `RATE_LIMITED`.
+ *
+ * ## Why the note routes need this
+ *
+ * `docs/audit-hono-http.md` HTTP-002 recorded that only the two search routes and
+ * `POST /v1/context` took admission, so the note routes reached the vault with no
+ * per-credential budget, no in-flight cap, and no deadline. That matters more than
+ * the missing rate limit: `GET /v1/note/links` materialises a copy of the whole
+ * link graph, and nothing bounded how many such requests ran at once on the one
+ * event loop the user is typing in.
+ *
+ * `GET /v1/audit` is deliberately **not** admitted. It reads the in-memory journal,
+ * costs no file reads, and charging a caller budget for work that costs nothing
+ * would make the published `per_credential` figure a worse promise, not a better
+ * one. Its route already documents why it declares no 429.
+ *
+ * One admission, not one per file read: a note read touches one note, so the
+ * arrival cost is the whole cost, and a request that empties its bucket *mid*
+ * read cannot be half-answered anyway.
+ *
+ * @throws ApiError `RATE_LIMITED` when the budget or the cap refuses on arrival,
+ * or `INTERNAL_ERROR` when no runtime is composed.
+ */
+export async function admitVaultRead(
+	services: AdmissionServices,
+	credentialId: string,
+	deadlineAtMs: number | null,
+): Promise<void> {
+	await admitSearch(requireSearchRuntime(services.search), {
+		credentialId,
+		expectedCost: 1,
+		// Null and absent both mean "no deadline", and the two are different types at the
+		// edge in `src/main.ts` — here the request type accepts null directly, so no
+		// conversion is needed and none is done.
+		deadlineAtMs,
+		now: () => services.environment.now(),
+		yieldToEventLoop: () => services.yieldToEventLoop(),
+	});
+}
+
 /** `ScanReadBudget`, projected from an admitted handle. Both search services charge against it. */
 export function scanBudgetFrom(admission: SearchAdmission): {
 	charge(): boolean;

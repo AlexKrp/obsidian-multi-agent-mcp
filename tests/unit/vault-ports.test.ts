@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { TFile } from 'obsidian';
+import type { TFile, Vault } from 'obsidian';
 
 import { createMockApp, type MockFile } from '../mocks/obsidian.js';
-import { fileOf, structureOf } from '../../src/integrations/obsidian-vault.js';
+import { createVaultReader, fileOf, structureOf } from '../../src/integrations/obsidian-vault.js';
 import {
 	linkSnapshot,
 	linkedSources,
@@ -313,5 +313,59 @@ describe('the snapshot carries the stat that describes its own bytes', () => {
 		expect(snapshot.content).toBe('メモ');
 		expect(snapshot.size).toBe(6);
 		expect(snapshot.size).not.toBe(2);
+	});
+});
+
+/**
+ * The plaintext gate on the real reader.
+ *
+ * `docs/audit-obsidian-api.md` OBS-API-002: `cachedRead` reads "a plaintext file"
+ * and checks nothing, so a PNG came back as U+FFFD mojibake with a `size` that
+ * contradicted `stat.size` and a confident 200. The refusal lives in
+ * `createVaultReader`, and the seam tests above hand-assemble their own reader — so
+ * nothing else in this suite reaches it.
+ *
+ * That is possible to test because the adapter imports `obsidian` type-only: the
+ * mock vault can stand in for a real one without a running editor.
+ */
+describe('the reader refuses a file that is not a note', () => {
+	const reader = (fixture: Parameters<typeof createMockApp>[0]) =>
+		createVaultReader(createMockApp(fixture).vault as unknown as Vault);
+
+	it('reads a Markdown note, including one whose name is not ASCII', async () => {
+		// The Unicode name is the point: a gate written as a byte or regex test on the path
+		// would refuse this note, which is the failure mode the `extension` field exists to
+		// avoid. The mock derives `extension` from the basename, as Obsidian does.
+		const snapshot = await reader({
+			files: [{ path: 'Notes/Caf\u00e9.md', content: '# Caf\u00e9\n' }],
+		}).read('Notes/Caf\u00e9.md');
+
+		expect(snapshot.content).toBe('# Caf\u00e9\n');
+	});
+
+	it('refuses a binary attachment instead of returning mojibake', async () => {
+		const port = reader({ files: [{ path: 'Attachments/diagram.png', content: '\u0089PNG\r\n' }] });
+
+		await expect(port.read('Attachments/diagram.png')).rejects.toMatchObject({
+			code: 'INVALID_ARGUMENT',
+			details: { reason: 'not_a_note', extension: 'png', accepted: 'md' },
+		});
+	});
+
+	it('refuses another Obsidian text format too, not only images', async () => {
+		// `md` is an allowlist, not a denylist of binary types. A `.canvas` is text, and
+		// decoding it as a note would produce headings and frontmatter that mean nothing.
+		const port = reader({ files: [{ path: 'Board.canvas', content: '{"nodes":[]}' }] });
+
+		await expect(port.read('Board.canvas')).rejects.toMatchObject({
+			code: 'INVALID_ARGUMENT',
+			details: { reason: 'not_a_note', extension: 'canvas' },
+		});
+	});
+
+	it('still reports a genuinely absent path as not found, not as the wrong type', async () => {
+		const port = reader({ files: [] });
+
+		await expect(port.read('Nope.md')).rejects.toMatchObject({ code: 'NOTE_NOT_FOUND' });
 	});
 });

@@ -258,6 +258,27 @@ export function createObsidianVaultPorts(vault: Vault, metadataCache: MetadataCa
 }
 
 /** The file-reading half of the ports. */
+
+/** The one extension this API serves. Obsidian's own note extension, not a guess. */
+const MARKDOWN_EXTENSION = 'md';
+
+/**
+ * A file this API will not read.
+ *
+ * The extension is echoed because it is a property of the *vault*, not of the caller: it names
+ * what kind of file was found, so an agent can branch on `.canvas` versus `.png` and ask a
+ * question worth asking. `src/core/vault/paths.ts` refuses to echo the rejected *path* for the
+ * opposite reason, and the two rules do not conflict — one is the caller's text, this is a fact
+ * about a file the vault already holds.
+ */
+function notANote(extension: string): ApiError {
+	return new ApiError('INVALID_ARGUMENT', 'This operation reads Markdown notes, and that path names a different file type.', {
+		retryable: false,
+		recovery: { action: 'retry_with_different_target' },
+		details: { reason: 'not_a_note', extension, accepted: MARKDOWN_EXTENSION },
+	});
+}
+
 export function createVaultReader(vault: Vault): VaultReader {
 	return {
 		getFile(path: string): Promise<VaultFile | null> {
@@ -280,6 +301,22 @@ export function createVaultReader(vault: Vault): VaultReader {
 						details: { path },
 					}),
 				);
+			}
+			// **Plaintext gate, at the port boundary rather than in a route**, so no caller can
+			// reach `cachedRead` with a file that is not a note. Obsidian documents `cachedRead`
+			// as reading "the content of a plaintext file"; it does not check, and UTF-8 decoding
+			// arbitrary bytes yields U+FFFD — so a PNG would come back as mojibake with a `size`
+			// that contradicts `stat.size`, no frontmatter, no headings, and a confident 200. A
+			// wrong answer wearing a success shape is the failure this repository is organised
+			// against, so the refusal is here. See `docs/audit-obsidian-api.md` OBS-API-002.
+			//
+			// `INVALID_ARGUMENT` and not `INVALID_PATH`: the path policy in
+			// `src/core/vault/paths.ts` is about path *shape*, and this path is well formed.
+			// The caller's parameter names a real file this operation cannot serve, which is
+			// exactly what a 400 is for — and every route's `400` already publishes this code,
+			// so the refusal adds no new contract surface.
+			if (file.extension !== MARKDOWN_EXTENSION) {
+				return Promise.reject(notANote(file.extension));
 			}
 			// `cachedRead` and not `read`: this path charges the same budget either way
 			// (`docs/concurrency.md`, "Deliberate overcounting") and going to disk for

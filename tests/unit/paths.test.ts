@@ -330,6 +330,58 @@ describe('normalizeVaultPath — refused paths', () => {
 	});
 });
 
+/**
+ * The refusal must survive the normaliser that erases its evidence.
+ *
+ * `docs/audit-obsidian-api.md` OBS-API-001: production passes Obsidian's own
+ * `normalizePath`, which "removes leading and trailing forward and backward
+ * slashes". Every test above injects `nfcNormalise`, which does **not** strip them —
+ * so `/Projects/Alpha.md` still looked rooted, every refusal test passed, and the
+ * published `absolute` reason was unreachable in a real install.
+ *
+ * These tests close that gap by injecting a normaliser with Obsidian's documented
+ * stripping behaviour. Without them the whole file agrees with a wrong policy.
+ */
+describe('normalizeVaultPath — with a normaliser that strips leading separators', () => {
+	/**
+	 * Obsidian's documented behaviour, and nothing more: strip leading and trailing
+	 * separators, collapse runs. Deliberately *not* copied from `obsidianNormalise`, so
+	 * this asserts the documented rule rather than the current implementation of it —
+	 * if the plugin guidelines change, this row is what a reader re-checks.
+	 */
+	const stripsSlashes: PathNormaliser = (input) =>
+		nfcNormalise(input.replace(/[\\/]+/g, '/')).replace(/^\/+|\/+$/g, '');
+
+	it('still refuses a leading slash, which normalisation has already removed', () => {
+		expectRejected(() => normalizeVaultPath('/Projects/Alpha.md', stripsSlashes), 'absolute');
+	});
+
+	it('still refuses a backslash root', () => {
+		expectRejected(() => normalizeVaultPath('\\\\Projects\\Alpha.md', stripsSlashes), 'absolute');
+	});
+
+	it('still refuses a UNC root, which collapses to a plain-looking path', () => {
+		expectRejected(
+			() => normalizeVaultPath('\\\\server\\share\\note.md', stripsSlashes),
+			'absolute',
+		);
+	});
+
+	it('still refuses a drive root', () => {
+		expectRejected(
+			() => normalizeVaultPath('C:\\Users\\someone\\Vault\\note.md', stripsSlashes),
+			'absolute',
+		);
+	});
+
+	it('still accepts the vault-relative path the same normaliser returns', () => {
+		// The other half: the check reads the caller's string for the leading separator, and
+		// everything else still reads the normalised one, so an ordinary path is unaffected.
+		expect(normalizeVaultPath('Projects/Alpha.md', stripsSlashes)).toBe('Projects/Alpha.md');
+		expect(normalizeVaultPath('Projects//Alpha.md', stripsSlashes)).toBe('Projects/Alpha.md');
+	});
+});
+
 describe('normalizeVaultPath — the error itself', () => {
 	it('never throws a bare Error or returns a sentinel', () => {
 		let thrown: unknown;

@@ -46,7 +46,14 @@ import { linkSnapshot, type VaultFile, type VaultPorts } from '../../src/core/va
 import { createApp, type AppServices } from '../../src/adapters/http/app.js';
 import { ANONYMOUS_CALLER, type CallerIdentity } from '../../src/adapters/http/middleware.js';
 import { createMockApp, type MockApp, type MockFile } from '../mocks/obsidian.js';
-import { appWithMockVault, fixedEnvironment, TRANSPORT_ON, readFailure, readSuccess } from './fixtures.js';
+import {
+	appWithMockVault,
+	defaultSearchRuntime,
+	fixedEnvironment,
+	TRANSPORT_ON,
+	readFailure,
+	readSuccess,
+} from './fixtures.js';
 import { ChangeJournal } from '../../src/core/journal.js';
 
 /* ------------------------------------------------------------------------- *
@@ -230,6 +237,9 @@ function appWithSpyingPorts(fixture: Parameters<typeof createMockApp>[0], overri
 			journal: overrides.journal ?? new ChangeJournal(),
 			environment,
 			pluginVersion: '0.0.0-test',
+			// The shared permissive admission, not a second copy of it: the note routes take
+			// admission before touching the vault, so this app needs a runtime.
+			search: defaultSearchRuntime(),
 			...overrides,
 		}),
 		mock,

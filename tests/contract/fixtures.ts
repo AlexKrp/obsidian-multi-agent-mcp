@@ -185,11 +185,16 @@ export interface MockVaultApp {
 /**
  * An app over the mock vault, with a search runtime that never refuses.
  *
- * The runtime is composed here because **two routes need one** — `POST /v1/search/*` and
- * `POST /v1/context` — and a route that requires a seam the default fixture does not provide is a
- * route whose tests each re-assemble the same object. `search.test.ts` and `context.test.ts` both
- * did, and a test harness is exactly the place where a copy is free to drift from the real
- * composition in `src/main.ts`.
+ * The runtime is composed here because **every vault-touching route needs one** — the two
+ * `POST /v1/search/*` routes, `POST /v1/context`, and now the five note routes, which take
+ * admission before any vault access (`docs/audit-hono-http.md` HTTP-002). A route that requires a
+ * seam the default fixture does not provide is a route whose tests each re-assemble the same
+ * object, and a test harness is exactly the place where a copy is free to drift from the real
+ * composition in `src/main.ts` — `links.test.ts` grew its own `createApp` call and had to be
+ * given one too.
+ *
+ * Exported so a test with its own `createApp` composes this exact runtime rather than a copy of
+ * it.
  *
  * `noResultCache()` rather than an LRU, so `meta.scan.result_cache` reads honestly as `miss` and a
  * test reading it is reading the service's accounting rather than a second run of the same query.
@@ -198,7 +203,7 @@ export interface MockVaultApp {
  * The admission permits everything, so a test that needs a refusal passes its own `admit` through
  * `overrides` — `search.test.ts` does, for the mid-scan stop case.
  */
-function defaultSearchRuntime(): SearchRuntime {
+export function defaultSearchRuntime(): SearchRuntime {
 	return {
 		matcher: createFallbackMatcher(),
 		textCache: noResultCache<ScannedResult<TextSearchItem>>(),

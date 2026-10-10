@@ -81,6 +81,31 @@ import {
  * ------------------------------------------------------------------------- */
 
 /**
+ * How many tag values one request may narrow on.
+ *
+ * ## Why this is bounded at all
+ *
+ * `docs/audit-repository.md` R-002: `matchesTags` is `requested.every(tag =>
+ * cached.tags.some(…))`, so the pre-filter's work is *files × requested × cached tags*.
+ * With the body ceiling alone, roughly 2,000 tags fit in a request, which on a
+ * 5,000-note vault is five million string comparisons on the editor's event loop for one
+ * call — and narrowing by tag is a convenience filter, not a query language.
+ *
+ * 32 is a judgement rather than a measurement: a note carrying 32 distinct tags is
+ * already unusual, and a caller wanting that many intersections wants a search, not a
+ * filter. Declared in the schema rather than in `src/core/limits.ts` so the generated
+ * document publishes it as `maxItems` — an agent reads the bound instead of discovering
+ * it as a 400.
+ *
+ * `shortcut: 32 is a judgement, not a measurement; raise it if real filter usage ever
+ * reaches the ceiling, and publish a real count in /v1/capabilities when it does.`
+ */
+const MAX_TAG_FILTER_VALUES = 32;
+
+/** `resultList` with a bound. `resultList` returns a readonly array, which has no `.max()`. */
+const tagFilterList = z.array(z.string()).max(MAX_TAG_FILTER_VALUES).readonly();
+
+/**
  * `filters` for a lexical search.
  *
  * `properties` is a **map** here rather than the single `property` condition the metadata endpoint
@@ -98,10 +123,11 @@ const textFiltersSchema = z
 				'which matches everything.',
 			example: 'Projects/',
 		}),
-		tags: resultList(z.string()).optional().openapi({
+		tags: tagFilterList.optional().openapi({
 			description:
 				'Tags that must all be present. Each matches on a segment boundary: `project` matches ' +
-				'`#project` and `#project/obsidian`, never `#projectile`. The leading `#` is optional.',
+				'`#project` and `#project/obsidian`, never `#projectile`. The leading `#` is optional. ' +
+				`At most ${String(MAX_TAG_FILTER_VALUES)} values.`,
 		}),
 		properties: z
 			.record(z.string(), z.unknown())
@@ -161,8 +187,10 @@ const metadataPropertySchema = z
 const searchMetadataRequestSchema = z
 	.object({
 		property: metadataPropertySchema.optional(),
-		tags: resultList(z.string()).optional().openapi({
-			description: 'Tags that must all be present, matched on a segment boundary as in text search.',
+		tags: tagFilterList.optional().openapi({
+			description:
+				'Tags that must all be present, matched on a segment boundary as in text search. ' +
+				`At most ${String(MAX_TAG_FILTER_VALUES)} values.`,
 		}),
 		max_response_bytes: maxBytesField,
 		max_results: maxItemsField,

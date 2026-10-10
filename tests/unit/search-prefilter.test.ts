@@ -33,9 +33,26 @@ import { nfcNormalise } from '../../src/core/vault/paths.js';
 import { createMockApp, type MockApp, type MockFileFixture } from '../mocks/obsidian.js';
 import { NORMALISE, lowerCaseNormalise, markdownListing, portsOver } from '../support/search-harness.js';
 
+/**
+ * A budget that never stops, so the existing narrowing cases exercise narrowing and
+ * nothing else. The cooperative stop has its own describe block below.
+ */
+const BUDGET_THAT_NEVER_STOPS = {
+	charge: () => true,
+	stopReason: () => null,
+	rateLimitOmission: () => ({ reason: 'rate_limit' as const, retry_after_ms: 250 }),
+};
+
 /** Run the pre-filter over an explicit listing, for the normal-form cases. */
 function overFiles(app: MockApp, files: Parameters<typeof preFilter>[0]['files'], filters: Parameters<typeof createFilters>[0], normalise = NORMALISE) {
-	return preFilter({ files, structure: portsOver(app).structure, filters: createFilters(filters, normalise), normalise });
+	return preFilter({
+		files,
+		structure: portsOver(app).structure,
+		filters: createFilters(filters, normalise),
+		normalise,
+		reads: BUDGET_THAT_NEVER_STOPS,
+		yieldToEventLoop: async () => undefined,
+	});
 }
 
 /** The pre-filter over the vault's real listing, which is what the service does. */
@@ -354,5 +371,89 @@ describe('determinism', () => {
 			'Zebra.md',
 			'alpha.md',
 		]);
+	});
+});
+
+/**
+ * The pre-filter observes the budget it was admitted under.
+ *
+ * `docs/audit-repository.md` R-002: this loop walked the whole listing awaiting a
+ * `getStructure` per candidate, with no charge, no yield and no deadline check, so a
+ * caller's `request_deadline_ms` was never observed here — and a `path_prefix`-free
+ * tag filter on a large vault could hold the editor's event loop for the whole pass.
+ */
+describe('the pre-filter stops when the admitted budget says stop', () => {
+	const MANY = Array.from({ length: 40 }, (_, index) => ({
+		path: `Notes/Note ${String(index).padStart(3, '0')}.md`,
+		content: `# Note ${String(index)}`,
+		tags: ['#project'],
+	}));
+
+	function over(app: MockApp, filters: Parameters<typeof createFilters>[0], reads: Parameters<typeof preFilter>[0]['reads']) {
+		return preFilter({
+			files: markdownListing(app),
+			structure: portsOver(app).structure,
+			filters: createFilters(filters, NORMALISE),
+			normalise: NORMALISE,
+			reads,
+			yieldToEventLoop: async () => undefined,
+		});
+	}
+
+	const stopping = (reason: 'deadline' | 'rate_limit') => ({
+		charge: () => false,
+		stopReason: () => reason,
+		rateLimitOmission: () => ({ reason: 'rate_limit' as const, retry_after_ms: 250 }),
+	});
+
+	it('considers nothing once the budget has already stopped', async () => {
+		const app = createMockApp({ files: MANY });
+		const outcome = await over(app, { tags: ['project'] }, stopping('deadline'));
+
+		expect(outcome.candidates).toHaveLength(0);
+		expect(outcome.considered).toBe(MANY.length);
+	});
+
+	it('names the first candidate it did not consider', async () => {
+		// Without this the scan goes on to answer from a subset and nothing says so — the
+		// partial answer wearing a complete shape, which is priority 2 failing.
+		const app = createMockApp({ files: MANY });
+		const outcome = await over(app, { tags: ['project'] }, stopping('rate_limit'));
+
+		expect(outcome.stoppedAt).toBe('Notes/Note 000.md');
+	});
+
+	it('stops the loop early rather than walking every file', async () => {
+		const app = createMockApp({ files: MANY });
+		let calls = 0;
+		const structure = {
+			...portsOver(app).structure,
+			getStructure: async (path: string) => {
+				calls += 1;
+				if (calls > 3) {
+					throw new Error('the pre-filter kept going after the budget stopped it');
+				}
+				return portsOver(app).structure.getStructure(path);
+			},
+		};
+
+		const outcome = await preFilter({
+			files: markdownListing(app),
+			structure,
+			filters: createFilters({ tags: ['project'] }, NORMALISE),
+			normalise: NORMALISE,
+			reads: { charge: () => false, stopReason: () => 'deadline', rateLimitOmission: stopping('deadline').rateLimitOmission },
+			yieldToEventLoop: async () => undefined,
+		});
+
+		expect(outcome.stoppedAt).not.toBeNull();
+	});
+
+	it('reports no stop when the budget never stops', async () => {
+		const app = createMockApp({ files: MANY });
+		const outcome = await overVault(app, { tags: ['project'] });
+
+		expect(outcome.stoppedAt).toBeNull();
+		expect(outcome.candidates).toHaveLength(MANY.length);
 	});
 });

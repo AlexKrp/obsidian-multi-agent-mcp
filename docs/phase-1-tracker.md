@@ -59,6 +59,61 @@ of the record.
 | A7 | Delegate the normal form behind a `PathNormaliser` port | done | `21cc604` |
 | A8 | Name the probe vault and forbid the live one | done | `3a0b67f` |
 | A9 | Assert the swarm refusal scope once, not 9,500 times | done | `043ceb3` |
+| A10 | R-003 — refuse a cache entry larger than the whole byte bound | done | this commit |
+| A11 | R-001, R-010 — bump the vault revision on vault events; first test of `src/main.ts` | done | this commit |
+| A12 | HTTP-001, HTTP-008 — body guard behind the check chain, and unit tests for `body.ts` | done | this commit |
+| A13 | HTTP-002 — admission on the six note-read routes | done | this commit |
+| A14 | OBS-API-002 — refuse a non-plaintext file before `cachedRead` | done | this commit |
+| A15 | OBS-API-001 — test a rooted path on the raw input, before normalisation | done | this commit |
+| A16 | R-002 — observe the deadline inside the pre-filter; bound `filters.tags` | done | this commit |
+| A17 | R-004 — publish the authentication posture while there is no authenticator | done | this commit |
+
+The eight tasks above are every `HIGH` finding in the three audits. **No audit
+reported a `BLOCKER`**, so there was nothing to do before anything else.
+
+All eight are implemented and `task verify` is green.
+
+Three of the eight changed shape while being built, which is why their rows are
+not quite the rows that were planned:
+
+| Planned | Shipped | Why |
+|---|---|---|
+| A13 — six read routes | **five** | `GET /v1/audit` reads the in-memory journal, costs no file reads, and already documents why it declares no 429. Metering it would charge a caller budget for work that costs nothing. |
+| A14 — `INVALID_PATH` with a new reason | **`INVALID_ARGUMENT`** | `ErrorBody` has four fields and no `details`, so the reason never crosses the wire and the code is what an agent reads. `INVALID_ARGUMENT` is already in every route's 400, so the refusal added no contract surface at all. |
+| A16 — charge the pre-filter | **`stopReason()` only** | The pre-filter reads the metadata cache and no file bytes, and every survivor is charged again by the scan loop. Charging would bill twice for one note. It observes the stop and yields, which is what removes the freeze. |
+
+### The audit findings, in the order they should be fixed
+
+Each row names the finding in the audit that owns it: `docs/audit-hono-http.md`
+(`HTTP-`), `docs/audit-obsidian-api.md` (`OBS-API-`), `docs/audit-repository.md`
+(`R-`). Effort is S/M/XS in the same sense the audits use.
+
+| # | Task | Effort | Contract surface it moves | Risk |
+| --- | --- | --- | --- | --- |
+| A10 | One line in `src/core/search/cache.ts`: after the eviction loop, `if (bytes > this.maxBytes) return false;`. A result too big for the cache is a miss, which is already the right answer. One test in `tests/unit/search-cache.test.ts`. | XS | none | none |
+| A11 | Register four vault events on `this.runtime.revision.bump()` in `src/main.ts`, through the same `registerEvent` teardown Obsidian already provides. The revision then moves, and the cache prune, the cursor revision check, and R-003's reclaim all start working. Add the first test that imports `src/main.ts`, against the existing `tests/mocks/obsidian.ts`, asserting the counter advances on a vault event. | S | none — `/v1/health` already publishes `vault_revision` as an integer | low; registering a vault event is not the leak surface OBS-API-015 ruled out, because Obsidian tears plugin handlers down with the plugin |
+| A12 | Move `guardRequestBody` from `app.use('*')` to per-route composition behind the chain, so transport, auth, scope, and the journal all see a refusal. **Add the `body.ts` unit test in the same change** — HTTP-008 records that the one file bounding every request body has no direct test, and without that test this change could silently uncap the body and reintroduce the reference project's 256 MiB defect. | M | none | **highest of the eight.** The guard's current position is deliberate: it must run before the OpenAPI body parser. If moving it lands on the wrong side of that, the body cap stops bounding anything. The new test is what makes the move safe, so it is not optional |
+| A13 | One shared admission helper called by `note`, `structure`, `properties`, `links`, `revision`, and `audit` — the same `admitSearch` shape the two search routes already use, at a read cost rather than a scan cost. Each route adds its refusal to its OpenAPI `responses`, then `task api:spec`. | M | six operations gain refusal responses | low; also the precondition that bounds OBS-API-006, which currently copies the whole link graph per request with nothing metering it |
+| A14 | Refuse a file that is not `.md` at the port boundary in `src/integrations/obsidian-vault.ts`, before `cachedRead`, so no caller can bypass it. **Reuse `INVALID_PATH` with a new `details.reason` value** — `docs/api-contract.md` already defines that enum, and `UNSUPPORTED_MEDIA_TYPE` already exists but describes a *request* body, which is not what this is. An enum value is additive, so this is not a breaking change. | M | one enumerated `details.reason` value | low; the behaviour change is that `GET /v1/note?path=x.png` becomes a typed refusal instead of mojibake wearing a 200 |
+| A15 | Test `LEADING_SEPARATOR` and `DRIVE_ROOT` against the caller's **raw** string in `analyse()`, before `normalise` runs, instead of against its output. **`tests/unit/paths.test.ts:404` asserts the current behaviour and must change with it** — `['/Projects/Alpha.md', 'Projects/Alpha.md']` is the defect, encoded as a test. This is the same shape as the two tests the tracker already records as asserting the mechanism rather than the invariant. | S | none — the `absolute` reason is already published, it is simply unreachable | medium: a published refusal becomes reachable, so a caller relying on the relocation sees a behavioural change. Note it in the commit |
+| A16 | Thread the existing stop reason, charge, and yield into `preFilter` and check them in its loop body; separately give `filters.tags` a `.max()` on the shared filter schema `resultList` wraps. Reuse a published ceiling from `src/core/limits.ts` rather than inventing a number. | M | one request array gains a length bound | medium: tightening a request field may be reported as a breaking change by `task contract:check` against the committed baseline. If it is, that is the tool being right — decide deliberately rather than widening the baseline |
+| A17 | The gap is smaller than it looked: `DEFAULT_SETTINGS.restEnabled` is already `false` (`src/types.ts:239`), so the vault is not published unless a user asks. What is missing is that nothing tells them what asking costs. State the posture in `GET /v1/capabilities` and warn in `src/settings.ts` on first enable. The authenticator itself stays Phase 3, where the roadmap already puts it. | XS | capabilities gains an honest auth state | none |
+
+**Why this order** — as executed. A10 and A11 went first because they are one
+line and four lines, and A11 is what makes the cache, the cursors, and A10's reclaim
+real rather than theoretical. A12 comes before A13 because moving the body guard changes what
+runs before admission, and re-deriving that afterwards is more work than getting it
+right once. A13 before A16 because admission existing is what makes the
+pre-filter's remaining cost bounded rather than merely capped. A14, A15, and A17
+are independent of all of it and can land in any order or in parallel.
+
+**What each task must prove.** `task verify` and `task check` both pass, which is
+the repository's existing bar and is not restated per task. Beyond that: A12 needs
+a body over the limit refused **at the same size as before**, asserted directly
+rather than inferred. A15 needs the rooted refusal asserted for both a POSIX
+leading separator and a drive root. A14 needs `Attachments/diagram.png` refused
+and `Café.md` still read — the last one because the fixture vault has it and a
+crude extension check that mishandles Unicode would take it with it.
 
 ### Task ledger
 

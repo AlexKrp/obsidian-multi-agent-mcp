@@ -61,6 +61,7 @@ import { success } from '../../../core/envelope.js';
 import { LIMITS } from '../../../core/limits.js';
 import type { CallerState } from '../middleware.js';
 import type { ResolvedAppServices } from '../app.js';
+import { anonymousAuthenticator } from '../middleware.js';
 import { errorRefusal, jsonBody, readonlyArray, successEnvelope } from '../schema.js';
 import { coreRouteRequirement, guardFor, type RouteMount } from './mount.js';
 
@@ -211,6 +212,20 @@ const capabilitiesSchema = z
 		features: readonlyArray(featureCapabilitySchema),
 		transports: readonlyArray(transportSchema),
 		limits: publishedLimitsSchema,
+		/**
+		 * Whether a caller must present a credential at all.
+		 *
+		 * `docs/audit-repository.md` R-004. `caller` being absent already tells an agent
+		 * *this request* was unauthenticated; this field tells it whether that was a
+		 * mistake or the design, which is the question an agent importing this document has
+		 * to answer before it sends anything.
+		 */
+		authentication_required: z.boolean().openapi({
+			description:
+				'False while no credential is composed, which means every caller is the anonymous ' +
+				'caller holding every scope and any local process can read the vault. True once the ' +
+				'credential store lands.',
+		}),
 		caller: callerSchema.optional(),
 	})
 	.openapi('CapabilityReport');
@@ -301,6 +316,10 @@ function capabilityData(services: ResolvedAppServices, caller: CallerState) {
 		...report,
 		transports: transportBlock(services),
 		limits: LIMITS,
+		// Derived from the authenticator actually composed, not from a constant: the moment
+		// `main.ts` passes a real one this flips on its own, and a test asserting it false
+		// today would fail loudly rather than quietly going stale.
+		authentication_required: services.auth !== anonymousAuthenticator,
 	};
 
 	if (caller.identity.tier === null) {

@@ -19,9 +19,9 @@
       "features": 0,
       "integrations": 4
     },
-    "internal_edges": 250,
+    "internal_edges": 257,
     "known_cycles": 2,
-    "over_size_threshold": 8
+    "over_size_threshold": 9
   },
   "size_threshold_code_lines": 300,
   "cycles": [
@@ -61,7 +61,7 @@
     {
       "path": "src/adapters/http/app.ts",
       "layer": "adapters",
-      "code_lines": 159,
+      "code_lines": 158,
       "total_lines": 523,
       "external_imports": [
         "@hono/zod-openapi",
@@ -118,7 +118,8 @@
         "src/errors.ts"
       ],
       "importers": [
-        "src/adapters/http/app.ts"
+        "src/adapters/http/app.ts",
+        "src/adapters/http/middleware.ts"
       ]
     },
     {
@@ -177,14 +178,15 @@
     {
       "path": "src/adapters/http/middleware.ts",
       "layer": "adapters",
-      "code_lines": 361,
-      "total_lines": 924,
+      "code_lines": 362,
+      "total_lines": 934,
       "external_imports": [
         " +\n\t\t\t\t",
         "@hono/zod-openapi",
         "hono"
       ],
       "internal_imports": [
+        "src/adapters/http/body.ts",
         "src/adapters/http/errors.ts",
         "src/core/auth/scopes.ts",
         "src/core/dependencies.ts",
@@ -227,8 +229,8 @@
     {
       "path": "src/adapters/http/routes/capabilities.ts",
       "layer": "adapters",
-      "code_lines": 162,
-      "total_lines": 347,
+      "code_lines": 170,
+      "total_lines": 366,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -292,8 +294,8 @@
     {
       "path": "src/adapters/http/routes/links.ts",
       "layer": "adapters",
-      "code_lines": 299,
-      "total_lines": 588,
+      "code_lines": 302,
+      "total_lines": 594,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -302,6 +304,7 @@
         "src/adapters/http/budget.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/note-read.ts",
+        "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/schema.ts",
         "src/core/auth/scopes.ts",
         "src/core/budget.ts",
@@ -374,8 +377,8 @@
     {
       "path": "src/adapters/http/routes/note.ts",
       "layer": "adapters",
-      "code_lines": 164,
-      "total_lines": 288,
+      "code_lines": 167,
+      "total_lines": 294,
       "external_imports": [
         "@hono/zod-openapi",
         "it did\n * not fit"
@@ -384,6 +387,7 @@
         "src/adapters/http/app.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/note-read.ts",
+        "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/schema.ts",
         "src/core/auth/scopes.ts",
         "src/core/budget.ts",
@@ -396,8 +400,8 @@
     {
       "path": "src/adapters/http/routes/properties.ts",
       "layer": "adapters",
-      "code_lines": 113,
-      "total_lines": 201,
+      "code_lines": 116,
+      "total_lines": 207,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -405,6 +409,7 @@
         "src/adapters/http/app.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/note-read.ts",
+        "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/schema.ts",
         "src/core/auth/scopes.ts",
         "src/core/budget.ts",
@@ -417,8 +422,8 @@
     {
       "path": "src/adapters/http/routes/revision.ts",
       "layer": "adapters",
-      "code_lines": 76,
-      "total_lines": 168,
+      "code_lines": 79,
+      "total_lines": 174,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -426,6 +431,7 @@
         "src/adapters/http/app.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/note-read.ts",
+        "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/schema.ts",
         "src/core/auth/scopes.ts",
         "src/core/envelope.ts"
@@ -437,8 +443,8 @@
     {
       "path": "src/adapters/http/routes/search-runtime.ts",
       "layer": "adapters",
-      "code_lines": 62,
-      "total_lines": 133,
+      "code_lines": 83,
+      "total_lines": 190,
       "external_imports": [],
       "internal_imports": [
         "src/core/ratelimit.ts",
@@ -452,7 +458,12 @@
       "importers": [
         "src/adapters/http/app.ts",
         "src/adapters/http/routes/context.ts",
+        "src/adapters/http/routes/links.ts",
+        "src/adapters/http/routes/note.ts",
+        "src/adapters/http/routes/properties.ts",
+        "src/adapters/http/routes/revision.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/structure.ts",
         "src/main.ts"
       ]
     },
@@ -479,8 +490,8 @@
     {
       "path": "src/adapters/http/routes/search.ts",
       "layer": "adapters",
-      "code_lines": 395,
-      "total_lines": 598,
+      "code_lines": 400,
+      "total_lines": 626,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -506,8 +517,8 @@
     {
       "path": "src/adapters/http/routes/structure.ts",
       "layer": "adapters",
-      "code_lines": 141,
-      "total_lines": 221,
+      "code_lines": 144,
+      "total_lines": 227,
       "external_imports": [
         "@hono/zod-openapi",
         "a ",
@@ -517,6 +528,7 @@
         "src/adapters/http/app.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/note-read.ts",
+        "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/schema.ts",
         "src/core/auth/scopes.ts",
         "src/core/budget.ts",
@@ -915,8 +927,8 @@
     {
       "path": "src/core/search/cache.ts",
       "layer": "core",
-      "code_lines": 153,
-      "total_lines": 350,
+      "code_lines": 156,
+      "total_lines": 358,
       "external_imports": [],
       "internal_imports": [
         "src/core/search/scan.ts"
@@ -967,10 +979,11 @@
     {
       "path": "src/core/search/prefilter.ts",
       "layer": "core",
-      "code_lines": 223,
-      "total_lines": 524,
+      "code_lines": 241,
+      "total_lines": 579,
       "external_imports": [],
       "internal_imports": [
+        "src/core/search/scan.ts",
         "src/core/vault/paths.ts",
         "src/core/vault/ports.ts"
       ],
@@ -998,6 +1011,7 @@
         "src/adapters/http/routes/search.ts",
         "src/core/search/cache.ts",
         "src/core/search/metadata.ts",
+        "src/core/search/prefilter.ts",
         "src/core/search/text.ts",
         "src/main.ts"
       ]
@@ -1005,9 +1019,11 @@
     {
       "path": "src/core/search/text.ts",
       "layer": "core",
-      "code_lines": 369,
-      "total_lines": 742,
-      "external_imports": [],
+      "code_lines": 379,
+      "total_lines": 758,
+      "external_imports": [
+        " +\n\t\t\t\t`${outcome.stoppedAt} onward were never narrowed and could match. The first is named in ` +\n\t\t\t\t"
+      ],
       "internal_imports": [
         "src/core/budget.ts",
         "src/core/limits.ts",
@@ -1049,7 +1065,7 @@
       "path": "src/core/vault/paths.ts",
       "layer": "core",
       "code_lines": 175,
-      "total_lines": 530,
+      "total_lines": 542,
       "external_imports": [],
       "internal_imports": [
         "src/errors.ts",
@@ -1166,8 +1182,8 @@
     {
       "path": "src/integrations/obsidian-vault.ts",
       "layer": "integrations",
-      "code_lines": 142,
-      "total_lines": 356,
+      "code_lines": 153,
+      "total_lines": 393,
       "external_imports": [
         "obsidian"
       ],
@@ -1196,8 +1212,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 220,
-      "total_lines": 450,
+      "code_lines": 225,
+      "total_lines": 474,
       "external_imports": [
         "@hono/node-server",
         "obsidian"
@@ -1229,8 +1245,8 @@
     {
       "path": "src/settings.ts",
       "layer": "entry",
-      "code_lines": 216,
-      "total_lines": 282,
+      "code_lines": 222,
+      "total_lines": 293,
       "external_imports": [
         "obsidian"
       ],
