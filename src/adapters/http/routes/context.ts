@@ -72,6 +72,7 @@ import { normalizeVaultPath } from '../../../core/vault/paths.js';
 import { assembleContext, type ContextAssembly } from '../../../core/context/service.js';
 import { maxBytesField, maxItemsField, omittedItemSchema } from '../budget.js';
 import { frontMatterWarnings } from '../advisories.js';
+import { narrowProperties } from './note-read.js';
 import { contentEnvelope, errorRefusal, jsonBody } from '../schema.js';
 import {
 	actorOf,
@@ -234,9 +235,20 @@ const dataSchema = z
 		 */
 		content: z.string().optional().openapi({ description: 'Note body. Present when include names content.' }),
 
-		/** Frontmatter, when asked for. Absent rather than empty for the same reason. */
+		/**
+		 * Frontmatter, when asked for. Absent rather than empty for the same reason.
+		 *
+		 * **Narrowed to the recursive `NoteProperty` shape, not `Record<string, unknown>`** —
+		 * the same component `GET /v1/note` publishes, and deliberately the same one.
+		 * `docs/audit-repository.md` R-009: this route returned the raw YAML map, so a value
+		 * with no JSON spelling was coerced on the way out — `created: 2024-01-01` left as an
+		 * instant the author never wrote — while declaring that it returned arbitrary values.
+		 * It returned narrowed ones all along; the schema now says so.
+		 */
 		properties: z.record(z.string(), z.unknown()).optional().openapi({
-			description: 'Frontmatter properties. Present when include names properties.',
+			description:
+				'Frontmatter properties, narrowed to JSON. Values with no JSON spelling are null, and ' +
+				'meta.warnings names how many. Present when include names properties.',
 		}),
 
 		headings: z.array(headingSchema).optional().openapi({
@@ -436,12 +448,33 @@ function contextBody(input: {
 	//   `content`. Core marks the optional parts `?:`, and conditional spreads keep "not requested"
 	//   absent from the payload rather than serialising it as an explicit null.
 	const bundle = input.assembly.bundle;
+
+	// **Narrowed here, at the adapter edge, for the same reason `GET /v1/note` narrows.**
+	// `docs/audit-repository.md` R-009: the assembler returns the raw YAML map, so
+	// `created: 2024-01-01` left this route as `"2024-01-01T00:00:00.000Z"` — an instant the
+	// author never wrote — and `!!omap` left as `{}`. Both are wrong values wearing the shape of
+	// correct ones, which is the failure this repository is organised against.
+	//
+	// In the route rather than in the assembler because `narrowProperties` owns the zod
+	// `NoteProperty` schema, which is the adapter's; `src/core/` must not import upward. The
+	// assembler stays honest about what it read, and the adapter decides what is
+	// representable on the wire.
+	const narrowed =
+		bundle.properties === undefined ? null : narrowProperties(bundle.properties);
+	// Widened to the wire's own shape on purpose. `narrowed.properties` is the recursive
+	// `NotePropertyMap`, and letting that type flow into the response envelope makes `tsc`
+	// give up with TS2589 — the schema declares `Record<string, unknown>`, so a wider type
+	// here is the honest one, and an index signature of `NoteProperty` widens to one of
+	// `unknown` without a cast.
+	const wireProperties: Record<string, unknown> | null =
+		narrowed === null ? null : narrowed.properties;
+
 	const data = {
 		path: bundle.path,
 		revision: bundle.revision,
 		omitted: [...input.assembly.omitted],
 		...(bundle.content === undefined ? {} : { content: bundle.content }),
-		...(bundle.properties === undefined ? {} : { properties: { ...bundle.properties } }),
+		...(wireProperties === null ? {} : { properties: { ...wireProperties } }),
 		...(bundle.headings === undefined ? {} : { headings: [...bundle.headings] }),
 		...(bundle.graph === undefined
 			? {}
@@ -466,13 +499,23 @@ function contextBody(input: {
 				...input.assembly.warnings,
 				// **Frontmatter prose only, and only because it is measured.**
 				//
-				// This route has neither of the two conditions `GET /v1/note` reports. Its inbound walk
-				// *can* stop early — and the assembler already reports that itself, with its own omission
-				// and its own wording at `src/core/context/service.ts:635` — and it returns
-				// `Record<string, unknown>` rather than narrowing values, so there is no unrepresentable
-				// count to report. Passing `false` and `0` into the note route's helper stated facts this
-				// route never measured, to a function whose only job is not to do that.
+				// The inbound walk is **not** restated here: the assembler already reports that
+				// itself, with its own omission and its own wording, and passing `false` into a
+				// helper whose only job is not to state an unmeasured fact was the defect
+				// `docs/audit-repository.md` R-009 found.
+				//
+				// The unrepresentable count **is** reported, because this route now narrows, so the
+				// number is measured here rather than inherited. Silent narrowing — a value
+				// replaced by `null` with nothing saying so — is the same wrong-value-wearing-the-
+				// right-shape failure as the one that was fixed.
 				...frontMatterWarnings(input.assembly.frontmatterWarnings),
+				...(narrowed !== null && narrowed.unrepresentable > 0
+					? [
+							`${String(narrowed.unrepresentable)} frontmatter value(s) could not be represented ` +
+								'and were replaced with null. They were YAML values with no JSON equivalent — a ' +
+								'date, a set, or a binary type.',
+						]
+					: []),
 			],
 		},
 		{

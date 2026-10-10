@@ -222,6 +222,18 @@ const auditPageSchema = z
  */
 const APPEND_ONLY_REVISION = 0;
 
+/**
+ * The one question `GET /v1/audit` pages through.
+ *
+ * The filters are a query parameter, so two audit pages can differ — but the *cursor*
+ * carries a fingerprint of the result ordering, not of the filter. A journal is append-only
+ * and ordered by sequence, so a position is meaningful for every filter set; binding the
+ * cursor to the filter would force a caller paging two different filters to restart, for no
+ * gain. One constant, and `R-005`'s protection still applies: an audit cursor cannot be
+ * handed to a search route.
+ */
+const AUDIT_SCOPE = 'audit';
+
 /* ------------------------------------------------------------------------- *
  * Projection
  * ------------------------------------------------------------------------- */
@@ -528,7 +540,7 @@ export function registerAudit(mount: RouteMount): void {
 			};
 
 			const afterSequence =
-				query.cursor === undefined ? undefined : decodeCursor(query.cursor, APPEND_ONLY_REVISION).offset;
+				query.cursor === undefined ? undefined : decodeCursor(query.cursor, APPEND_ONLY_REVISION, AUDIT_SCOPE).offset;
 			// `exactOptionalPropertyTypes` on: a key present with `undefined` is not the same as
 			// an absent key, and `JournalQuery.afterSequence?` is the latter.
 			const cursorFilter = afterSequence === undefined ? {} : { afterSequence };
@@ -574,6 +586,7 @@ export function registerAudit(mount: RouteMount): void {
 							? {}
 							: {
 									next_cursor: encodeCursor({
+									scope: AUDIT_SCOPE,
 										offset: assembled.nextAfterSequence,
 										vaultRevision: APPEND_ONLY_REVISION,
 									}),

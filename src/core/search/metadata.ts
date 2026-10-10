@@ -253,17 +253,33 @@ function describeClause(label: string, value: unknown): string | null {
 	return rendered.length === 0 ? null : `${label}=${rendered}`;
 }
 
-/** The shared cache key: `(property, tags, budget, vault_revision)`. */
+/**
+ * The question, without the budget — and the cursor's scope.
+ *
+ * Excludes the budget and the revision for the reasons `textSearchQuestion` gives: a position
+ * in a ranked set does not depend on how much of it was asked for, and the revision is
+ * checked separately with its own recovery.
+ */
+export function metadataSearchQuestion(
+	request: MetadataSearchRequest,
+	conditions: MetadataConditions,
+): Record<string, unknown> {
+	return {
+		service: 'search_metadata',
+		property_name: conditions.property?.name ?? null,
+		property_equals: conditions.property?.equals ?? null,
+		tags: conditions.tags,
+	};
+}
+
+/** The shared cache key: the question, plus `(budget, vault_revision)`. */
 export function metadataSearchCacheKey(
 	request: MetadataSearchRequest,
 	conditions: MetadataConditions,
 	vaultRevision: number,
 ): string {
 	return canonicalKey({
-		service: 'search_metadata',
-		property_name: conditions.property?.name ?? null,
-		property_equals: conditions.property?.equals ?? null,
-		tags: conditions.tags,
+		...metadataSearchQuestion(request, conditions),
 		max_response_bytes: request.max_response_bytes,
 		max_results: request.max_results,
 		vault_revision: vaultRevision,
@@ -311,7 +327,12 @@ export async function searchMetadata(
 		}
 	}
 
-	const page = takePage(scan.items, request);
+	// The same key the cache is keyed on, so the cursor and the cache agree on what one
+	// request is — one notion of "the same question", not two.
+	const page = takePage(scan.items, {
+		...request,
+		scope: canonicalKey(metadataSearchQuestion(request, conditions)),
+	});
 
 	return Object.freeze({
 		results: page.items,

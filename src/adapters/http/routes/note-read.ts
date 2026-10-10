@@ -160,9 +160,23 @@ export const maxResultsQueryField = z.coerce
 	.default(MAX_LINK_ROWS_WALKED)
 	.openapi({
 		description:
-			'Ceiling on the items one response may carry. Default ' +
-			`${MAX_LINK_ROWS_WALKED}. No published ceiling; the byte ceiling bounds the response ` +
-			'regardless.',
+			// `docs/audit-repository.md` R-012. It used to read "ceiling on the items one
+			// response may carry", which on these four routes bounds nothing that is returned:
+			// `offer` charges `items: 0` deliberately, because a field of a note is not one of
+			// the results a `max_results` ceiling is about. So `meta.budget.returned_items` is
+			// 0 on every note route, and a caller raising this got no more items — only a
+			// higher walk ceiling on `GET /v1/note`.
+			//
+			// Said here rather than fixed, because the alternative is to start counting
+			// properties and headings as "results", which would make the published item count
+			// mean something no caller asked for. The knob stays; the contract now describes
+			// what it does.
+			'Page allowance for this response. It does **not** cap items: a note route returns one ' +
+			'note, so `meta.budget.returned_items` is always 0 and raising this returns no more ' +
+			'data. On `GET /v1/note` it bounds the inbound link walk only; on the other note ' +
+			'routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to ' +
+			'bound a response. Default ' +
+			`${MAX_LINK_ROWS_WALKED}. No published ceiling.`,
 	});
 
 /**

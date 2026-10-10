@@ -67,45 +67,119 @@ of the record.
 | A15 | OBS-API-001 — test a rooted path on the raw input, before normalisation | done | this commit |
 | A16 | R-002 — observe the deadline inside the pre-filter; bound `filters.tags` | done | this commit |
 | A17 | R-004 — publish the authentication posture while there is no authenticator | done | this commit |
+| A18 | R-009, R-012, R-005 — the three wrong answers a caller cannot detect | next | — |
+| A19 | R-008 — journal `truncated` derived per query, and the real omission reason | next | — |
+| A20 | R-006 — charge the envelope, or rename the field that does not cover it | next | — |
+| A21 | HTTP-003 — settle `request_deadline_ms`, which A16 now depends on | next | — |
+| A22 | OBS-API-003, OBS-API-004 — register the listener teardown once, before the bind | next | — |
+| A23 | R-007 — attribute a scope denial to the denied credential | next | — |
+| A24 | HTTP-004 — delete the `Math.random()` request-id override | next | — |
+| A25 | HTTP-005 — `Cache-Control: no-store` on success and failure | next | — |
+| A26 | R-010 — direct assertions for `src/settings.ts` | next | — |
+| A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | next | — |
+| A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | next | — |
+| A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | next | — |
+| A30 | HTTP-006 — the TLS seam | blocked | Phase 6 |
 
-The eight tasks above are every `HIGH` finding in the three audits. **No audit
-reported a `BLOCKER`**, so there was nothing to do before anything else.
+### Everything below HIGH — twenty-four tasks, ranked
 
-All eight are implemented and `task verify` is green.
+Seventeen MEDIUM and nine LOW findings, minus the one already done (`HTTP-008`, whose
+`body.ts` tests A12 landed). Twenty-five findings in twenty-four tasks, because
+`OBS-API-003` and `OBS-API-004` are the same edit.
 
-Three of the eight changed shape while being built, which is why their rows are
-not quite the rows that were planned:
+**The ranking is not the severity.** Three findings move, and each for a stated
+reason:
 
-| Planned | Shipped | Why |
-|---|---|---|
-| A13 — six read routes | **five** | `GET /v1/audit` reads the in-memory journal, costs no file reads, and already documents why it declares no 429. Metering it would charge a caller budget for work that costs nothing. |
-| A14 — `INVALID_PATH` with a new reason | **`INVALID_ARGUMENT`** | `ErrorBody` has four fields and no `details`, so the reason never crosses the wire and the code is what an agent reads. `INVALID_ARGUMENT` is already in every route's 400, so the refusal added no contract surface at all. |
-| A16 — charge the pre-filter | **`stopReason()` only** | The pre-filter reads the metadata cache and no file bytes, and every survivor is charged again by the scan loop. Charging would bill twice for one note. It observes the stop and yields, which is what removes the freeze. |
+- **R-012 rises from last to first wave.** It is graded LOW, but it is a published
+  budget knob that does nothing: `returned_items` is structurally `0` on four note
+  routes while the response carries a full note. That is priority 2 failing, which is
+  why it outranks MEDIUMs that waste memory rather than lie.
+- **R-007 rises above HTTP-005 and HTTP-004.** It is invisible today, because every
+  caller is anonymous and `actor_id` already reads `anonymous`. It becomes a real
+  attribution bug the day credentials land, which is exactly when nobody will
+  remember it. A finding that is cheap now and expensive later is worth more than one
+  that costs the same now.
+- **HTTP-006 falls out of the plan entirely.** It asks for a seam in
+  `exposurePermitted` for TLS checks nothing performs until Phase 6, and a seam with no
+  caller is the "abstraction with one implementation" this repository's own audit
+  criticises. It is recorded as blocked, not scheduled; build it when TLS needs it.
 
-### The audit findings, in the order they should be fixed
+**Wave 1 — wrong answers a caller cannot detect.** `A18`.
 
-Each row names the finding in the audit that owns it: `docs/audit-hono-http.md`
-(`HTTP-`), `docs/audit-obsidian-api.md` (`OBS-API-`), `docs/audit-repository.md`
-(`R-`). Effort is S/M/XS in the same sense the audits use.
+Three findings, one commit, because all three are the same defect wearing different
+clothes: an agent asks, the API answers, and nothing in the answer says the answer is
+incomplete or transformed. `R-009` returns frontmatter the caller did not write —
+`created: 2024-01-01` leaves as an instant. `R-012` returns a note beside
+`returned_items: 0`. `R-005` returns an empty result set with `truncated: false` when a
+cursor from a different question is replayed. Start with `R-009`: it is the cheapest
+and it returns wrong user data.
 
-| # | Task | Effort | Contract surface it moves | Risk |
-| --- | --- | --- | --- | --- |
-| A10 | One line in `src/core/search/cache.ts`: after the eviction loop, `if (bytes > this.maxBytes) return false;`. A result too big for the cache is a miss, which is already the right answer. One test in `tests/unit/search-cache.test.ts`. | XS | none | none |
-| A11 | Register four vault events on `this.runtime.revision.bump()` in `src/main.ts`, through the same `registerEvent` teardown Obsidian already provides. The revision then moves, and the cache prune, the cursor revision check, and R-003's reclaim all start working. Add the first test that imports `src/main.ts`, against the existing `tests/mocks/obsidian.ts`, asserting the counter advances on a vault event. | S | none — `/v1/health` already publishes `vault_revision` as an integer | low; registering a vault event is not the leak surface OBS-API-015 ruled out, because Obsidian tears plugin handlers down with the plugin |
-| A12 | Move `guardRequestBody` from `app.use('*')` to per-route composition behind the chain, so transport, auth, scope, and the journal all see a refusal. **Add the `body.ts` unit test in the same change** — HTTP-008 records that the one file bounding every request body has no direct test, and without that test this change could silently uncap the body and reintroduce the reference project's 256 MiB defect. | M | none | **highest of the eight.** The guard's current position is deliberate: it must run before the OpenAPI body parser. If moving it lands on the wrong side of that, the body cap stops bounding anything. The new test is what makes the move safe, so it is not optional |
-| A13 | One shared admission helper called by `note`, `structure`, `properties`, `links`, `revision`, and `audit` — the same `admitSearch` shape the two search routes already use, at a read cost rather than a scan cost. Each route adds its refusal to its OpenAPI `responses`, then `task api:spec`. | M | six operations gain refusal responses | low; also the precondition that bounds OBS-API-006, which currently copies the whole link graph per request with nothing metering it |
-| A14 | Refuse a file that is not `.md` at the port boundary in `src/integrations/obsidian-vault.ts`, before `cachedRead`, so no caller can bypass it. **Reuse `INVALID_PATH` with a new `details.reason` value** — `docs/api-contract.md` already defines that enum, and `UNSUPPORTED_MEDIA_TYPE` already exists but describes a *request* body, which is not what this is. An enum value is additive, so this is not a breaking change. | M | one enumerated `details.reason` value | low; the behaviour change is that `GET /v1/note?path=x.png` becomes a typed refusal instead of mojibake wearing a 200 |
-| A15 | Test `LEADING_SEPARATOR` and `DRIVE_ROOT` against the caller's **raw** string in `analyse()`, before `normalise` runs, instead of against its output. **`tests/unit/paths.test.ts:404` asserts the current behaviour and must change with it** — `['/Projects/Alpha.md', 'Projects/Alpha.md']` is the defect, encoded as a test. This is the same shape as the two tests the tracker already records as asserting the mechanism rather than the invariant. | S | none — the `absolute` reason is already published, it is simply unreachable | medium: a published refusal becomes reachable, so a caller relying on the relocation sees a behavioural change. Note it in the commit |
-| A16 | Thread the existing stop reason, charge, and yield into `preFilter` and check them in its loop body; separately give `filters.tags` a `.max()` on the shared filter schema `resultList` wraps. Reuse a published ceiling from `src/core/limits.ts` rather than inventing a number. | M | one request array gains a length bound | medium: tightening a request field may be reported as a breaking change by `task contract:check` against the committed baseline. If it is, that is the tool being right — decide deliberately rather than widening the baseline |
-| A17 | The gap is smaller than it looked: `DEFAULT_SETTINGS.restEnabled` is already `false` (`src/types.ts:239`), so the vault is not published unless a user asks. What is missing is that nothing tells them what asking costs. State the posture in `GET /v1/capabilities` and warn in `src/settings.ts` on first enable. The authenticator itself stays Phase 3, where the roadmap already puts it. | XS | capabilities gains an honest auth state | none |
+**Wave 2 — the budget and the flag that lie.** `A19`, `A20`.
 
-**Why this order** — as executed. A10 and A11 went first because they are one
-line and four lines, and A11 is what makes the cache, the cursors, and A10's reclaim
-real rather than theoretical. A12 comes before A13 because moving the body guard changes what
-runs before admission, and re-deriving that afterwards is more work than getting it
-right once. A13 before A16 because admission existing is what makes the
-pre-filter's remaining cost bounded rather than merely capped. A14, A15, and A17
-are independent of all of it and can land in any order or in parallel.
+`R-008` makes every audit page report `truncated: true` forever once anything has been
+evicted, so an agent learns to ignore the flag. `R-006` never charges the envelope, so
+the published byte ceiling under-reports on every response in the direction that costs
+tokens.
+
+**`A20` needs a decision before it is built.** Charging the envelope changes
+`meta.budget.returned_bytes` on every response — the honest number, and a change an
+agent may notice. Renaming the field to `returned_item_bytes` and saying so in the
+schema costs nothing and tells the same truth. The second is smaller; decide which one
+the contract wants rather than discovering it halfway through.
+
+**Wave 3 — the unreachable guarantee, which is now partly mine.** `A21`.
+
+`HTTP-003` found `request_deadline_ms` published with a ceiling no caller can approach.
+A16 then made the pre-filter observe `stopReason()` — and `grep` confirms nothing sets
+`CheckRequirement.deadlineMs`, so the deadline branch of A16's own fix cannot fire.
+Exposing the knob on the three scan routes makes both real. Leaving it unpublished
+leaves half of A16 as code that reads as though it works, which is worse than not
+having written it.
+
+**Wave 4 — the one-edit fixes, which share three files.** `A22` to `A26`.
+
+`A22` is the Obsidian audit's own observation: registering the listener teardown once
+from `onload`, before the first `startListener()`, fixes both `OBS-API-003` (registered
+after the await it depends on) and `OBS-API-004` (one callback accumulated per rebind).
+`A23` reads `run.identity` in the refusal observer rather than the local that is still
+`null` when the chain itself throws. `A24` deletes the `Math.random()` override so
+`systemEnvironment`'s `crypto.randomUUID()` applies. `A25` adds `Cache-Control: no-store`
+and `X-Content-Type-Options: nosniff`, which is two lines and keeps vault content out
+of any client cache. `A26` rides along because the `obsidian` module stub
+`tests/unit/main.test.ts` already installs is what a settings-tab test needs.
+
+**Wave 5 — delete before you write.** `A27`.
+
+`OBS-API-005` is not a fix: `src/integrations/search-obsidian.ts` has no importer in
+`src/`, `tests/`, `tools/` or `scripts/`, and production composes
+`createFallbackMatcher()`. `R-011` collapses three copies of `byteCostOf` onto the one
+already exported, deleting about fifteen lines. `HTTP-009` removes or adopts the field
+it says does not exist. Net lines removed, and two stale comments repaired — including
+the `structureOrEmpty` citation in `prefilter.ts` that appeals to a function nothing
+calls.
+
+**Wave 6 — the scale findings.** `A28`.
+
+`OBS-API-006` copies and freezes every row of the vault's link graph per request; A13
+bounded how many such requests run at once, and this bounds what one costs — a row
+copied lazily inside `linksFrom()` instead of the whole table. `OBS-API-007`
+materialises an ancestor chain per file. `R-013` is O(files x candidates) in
+`scanGraph`. `R-014` is an O(n) array shift per journal append on the hottest write
+path. `OBS-API-008` replaces the bare `setTimeout` with the injected yield.
+
+**Wave 7 — the small pass, and one that is only prose.** `A29`.
+
+`HTTP-007` returns the real downstream byte count rather than the declared one.
+`OBS-API-010` distinguishes a folder path from a missing path. `HTTP-010` corrects two
+framework comments that reach the right conclusion by the wrong mechanism.
+`OBS-API-009` refreshes an `AGENTS.md` paragraph that describes a repository this one
+no longer is.
+
+**Where to stop.** Waves 1 through 3 are the ones that matter: they are every finding
+in this set that either lies to a caller or leaves a guarantee unfulfilled. Waves 4 to 7
+are correctness, hygiene, and prose. If this runs long, stop after wave 3 and record
+the rest as open — a tracker row that says `next` is more useful than a half-finished
+commit, and the opposite of what the HIGH batch would have shipped.
 
 **What each task must prove.** `task verify` and `task check` both pass, which is
 the repository's existing bar and is not restated per task. Beyond that: A12 needs

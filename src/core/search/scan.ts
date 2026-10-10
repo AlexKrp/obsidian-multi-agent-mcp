@@ -260,6 +260,17 @@ export interface PageRequest {
 	/** Opaque cursor from a previous page. Absent for the first one. */
 	readonly cursor?: string;
 	readonly vault_revision: number;
+	/**
+	 * Fingerprint of the question being paged, minted by the caller and carried into the
+	 * cursor so it cannot be replayed against a different one. `R-005` in
+	 * `docs/audit-repository.md`: a bare offset silently sliced whatever result set it was
+	 * handed, and a short one clamped into an empty page that claimed to be complete.
+	 *
+	 * The search services pass their existing cache key, which already encodes service,
+	 * query, filters and budget, so there is one notion of "the same question" rather than
+	 * two. Required rather than optional: an absent fingerprint is the defect.
+	 */
+	readonly scope: string;
 }
 
 /** One page of a ranked set, plus what it cost and where the rest begins. */
@@ -306,7 +317,7 @@ export function takePage<T extends { readonly path: string }>(
 	const offset =
 		request.cursor === undefined
 			? 0
-			: decodeCursor(request.cursor, request.vault_revision).offset;
+			: decodeCursor(request.cursor, request.vault_revision, request.scope).offset;
 
 	const taken: T[] = [];
 	const omissions: OmittedItem[] = [];
@@ -341,7 +352,9 @@ export function takePage<T extends { readonly path: string }>(
 		budget,
 		omitted: Object.freeze(omissions),
 		next_cursor:
-			more === true ? encodeCursor({ offset: next, vaultRevision: request.vault_revision }) : undefined,
+			more === true
+				? encodeCursor({ offset: next, vaultRevision: request.vault_revision, scope: request.scope })
+				: undefined,
 	});
 }
 

@@ -48,6 +48,20 @@ import { ApiError } from '../errors.js';
 export interface Cursor {
 	readonly offset: number;
 	readonly vaultRevision: number;
+	/**
+	 * Fingerprint of the question this cursor pages through.
+	 *
+	 * `docs/audit-repository.md` R-005: without it, a cursor is a bare offset, so replaying
+	 * one against a *different* query silently sliced a different result set. If that set had
+	 * fewer rows than the offset, `takePage` clamped, `more` came out false, and the response
+	 * was `{results: []}` with `truncated: false` — an empty answer indistinguishable from a
+	 * complete one. A cursor from `/v1/search/text` was equally valid on `/v1/search/metadata`.
+	 *
+	 * The search services pass their existing cache key, which is already a canonical
+	 * fingerprint of service, query, filters and budget, so this costs one field rather than
+	 * a second notion of "the same question".
+	 */
+	readonly scope: string;
 }
 
 /** A bad revision makes every position suspect, so the recovery is to start over. */
@@ -79,6 +93,28 @@ function malformedCursor(): ApiError {
 		},
 		details: { cursor_encoding: 'base64url' },
 	});
+}
+
+/**
+ * A cursor that belongs to a different question.
+ *
+ * Distinct from `staleCursor` because the remedy differs in what the caller must remember:
+ * a stale revision is fixed by refetching, while a foreign scope means the caller has two
+ * paginations interleaved and must not page one from the other's cursor.
+ */
+function foreignScope(): ApiError {
+	return new ApiError(
+		'INVALID_ARGUMENT',
+		'The cursor was issued for a different query, so its position does not refer to the results of this request.',
+		{
+			retryable: false,
+			recovery: {
+				action: 'restart_pagination',
+				parameters: { parameter: 'cursor' },
+			},
+			details: { reason: 'scope_mismatch' },
+		},
+	);
 }
 
 function staleCursor(cursorRevision: number, currentVaultRevision: number): ApiError {
@@ -122,7 +158,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function encodeCursor(cursor: Cursor): string {
 	requireCount('offset', cursor.offset, OFFSET_FAILURE);
 	requireCount('vaultRevision', cursor.vaultRevision, REVISION_FAILURE);
-	const payload = `{"o":${String(cursor.offset)},"r":${String(cursor.vaultRevision)}}`;
+	// `scope` is escaped rather than interpolated: it is a caller-influenced string (the
+	// cache key contains the query), and a `"` in it would otherwise produce a payload that
+	// no longer parses — a cursor that fails on the round trip it was just built for.
+	const payload =
+		`{"o":${String(cursor.offset)},"r":${String(cursor.vaultRevision)},` +
+		`"s":${JSON.stringify(cursor.scope)}}`;
 	return btoa(payload).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
@@ -137,6 +178,7 @@ export function encodeCursor(cursor: Cursor): string {
  * | `restart_pagination` | Not a cursor at all: bad charset, bad JSON, wrong shape, or a field of the wrong type | Re-issue the request without a cursor |
  * | `revalidate_offset` | A cursor we issued, carrying an offset that is negative, fractional, or otherwise not a position | Start again from the first page; do not page from this offset |
  * | `refetch_first_page` | A valid cursor for a different vault revision | Fetch the first page; later pages are only valid within the new revision |
+ * | `restart_pagination` | A valid cursor for a different query, filter set, or budget | Drop the cursor and page this question from its first page |
  *
  * Decoding is tolerant of trailing `=` padding on the way in, because a client
  * that round-trips a cursor through a URL-decoder should not be punished, and
@@ -144,7 +186,7 @@ export function encodeCursor(cursor: Cursor): string {
  * payload fields are ignored rather than rejected, so a cursor minted by a future
  * build that adds one is still readable by this one.
  */
-export function decodeCursor(value: string, currentVaultRevision: number): Cursor {
+export function decodeCursor(value: string, currentVaultRevision: number, expectedScope: string): Cursor {
 	requireCount('currentVaultRevision', currentVaultRevision, REVISION_FAILURE);
 	if (!/^[A-Za-z0-9_-]+={0,2}$/.test(value)) {
 		throw malformedCursor();
@@ -195,5 +237,14 @@ export function decodeCursor(value: string, currentVaultRevision: number): Curso
 		throw staleCursor(vaultRevision, currentVaultRevision);
 	}
 
-	return Object.freeze({ offset, vaultRevision });
+	const scope = parsed['s'];
+	// Absent rather than mismatched, so a cursor minted before this field existed reads as
+	// the *foreign* one and is refused with the recovery that applies — dropping it and
+	// paging from the first page. Refusing is the safe direction: continuing would resume a
+	// question we cannot identify.
+	if (typeof scope !== 'string' || scope !== expectedScope) {
+		throw foreignScope();
+	}
+
+	return Object.freeze({ offset, vaultRevision, scope });
 }

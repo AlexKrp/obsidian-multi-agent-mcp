@@ -480,3 +480,51 @@ describe('the declared schema', () => {
 		expect(schema?.properties?.include?.items?.enum?.sort()).toEqual([...CONTEXT_INCLUDE_VALUES].sort());
 	});
 });
+/**
+ * `/v1/context` narrows its frontmatter, as the note routes do.
+ *
+ * `docs/audit-repository.md` R-009: the assembler returns the raw YAML map and the route
+ * published it unchanged, so `created: 2024-01-01` left as `"2024-01-01T00:00:00.000Z"`
+ * — an instant the author never wrote — and `!!omap` left as `{}`. Both are wrong values
+ * wearing the shape of correct ones.
+ *
+ * `appWithMockVault` directly rather than `contextApp`, because the fixture has to be the
+ * note under test; `contextApp` serves the shared `VAULT`.
+ */
+describe('POST /v1/context — frontmatter is narrowed to what JSON can carry', () => {
+	async function askAbout(properties: string): Promise<Response> {
+		const { app } = appWithMockVault(
+			{ files: [{ path: 'Alpha.md', content: `---\n${properties}\n---\n\n# Alpha\n` }] },
+			{
+				transport: TRANSPORT_ON,
+				features: { enabled: () => ['context'], dependencies: () => NO_DEPENDENCIES },
+			},
+		);
+		return await app.request(post(requestBody('Alpha.md', { include: ['properties'] })));
+	}
+
+	it('turns a YAML date into null and says how many values it could not represent', async () => {
+		const response = await askAbout('created: 2024-01-01');
+		const body = (await response.json()) as {
+			data: { properties: Record<string, unknown> };
+			meta: { warnings: string[] };
+		};
+
+		expect(response.status).toBe(200);
+		// Not the instant. `null` plus a warning is the honest answer; the ISO string was a
+		// value nobody in the note wrote.
+		expect(body.data.properties.created).toBeNull();
+		expect(body.meta.warnings.join(' ')).toContain('could not be represented');
+	});
+
+	it('leaves an ordinary scalar exactly as the note wrote it', async () => {
+		const response = await askAbout('status: active\ncount: 3');
+		const body = (await response.json()) as {
+			data: { properties: Record<string, unknown> };
+			meta: { warnings: string[] };
+		};
+
+		expect(body.data.properties).toEqual({ count: 3, status: 'active' });
+		expect(body.meta.warnings.join(' ')).not.toContain('could not be represented');
+	});
+});

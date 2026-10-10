@@ -358,21 +358,45 @@ export function textSearchCacheKey(
 	filters: SearchFilters,
 	vaultRevision: number,
 ): string {
+	return canonicalKey({
+		...textSearchQuestion(request, filters),
+		max_response_bytes: request.max_response_bytes,
+		max_results: request.max_results,
+		vault_revision: vaultRevision,
+	});
+}
+
+/**
+ * The question, without the budget — and the cursor's scope.
+ *
+ * ## Why the budget is not part of it
+ *
+ * `docs/audit-repository.md` R-005 binds a cursor to what it pages through so it cannot be
+ * replayed against a different query. The budget is deliberately **excluded**: a position in
+ * a ranked list does not depend on how much of it the caller asked for, and raising
+ * `max_response_bytes` mid-pagination to resume further is a documented, tested behaviour
+ * (`tests/unit/search-text.test.ts`, "resumes exactly there"). Fingerprinting the budget would
+ * refuse exactly the resumption the contract promises.
+ *
+ * The revision is excluded for the same reason and for a stronger one: it is checked
+ * separately, by `decodeCursor`, with its own recovery.
+ */
+export function textSearchQuestion(
+	request: TextSearchRequest,
+	filters: SearchFilters,
+): Record<string, unknown> {
 	const properties: Record<string, unknown> = {};
 	for (const property of filters.properties) {
 		properties[property.name] = property.equals;
 	}
-	return canonicalKey({
+	return {
 		service: 'search_text',
 		query: request.query.trim(),
 		path_prefix: filters.pathPrefix,
 		tags: filters.tags,
 		properties,
 		modified_after: filters.modifiedAfter,
-		max_response_bytes: request.max_response_bytes,
-		max_results: request.max_results,
-		vault_revision: vaultRevision,
-	});
+	};
 }
 
 /* ------------------------------------------------------------------------- *
@@ -422,7 +446,12 @@ export async function searchText(
 		}
 	}
 
-	const page = takePage(scan.items, request);
+	// The cache key is already the canonical fingerprint of this question, so it is also
+	// the cursor's scope: one notion of "the same question", not two.
+	const page = takePage(scan.items, {
+		...request,
+		scope: canonicalKey(textSearchQuestion(request, filters)),
+	});
 	const omissions = [...scan.omitted, ...page.omitted];
 
 	return Object.freeze({
