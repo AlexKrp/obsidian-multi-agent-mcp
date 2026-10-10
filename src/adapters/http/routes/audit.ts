@@ -563,7 +563,11 @@ export function registerAudit(mount: RouteMount): void {
 				...(stoppedAt === null
 					? []
 					: assembled.stopReasons.map((reason) => omitted(locatorFor(stoppedAt), reason))),
-				...(assembled.page.truncated ? [omitted(DISCARDED_LOCATOR, 'max_items')] : []),
+				// `retention`, not `max_items`: the caller did not run out of budget, the journal
+			// dropped entries. The two have different causes and different remedies — one is
+			// the caller's page size, the other is a bound this API publishes — and naming the
+			// wrong one sends an agent to shorten a request that was never too long.
+			...(assembled.page.truncated ? [omitted(DISCARDED_LOCATOR, 'retention')] : []),
 			];
 
 			return c.json(
@@ -574,7 +578,9 @@ export function registerAudit(mount: RouteMount): void {
 						...(discarded > 0
 							? {
 									warnings: [
-										`The change journal has discarded ${String(discarded)} older entries to stay within its retention bound, so this history is incomplete.`,
+										`The change journal has discarded ${String(discarded)} older entries to stay within its ` +
+											`retention bound, so this history is incomplete. Entries at or below sequence ` +
+											`${String(assembled.page.discardedBefore)} no longer exist; everything above it is complete.`,
 									],
 								}
 							: {}),

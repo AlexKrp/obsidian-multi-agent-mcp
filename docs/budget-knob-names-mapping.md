@@ -38,10 +38,11 @@ export const OMISSION_REASONS = [
   'max_items',      // ← an agent reads this out of meta.omitted[].reason
   'max_bytes',
   'deadline', 'rate_limit', 'path_filter', 'depth_limit', 'cursor', 'not_cached',
+  'retention', // the journal's own bound, not the caller's budget
 ] as const;
 ```
 
-Those eight values are the `reason` enum in `OmittedItem`, which the generated
+Those nine values are the `reason` enum in `OmittedItem`, which the generated
 document publishes. **Renaming them would break every agent that reads
 `meta.omitted`**, and `task contract:check` would **not catch it** — the auditor
 records in its own header that enum narrowing is undetectable.

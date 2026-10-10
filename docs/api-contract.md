@@ -345,7 +345,12 @@ Omission reasons are drawn from a fixed set:
 ```text
 max_items      max_bytes      deadline      rate_limit
 path_filter    depth_limit    cursor        not_cached
+retention
 ```
+
+`retention` is the one reason the caller did not cause: the change journal dropped entries
+to stay inside its published retention bound, so this history is incomplete however the
+request was written. Every other reason names something the caller can change.
 
 Note `returned_items` on the two walk-bearing note routes is `0` even when a page is returned.
 An inbound row is a *line* in a graph, charged bytes like `outbound` and `unresolved`, not an

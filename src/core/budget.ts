@@ -10,7 +10,7 @@
  *
  * `OMISSION_REASONS` is the most load-bearing declaration here. An agent that
  * cannot tell a complete result from a partial one will report a half-answer as a
- * whole one, so the set is closed at exactly eight values: nothing may invent a
+ * whole one, so the set is closed at exactly nine values: nothing may invent a
  * ninth, nothing may drop one, and every omission carries one of them. The unit
  * test asserts both the contents and the length.
  *
@@ -128,7 +128,7 @@ export function requireAcceptableByteBudget(requested: number): void {
 /**
  * Every reason an item may be missing from a response.
  *
- * Closed union: exactly the eight values documented in docs/api-contract.md.
+ * Closed union: exactly the nine values documented in docs/api-contract.md.
  * Adding one is a contract change, not an implementation detail, and must be
  * documented in the same change.
  */
@@ -141,6 +141,7 @@ export const OMISSION_REASONS = [
 	'depth_limit',
 	'cursor',
 	'not_cached',
+	'retention',
 ] as const;
 
 export type OmissionReason = (typeof OMISSION_REASONS)[number];

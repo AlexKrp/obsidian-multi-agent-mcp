@@ -176,6 +176,14 @@ export interface JournalPage {
 	readonly nextAfterSequence: number | null;
 	/** True when older entries were discarded to stay within the bound. */
 	readonly truncated: boolean;
+	/**
+	 * The newest sequence ever discarded, or `null` when nothing has been.
+	 *
+	 * Where the history stops. Everything at or below this sequence is gone, so it is the
+	 * first sequence a caller cannot ask for — and, unlike `truncated`, it says something
+	 * actionable. `docs/audit-repository.md` R-008.
+	 */
+	readonly discardedBefore: number | null;
 	readonly retained: number;
 }
 
@@ -214,6 +222,15 @@ export class ChangeJournal implements ContextJournal {
 	private readonly capacity: number;
 	private nextSequence = 1;
 	private discarded = 0;
+	/**
+	 * The newest sequence ever discarded, or `0` when none has been.
+	 *
+	 * `docs/audit-repository.md` R-008: a bare count made `truncated` a sticky global flag, so
+	 * once anything had ever been evicted **every** page reported a partial answer forever —
+	 * including a page whose window could not have reached a discarded entry. This sequence is
+	 * what lets `query` ask the question that matters: could *this* page have seen one?
+	 */
+	private discardedThrough = 0;
 
 	constructor(options: JournalOptions = { capacity: DEFAULT_JOURNAL_CAPACITY }) {
 		if (!Number.isInteger(options.capacity) || options.capacity < 1) {
@@ -248,8 +265,9 @@ export class ChangeJournal implements ContextJournal {
 		// Bounded by dropping the oldest. A gap in what a reader can see is announced by
 		// `truncated`, never silent.
 		while (this.entries.length > this.capacity) {
-			this.entries.shift();
+			const evicted = this.entries.shift();
 			this.discarded += 1;
+			this.discardedThrough = Math.max(this.discardedThrough, evicted?.sequence ?? 0);
 		}
 
 		return entry;
@@ -291,7 +309,21 @@ export class ChangeJournal implements ContextJournal {
 			// Null once the page reached the oldest retained entry: nothing older exists.
 			nextAfterSequence:
 				oldestShown === undefined || matched.length <= limit ? null : oldestShown.sequence,
-			truncated: this.discarded > 0,
+			// True whenever anything has been dropped, and that is **correct rather than
+			// sticky**: the window is `sequence < before` with no lower bound, so a discarded
+			// entry could always have matched this page's filter. A page can only be proven
+			// complete by knowing the filters of entries that no longer exist, which is the
+			// same as not having discarded them.
+			//
+			// `docs/audit-repository.md` R-008 proposed deriving this per query. That is not
+			// derivable from the query shape, and the attempt to derive it is why this comment
+			// exists. What *is* achievable — and what the same finding got half right — is
+			// saying *what region is missing*, which `discardedBefore` carries: the newest
+			// sequence ever dropped. An agent can then ask for the pages above it and knows
+			// exactly where the history stops, instead of being told only that it is
+			// incomplete.
+			truncated: this.discardedThrough > 0,
+			discardedBefore: this.discardedThrough > 0 ? this.discardedThrough : null,
 			retained: this.entries.length,
 		});
 	}

@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 4
     },
-    "internal_edges": 257,
+    "internal_edges": 258,
     "known_cycles": 2,
     "over_size_threshold": 9
   },
@@ -206,8 +206,8 @@
     {
       "path": "src/adapters/http/routes/audit.ts",
       "layer": "adapters",
-      "code_lines": 269,
-      "total_lines": 587,
+      "code_lines": 273,
+      "total_lines": 606,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -250,8 +250,8 @@
     {
       "path": "src/adapters/http/routes/context.ts",
       "layer": "adapters",
-      "code_lines": 236,
-      "total_lines": 483,
+      "code_lines": 250,
+      "total_lines": 526,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -260,6 +260,7 @@
         "src/adapters/http/app.ts",
         "src/adapters/http/budget.ts",
         "src/adapters/http/routes/mount.ts",
+        "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/schema.ts",
         "src/core/auth/scopes.ts",
@@ -349,8 +350,8 @@
     {
       "path": "src/adapters/http/routes/note-read.ts",
       "layer": "adapters",
-      "code_lines": 494,
-      "total_lines": 1185,
+      "code_lines": 497,
+      "total_lines": 1199,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -367,6 +368,7 @@
         "src/errors.ts"
       ],
       "importers": [
+        "src/adapters/http/routes/context.ts",
         "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/note.ts",
         "src/adapters/http/routes/properties.ts",
@@ -700,8 +702,8 @@
     {
       "path": "src/core/budget.ts",
       "layer": "core",
-      "code_lines": 140,
-      "total_lines": 353,
+      "code_lines": 141,
+      "total_lines": 354,
       "external_imports": [],
       "internal_imports": [
         "src/core/limits.ts",
@@ -782,8 +784,8 @@
     {
       "path": "src/core/cursor.ts",
       "layer": "core",
-      "code_lines": 101,
-      "total_lines": 199,
+      "code_lines": 122,
+      "total_lines": 250,
       "external_imports": [],
       "internal_imports": [
         "src/errors.ts"
@@ -856,8 +858,8 @@
     {
       "path": "src/core/journal.ts",
       "layer": "core",
-      "code_lines": 154,
-      "total_lines": 371,
+      "code_lines": 158,
+      "total_lines": 403,
       "external_imports": [],
       "internal_imports": [
         "src/core/context/includes.ts",
@@ -957,8 +959,8 @@
     {
       "path": "src/core/search/metadata.ts",
       "layer": "core",
-      "code_lines": 245,
-      "total_lines": 477,
+      "code_lines": 256,
+      "total_lines": 498,
       "external_imports": [
         "no such note *in the index*"
       ],
@@ -996,8 +998,8 @@
     {
       "path": "src/core/search/scan.ts",
       "layer": "core",
-      "code_lines": 115,
-      "total_lines": 381,
+      "code_lines": 118,
+      "total_lines": 394,
       "external_imports": [],
       "internal_imports": [
         "src/core/budget.ts",
@@ -1019,8 +1021,8 @@
     {
       "path": "src/core/search/text.ts",
       "layer": "core",
-      "code_lines": 379,
-      "total_lines": 758,
+      "code_lines": 390,
+      "total_lines": 787,
       "external_imports": [
         " +\n\t\t\t\t`${outcome.stoppedAt} onward were never narrowed and could match. The first is named in ` +\n\t\t\t\t"
       ],

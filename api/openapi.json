@@ -1314,7 +1314,8 @@
               "path_filter",
               "depth_limit",
               "cursor",
-              "not_cached"
+              "not_cached",
+              "retention"
             ]
           },
           "relation": {

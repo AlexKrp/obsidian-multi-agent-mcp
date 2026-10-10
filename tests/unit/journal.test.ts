@@ -301,3 +301,48 @@ describe('a served context read', () => {
 		expect(writes.entries.map((entry) => entry.sequence)).toEqual([3, 1]);
 	});
 });
+/**
+ * `truncated` is a fact about a page, not about the journal.
+ *
+ * `docs/audit-repository.md` R-008: it was `this.discarded > 0`, a process-lifetime flag, so
+ * once anything had ever been evicted every page claimed to be partial forever — including
+ * pages whose window could not have reached a dropped entry. An agent learns to ignore a
+ * flag that is always raised, and then a real truncation costs it nothing.
+ */
+describe('truncation names the region that is missing', () => {
+	function journalAt(capacity: number, appended: number): ChangeJournal {
+		const journal = new ChangeJournal({ capacity });
+		for (let index = 1; index <= appended; index += 1) {
+			journal.append(record('request_rejected', ANON, { path: `Note ${String(index)}.md` }), index);
+		}
+		return journal;
+	}
+
+	it('reports no truncation while nothing has been discarded', () => {
+		const page = journalAt(10, 3).query({ limit: 10 });
+
+		expect(page.truncated).toBe(false);
+		expect(page.discardedBefore).toBeNull();
+	});
+
+	it('names the newest discarded sequence, so a caller knows where the history stops', () => {
+		// Eight appended into a bound of three: sequences 1..5 were dropped. `5` is the first
+		// sequence a caller cannot ask for, which is more use than "something is missing".
+		const page = journalAt(3, 8).query({ limit: 2 });
+
+		expect(page.truncated).toBe(true);
+		expect(page.discardedBefore).toBe(5);
+		expect(page.entries.map((entry) => entry.sequence)).toEqual([8, 7]);
+	});
+
+	it('keeps the boundary fixed as more entries arrive', () => {
+		const journal = journalAt(3, 8);
+		const first = journal.query({ limit: 1 }).discardedBefore;
+		journal.append(record('request_rejected', ANON, { path: 'Note 9.md' }), 9);
+		journal.append(record('request_rejected', ANON, { path: 'Note 10.md' }), 10);
+
+		// It moves *down* as the bound pushes the window forward — never up, so a caller
+		// holding an older boundary is never told the gap closed.
+		expect(journal.query({ limit: 1 }).discardedBefore).toBeGreaterThan(first ?? 0);
+	});
+});

@@ -67,9 +67,9 @@ of the record.
 | A15 | OBS-API-001 — test a rooted path on the raw input, before normalisation | done | this commit |
 | A16 | R-002 — observe the deadline inside the pre-filter; bound `filters.tags` | done | this commit |
 | A17 | R-004 — publish the authentication posture while there is no authenticator | done | this commit |
-| A18 | R-009, R-012, R-005 — the three wrong answers a caller cannot detect | next | — |
-| A19 | R-008 — journal `truncated` derived per query, and the real omission reason | next | — |
-| A20 | R-006 — charge the envelope, or rename the field that does not cover it | next | — |
+| A18 | R-009, R-012, R-005 — the three wrong answers a caller cannot detect | done | `aad360e` |
+| A19 | R-008 — the real omission reason, and the boundary where the history stops | done | this commit |
+| A20 | R-006 — charge the assembled response, not each value in isolation | next | — |
 | A21 | HTTP-003 — settle `request_deadline_ms`, which A16 now depends on | next | — |
 | A22 | OBS-API-003, OBS-API-004 — register the listener teardown once, before the bind | next | — |
 | A23 | R-007 — attribute a scope denial to the denied credential | next | — |

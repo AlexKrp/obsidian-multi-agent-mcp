@@ -16,8 +16,8 @@ import {
 import { ApiError } from '../../src/types.js';
 
 describe('omission reasons', () => {
-	it('is exactly the eight documented values and nothing else', () => {
-		expect(OMISSION_REASONS.length).toBe(8);
+	it('is exactly the nine documented values and nothing else', () => {
+		expect(OMISSION_REASONS.length).toBe(9);
 		expect([...OMISSION_REASONS]).toEqual([
 			'max_items',
 			'max_bytes',
@@ -27,6 +27,7 @@ describe('omission reasons', () => {
 			'depth_limit',
 			'cursor',
 			'not_cached',
+			'retention',
 		]);
 	});
 

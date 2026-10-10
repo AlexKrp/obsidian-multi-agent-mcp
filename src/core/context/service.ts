@@ -34,7 +34,7 @@
  *    is deliberately not called: a response whose properties came from the cache and whose
  *    content came from disk describes a note that never existed.
  * 3. **Nothing is dropped silently.** Every candidate that is not returned appears in
- *    `omitted` with one of the eight reasons in `OMISSION_REASONS`, and `omitted` is
+ *    `omitted` with one of the nine reasons in `OMISSION_REASONS`, and `omitted` is
  *    *itself* bounded — see "Omission budget" below, because an omission list that can
  *    exceed the byte ceiling would be the same defect one level up.
  *
