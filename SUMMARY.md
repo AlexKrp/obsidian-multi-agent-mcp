@@ -31,6 +31,9 @@ Two priorities, in order: **durable contracts first**, then **token safety**.
 - [Compatibility](docs/compatibility.md)
 - [Knowledge API needs](docs/knowledge-api-needs.md)
 - [Open decisions](docs/open-decisions.md)
+- [Obsidian API audit](docs/audit-obsidian-api.md)
+- [Hono HTTP adapter audit](docs/audit-hono-http.md)
+- [Repository audit](docs/audit-repository.md)
 
 ## Current direction
 

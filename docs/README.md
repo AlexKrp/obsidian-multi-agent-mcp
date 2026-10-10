@@ -48,6 +48,18 @@ the vault at once — not only for a single agent in a pipeline.
 | [Knowledge API needs](knowledge-api-needs.md) | Governed knowledge, evidence, and exception workflows |
 | [Open decisions](open-decisions.md) | Before assuming an unresolved decision |
 
+## Audits
+
+Audits are point-in-time reviews of code that already exists. They are evidence, not spec:
+where an audit and `docs/` disagree about what the code *does*, the code is right and the
+audit is the record that was taken at commit `1f15b88`.
+
+| Document | Read it when |
+| --- | --- |
+| [Obsidian API audit](audit-obsidian-api.md) | Checking this plugin's use of the Obsidian API against the official reference |
+| [Hono HTTP adapter audit](audit-hono-http.md) | Changing `src/adapters/http/`, or before Phase 3 replaces the anonymous authenticator |
+| [Repository audit](audit-repository.md) | Whole-codebase bugs, risk, scale, and leanness; start here if an audit is new to you |
+
 ## Status
 
 These documents describe the agreed design. Phase 0 is complete; phase 1 is in

@@ -248,6 +248,9 @@ you find yourself trusting a fact that only prose attests, that is the gap.
 | `docs/roadmap.md` | Deciding what to build next |
 | `docs/phase-1-tracker.md` | Picking up the next atomic task, or checking what is in flight or blocked |
 | `docs/phase-1-issues.md` | A known contract divergence, or what a structural review already settled |
+| `docs/audit-obsidian-api.md` | Checking Obsidian API usage against the official reference |
+| `docs/audit-hono-http.md` | Changing `src/adapters/http/`, or before Phase 3 replaces the anonymous authenticator |
+| `docs/audit-repository.md` | Whole-codebase bugs, risk, scale, and leanness; the newest audit, so it cites the other two |
 | `docs/budget-knob-names-mapping.md` | Renaming a request knob, or before touching `OMISSION_REASONS` |
 | `docs/compatibility.md` | Anything involving `../obsidian-api` |
 | `docs/knowledge-api-needs.md` | Governed knowledge, evidence, and exception workflows |
