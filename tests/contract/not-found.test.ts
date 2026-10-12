@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../src/adapters/http/app.js';
-import { appWithMockVault } from './fixtures.js';
+import { appWithMockVault, TRANSPORT_ON } from './fixtures.js';
 
 /**
  * A path no route serves.
@@ -87,5 +87,47 @@ describe('code distinctness', () => {
 		// Stated as a named fact so the intent survives refactoring. Both answer 404;
 		// collapsing them would send an agent hunting for a file that was never missing.
 		expect('OPERATION_NOT_FOUND').not.toBe('NOTE_NOT_FOUND');
+	});
+});
+/**
+ * Every response carries the two headers that keep vault content out of caches.
+ *
+ * `docs/audit-hono-http.md` HTTP-005: there were none at all. Every `GET /v1/note` body is
+ * vault content, and nothing told any client library or the OS to keep a copy out of its
+ * store.
+ */
+describe('response headers', () => {
+	it('marks a served response no-store, so nothing keeps a copy of the note', async () => {
+		const { app } = appWithMockVault(
+			{ files: [{ path: 'Alpha.md', content: '# Alpha\n' }] },
+			{ transport: TRANSPORT_ON },
+		);
+
+		const response = await app.request('/v1/note?path=Alpha.md');
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get('cache-control')).toBe('no-store');
+		expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+	});
+
+	it('marks a refusal no-store too, so an error cannot be cached either', async () => {
+		const { app } = appWithMockVault(
+			{ files: [{ path: 'Alpha.md', content: '# Alpha\n' }] },
+			{ transport: TRANSPORT_ON },
+		);
+
+		const response = await app.request('/v1/note?path=Missing.md');
+
+		expect(response.status).toBe(404);
+		expect(response.headers.get('cache-control')).toBe('no-store');
+	});
+
+	it('marks an unknown path no-store, because that path is not a route and returns 404', async () => {
+		const { app } = appWithMockVault();
+
+		const response = await app.request('/v1/nothing-here');
+
+		expect(response.status).toBe(404);
+		expect(response.headers.get('cache-control')).toBe('no-store');
 	});
 });

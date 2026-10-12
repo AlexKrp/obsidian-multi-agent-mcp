@@ -158,6 +158,28 @@ export default class AgenticObsidianPlugin extends Plugin {
 			},
 		});
 
+		/**
+		 * The listener teardown, registered **once, here**, before the first bind.
+		 *
+		 * `docs/audit-obsidian-api.md` OBS-API-003 and OBS-API-004, and one edit closes both.
+		 *
+		 * **003:** registering it inside `startListener` put it *after* the `await` it depends
+		 * on. Obsidian can unload the plugin inside that window, `Component.register` then
+		 * appends to a cleanup list that has already been drained, and nothing ever calls
+		 * `listener.stop()` — the port stays held and the next load reports `PORT_IN_USE`
+		 * against itself, which is the exact failure this file's header says the design exists
+		 * to prevent.
+		 *
+		 * **004:** registering it there also meant one callback accumulated per rebind, and a
+		 * user toggling the transport twenty times in the settings tab left twenty closures.
+		 *
+		 * The callback reads `this.listener` lazily, so one registration is sufficient however
+		 * many times the listener is replaced.
+		 */
+		this.register(() => {
+			this.listener?.stop();
+		});
+
 		await this.startListener();
 	}
 

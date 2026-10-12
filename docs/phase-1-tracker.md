@@ -71,11 +71,11 @@ of the record.
 | A19 | R-008 — the real omission reason, and the boundary where the history stops | done | this commit |
 | A20 | R-006 — charge the assembled response, not each value in isolation | next | — |
 | A21 | HTTP-003 — settle `request_deadline_ms`, which A16 now depends on | next | — |
-| A22 | OBS-API-003, OBS-API-004 — register the listener teardown once, before the bind | next | — |
-| A23 | R-007 — attribute a scope denial to the denied credential | next | — |
-| A24 | HTTP-004 — delete the `Math.random()` request-id override | next | — |
-| A25 | HTTP-005 — `Cache-Control: no-store` on success and failure | next | — |
-| A26 | R-010 — direct assertions for `src/settings.ts` | next | — |
+| A22 | OBS-API-003, OBS-API-004 — register the listener teardown once, before the bind | done | this commit |
+| A23 | R-007 — attribute a scope denial to the denied credential | done | this commit |
+| A24 | HTTP-004 — delete the `Math.random()` request-id override | done | this commit |
+| A25 | HTTP-005 — `Cache-Control: no-store` on success and failure | done | this commit |
+| A26 | R-010 — direct assertions for `src/settings.ts` | done | this commit |
 | A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | next | — |
 | A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | next | — |
 | A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | next | — |

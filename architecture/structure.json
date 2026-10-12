@@ -61,8 +61,8 @@
     {
       "path": "src/adapters/http/app.ts",
       "layer": "adapters",
-      "code_lines": 158,
-      "total_lines": 523,
+      "code_lines": 165,
+      "total_lines": 549,
       "external_imports": [
         "@hono/zod-openapi",
         "hono",
@@ -145,8 +145,8 @@
     {
       "path": "src/adapters/http/errors.ts",
       "layer": "adapters",
-      "code_lines": 105,
-      "total_lines": 352,
+      "code_lines": 109,
+      "total_lines": 360,
       "external_imports": [
         "something failed at runtime"
       ],
@@ -178,8 +178,8 @@
     {
       "path": "src/adapters/http/middleware.ts",
       "layer": "adapters",
-      "code_lines": 362,
-      "total_lines": 934,
+      "code_lines": 368,
+      "total_lines": 961,
       "external_imports": [
         " +\n\t\t\t\t",
         "@hono/zod-openapi",
@@ -1214,8 +1214,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 225,
-      "total_lines": 474,
+      "code_lines": 228,
+      "total_lines": 496,
       "external_imports": [
         "@hono/node-server",
         "obsidian"

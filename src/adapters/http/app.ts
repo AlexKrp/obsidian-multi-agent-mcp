@@ -48,6 +48,7 @@
  */
 
 import { OpenAPIHono, type OpenAPIHonoOptions } from '@hono/zod-openapi';
+import type { Context, Next } from 'hono';
 import type { Env } from 'hono';
 import { guardRequestBody } from './body.js';
 
@@ -483,6 +484,27 @@ export function servedTransports(isRestEnabled: () => boolean): TransportState {
 	};
 }
 
+/**
+ * Headers every response carries, whatever produced it.
+ *
+ * `docs/audit-hono-http.md` HTTP-005: there were none. Every `GET /v1/note` body is vault
+ * content, and `docs/security.md` models the token as the entire boundary on loopback —
+ * nothing here told any HTTP cache, client library, or the OS to keep a copy of that content
+ * out of its store, so a shared machine could end up with note bodies in a disk cache it had
+ * no reason to write.
+ *
+ * `nosniff` is free given every response declares the same media type, and it closes the
+ * case where a client would otherwise decide that JSON is HTML.
+ *
+ * Registered once, rather than set at each of the success, refusal and not-found sites, so a
+ * new route cannot ship without them.
+ */
+function vaultResponseHeaders(c: Context, next: Next): Promise<void> {
+	c.header('cache-control', 'no-store');
+	c.header('x-content-type-options', 'nosniff');
+	return next();
+}
+
 export function createApp(services: AppServices): OpenAPIHono {
 	const resolved = resolveAppServices(services);
 	const chain = createCheckChain(resolved);
@@ -505,6 +527,10 @@ export function createApp(services: AppServices): OpenAPIHono {
 	attachCheckChain(app, chain);
 	app.onError(errorHandlerFor(chain));
 	app.notFound(notFoundHandlerFor(chain));
+
+	// Registered after the chain and before any route, so it applies to successes, refusals and
+	// not-founds alike without each of them having to remember it.
+	app.use('*', vaultResponseHeaders);
 
 	const mount = { app, chain, journal: resolved.journal, environment: resolved.environment };
 	registerCapabilities(mount, resolved);

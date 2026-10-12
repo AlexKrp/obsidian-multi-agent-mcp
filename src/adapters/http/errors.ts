@@ -339,7 +339,15 @@ export function errorResponse(error: unknown, context: RequestContext): Response
 	// module header true by construction rather than by review.
 	const body = failure(api, context);
 
-	const headers = new Headers({ 'content-type': JSON_CONTENT_TYPE });
+	// `vaultResponseHeaders` in `app.ts` sets these through the context, which a hand-built
+	// `Response` here discards — so a refusal would ship without them. Same two headers, for
+	// the same reason (`docs/audit-hono-http.md` HTTP-005): an error body can carry vault
+	// content in its `path`, and nothing should be allowed to keep a copy.
+	const headers = new Headers({
+		'content-type': JSON_CONTENT_TYPE,
+		'cache-control': 'no-store',
+		'x-content-type-options': 'nosniff',
+	});
 	const retryAfterMs = retryAfterMsOf(api);
 	if (retryAfterMs !== null) {
 		headers.set(RETRY_AFTER_MS_HEADER, String(retryAfterMs));

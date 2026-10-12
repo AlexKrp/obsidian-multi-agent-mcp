@@ -116,6 +116,7 @@ const ALPHA = { path: 'Alpha.md', content: '# Alpha\n' };
 
 interface LoadedPlugin {
 	onload(): Promise<void>;
+	applyTransportSettings(changes: { readonly restEnabled?: boolean }): Promise<unknown>;
 	/** `listener` is private on the class; this is the lifecycle fact under test. */
 	listener: unknown;
 }
@@ -180,6 +181,24 @@ describe('the composition root', () => {
 		expect(registrations.events).toHaveLength(VAULT_EVENTS.length);
 		expect(registrations.settingTabs).toHaveLength(1);
 		expect(registrations.commands.length).toBeGreaterThan(0);
+	});
+
+	it('registers the listener teardown once, however many times it is rebound', async () => {
+		// `docs/audit-obsidian-api.md` OBS-API-003 and OBS-API-004, one edit. Registered inside
+		// `startListener`, it landed after the `await` it depends on — so an unload inside that
+		// window leaves the port held and the next load reports `PORT_IN_USE` against itself —
+		// and it accumulated one closure per rebind.
+		const mockApp = createMockApp();
+		const plugin = await load(mockApp);
+
+		expect(registrations.cleanups).toHaveLength(1);
+
+		// The transport is off, so a rebind does not bind; what is under test is that the
+		// registration count does not move, which is the half that was wrong either way.
+		await plugin.applyTransportSettings({ restEnabled: false });
+		await plugin.applyTransportSettings({ restEnabled: false });
+
+		expect(registrations.cleanups).toHaveLength(1);
 	});
 
 	it('binds nothing on load while the transport is switched off', async () => {

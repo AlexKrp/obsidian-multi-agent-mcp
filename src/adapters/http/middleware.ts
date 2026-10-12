@@ -641,6 +641,17 @@ export interface CheckChain {
 	 * idempotent, so a request can never be given two ids by two callers.
 	 */
 	begin(request: Request): RequestBegun;
+	/**
+	 * The identity established so far for `begun`, or `null`.
+	 *
+	 * Exists for one case: `docs/audit-repository.md` R-007. A caller that authenticates and
+	 * is then refused on scope throws out of `run`, so `run`'s return value never arrives and
+	 * the middleware held only its own `null`. Journalling that produced `actor_id:
+	 * "anonymous"` for a credential that was refused, which loses the only thing the journal
+	 * answers. The authenticate step publishes the identity before any later step can fail,
+	 * so this is already correct on every path that reached it.
+	 */
+	identityOf(begun: RequestBegun): CallerIdentity | null;
 	/** Run every step in order, or throw the first refusal. */
 	run(begun: RequestBegun, request: Request, requirement: CheckRequirement): Promise<CallerState>;
 }
@@ -668,6 +679,7 @@ export function createCheckChain(services: CheckServices): CheckChain {
 		scopeStep(),
 	]);
 	const begunByRequest = new WeakMap<Request, RequestBegun>();
+	const runByBegun = new WeakMap<RequestBegun, CheckRun>();
 
 	return {
 		steps,
@@ -683,6 +695,10 @@ export function createCheckChain(services: CheckServices): CheckChain {
 			begunByRequest.set(request, begun);
 			return begun;
 		},
+		identityOf(begun: RequestBegun): CallerIdentity | null {
+			return runByBegun.get(begun)?.identity ?? null;
+		},
+
 		async run(begun: RequestBegun, request: Request, requirement: CheckRequirement): Promise<CallerState> {
 			const run: CheckRun = {
 				begun,
@@ -693,6 +709,10 @@ export function createCheckChain(services: CheckServices): CheckChain {
 				gate: null,
 				featureScopes: Object.freeze([]),
 			};
+			// Published before the first step runs, so a refusal at any depth leaves the
+			// identity the authenticate step established readable. `WeakMap` keyed on the
+			// frozen begun record, so this holds the run and nothing outlives the request.
+			runByBegun.set(begun, run);
 
 			for (const step of steps) {
 				await step.run(run);
@@ -830,7 +850,9 @@ export function middlewareFor(
 		}
 		// Held here rather than read back off the context: the context's type says
 		// `caller` is always present, which is a claim about a request that got past
-		// the chain. A refusal leaves it unset, so the variable is the honest source.
+		// Holds the success path's identity for the reporter below. A refusal does **not** read
+		// it — `chain.identityOf(begun)` is authoritative there, because this line never runs
+		// when a step throws. See R-007 in `docs/audit-repository.md`.
 		let identity: CallerIdentity | null = null;
 		try {
 			const caller = await chain.run(begun, context.req.raw, requirement);
@@ -852,7 +874,12 @@ export function middlewareFor(
 				begun,
 				request: context.req.raw,
 				requirement,
-				identity,
+				// **`chain.identityOf(begun)`, not the local.** R-007: the local is assigned
+				// only after `chain.run` *returns*, and a scope refusal throws out of it — so a
+				// credential that authenticated and was then denied was journalled as
+				// `anonymous`, losing the one thing the journal exists to answer. Invisible while
+				// every caller is anonymous, and wrong the day credentials land.
+				identity: chain.identityOf(begun),
 				error: refusal,
 			});
 			return errorResponse(refusal, { requestId: begun.requestId });

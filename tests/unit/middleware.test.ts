@@ -33,7 +33,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import type { Context } from 'hono';
 import { OpenAPIHono } from '@hono/zod-openapi';
+import { Hono } from 'hono';
 
 import { createApp, errorHandlerFor, requireVault, resolveAppServices } from '../../src/adapters/http/app.js';
 import { errorResponse, RETRY_AFTER_MS_HEADER } from '../../src/adapters/http/errors.js';
@@ -796,21 +798,21 @@ describe('the app', () => {
 		// the check chain travels on each route's `middleware` list instead; see
 		// `attachCheckChain` and `routes/mount.ts`.
 		//
-		// **There are no `ALL` entries at all now.** `guardRequestBody` used to be the one
-		// app-level middleware, which meant it read and parsed every body ahead of transport,
+		// **The only `ALL` entry is the response-header middleware.** `guardRequestBody` used to
+		// be an app-level one too, which meant it read and parsed every body ahead of transport,
 		// authentication, feature and scope, and its refusals escaped unjournalled because the
-		// reporter is published downstream of it. It is now composed by `middlewareFor`, after the
-		// chain passes and before the handler, which is still early enough for the cap — the
-		// property that made it app-level is "before the handler", not "before the routes" — and
-		// is the fix in `docs/audit-hono-http.md` HTTP-001.
+		// reporter is published downstream of it. It is now composed by `middlewareFor`, after
+		// the chain passes and before the handler — still early enough for the cap, since the
+		// property that made it app-level was "before the handler", not "before the routes".
+		// See `docs/audit-hono-http.md` HTTP-001.
 		//
-		// So this asserts the strongest form of the invariant: every entry in the table is a real
-		// operation, so check 1 needs no `ALL` exemption to pass.
+		// `vaultResponseHeaders` (HTTP-005) genuinely belongs at the app: it sets headers on
+		// refusals and not-founds too, which per-route registration would miss.
 		const routes = createApp({}).routes;
 		const operations = routes.filter((route) => route.method !== 'ALL');
 		const middleware = routes.filter((route) => route.method === 'ALL');
 
-		expect(middleware).toHaveLength(0);
+		expect(middleware).toHaveLength(1);
 		expect(operations.length).toBeGreaterThan(0);
 		// Nothing that is not `ALL` may reach the document check unexamined. A future
 		// `app.get(...)` would land here and be caught by check 1, not silently exempted.
@@ -943,3 +945,87 @@ async function rejectionOrNull(
 		throw error;
 	}
 }
+
+/**
+ * A refusal is attributed to the credential that was refused.
+ *
+ * `docs/audit-repository.md` R-007: `middlewareFor` assigned its `identity` local only
+ * after `chain.run` *returned*, and a scope refusal throws out of it. So a caller that
+ * authenticated and was then denied was journalled as `actor_id: "anonymous"` — losing
+ * the one thing the journal exists to answer, and losing it silently.
+ *
+ * Invisible while Phase 1's authenticator returns the anonymous caller for everyone,
+ * which is exactly why it needed a real identity to be caught.
+ */
+describe('attribution on the refusal path', () => {
+	it('reports the authenticated credential when the scope step refuses', async () => {
+		// No feature gate in this requirement, so the scope step is the only thing that can
+		// refuse — which is what makes the failure under test about attribution and not about
+		// which gate fired.
+		const services = stubServices({ transportOn: true, identity: identityWith(['search:read']) });
+		const chain = createCheckChain(services);
+
+		const reported: { credentialId: string | null; code: string }[] = [];
+		const app = new Hono();
+		app.use(
+			'*',
+			middlewareFor(
+				chain,
+				{ transport: 'rest', feature: null, scopes: ['vault:read'] },
+				{
+					observe: (refusal) => {
+						// `identity` is what `actorOf` turns into `actor_id` in the journal.
+						reported.push({
+							credentialId: refusal.identity?.credentialId ?? null,
+							code: refusal.error.code,
+						});
+					},
+				},
+			),
+		);
+		app.get('/', (c: Context) => c.text('ok'));
+
+		const response = await app.request('/', {
+			headers: { authorization: 'Bearer token' },
+		});
+
+		expect(response.status).toBe(403);
+		expect(reported).toHaveLength(1);
+		expect(reported[0]?.code).toBe('PERMISSION_DENIED');
+		// Not `null` — that is the whole finding. Before R-007 this was the anonymous
+		// credential, whatever the caller actually presented.
+		expect(reported[0]?.credentialId).toBe('cred_test');
+	});
+
+	it('still reports nothing established for a refusal before authentication', async () => {
+		const services = stubServices({ transportOn: true, identity: null });
+		const chain = createCheckChain(services);
+
+		const reported: { credentialId: string | null; code: string }[] = [];
+		const app = new Hono();
+		app.use(
+			'*',
+			middlewareFor(
+				chain,
+				{ transport: 'rest', feature: null, scopes: ['vault:read'] },
+				{
+					observe: (refusal) => {
+						reported.push({
+							credentialId: refusal.identity?.credentialId ?? null,
+							code: refusal.error.code,
+						});
+					},
+				},
+			),
+		);
+		app.get('/', (c: Context) => c.text('ok'));
+
+		const response = await app.request('/');
+
+		expect(response.status).toBe(401);
+		expect(reported[0]?.code).toBe('AUTH_REQUIRED');
+		// No identity was ever established, so `null` is the truthful answer here — the two
+		// cases must not look alike.
+		expect(reported[0]?.credentialId).toBeNull();
+	});
+});
