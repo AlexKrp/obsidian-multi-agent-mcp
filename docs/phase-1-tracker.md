@@ -64,29 +64,41 @@ of the record.
 | A7 | Delegate the normal form behind a `PathNormaliser` port | done | `21cc604` |
 | A8 | Name the probe vault and forbid the live one | done | `3a0b67f` |
 | A9 | Assert the swarm refusal scope once, not 9,500 times | done | `043ceb3` |
-| A10 | R-003 — refuse a cache entry larger than the whole byte bound | done | this commit |
-| A11 | R-001, R-010 — bump the vault revision on vault events; first test of `src/main.ts` | done | this commit |
-| A12 | HTTP-001, HTTP-008 — body guard behind the check chain, and unit tests for `body.ts` | done | this commit |
-| A13 | HTTP-002 — admission on the six note-read routes | done | this commit |
-| A14 | OBS-API-002 — refuse a non-plaintext file before `cachedRead` | done | this commit |
-| A15 | OBS-API-001 — test a rooted path on the raw input, before normalisation | done | this commit |
-| A16 | R-002 — observe the deadline inside the pre-filter; bound `filters.tags` | done | this commit |
-| A17 | R-004 — publish the authentication posture while there is no authenticator | done | this commit |
+| A10 | R-003 — refuse a cache entry larger than the whole byte bound | done | `5776eb1` |
+| A11 | R-001, R-010 — bump the vault revision on vault events; first test of `src/main.ts` | done | `5776eb1` |
+| A12 | HTTP-001, HTTP-008 — body guard behind the check chain, and unit tests for `body.ts` | done | `5776eb1` |
+| A13 | HTTP-002 — admission on the six note-read routes | done | `5776eb1` |
+| A14 | OBS-API-002 — refuse a non-plaintext file before `cachedRead` | done | `5776eb1` |
+| A15 | OBS-API-001 — test a rooted path on the raw input, before normalisation | done | `5776eb1` |
+| A16 | R-002 — observe the deadline inside the pre-filter; bound `filters.tags` | done | `5776eb1` |
+| A17 | R-004 — publish the authentication posture while there is no authenticator | done | `5776eb1` |
 | A18 | R-009, R-012, R-005 — the three wrong answers a caller cannot detect | done | `aad360e` |
-| A19 | R-008 — the real omission reason, and the boundary where the history stops | done | this commit |
-| A20 | R-006 — charge the assembled response, not each value in isolation | done | this commit |
-| A21 | HTTP-003 — expose `request_deadline_ms` on the three scan routes | done | this commit |
-| A22 | OBS-API-003, OBS-API-004 — register the listener teardown once, before the bind | done | this commit |
-| A23 | R-007 — attribute a scope denial to the denied credential | done | this commit |
-| A24 | HTTP-004 — delete the `Math.random()` request-id override | done | this commit |
-| A25 | HTTP-005 — `Cache-Control: no-store` on success and failure | done | this commit |
-| A26 | R-010 — direct assertions for `src/settings.ts` | done | this commit |
-| A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | done | this commit |
-| A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | done | this commit |
-| A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | done | this commit |
+| A19 | R-008 — the real omission reason, and the boundary where the history stops | done | `b51dde6` |
+| A20 | R-006 — charge the assembled response, not each value in isolation | done | `e3bedb4` |
+| A21 | HTTP-003 — expose `request_deadline_ms` on the three scan routes | done | `f151149` |
+| A22 | OBS-API-003, OBS-API-004 — register the listener teardown once, before the bind | done | `ddd16fc` |
+| A23 | R-007 — attribute a scope denial to the denied credential | done | `ddd16fc` |
+| A24 | HTTP-004 — delete the `Math.random()` request-id override | done | `ddd16fc` |
+| A25 | HTTP-005 — `Cache-Control: no-store` on success and failure | done | `ddd16fc` |
+| A26 | R-010 — direct assertions for `src/settings.ts` | done | `ddd16fc` |
+| A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | done | `54bc8a7` |
+| A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | done | `4bbfd41` |
+| A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | done | `7ecd9af` |
 | A30 | HTTP-006 — the TLS seam | blocked | Phase 7 |
 
 ### Everything below HIGH — twenty-four tasks, ranked
+
+**The commit column was backfilled after the fact.** Twenty-three rows said `this commit`
+long after their work landed, which made the column useless for the one thing it is for —
+tracing a row to the change that closed it. The hashes were recovered from `git log` and
+checked against each commit's changed files rather than copied from the handoff note, and
+every hash in this document now resolves.
+
+Two rows share the finding number `R-010` on purpose, and they are the two halves of one
+audit finding: `A11` tested the composition root (`src/main.ts`) in `5776eb1`, and `A26`
+tested `src/settings.ts` in `ddd16fc`. `R-010` names five untested files, so neither row
+closes it alone. `A22` carries `OBS-API-003` and `OBS-API-004` together because they are
+the same edit.
 
 Seventeen MEDIUM and nine LOW findings, minus the one already done (`HTTP-008`, whose
 `body.ts` tests A12 landed). Twenty-five findings in twenty-four tasks, because
@@ -280,11 +292,11 @@ error mapping and the middleware chain only.
 | T15 | Search services: matcher port, pre-filter, text, metadata, result cache | done | `a2d9eb3` |
 | T16 | Context assembly service | done | `3f0755f` |
 | T17a | Bind validator and listener lifecycle | done | `77898a8` |
-| T15b | Search routes, `/v1/search/status`; no `/semantic` | done | this commit |
-| T16b | `POST /v1/context` route | done | this commit |
-| T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | done | this commit |
+| T15b | Search routes, `/v1/search/status`; no `/semantic` | done | `fd38fa2` |
+| T16b | `POST /v1/context` route | done | `e2476d0` |
+| T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | done | `ae75015` |
 | T18 | Close Phase 1 in the roadmap and the contract table | next | — |
-| T19 | Verify empirically that a throwing `vault.process` callback aborts the write | done | this commit — see "The probe answers" |
+| T19 | Verify empirically that a throwing `vault.process` callback aborts the write | done | `35d643a` — see "The probe answers" |
 
 ### T15b — no semantic search in v1, and what removing it taught
 
