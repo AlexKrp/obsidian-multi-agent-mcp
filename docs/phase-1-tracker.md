@@ -16,11 +16,16 @@ document disagree, the spec document wins and this file is the bug.
 | `done` | Merged, committed, and `task verify` green |
 | `next` | Unblocked, ready to start |
 | `blocked` | Waiting on something named in the blocker column |
-| `done (unverified)` | Merged, but a claim in it still rests on evidence nobody has gathered |
 
-The last state exists because it is the honest one and it is easy to lose. Code that
-has been committed is not thereby correct; two tasks below are correct only as far as
-a recorded expectation goes.
+There was a fourth state, `done (unverified)` — merged, but with a claim resting on
+evidence nobody had gathered. **It is no longer in use, and nothing below carries it.**
+It was introduced for the two tasks whose correctness rested on a probe nobody had run:
+whether a throwing `vault.process` callback aborts the write, and whether `normalizePath`
+composes to NFC. Both probes have since been run and both answers are recorded as VERIFIED
+in [open-decisions.md](open-decisions.md#provisional-and-verified), so neither task is
+carrying an expectation any more. The state stays in this legend deliberately: code that
+has been committed is not thereby correct, and the next person to merge a claim they
+could not test needs a word for it.
 
 ## Completed in Phase 0 (repository and scaffold)
 
@@ -79,7 +84,7 @@ of the record.
 | A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | done | this commit |
 | A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | done | this commit |
 | A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | done | this commit |
-| A30 | HTTP-006 — the TLS seam | blocked | Phase 6 |
+| A30 | HTTP-006 — the TLS seam | blocked | Phase 7 |
 
 ### Everything below HIGH — twenty-four tasks, ranked
 
@@ -100,9 +105,16 @@ reason:
   remember it. A finding that is cheap now and expensive later is worth more than one
   that costs the same now.
 - **HTTP-006 falls out of the plan entirely.** It asks for a seam in
-  `exposurePermitted` for TLS checks nothing performs until Phase 6, and a seam with no
+  `exposurePermitted` for TLS checks nothing performs until Phase 7, and a seam with no
   caller is the "abstraction with one implementation" this repository's own audit
   criticises. It is recorded as blocked, not scheduled; build it when TLS needs it.
+
+  **Corrected from Phase 6.** This row and the sentence above both said Phase 6, which
+  `docs/audit-hono-http.md:198` also says; the roadmap puts TLS in **Phase 7 — Release
+  hardening**, and `docs/transport.md` says it arrives last, before public release. The
+  roadmap decides what gets built next, so the tracker was wrong and is now right. The
+  audit is left as written: it is a point-in-time record taken at commit `1f15b88`, and
+  editing it would falsify the evidence rather than correct the plan.
 
 **Wave 1 — wrong answers a caller cannot detect.** `A18`.
 
@@ -272,6 +284,7 @@ error mapping and the middleware chain only.
 | T16b | `POST /v1/context` route | done | this commit |
 | T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | done | this commit |
 | T18 | Close Phase 1 in the roadmap and the contract table | next | — |
+| T19 | Verify empirically that a throwing `vault.process` callback aborts the write | done | this commit — see "The probe answers" |
 
 ### T15b — no semantic search in v1, and what removing it taught
 
@@ -484,7 +497,9 @@ Two things noted and **not** fixed here, because they are not this task's to set
   repository charges one at a time, so it is harmless today; an adapter that batched charges
   would have to carry its own stop reason. Noted in the runtime test rather than widening a core
   contract to suit a caller that does not exist.
-| T19 | Verify empirically that a throwing `vault.process` callback aborts the write | done | this commit — see "The probe answers" |
+T19's row used to sit here, orphaned after the bullets above and with no table header
+above it, so it rendered as a broken fragment. It is now a row in the task table with
+T1 to T18.
 
 T15b and T16b share `src/adapters/http/app.ts`, the route-contract table and the
 OpenAPI artifact, so they are sequential by necessity. T15b regenerates
