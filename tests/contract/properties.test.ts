@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest';
 
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
-import { appWithMockVault, readFailure, readSuccess } from './fixtures.js';
+import { appWithMockVault, readFailure, readSuccess, readSuccessWithSize } from './fixtures.js';
 
 const ROADMAP = 'Projects/Roadmap.md';
 
@@ -204,14 +204,18 @@ describe('GET /v1/note/properties', () => {
 		const wide = Array.from({ length: 60 }, (_, index) => `key_${String(index)}: value_${String(index)}`).join('\n');
 		const { app } = appWithMockVault(noteWith(`---\n${wide}\n---\n`));
 
-		const body = await readSuccess<PropertiesBody>(
+		const { body, bytes } = await readSuccessWithSize<PropertiesBody>(
 			await app.request(`/v1/note/properties?path=${encodeURIComponent(ROADMAP)}&max_response_bytes=200`),
 		);
 
 		expect(Object.keys(body.data)).not.toContain('properties');
 		expect(body.meta.truncated).toBe(true);
 		expect(body.meta.omitted).toContainEqual({ path: ROADMAP, reason: 'max_bytes', relation: 'properties' });
-		expect(body.meta.returned_bytes).toBeLessThanOrEqual(200);
+		// Not `toBeLessThanOrEqual(200)`: `max_response_bytes` bounds the *payload*, and this
+		// number is the whole response including the envelope that reports it. What it must be
+		// is the truth — `docs/audit-repository.md` R-006, and the omission above is the
+		// evidence that the ceiling did bound the payload.
+		expect(body.meta.returned_bytes).toBe(bytes);
 	});
 
 	it('declares its truncation metadata and reports what it spent', async () => {

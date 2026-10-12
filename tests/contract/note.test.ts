@@ -34,7 +34,7 @@ import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
 import { SCOPES } from '../../src/core/auth/scopes.js';
 import { ANONYMOUS_CALLER, type CallerIdentity } from '../../src/adapters/http/middleware.js';
-import { appWithMockVault, readFailure, readSuccess } from './fixtures.js';
+import { appWithMockVault, readFailure, readSuccess, readSuccessWithSize } from './fixtures.js';
 
 /* ------------------------------------------------------------------------- *
  * Fixtures
@@ -246,7 +246,9 @@ describe('GET /v1/note', () => {
 			],
 		});
 
-		const body = await readSuccess<NoteBody>(await app.request(`/v1/note?path=${encodeURIComponent(ROADMAP)}&max_response_bytes=200`));
+		const { body, bytes } = await readSuccessWithSize<NoteBody>(
+			await app.request(`/v1/note?path=${encodeURIComponent(ROADMAP)}&max_response_bytes=200`),
+		);
 
 		expect(body.meta.truncated).toBe(true);
 		expect(Object.keys(body.data)).not.toContain('content');
@@ -258,7 +260,11 @@ describe('GET /v1/note', () => {
 			expect.objectContaining({ level: 1, text: 'Plain' }),
 		]);
 		expect(body.meta.budget?.requested_bytes).toBe(200);
-		expect(body.meta.returned_bytes).toBeLessThanOrEqual(200);
+		// Not `toBeLessThanOrEqual(200)`: `max_response_bytes` bounds the *payload*, and this
+		// number is the whole response including the envelope that reports it. What it must be
+		// is the truth — `docs/audit-repository.md` R-006, and the omission above is the
+		// evidence that the ceiling did bound the payload.
+		expect(body.meta.returned_bytes).toBe(bytes);
 	});
 
 	it('declares its truncation metadata and reports what it spent', async () => {

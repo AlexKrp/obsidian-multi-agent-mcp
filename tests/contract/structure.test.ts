@@ -22,7 +22,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MAX_BYTES_PER_RESPONSE } from '../../src/core/limits.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
-import { appWithMockVault, readFailure, readSuccess } from './fixtures.js';
+import { appWithMockVault, readFailure, readSuccess, readSuccessWithSize } from './fixtures.js';
 
 const ROADMAP = 'Projects/Roadmap.md';
 
@@ -238,14 +238,18 @@ describe('GET /v1/note/structure', () => {
 			files: [{ path: ROADMAP, content: `---\n${wide}\n---\n# Goals\n` }],
 		});
 
-		const body = await readSuccess<StructureBody>(
+		const { body, bytes } = await readSuccessWithSize<StructureBody>(
 			await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}&max_response_bytes=200`),
 		);
 
 		expect(Object.keys(body.data)).not.toContain('properties');
 		expect(body.meta.truncated).toBe(true);
 		expect(body.meta.omitted).toContainEqual({ path: ROADMAP, reason: 'max_bytes', relation: 'properties' });
-		expect(body.meta.returned_bytes).toBeLessThanOrEqual(200);
+		// Not `toBeLessThanOrEqual(200)`: `max_response_bytes` bounds the *payload*, and this
+		// number is the whole response including the envelope that reports it. What it must be
+		// is the truth — `docs/audit-repository.md` R-006, and the omission above is the
+		// evidence that the ceiling did bound the payload.
+		expect(body.meta.returned_bytes).toBe(bytes);
 		// Everything that did fit is still there: one refusal must not empty the response.
 		expect(body.data.headings).toEqual([expect.objectContaining({ text: 'Goals' })]);
 	});

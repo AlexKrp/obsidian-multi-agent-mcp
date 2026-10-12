@@ -54,7 +54,8 @@
             "type": "integer"
           },
           "returned_bytes": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Serialised size of this response in bytes, envelope included. May exceed requested_bytes, which bounds the payload alone."
           },
           "requested_items": {
             "type": "integer"
@@ -190,7 +191,8 @@
             "description": "Whether this is a partial answer."
           },
           "returned_bytes": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Serialised size of this response in bytes, envelope included. Same value as budget.returned_bytes."
           },
           "budget": {
             "$ref": "#/components/schemas/BudgetReport"
@@ -436,7 +438,7 @@
             "type": "integer",
             "minimum": 1,
             "default": 50000,
-            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
           },
           "max_results": {
             "type": "integer",
@@ -1564,7 +1566,7 @@
             "type": "integer",
             "minimum": 1,
             "default": 50000,
-            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
           },
           "max_results": {
             "type": "integer",
@@ -1810,7 +1812,7 @@
             "type": "integer",
             "minimum": 1,
             "default": 50000,
-            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
           },
           "max_results": {
             "type": "integer",
@@ -2272,10 +2274,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 50000,
-              "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+              "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
             },
             "required": false,
-            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000.",
             "name": "max_response_bytes",
             "in": "query"
           },
@@ -2483,10 +2485,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 50000,
-              "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+              "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
             },
             "required": false,
-            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000.",
             "name": "max_response_bytes",
             "in": "query"
           },
@@ -2617,10 +2619,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 50000,
-              "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+              "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
             },
             "required": false,
-            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000.",
             "name": "max_response_bytes",
             "in": "query"
           },
@@ -2751,10 +2753,10 @@
               "type": "integer",
               "minimum": 1,
               "default": 50000,
-              "description": "Ceiling on the bytes this response may carry. Default and maximum 50000."
+              "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
             },
             "required": false,
-            "description": "Ceiling on the bytes this response may carry. Default and maximum 50000.",
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000.",
             "name": "max_response_bytes",
             "in": "query"
           },

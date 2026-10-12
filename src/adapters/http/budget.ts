@@ -86,7 +86,10 @@ export const maxBytesField = z
 	.optional()
 	.default(MAX_BYTES_PER_RESPONSE)
 	.openapi({
-		description: `Ceiling on the bytes this response may carry. Default and maximum ${MAX_BYTES_PER_RESPONSE}.`,
+		description:
+			`Ceiling on the payload bytes this response may carry — \`data\`, not the envelope. ` +
+			`The reported \`returned_bytes\` is the whole response and can exceed this by roughly ` +
+			`one envelope. Default and maximum ${MAX_BYTES_PER_RESPONSE}.`,
 	});
 
 /**
@@ -117,7 +120,10 @@ export const maxBytesQueryField = z.coerce
 	.optional()
 	.default(MAX_BYTES_PER_RESPONSE)
 	.openapi({
-		description: `Ceiling on the bytes this response may carry. Default and maximum ${MAX_BYTES_PER_RESPONSE}.`,
+		description:
+			`Ceiling on the payload bytes this response may carry — \`data\`, not the envelope. ` +
+			`The reported \`returned_bytes\` is the whole response and can exceed this by roughly ` +
+			`one envelope. Default and maximum ${MAX_BYTES_PER_RESPONSE}.`,
 	});
 
 /**
@@ -146,11 +152,29 @@ export const maxItemsField = z
  * The same shape `budgetReport` in `src/core/budget.ts` produces. Declared here as
  * a schema rather than imported from a type because the contract is the document;
  * the two are held together by `c.json` refusing a body that does not match.
+ *
+ * ## `returned_bytes` is the response, not the payload
+ *
+ * `docs/audit-repository.md` R-006. This used to be the sum of what the fitters charged, and
+ * every fitter charges one value in isolation — so key names, braces, `warnings`, `omitted` and
+ * the rest of `meta` were free. It under-reported on every response by 10-15%, silently, in the
+ * direction that costs an agent tokens.
+ *
+ * It is now measured on the assembled response (`chargeEnvelope` in `src/core/envelope.ts`), so
+ * `returned_bytes` is the size of what was sent. `requested_bytes` still bounds the **payload**
+ * only, which is why the two can disagree, and why `returned_bytes` may exceed it by roughly one
+ * envelope. `docs/api-contract.md`'s knob table says so in the same words.
  */
 export const budgetReportSchema = z
 	.object({
 		requested_bytes: z.number().int(),
-		returned_bytes: z.number().int(),
+		returned_bytes: z
+			.number()
+			.int()
+			.openapi({
+				description:
+					'Serialised size of this response in bytes, envelope included. May exceed requested_bytes, which bounds the payload alone.',
+			}),
 		requested_items: z.number().int(),
 		returned_items: z.number().int(),
 	})

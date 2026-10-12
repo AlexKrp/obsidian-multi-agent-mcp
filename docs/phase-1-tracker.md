@@ -69,7 +69,7 @@ of the record.
 | A17 | R-004 — publish the authentication posture while there is no authenticator | done | this commit |
 | A18 | R-009, R-012, R-005 — the three wrong answers a caller cannot detect | done | `aad360e` |
 | A19 | R-008 — the real omission reason, and the boundary where the history stops | done | this commit |
-| A20 | R-006 — charge the assembled response, not each value in isolation | next | — |
+| A20 | R-006 — charge the assembled response, not each value in isolation | done | this commit |
 | A21 | HTTP-003 — expose `request_deadline_ms` on the three scan routes | done | this commit |
 | A22 | OBS-API-003, OBS-API-004 — register the listener teardown once, before the bind | done | this commit |
 | A23 | R-007 — attribute a scope denial to the denied credential | done | this commit |
@@ -121,11 +121,31 @@ evicted, so an agent learns to ignore the flag. `R-006` never charges the envelo
 the published byte ceiling under-reports on every response in the direction that costs
 tokens.
 
-**`A20` needs a decision before it is built.** Charging the envelope changes
-`meta.budget.returned_bytes` on every response — the honest number, and a change an
-agent may notice. Renaming the field to `returned_item_bytes` and saying so in the
-schema costs nothing and tells the same truth. The second is smaller; decide which one
-the contract wants rather than discovering it halfway through.
+**`A20` was decided: report the truth, and keep the field name.** Charging the envelope
+changes `meta.budget.returned_bytes` on every response — the honest number, and a change an
+agent may notice. Renaming it to `returned_item_bytes` was the smaller option and it was
+rejected: `returned_bytes` already means "what this cost" everywhere else in the schema, and
+a second spelling for the same quantity is the drift this repository keeps paying for. So the
+field keeps its name and now measures the whole response, `max_response_bytes` bounds the
+payload alone, and `docs/api-contract.md` states in the knob table that the two may disagree
+by roughly one envelope. Over-reporting is the survivable error: an agent pacing itself from
+a number that is too large throttles early and loses a little budget, while one pacing itself
+from a number too small spends the context window it came here to protect.
+
+It is charged once, where the response already exists — `chargeEnvelope` in
+`src/core/envelope.ts`, applied inside `successContent()` — rather than at each of the
+roughly twenty `omitted(...)` call sites, which a per-site rule would have to get right
+twenty times. `meta.omitted` was the unbounded part: `max_results` has no ceiling, so a
+caller asking for a hundred thousand of them got a hundred thousand free omission entries.
+The measurement loops, because the number being reported is inside the bytes being
+measured; `routes/search.ts` builds its own envelope and calls the same function, or the
+whole search family would still under-report.
+
+Six assertions of the form `returned_bytes <= max_response_bytes` became
+`returned_bytes === bytes`, measured from the response text by the new
+`readSuccessWithSize()` fixture — the reported number must equal what was actually sent,
+and `<=` would have passed against the old under-reporting. Reverting `envelope.ts` and
+`search.ts` fails those 8 tests and passes the rest.
 
 **Wave 3 — the unreachable guarantee, which is now partly mine.** `A21`.
 

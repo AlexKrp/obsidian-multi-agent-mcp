@@ -115,7 +115,14 @@ export const contentMetaSchema = z
 		api_version: z.string(),
 		warnings: readonlyArray(z.string()),
 		truncated: z.boolean().openapi({ description: 'Whether this is a partial answer.' }),
-		returned_bytes: z.number().int(),
+		returned_bytes: z
+			.number()
+			.int()
+			.openapi({
+				description:
+					'Serialised size of this response in bytes, envelope included. Same value as budget.returned_bytes.',
+			}),
+
 		budget: budgetReportSchema,
 		omitted: readonlyArray(omittedItemSchema),
 		next_cursor: z.string().optional(),

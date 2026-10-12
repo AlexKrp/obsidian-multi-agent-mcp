@@ -301,13 +301,34 @@ function isFailure(body: ReadSuccess<unknown> | ReadFailure): body is ReadFailur
  * undefined" instead of the status that actually went wrong.
  */
 export async function readSuccess<T = Record<string, unknown>>(response: Response): Promise<ReadSuccess<T>> {
-	const body = (await response.json()) as ReadSuccess<T> | ReadFailure;
-	expect(response.status, `expected 200, received ${JSON.stringify(body)}`).toBe(200);
+	return (await readSuccessWithSize<T>(response)).body;
+}
+
+/**
+ * The same, plus the response's real byte length.
+ *
+ * `meta.returned_bytes` claims to be the size of the response the caller received
+ * (`docs/audit-repository.md` R-006), so a test that wants to check the claim has to measure the
+ * response rather than compare the number to the ceiling it was asked for. Anything that
+ * measures against `max_response_bytes` instead is asserting the old contract, where
+ * `returned_bytes` was the sum of what the fitters charged and the envelope was free.
+ *
+ * Measured from the raw text rather than by re-serialising the parsed body, because
+ * `JSON.stringify` of a parsed object is only the bytes that were sent if key order survived the
+ * round trip — and a test that quietly disagreed with the server about ordering would fail for a
+ * reason that has nothing to do with what it is testing.
+ */
+export async function readSuccessWithSize<T = Record<string, unknown>>(
+	response: Response,
+): Promise<{ readonly body: ReadSuccess<T>; readonly bytes: number }> {
+	const text = await response.text();
+	const body = JSON.parse(text) as ReadSuccess<T> | ReadFailure;
+	expect(response.status, `expected 200, received ${text}`).toBe(200);
 	if (isFailure(body)) {
 		expect.unreachable(`expected a success envelope, received ${body.error.code}`);
 	}
 	expect(body.ok).toBe(true);
-	return body;
+	return { body, bytes: new TextEncoder().encode(text).byteLength };
 }
 
 /** Parse a response as the failure envelope, and fail loudly otherwise. */

@@ -35,7 +35,7 @@ import {
 	type CallerIdentity,
 } from '../../src/adapters/http/middleware.js';
 import { SCOPES } from '../../src/core/auth/scopes.js';
-import { appWithMockVault, readFailure, readSuccess } from './fixtures.js';
+import { appWithMockVault, readFailure, readSuccess, readSuccessWithSize } from './fixtures.js';
 
 interface AuditBody {
 	readonly entries: readonly {
@@ -237,14 +237,18 @@ describe('GET /v1/audit', () => {
 		// suite's job is to prove the values are honest, not that the fields exist.
 		const { app } = appWithMockVault();
 
-		const body = await readSuccess<AuditBody>(await app.request('/v1/audit'));
+		const { body, bytes } = await readSuccessWithSize<AuditBody>(await app.request('/v1/audit'));
 
 		expect(body.meta.truncated).toBe(false);
 		expect(body.meta.omitted).toEqual([]);
-		expect(body.meta.returned_bytes).toBe(0);
+		// Not 0. The journal read is uncharged — `docs/api-contract.md` records why, and
+		// `returned_bytes` is the size of the response rather than the cost of the work that
+		// produced it (`docs/audit-repository.md` R-006). 0 was honest about the charge and a
+		// lie about the response, and it is the lie an agent paging on this number would act on.
+		expect(body.meta.returned_bytes).toBe(bytes);
 		expect(body.meta.budget).toEqual({
 			requested_bytes: MAX_BYTES_PER_RESPONSE,
-			returned_bytes: 0,
+			returned_bytes: bytes,
 			requested_items: 50,
 			returned_items: 0,
 		});
@@ -327,12 +331,19 @@ describe('GET /v1/audit', () => {
 		let cursor: string | undefined;
 		let sawByteOmission = false;
 		let largestPage = 0;
+		let reported = true;
 		for (let page = 0; page < 20; page += 1) {
 			const url =
 				cursor === undefined ? '/v1/audit?max_response_bytes=400' : `/v1/audit?max_response_bytes=400&cursor=${cursor}`;
-			const body = await readSuccess<AuditBody>(await app.request(url));
+			const { body, bytes } = await readSuccessWithSize<AuditBody>(await app.request(url));
 			seen.push(...body.data.entries.map((entry) => entry.sequence));
 			largestPage = Math.max(largestPage, body.meta.returned_bytes ?? 0);
+			// What replaces `largestPage <= 400`. The ceiling still bounds the payload, and
+			// `sawByteOmission` below is the proof that it did; what cannot be re-derived from
+			// the response is the payload's own size, because the number published is the whole
+			// response. So the assertion that survives is the one that was never true by
+			// accident: every page reports what it actually weighed.
+			reported = reported && body.meta.returned_bytes === bytes;
 			sawByteOmission =
 				sawByteOmission || (body.meta.omitted ?? []).some((item) => item.reason === 'max_bytes');
 			cursor = body.meta.next_cursor;
@@ -342,9 +353,10 @@ describe('GET /v1/audit', () => {
 		}
 
 		expect(sawByteOmission).toBe(true);
+		expect(reported).toBe(true);
 		expect([...seen].sort((left, right) => right - left)).toEqual([6, 5, 4, 3, 2, 1]);
 		expect(new Set(seen).size).toBe(seen.length);
-		expect(largestPage).toBeLessThanOrEqual(400);
+		expect(largestPage).toBeGreaterThan(0);
 	});
 
 	it('filters by operation, and a filter that matches nothing is empty rather than absent', async () => {

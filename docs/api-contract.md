@@ -280,7 +280,7 @@ means one thing everywhere it appears:
 
 | Knob | Bounds | Unit | Default |
 | --- | --- | --- | --- |
-| `max_response_bytes` | the response | bytes | `max_bytes_per_response`, also its ceiling |
+| `max_response_bytes` | the **payload** — `data`, not the envelope | bytes | `max_bytes_per_response`, also its ceiling |
 | `max_results` | the items one response carries | items | 20 on search and context, 2000 on the note routes |
 | `max_inbound_rows` | the indexed rows the **inbound link walk** may visit | rows | `max_link_rows_walked` (2000) |
 
@@ -317,6 +317,26 @@ schema (`NotePropertiesQuery`) for exactly that reason.
 `.max()` answers 400, which tells an agent to fix a request that was not wrong; the real answer
 would be 413, which is `requireAcceptableByteBudget`'s shape. Neither is warranted while the
 walk is memory-only. Recorded rather than left for a reader to infer.
+
+### What `returned_bytes` reports, and why it can exceed what you asked for
+
+`returned_bytes` — and `meta.budget.returned_bytes`, which is the same number — is the
+**serialised size of the whole response**, envelope included. `max_response_bytes` bounds
+the payload. The two are different quantities, so on a tight budget `returned_bytes`
+comes back larger than `requested_bytes`, by roughly one envelope.
+
+That is deliberate. `docs/audit-repository.md` R-006 found the number was previously the
+sum of what each part was charged in isolation, so key names, braces, `warnings`,
+`omitted` and the rest of `meta` were free — it under-reported on 100% of responses by
+10–15%, silently, and in the direction that spends an agent's context window. An agent
+pacing itself from a number that is too large throttles early and loses a little budget;
+one pacing itself from a number that is too small spends the window it came here to
+protect. The honest measurement is preferred over the convenient one.
+
+`meta.omitted` is charged, and that is the member a caller can grow without bound:
+`max_results` has no ceiling, so the omission list used to be free no matter how long it
+grew. If `omitted` is what is crowding your budget, raise `max_response_bytes` and count
+the omissions against it — they are now in the number.
 
 Every response states whether it was truncated and **names what it omitted**:
 

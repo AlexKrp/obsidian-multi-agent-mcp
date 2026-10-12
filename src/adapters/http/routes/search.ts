@@ -59,7 +59,7 @@ import { REQUEST_DEADLINE_MS_HEADER } from '../middleware.js';
 
 import { scopeExtension } from '../../../core/auth/scopes.js';
 import { omitted, type OmittedItem } from '../../../core/budget.js';
-import { buildContentMeta } from '../../../core/envelope.js';
+import { buildContentMeta, chargeEnvelope } from '../../../core/envelope.js';
 import { searchMetadata } from '../../../core/search/metadata.js';
 import { searchText } from '../../../core/search/text.js';
 import type { SearchFilterInput } from '../../../core/search/prefilter.js';
@@ -466,6 +466,11 @@ function coreProvenance(mode: 'text' | 'metadata'): {
  * serialised without them. `buildContentMeta` is in core and knows nothing about search, which is
  * the correct direction of ignorance: core owns the shared envelope, the adapter owns what is
  * specific to a route family.
+ *
+ * `chargeEnvelope` is what `successContent` applies, applied here too: this body is assembled
+ * by hand so the two provenance blocks can ride along, and a response that skipped the charge
+ * would be the one route family reporting a byte count it did not measure
+ * (`docs/audit-repository.md` R-006).
  */
 function searchBody(input: {
 	readonly requestId: string;
@@ -477,7 +482,7 @@ function searchBody(input: {
 	readonly mode: 'text' | 'metadata';
 	readonly scan: ScanReport;
 }) {
-	return {
+	return chargeEnvelope({
 		ok: true as const,
 		data: { results: input.results },
 		meta: {
@@ -495,7 +500,7 @@ function searchBody(input: {
 			search: coreProvenance(input.mode),
 			scan: input.scan,
 		},
-	};
+	});
 }
 
 /**

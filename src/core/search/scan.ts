@@ -234,10 +234,10 @@ const utf8 = new TextEncoder();
  * comment says "two copies are two ceilings" was holding the third. The other two now import
  * this.
  *
- * **What this does not fix.** It measures one value in isolation, so it charges no key
- * names, no braces, and no envelope — which is why `max_response_bytes` does not bound the
- * assembled response. That is R-006, and it is not solved here: fixing it means charging
- * the assembly, which changes what fits under every ceiling.
+ * **What this does not measure.** It measures one value in isolation, so on its own it charges
+ * no key names, no braces, and no envelope. That was R-006, and it was fixed at the other end:
+ * `chargeEnvelope` in `src/core/envelope.ts` measures the assembled response once, where it
+ * exists, rather than making every call site here remember the overhead.
  */
 export function byteCostOf(value: unknown): number {
 	return utf8.encode(JSON.stringify(value) ?? 'null').byteLength;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { budgetReport, createBudget, omitted, spend } from '../../src/core/budget.js';
 import { buildContentMeta, buildMeta, failure, success, successContent } from '../../src/core/envelope.js';
+import { byteCostOf } from '../../src/core/search/scan.js';
 import type { ContentEnvelope, ContentMeta, Envelope, ResponseMeta } from '../../src/types.js';
 import { ApiError } from '../../src/types.js';
 
@@ -235,8 +236,36 @@ describe('successContent', () => {
 		expect(envelope.meta.request_id).toBe('req_1');
 		expect(envelope.meta.api_version).toBe('v1');
 		expect(envelope.meta.truncated).toBe(false);
-		expect(envelope.meta.returned_bytes).toBe(18_340);
+		// Not the 18,340 it was handed: the size of the envelope that actually came back.
+		// `docs/audit-repository.md` R-006 — the fitters charge one value in isolation, so the
+		// key names, the braces and the whole of `meta` used to be free, and this number
+		// under-reported on 100% of responses by 10-15% with nothing saying so.
+		expect(envelope.meta.returned_bytes).toBe(byteCostOf(envelope));
+		expect(envelope.meta.budget.returned_bytes).toBe(envelope.meta.returned_bytes);
 		expect(envelope.meta.omitted).toEqual([]);
+	});
+
+	it('counts the omission list, which is the part that grows with the request', () => {
+		// `max_results` has no published ceiling, so the omission list is the one member of a
+		// response whose length a caller controls without bound. Charged in isolation it was
+		// free, which meant a caller could ask for a budget of 100 bytes and receive megabytes
+		// of `omitted`.
+		const few = successContent(
+			{ path: 'n.md' },
+			CONTEXT,
+			{ report: REPORT, omitted: [omitted('a.md', 'max_items')] },
+		);
+		const many = successContent(
+			{ path: 'n.md' },
+			CONTEXT,
+			{
+				report: REPORT,
+				omitted: Array.from({ length: 50 }, (_, index) => omitted(`note-${String(index)}.md`, 'max_bytes')),
+			},
+		);
+
+		expect(many.meta.returned_bytes).toBeGreaterThan(few.meta.returned_bytes + 1_000);
+		expect(many.meta.returned_bytes).toBe(byteCostOf(many));
 	});
 
 	it('keeps the caller-supplied warnings beside the structured declarations', () => {

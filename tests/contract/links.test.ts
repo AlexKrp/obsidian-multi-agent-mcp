@@ -52,8 +52,7 @@ import {
 	fixedEnvironment,
 	TRANSPORT_ON,
 	readFailure,
-	readSuccess,
-} from './fixtures.js';
+	readSuccess, readSuccessWithSize } from './fixtures.js';
 import { ChangeJournal } from '../../src/core/journal.js';
 
 /* ------------------------------------------------------------------------- *
@@ -440,12 +439,18 @@ describe('GET /v1/note/links', () => {
 		// and the caller cannot tell a partial graph from a small one.
 		const { app } = appWithMockVault(vault());
 
-		const body = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=both&max_response_bytes=60')));
+		const { body, bytes } = await readSuccessWithSize<LinksBody>(
+			await app.request(ask(ROADMAP, '&direction=both&max_response_bytes=60')),
+		);
 
 		expect(body.meta.truncated).toBe(true);
 		expect('inbound' in body.data).toBe(false);
 		expect(body.meta.omitted).toContainEqual({ path: ROADMAP, reason: 'max_bytes', relation: 'inbound' });
-		expect(body.meta.returned_bytes).toBeLessThanOrEqual(60);
+		// Not `toBeLessThanOrEqual(60)`: `max_response_bytes` bounds the *payload*, and this
+		// number is the whole response including the envelope that reports it. What it must be
+		// is the truth — `docs/audit-repository.md` R-006, and the omission above is the
+		// evidence that the ceiling did bound the payload.
+		expect(body.meta.returned_bytes).toBe(bytes);
 	});
 
 	it('declares its truncation metadata and reports what it spent', async () => {

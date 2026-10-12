@@ -32,6 +32,7 @@ import type {
 } from '../types.js';
 import { API_VERSION } from '../types.js';
 import { ApiError } from '../errors.js';
+import { byteCostOf } from './search/scan.js';
 
 export interface RequestContext {
 	readonly requestId: string;
@@ -167,7 +168,91 @@ export function successContent<T>(
 	context: RequestContext,
 	options: ContentMetaOptions,
 ): ContentEnvelope<T> {
-	return { ok: true, data, meta: buildContentMeta(context, options) };
+	return chargeEnvelope({ ok: true, data, meta: buildContentMeta(context, options) });
+}
+
+/**
+ * What `chargeEnvelope` needs to see, and nothing more.
+ *
+ * Structural rather than `ContentEnvelope<T>` because the search route builds its own
+ * envelope with two extra `meta` members (`search`, `scan`) and a generic that required
+ * `ContentEnvelope` would drop them from the inferred response type while leaving them
+ * on the wire — the schema and the value would disagree, which is the one thing
+ * `src/adapters/http/schema.ts` exists to prevent.
+ */
+interface ChargeableEnvelope {
+	readonly meta: {
+		readonly returned_bytes: number;
+		readonly budget: BudgetReport;
+	};
+}
+
+/** The same envelope with `returned_bytes` — and nothing else — restated. */
+function restate<E extends ChargeableEnvelope>(envelope: E, bytes: number): E {
+	return {
+		...envelope,
+		meta: {
+			...envelope.meta,
+			returned_bytes: bytes,
+			// Both, or they are two numbers that can drift — which is the reason
+			// `buildContentMeta` reads one from the other rather than being handed both.
+			budget: { ...envelope.meta.budget, returned_bytes: bytes },
+		},
+	};
+}
+
+/**
+ * Replace the fitted payload cost with the response's **real** serialised size.
+ *
+ * ## The defect this closes
+ *
+ * `docs/audit-repository.md` R-006. Every `offer` and `takePage` charges
+ * `JSON.stringify(value)` for one value in isolation, so key names, braces, `meta.warnings`,
+ * `meta.omitted`, `meta.scan` and `meta.next_cursor` were all free. Twenty results
+ * totalling 49,900 bytes reported `returned_bytes: 49900` against a body of roughly 56 KB —
+ * and the error was in the direction that costs tokens, with no field saying so.
+ *
+ * ## Why it is charged here and not at each `offer`
+ *
+ * One place, at the point the response exists, rather than a per-call-site rule every future
+ * route has to remember. There are about twenty `omitted(...)` sites across five files, and
+ * the omission list is the part that grows with the *request*: `max_results` has no published
+ * ceiling, so a caller asking for a hundred thousand of them gets a hundred thousand
+ * omission entries, each of which used to be free. A per-site rule would have to be correct
+ * twenty times.
+ *
+ * ## What the ceiling now bounds, and what that costs
+ *
+ * `max_response_bytes` bounds the **payload**, and this number is the whole response. The
+ * two are no longer the same quantity, so `returned_bytes` can exceed `requested_bytes` —
+ * by one envelope, which is bounded and small. `docs/api-contract.md` says so in the knob
+ * table rather than leaving a reader to notice.
+ *
+ * That direction is deliberate. An agent pacing itself from a number that is *too large*
+ * throttles a request early and loses a little budget; an agent pacing itself from a number
+ * that is too small spends the context window it came here to protect. Over-reporting is
+ * the survivable error, so the honest measurement is preferred over the convenient one.
+ *
+ * ## Why it loops
+ *
+ * The number being reported is inside the bytes being measured, so writing it changes what
+ * is measured. Each round replaces it with the measurement, and the sequence converges: the
+ * cost is piecewise constant in the digits of the number, so it settles within a round or
+ * two and stops. Eight rounds is far past where it can stop moving; the bound is here so a
+ * pathological value cannot spin here.
+ */
+export function chargeEnvelope<E extends ChargeableEnvelope>(envelope: E): E {
+	let reported = envelope.meta.returned_bytes;
+	for (let round = 0; round < 8; round += 1) {
+		const measured = byteCostOf(restate(envelope, reported));
+		if (measured === reported) {
+			return restate(envelope, reported);
+		}
+		reported = measured;
+	}
+	// Unreachable in practice, and the last measurement is still the best answer available:
+	// a ceiling that reads one byte high costs less than a response that is never sent.
+	return restate(envelope, reported);
 }
 
 /**
