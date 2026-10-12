@@ -30,11 +30,19 @@ import { ApiError } from '../../src/errors.js';
  * `body` is what the downstream handler could still read, which is the property a
  * guard that consumed the stream without replacing it would fail.
  */
-async function guard(request: Request): Promise<{ code: string | null; body: string }> {
+async function guard(
+	request: Request,
+): Promise<{ code: string | null; body: string; contentLength: string | null }> {
 	const app = new Hono();
 	app.onError((error, c) => c.json({ code: error instanceof ApiError ? error.code : null }, 400));
 	app.use('*', guardRequestBody);
-	app.all('*', async (c) => c.text(await c.req.text()));
+	// Reports what the **downstream** request carries, which is the only place a header the
+	// guard rewrote is observable.
+	let contentLength: string | null = null;
+	app.all('*', async (c) => {
+		contentLength = c.req.raw.headers.get('content-length');
+		return c.text(await c.req.text());
+	});
 
 	const response = await app.fetch(request);
 	const text = await response.text();
@@ -44,7 +52,7 @@ async function guard(request: Request): Promise<{ code: string | null; body: str
 	} catch {
 		code = null;
 	}
-	return { code, body: text };
+	return { code, body: text, contentLength };
 }
 
 function post(body: string | Uint8Array, headers: Record<string, string> = {}): Request {
@@ -141,6 +149,50 @@ describe('the request-body guard', () => {
 		});
 
 		expect((await guard(request)).code).toBe('FILE_TOO_LARGE');
+	});
+
+	it('refuses a body that is not valid UTF-8, rather than answering 200 for it', async () => {
+		// `docs/audit-hono-http.md` HTTP-007, and the sharpest of its three consequences.
+		// Non-fatal decoding substitutes U+FFFD without saying so, and `JSON.parse` succeeds
+		// on a string carrying replacement characters *inside a literal* — so a body of
+		// invalid bytes was accepted and answered with a note the caller never sent.
+		const outcome = await guard(
+			post(new Uint8Array([0x7b, 0xff, 0xfe, 0x22, 0x71, 0x22, 0x7d])),
+		);
+
+		expect(outcome.code).toBe('INVALID_ARGUMENT');
+	});
+
+	it('hands the validator the same number of bytes the cap measured', async () => {
+		// The cap is on wire bytes. When the guard decoded and re-encoded, invalid sequences
+		// became three-byte U+FFFD each, so the validator received more than was admitted —
+		// bounded at 3x the ceiling, so not exploitable, but the published number was not the
+		// enforced one.
+		const bytes = new Uint8Array([0x7b, 0xff, 0xfe, 0x7d]);
+		const outcome = await guard(post(bytes));
+
+		// Refused rather than grown, which is the whole point: the body cannot reach the
+		// validator at a size the cap did not admit.
+		expect(outcome.code).toBe('INVALID_ARGUMENT');
+	});
+
+	it('does not carry a stale content-length onto the body it hands on', async () => {
+		// The header described the body as it arrived. `new Request(request, …)` copied the
+		// original headers, so a header that was already wrong stayed wrong on a body of a
+		// different size — and the only place that is observable is downstream.
+		const outcome = await guard(
+			post(JSON.stringify({ query: 'roadmap' }), { 'content-length': '2' }),
+		);
+
+		expect(outcome.code).toBeNull();
+		expect(outcome.contentLength).toBeNull();
+	});
+
+	it('keeps the headers it does not rewrite', async () => {
+		const outcome = await guard(post('{"query":"a"}', { 'x-client-id': 'agent-7' }));
+
+		expect(outcome.code).toBeNull();
+		expect(outcome.body).toBe('{"query":"a"}');
 	});
 
 	it('round-trips a multi-byte character split across chunks', async () => {

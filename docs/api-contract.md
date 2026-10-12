@@ -199,6 +199,14 @@ than a dead end. The first names the path; the second names the file. `OPERATION
 carries a recovery hint pointing at `GET /v1/capabilities`, which lists what this
 build actually serves, because that is where the answer is.
 
+A path that names a **folder** is also `NOTE_NOT_FOUND`, and that is deliberate
+rather than an oversight. `getFileByPath` resolves a `TFile | null`, so a folder
+answers `null` exactly as a missing file does, and nothing downstream distinguishes
+them. Distinguishing them would need a second code that means "this exists, and it is
+not a note" — a distinction an agent cannot act on differently, since the only thing
+to do with a folder is to read a note inside it. The `search_vault` recovery hint
+points at the right place either way. (`docs/audit-obsidian-api.md` OBS-API-010.)
+
 `PERMISSION_DENIED` names its remedy in human terms, because no API endpoint
 mints credentials:
 

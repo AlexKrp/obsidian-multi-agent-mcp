@@ -18,9 +18,11 @@
  *
  * - A size cap there bounds nothing, because the memory is already spent. That is the reference
  *   project's 256 MiB defect with a smaller number attached.
- * - A content-type check there never runs at all: the validator rejects an unparseable body first
- *   and that rejection escapes as `INTERNAL_ERROR` rather than the documented `415`. Verified, not
- *   assumed — it surfaced as a 500 on every malformed request.
+ * - A content-type check there would never run: the validator rejects an unparseable body first,
+ *   and that rejection escaped as `INTERNAL_ERROR` rather than the documented `415`. This was
+ *   verified, not assumed — before the refusal below existed it surfaced as a 500 on every
+ *   malformed request. **Past tense on purpose:** `malformedJson` is raised here now, ahead of
+ *   any handler, so the document below describes what the file used to do.
  *
  * Hono ships a `bodyLimit` middleware that looks like the answer, and reading its source is why
  * this file exists instead. **It trusts `Content-Length`:**
@@ -30,10 +32,17 @@
  *   return parseInt(headers.get('content-length')) > maxSize ? onError(c) : next();
  * ```
  *
- * `Content-Length` is caller-supplied. A client that understates it passes the check and the body
- * is then buffered unbounded — which is the reference project's defect reproduced inside the fix for
- * it. This middleware has no fast path: it measures the stream with a running total and refuses the
- * moment the total passes the ceiling, so the header changes nothing.
+ * `Content-Length` is caller-supplied. A client that understates it passes the check, and the
+ * body is then buffered **by the downstream parser** — that is what buffers, not `bodyLimit`
+ * itself, which reads nothing on its fast path and hands the stream straight on. So the limit is
+ * bypassable, but the bypass reaches only as far as whoever reads the body next, and *this*
+ * middleware has no fast path: it measures the stream with a running total and refuses the moment
+ * the total passes the ceiling, so the header changes nothing.
+ *
+ * `docs/audit-hono-http.md` HTTP-010 recorded this paragraph attributing the buffering to
+ * `bodyLimit`. The conclusion was right and the mechanism was not, and a comment whose
+ * conclusion is right for the wrong reason is one a future reader will "simplify" back into a
+ * bug — which is the failure `AGENTS.md` names.
  *
  * ## How the body survives being read here
  *
@@ -162,24 +171,53 @@ export async function guardRequestBody(c: Context, next: Next): Promise<void> {
 
 	const bytes = await readBounded(request, MAX_REQUEST_BODY_BYTES);
 
-	// Checked here rather than left to the framework, because the framework's own rejection of an
-	// unparseable body escapes as `INTERNAL_ERROR` — telling the caller that its own malformed
-	// request was a server fault.
+	// **Decoded once, here, and fatally.** `docs/audit-hono-http.md` HTTP-007: this used to
+	// decode each chunk into a string and re-encode on the way out, which made three things
+	// true that should not have been —
+	//
+	//   * the cap was on *wire* bytes while the validator saw more, because invalid UTF-8
+	//     becomes U+FFFD at three bytes each (bounded at 3× the ceiling, so not exploitable,
+	//     but the published number was not the enforced one);
+	//   * the caller's stale `content-length` was carried onto a differently-sized body;
+	//   * a body that is not valid UTF-8 was **accepted** — `JSON.parse` succeeds on a string
+	//     carrying replacement characters inside a literal, so a caller got `200` for bytes
+	//     this API never claimed to understand.
+	//
+	// `fatal: true` is what turns the third into a refusal, and it costs one decode because
+	// the bytes are handed on rather than a string rebuilt from them.
+	//
+	// Checked here rather than left to the framework, because the framework's own rejection of
+	// an unparseable body escapes as `INTERNAL_ERROR` — telling the caller that its own
+	// malformed request was a server fault.
 	try {
-		JSON.parse(bytes);
+		JSON.parse(UTF8_FATAL.decode(bytes));
 	} catch {
 		throw malformedJson();
 	}
 
-	// Put the bytes back so the per-route validator can read the body. Without this the stream is
-	// already consumed and the framework meets a locked reader — which is exactly the
+	// Put the bytes back so the per-route validator can read the body. Without this the stream
+	// is already consumed and the framework meets a locked reader — which is exactly the
 	// `ReadableStream is locked` failure that sent the first draft of this file looking elsewhere.
-	c.req.raw = new Request(request, { body: bytes, duplex: 'half' } as RequestInit);
+	//
+	// `content-length` is dropped rather than copied: it described the body as it arrived, and
+	// the body handed on is the same bytes, so copying it forward is only right by accident —
+	// a stale or absent header is better than one that is confidently wrong.
+	const headers = new Headers(request.headers);
+	headers.delete('content-length');
+	c.req.raw = new Request(request, { body: bytes, headers, duplex: 'half' } as RequestInit);
 	await next();
 }
 
 /**
- * Read the whole stream, refusing the moment it passes `limit`.
+ * Decoding that refuses what it cannot represent.
+ *
+ * Non-fatal decoding substitutes U+FFFD and says nothing, which is what made an invalid-UTF-8
+ * body a `200`. A JSON API has no way to answer a request whose bytes it cannot read.
+ */
+const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true });
+
+/**
+ * Read the whole stream as **bytes**, refusing the moment it passes `limit`.
  *
  * **Measured, never trusted.** There is deliberately no `Content-Length` fast path: that header is
  * caller-supplied, and a fast path that consults it is a limit anyone can understate past. The
@@ -188,14 +226,16 @@ export async function guardRequestBody(c: Context, next: Next): Promise<void> {
  * The stream is cancelled on refusal rather than drained — draining a body the caller has already
  * lost interest in spends the editor's event loop on bytes nobody will read.
  */
-async function readBounded(request: Request, limit: number): Promise<string> {
+async function readBounded(request: Request, limit: number): Promise<Uint8Array> {
 	const reader = request.body?.getReader();
 	if (reader === undefined) {
-		return '';
+		return new Uint8Array(0);
 	}
 
-	const decoder = new TextDecoder('utf-8');
-	const chunks: string[] = [];
+	// Bytes, not strings: decoding here would make the cap describe wire bytes while the
+	// validator received a different size, and would silently accept invalid UTF-8. See
+	// HTTP-007 at the call site.
+	const chunks: Uint8Array[] = [];
 	let received = 0;
 
 	for (;;) {
@@ -208,12 +248,14 @@ async function readBounded(request: Request, limit: number): Promise<string> {
 			await reader.cancel().catch(() => undefined);
 			throw tooLarge(limit);
 		}
-		chunks.push(decoder.decode(value, { stream: true }));
+		chunks.push(value);
 	}
 
-	// `stream: true` above holds back a multi-byte character split across chunk boundaries; the
-	// final decode with `stream: false` flushes it. Without this a body ending in a combining mark
-	// would decode to a replacement character.
-	chunks.push(decoder.decode());
-	return chunks.join('');
+	const bytes = new Uint8Array(received);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return bytes;
 }

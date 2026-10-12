@@ -3,10 +3,20 @@
 A new AI-first Obsidian plugin. AI agents are the primary users; HTTP and MCP are
 thin adapters over one shared core.
 
-The plugin is scaffolded: `manifest.json`, the esbuild/TypeScript/vitest toolchain,
-and the core layer with the toggle registry and capability report exist. The HTTP
-and MCP adapters do not. Read this file before planning work, then load
+The plugin is scaffolded and the HTTP adapter is **built and served**:
+`manifest.json`, the esbuild/TypeScript/vitest toolchain, the core layer with the
+toggle registry and capability report, and `src/adapters/http/` composed in
+`src/main.ts` and bound to the loopback. `src/integrations/` holds the Obsidian
+adapters. **The MCP adapter does not exist** — it is a later phase, and
+`servedTransports` refuses to advertise it rather than serving a surface that is
+not there. Read this file before planning work, then load
 `.agent/skills/project/SKILL.md` for layout and conventions.
+
+<!-- Staleness note. `docs/audit-obsidian-api.md` OBS-API-009 found this paragraph
+     asserting "The HTTP and MCP adapters do not" while `src/adapters/http/` held
+     21 files that were composed and served. Per this file's own rule — if code and
+     docs disagree, the code is right and the doc is stale — the paragraph above is
+     the corrected one. Re-check it whenever an adapter is added or removed. -->
 
 ## Two priorities
 

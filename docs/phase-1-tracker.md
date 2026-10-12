@@ -78,7 +78,7 @@ of the record.
 | A26 | R-010 — direct assertions for `src/settings.ts` | done | this commit |
 | A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | done | this commit |
 | A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | next | — |
-| A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | next | — |
+| A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | done | this commit |
 | A30 | HTTP-006 — the TLS seam | blocked | Phase 6 |
 
 ### Everything below HIGH — twenty-four tasks, ranked
@@ -167,13 +167,22 @@ materialises an ancestor chain per file. `R-013` is O(files x candidates) in
 `scanGraph`. `R-014` is an O(n) array shift per journal append on the hottest write
 path. `OBS-API-008` replaces the bare `setTimeout` with the injected yield.
 
-**Wave 7 — the small pass, and one that is only prose.** `A29`.
+**Wave 7 — one real fix and three prose corrections.** `A29`.
 
-`HTTP-007` returns the real downstream byte count rather than the declared one.
-`OBS-API-010` distinguishes a folder path from a missing path. `HTTP-010` corrects two
-framework comments that reach the right conclusion by the wrong mechanism.
-`OBS-API-009` refreshes an `AGENTS.md` paragraph that describes a repository this one
-no longer is.
+`HTTP-007` was not prose after all: `readBounded` decoded each chunk to a string and
+the guard re-encoded on the way out, which made the cap describe *wire* bytes while the
+validator received up to three times as many (invalid sequences become three-byte
+U+FFFD), carried a stale `content-length` onto a differently-sized body, and **accepted
+invalid UTF-8 with a 200** — `JSON.parse` succeeds on replacement characters inside a
+literal. It now returns `Uint8Array` and decodes once, fatally.
+
+`OBS-API-010` took the free option the audit offered: a folder path is `NOTE_NOT_FOUND`
+and now `docs/api-contract.md` says so, with the reason — the only thing to do with a
+folder is read a note inside it, so a separate code would not change what an agent does.
+
+`HTTP-010` corrects two comments that reached the right conclusion by the wrong
+mechanism. `OBS-API-009` fixes an `AGENTS.md` paragraph still claiming the HTTP adapter
+does not exist.
 
 **Where to stop.** Waves 1 through 3 are the ones that matter: they are every finding
 in this set that either lies to a caller or leaves a guarantee unfulfilled. Waves 4 to 7

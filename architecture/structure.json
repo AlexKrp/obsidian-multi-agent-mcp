@@ -108,8 +108,8 @@
     {
       "path": "src/adapters/http/body.ts",
       "layer": "adapters",
-      "code_lines": 80,
-      "total_lines": 219,
+      "code_lines": 87,
+      "total_lines": 261,
       "external_imports": [
         "hono"
       ],
