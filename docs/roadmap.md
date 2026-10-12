@@ -13,9 +13,11 @@ that can contend.
 - Toggle registry, capability report, feature gate
 - Response envelope and the shared error type
 
-## Phase 1 — Core read path
+## Phase 1 — Core read path (complete)
 
-Everything here works with **zero third-party plugins**.
+Everything here works with **zero third-party plugins**. Twelve routes, delivered task by
+task in [phase-1-tracker.md](phase-1-tracker.md); every row is `done` but `A30`, which is
+blocked on Phase 7.
 
 - Path policy: `normalizePath`, traversal and `.obsidian` denial
 - Content-hash revisions
@@ -47,8 +49,13 @@ Some of this lands with Phase 1; this phase completes and hardens it.
 - Fair per-credential scheduling
 - Shared result cache keyed on vault revision
 - Provenance and snapshot guarantees verified by test
-- Verify empirically that a throwing `vault.process` callback aborts the write,
-  which the whole optimistic model depends on
+
+The last of these — verifying empirically that a throwing `vault.process` callback
+aborts the write, which the whole optimistic model depends on — was **run during Phase 1**
+and the answer was that the model is sound. It was pulled forward because Phase 4's write
+path cannot be designed on an assumption, and the answer is recorded in
+[open-decisions.md](open-decisions.md#provisional-and-verified) with the full probe
+results in the [tracker](phase-1-tracker.md#the-probe-answers).
 
 ## Phase 3 — Credentials and the HTTP surface
 

@@ -295,8 +295,26 @@ error mapping and the middleware chain only.
 | T15b | Search routes, `/v1/search/status`; no `/semantic` | done | `fd38fa2` |
 | T16b | `POST /v1/context` route | done | `e2476d0` |
 | T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | done | `ae75015` |
-| T18 | Close Phase 1 in the roadmap and the contract table | next | — |
+| T18 | Close Phase 1 in the roadmap and the contract table | done | this commit |
 | T19 | Verify empirically that a throwing `vault.process` callback aborts the write | done | `35d643a` — see "The probe answers" |
+
+### T18 — closing the phase
+
+Closing Phase 1 is a documentation edit, so it was verified against the code rather than
+against the row above it. All twelve Phase 1 routes are present in the generated
+`api/openapi.json` — the three core reads plus `revision`, `structure`, `properties` and
+`links`, the two searches plus `search/status`, `context`, `capabilities`, `health` and
+`audit` — and `?include=` is a declared schema field on the note routes. The journal and
+`task contract:check` are both in place.
+
+**Two documents said Phase 1 was unfinished and neither was code.** `docs/roadmap.md`
+marked only Phase 0 complete, and `docs/README.md` still read "phase 1 is in progress"
+while every task row was `done`. Both now say complete, and the README names the one thing
+still open: `F6`, the module-size finding, reported rather than gated.
+
+The roadmap's Phase 1 entry keeps its full item list. The items are what the phase was
+specified to deliver, and deleting them because they are done would leave the next reader
+unable to tell what "complete" was measured against.
 
 ### T15b — no semantic search in v1, and what removing it taught
 

@@ -62,10 +62,15 @@ audit is the record that was taken at commit `1f15b88`.
 
 ## Status
 
-These documents describe the agreed design. Phase 0 is complete; phase 1 is in
-progress. The [roadmap](roadmap.md) says what the phases are, and the
-[phase 1 tracker](phase-1-tracker.md) says which atomic task is next and what is
+These documents describe the agreed design. Phases 0 and 1 are complete; phase 2 is
+next. The [roadmap](roadmap.md) says what the phases are, and the
+[phase 1 tracker](phase-1-tracker.md) records what was delivered and what is still
 blocked. API details become executable contract tests as they are implemented, and
 an endpoint is not complete until its contract test passes.
+
+One audit finding remains open by choice: `F6` in
+[phase 1 issues](phase-1-issues.md), eight modules over the size guidance. It is
+reported rather than gated, because a threshold calibrated before any decomposition
+work would block every unrelated change.
 
 Where code and these documents disagree, one of them is wrong. Say which.

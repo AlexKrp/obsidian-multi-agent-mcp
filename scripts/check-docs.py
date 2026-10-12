@@ -79,7 +79,16 @@ def is_illustrative(token: str) -> bool:
 
 def resolve(source: Path, target: str) -> Path | None:
     """Resolve a reference the way a reader would: relative to its own document
-    first, then relative to the repository root."""
+    first, then relative to the repository root.
+
+    The `#anchor` is stripped first: a reader follows `doc.md#section` to `doc.md`,
+    and resolving the fragment as part of the path made every cross-reference to a
+    heading fail in the documents this gate checks. Only the file's existence is
+    decided here — whether the anchor names a heading is not this function's claim.
+    """
+    target = target.split("#", 1)[0]
+    if not target:
+        return None
     if target.startswith("/"):
         candidate = Path(target)
     else:
