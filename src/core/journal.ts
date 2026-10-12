@@ -218,7 +218,17 @@ export interface JournalRecord {
  * runtime is single-threaded, so no other append can interleave.
  */
 export class ChangeJournal implements ContextJournal {
-	private readonly entries: JournalEntry[] = [];
+	/**
+	 * Keyed on sequence rather than an array, because eviction from the front of an array is
+	 * O(n) and `POST /v1/context` journals every served read — `docs/audit-repository.md` R-014
+	 * put thousands of full-array shifts on the hottest write path in the process, all on the
+	 * one event loop the user is typing in.
+	 *
+	 * `Map` insertion order is the order entries were appended, so this *is* the old array's
+	 * ordering and every read sees the same sequence it saw before. Same trick
+	 * `LruResultCache` and `RateLimiter` already use, for the same reason.
+	 */
+	private readonly entries = new Map<number, JournalEntry>();
 	private readonly capacity: number;
 	private nextSequence = 1;
 	private discarded = 0;
@@ -260,14 +270,20 @@ export class ChangeJournal implements ContextJournal {
 		});
 
 		this.nextSequence += 1;
-		this.entries.push(entry);
+		this.entries.set(entry.sequence, entry);
 
 		// Bounded by dropping the oldest. A gap in what a reader can see is announced by
 		// `truncated`, never silent.
-		while (this.entries.length > this.capacity) {
-			const evicted = this.entries.shift();
+		// Oldest first, and `Map` iterates in insertion order, so the first key is the oldest
+		// entry. `delete` is O(1) where `Array#shift` was O(capacity).
+		while (this.entries.size > this.capacity) {
+			const oldest = this.entries.keys().next();
+			if (oldest.done === true) {
+				break;
+			}
+			this.entries.delete(oldest.value);
 			this.discarded += 1;
-			this.discardedThrough = Math.max(this.discardedThrough, evicted?.sequence ?? 0);
+			this.discardedThrough = Math.max(this.discardedThrough, oldest.value);
 		}
 
 		return entry;
@@ -292,13 +308,24 @@ export class ChangeJournal implements ContextJournal {
 		const limit = normaliseLimit(query.limit);
 		const before = query.afterSequence;
 
-		const matched = this.entries.filter(
-			(entry) =>
-				(before === undefined || entry.sequence < before) &&
-				matchesActor(entry, query.credentialId) &&
-				(query.path === undefined || entry.path === query.path) &&
-				(query.operation === undefined || entry.operation === query.operation),
-		);
+		// A loop over `.values()` rather than `.filter()` on an array: no intermediate array,
+		// which is the whole reason the store is a `Map` and not an array with a head offset.
+		const matched: JournalEntry[] = [];
+		for (const entry of this.entries.values()) {
+			if (before !== undefined && entry.sequence >= before) {
+				continue;
+			}
+			if (!matchesActor(entry, query.credentialId)) {
+				continue;
+			}
+			if (query.path !== undefined && entry.path !== query.path) {
+				continue;
+			}
+			if (query.operation !== undefined && entry.operation !== query.operation) {
+				continue;
+			}
+			matched.push(entry);
+		}
 
 		// Newest `limit` of what is older than the cursor, presented newest-first.
 		const page = matched.slice(-limit).reverse();
@@ -324,13 +351,13 @@ export class ChangeJournal implements ContextJournal {
 			// incomplete.
 			truncated: this.discardedThrough > 0,
 			discardedBefore: this.discardedThrough > 0 ? this.discardedThrough : null,
-			retained: this.entries.length,
+			retained: this.entries.size,
 		});
 	}
 
 	/** The entry with this sequence, or undefined. Backs the undo reference. */
 	at(sequence: number): JournalEntry | undefined {
-		return this.entries.find((entry) => entry.sequence === sequence);
+		return this.entries.get(sequence);
 	}
 
 	/**
@@ -387,7 +414,7 @@ export class ChangeJournal implements ContextJournal {
 	}
 
 	get length(): number {
-		return this.entries.length;
+		return this.entries.size;
 	}
 }
 

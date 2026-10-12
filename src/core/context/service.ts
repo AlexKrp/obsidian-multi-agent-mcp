@@ -749,24 +749,35 @@ function scanGraph(path: string, tables: LinkSnapshot, rowLimit: number): GraphS
 		inboundStrength.set(source, count);
 	}
 
-	const candidates: Candidate[] = [];
+	// One pass over a map rather than a pass over an array of candidates per edge.
+	// `docs/audit-repository.md` R-013: this was `candidates.find(...)` and then
+	// `candidates.indexOf(existing)` — two linear scans per inbound edge, over a candidate list
+	// whose size is the outbound degree. The inbound walk is capped at 200 sources but the
+	// **outbound** side is not, so a hub note with 5,000 outbound links was ~10^6 comparisons
+	// before a byte was spent.
+	//
+	// `outboundStrength` and `inboundStrength` above are already maps keyed on path; the merge
+	// needed the same shape. The output is identical — `Map` iteration is insertion order, so
+	// outbound-then-inbound is the same ordering the array version produced.
+	const merged = new Map<string, Candidate>();
 	for (const [target, count] of outboundStrength) {
-		candidates.push({ path: target, relation: 'outbound', link_count: count, mtime: null });
+		merged.set(target, { path: target, relation: 'outbound', link_count: count, mtime: null });
 	}
 	for (const [source, count] of inboundStrength) {
-		const existing = candidates.find((candidate) => candidate.path === source);
+		const existing = merged.get(source);
 		if (existing === undefined) {
-			candidates.push({ path: source, relation: 'inbound', link_count: count, mtime: null });
+			merged.set(source, { path: source, relation: 'inbound', link_count: count, mtime: null });
 			continue;
 		}
 		// Both directions: reported as `mutual` rather than as whichever side happened to be
 		// seen first, because a half-truth an agent acts on is worse than a wider enum.
-		candidates[candidates.indexOf(existing)] = {
+		merged.set(source, {
 			...existing,
 			relation: 'mutual',
 			link_count: existing.link_count + count,
-		};
+		});
 	}
+	const candidates: Candidate[] = [...merged.values()];
 
 	return {
 		outbound,

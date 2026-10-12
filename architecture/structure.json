@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 3
     },
-    "internal_edges": 261,
+    "internal_edges": 260,
     "known_cycles": 2,
     "over_size_threshold": 9
   },
@@ -61,15 +61,14 @@
     {
       "path": "src/adapters/http/app.ts",
       "layer": "adapters",
-      "code_lines": 165,
-      "total_lines": 549,
+      "code_lines": 164,
+      "total_lines": 552,
       "external_imports": [
         "@hono/zod-openapi",
         "hono",
         "you have the wrong URL\n * shape for a real one"
       ],
       "internal_imports": [
-        "src/adapters/http/body.ts",
         "src/adapters/http/errors.ts",
         "src/adapters/http/middleware.ts",
         "src/adapters/http/routes/audit.ts",
@@ -118,7 +117,6 @@
         "src/errors.ts"
       ],
       "importers": [
-        "src/adapters/http/app.ts",
         "src/adapters/http/middleware.ts"
       ]
     },
@@ -765,8 +763,8 @@
     {
       "path": "src/core/context/service.ts",
       "layer": "core",
-      "code_lines": 469,
-      "total_lines": 1086,
+      "code_lines": 470,
+      "total_lines": 1097,
       "external_imports": [
         "asked for and got nothing"
       ],
@@ -864,8 +862,8 @@
     {
       "path": "src/core/journal.ts",
       "layer": "core",
-      "code_lines": 158,
-      "total_lines": 403,
+      "code_lines": 171,
+      "total_lines": 430,
       "external_imports": [],
       "internal_imports": [
         "src/core/context/includes.ts",
@@ -1093,7 +1091,7 @@
       "path": "src/core/vault/ports.ts",
       "layer": "core",
       "code_lines": 135,
-      "total_lines": 501,
+      "total_lines": 521,
       "external_imports": [
         "count zero"
       ],
@@ -1192,7 +1190,7 @@
       "path": "src/integrations/obsidian-vault.ts",
       "layer": "integrations",
       "code_lines": 153,
-      "total_lines": 393,
+      "total_lines": 403,
       "external_imports": [
         "obsidian"
       ],
@@ -1207,8 +1205,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 228,
-      "total_lines": 496,
+      "code_lines": 227,
+      "total_lines": 489,
       "external_imports": [
         "@hono/node-server",
         "obsidian"

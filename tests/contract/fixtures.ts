@@ -90,9 +90,16 @@ function vaultFileOf(file: MockFile): VaultFile {
 		extension: file.extension,
 		mtime: file.stat.mtime,
 		size: file.stat.size,
-		// The root folder's own parent is not modelled: nothing on this read path reads it,
-		// and `tests/unit/vault-ports.test.ts` owns that claim.
-		parent: file.parent === null ? null : { path: file.parent.path, name: file.parent.name, parent: null },
+		// The enclosing folder as a path, not as a projected chain — OBS-API-007. Nothing on
+		// this read path reads it, and `tests/unit/vault-ports.test.ts` owns that claim.
+		parent:
+			file.parent === null
+				? null
+				: {
+						path: file.parent.path,
+						name: file.parent.name,
+						parentPath: file.parent.parent === null ? null : file.parent.parent.path,
+					},
 	};
 }
 

@@ -66,18 +66,6 @@ import {
 	type FeatureId,
 } from './toggles.js';
 
-/**
- * The shape `@hono/node-server`'s `serve` must have, asserted once.
- *
- * `ListenerServeOptions` in `src/adapters/http/listener.ts` is deliberately structural so a
- * test can supply a fake. The real `serve` is assignable to it with no cast at all —
- * `no-unnecessary-type-assertion` enforces that, which is the point: the compatibility is a
- * compile-time fact rather than something a reader has to verify. If a future version of
- * `@hono/node-server` changed the shape, this line is what fails, and it fails here rather
- * than at a bind nobody is watching.
- */
-type ServeFunction = Parameters<typeof startListener>[1]['serve'];
-
 export default class AgenticObsidianPlugin extends Plugin {
 	// Plugin declares `settings?: unknown` for exactly this purpose, so this
 	// narrows it rather than shadowing it.
@@ -384,9 +372,14 @@ export default class AgenticObsidianPlugin extends Plugin {
 			// monopolise the single loop the user is typing in. `setTimeout(0)` is the yield;
 			// `requestAnimationFrame` is unavailable because Obsidian's renderer is not the
 			// desktop browser's.
+			//
+			// `window.setTimeout`, not the bare global: `docs/audit-obsidian-api.md`
+			// OBS-API-008. A bare `setTimeout` is resolved against whatever realm the module
+			// happens to be evaluated in, so in a popout window the yield can be scheduled on a
+			// window that has since closed. The qualifier says which one.
 			yieldToEventLoop: () =>
 				new Promise<void>((resolve) => {
-					setTimeout(resolve, 0);
+					window.setTimeout(resolve, 0);
 				}),
 
 			pluginVersion: this.manifest.version,

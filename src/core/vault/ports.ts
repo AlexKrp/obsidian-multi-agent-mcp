@@ -86,8 +86,16 @@ export interface VaultFolder {
 	readonly path: string;
 	/** The folder's own name. The root folder's is `/`. */
 	readonly name: string;
-	/** Enclosing folder, or `null` for the root. */
-	readonly parent: VaultFolder | null;
+	/**
+	 * The enclosing folder's path, or `null` for the root.
+	 *
+	 * **A path, not a `VaultFolder`** — `docs/audit-obsidian-api.md` OBS-API-007. This was
+	 * the enclosing folder as another projected object, recursing to the root, so every
+	 * `fileOf` allocated one object per level: on a 5,000-note vault three deep that is
+	 * ~15,000 objects per request, none of them shared. Nothing read any of it — `path`
+	 * already carries the whole chain — so the field was cost without a caller.
+	 */
+	readonly parentPath: string | null;
 }
 
 /**
@@ -221,6 +229,18 @@ export const EMPTY_LINK_SNAPSHOT: LinkSnapshot = Object.freeze({
  * would be worse than no copy: it would look protected. Every row is copied and
  * frozen too, so the snapshot cannot be mutated back into the live map by accident
  * or by a well-meaning caller.
+ *
+ * shortcut: that copy is O(sources x links) on every request that touches the graph --
+ * `GET /v1/note` included, since it reports link counts -- so on a large vault one read
+ * pays for the whole graph. `docs/audit-obsidian-api.md` OBS-API-006. Lazy per-row getters
+ * were built and **rejected**: they are O(sources) and read correctly, but a row mutated
+ * between the snapshot and the read would reach the response, and
+ * `tests/unit/vault-ports.test.ts` ("is independent of the live resolvedLinks object") is
+ * what says that must not happen. Priority 1 here is that one response cannot show two
+ * answers, and a fresher row is exactly the shape of that bug. What bounds the exposure is
+ * A13's in-flight cap, which limits how many such copies run at once. To upgrade: give the
+ * note routes a single-row read that needs no snapshot, so only the two walk routes pay for
+ * the graph -- a new port method rather than a lazy getter, and the honest shape of the fix.
  */
 function freezeTable(source: Record<string, Record<string, number>>): LinkTable {
 	const table: Record<string, Readonly<Record<string, number>>> = {};

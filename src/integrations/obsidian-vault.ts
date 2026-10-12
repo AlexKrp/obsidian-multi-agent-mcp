@@ -78,11 +78,17 @@ export type TFileUnportedIsOnlyVaultAndStat = Assert<
 >;
 
 /**
- * The same proof for folders: `children` and `isRoot()` are the only members the
- * port drops, and both are traversal affordances a read has no use for.
+ * The same proof for folders: `children`, `isRoot()` and `parent` are the only members the
+ * port does not carry, and all three are traversal affordances a read has no use for.
+ *
+ * `parent` is the third because `VaultFolder` names it `parentPath` and carries a **string**.
+ * It used to carry a `VaultFolder` and recurse to the root, which is
+ * `docs/audit-obsidian-api.md` OBS-API-007 — every `fileOf` allocated one object per level
+ * and no caller read them. Keyed on `parent` rather than `parentPath` because the assertion
+ * asks what `TFolder` has that the port does not, and the answer is the field *by name*.
  */
 export type TFolderUnportedIsOnlyTraversal = Assert<
-	Unported<TFolder, VaultFolder> extends 'vault' | 'children' | 'isRoot' ? true : false
+	Unported<TFolder, VaultFolder> extends 'vault' | 'children' | 'isRoot' | 'parent' ? true : false
 >;
 
 /* ------------------------------------------------------------------------- *
@@ -95,14 +101,18 @@ export type TFolderUnportedIsOnlyTraversal = Assert<
  * `children` and `isRoot()` are dropped deliberately. A read needs a folder to
  * report a name and to compare a path prefix; anything that wanted to walk the tree
  * would be doing a vault scan, and that belongs to `listMarkdownFiles` where the
- * read budget can charge for it. `parent` recurses, and the root terminates it at
- * `null`.
+ * read budget can charge for it.
+ *
+ * `parentPath` is a **string**, not a recursive projection. It used to recurse to the root,
+ * so every `fileOf` allocated one `VaultFolder` per level — OBS-API-007 measured ~15,000
+ * objects per request on a 5,000-note vault three deep — and no caller read any of them,
+ * because `path` already carries the whole chain.
  */
 function folderOf(folder: TFolder): VaultFolder {
 	return {
 		path: folder.path,
 		name: folder.name,
-		parent: folder.parent === null ? null : folderOf(folder.parent),
+		parentPath: folder.parent === null ? null : folder.parent.path,
 	};
 }
 

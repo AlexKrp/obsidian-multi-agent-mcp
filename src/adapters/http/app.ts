@@ -50,7 +50,6 @@
 import { OpenAPIHono, type OpenAPIHonoOptions } from '@hono/zod-openapi';
 import type { Context, Next } from 'hono';
 import type { Env } from 'hono';
-import { guardRequestBody } from './body.js';
 
 import { ApiError } from '../../errors.js';
 import { ChangeJournal } from '../../core/journal.js';
@@ -258,9 +257,13 @@ export function resolveAppServices(services: AppServices): ResolvedAppServices {
 		// macrotask boundary rather than a resolved promise, because a yield that does not actually
 		// yield would let a long scan run to its deadline without the deadline ever being observed
 		// — the cooperative checks between batches would all land in the same tick.
+		// `window.setTimeout`, same qualifier `src/main.ts` uses: `docs/audit-obsidian-api.md`
+		// OBS-API-008, where a bare `setTimeout` in a popout window can be scheduled against a
+		// window that has since closed. The repository forbids silencing the rule, and the
+		// fallback for a host that composes no yield is still this repository's host.
 		yieldToEventLoop:
 			services.yieldToEventLoop ??
-			(() => new Promise<void>((resolve) => setTimeout(resolve, 0))),
+			(() => new Promise<void>((resolve) => window.setTimeout(resolve, 0))),
 	};
 }
 

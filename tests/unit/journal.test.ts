@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
 	ChangeJournal,
@@ -103,6 +103,28 @@ describe('bounded growth', () => {
 
 		const sequences = journal.query({ limit: 10 }).entries.map((e) => e.sequence);
 		expect(sequences).toEqual([4, 3]);
+	});
+
+	it('evicts without shifting an array', () => {
+		// The behaviour above is identical either way, so it cannot tell the two
+		// implementations apart — which is exactly why this test exists.
+		// `docs/audit-repository.md` R-014: eviction used `Array#shift`, so every append past
+		// capacity memmoved the whole tail, and `POST /v1/context` journals every served read on
+		// the one event loop the user is typing in. The store is keyed on sequence now, so
+		// eviction is a `Map#delete`.
+		//
+		// Reverting to an array fails this test and passes every other one in the file.
+		const shift = vi.spyOn(Array.prototype, 'shift');
+		try {
+			const journal = new ChangeJournal({ capacity: 4 });
+			for (let i = 1; i <= 40; i += 1) {
+				journal.append(record('request_rejected'), i);
+			}
+			expect(journal.length).toBe(4);
+			expect(shift).not.toHaveBeenCalled();
+		} finally {
+			shift.mockRestore();
+		}
 	});
 
 	it('reports truncated=false when nothing was discarded', () => {

@@ -77,7 +77,7 @@ of the record.
 | A25 | HTTP-005 — `Cache-Control: no-store` on success and failure | done | this commit |
 | A26 | R-010 — direct assertions for `src/settings.ts` | done | this commit |
 | A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | done | this commit |
-| A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | next | — |
+| A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | done | this commit |
 | A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | done | this commit |
 | A30 | HTTP-006 — the TLS seam | blocked | Phase 6 |
 
@@ -158,14 +158,46 @@ it says does not exist. Net lines removed, and two stale comments repaired — i
 the `structureOrEmpty` citation in `prefilter.ts` that appeals to a function nothing
 calls.
 
-**Wave 6 — the scale findings.** `A28`.
+**Wave 6 — the scale findings, and one of them declined.** `A28`.
 
-`OBS-API-006` copies and freezes every row of the vault's link graph per request; A13
-bounded how many such requests run at once, and this bounds what one costs — a row
-copied lazily inside `linksFrom()` instead of the whole table. `OBS-API-007`
-materialises an ancestor chain per file. `R-013` is O(files x candidates) in
-`scanGraph`. `R-014` is an O(n) array shift per journal append on the hottest write
-path. `OBS-API-008` replaces the bare `setTimeout` with the injected yield.
+`OBS-API-007` materialised an ancestor chain per file: `VaultFolder.parent` was another
+projected folder, recursing to the root, so every `fileOf` allocated one object per level
+and no caller read any of them — `path` already carries the whole chain. It is now
+`parentPath: string | null`, which is a string the caller may not read rather than an
+object it did not. The compile-time assertion moved with it: `Unported<TFolder, VaultFolder>`
+now admits `'parent'`, because the port names the field differently.
+
+`R-013` was `candidates.find(...)` and then `candidates.indexOf(existing)` — two linear
+scans per inbound edge, against a candidate list sized by the *outbound* degree, which no
+cap bounds. `outboundStrength` and `inboundStrength` beside it were already maps; the merge
+now uses the same shape, and insertion order makes the output identical.
+
+`R-014` shifted a full array on every append. The journal is now keyed on sequence in a
+`Map`, so eviction is a `delete` and `query` iterates `.values()` rather than allocating an
+intermediate array — the same trick `LruResultCache` and `RateLimiter` already use. The
+behaviour is identical either way, which is why `tests/unit/journal.test.ts` gained a test
+that fails on the array and passes on the map; reverting `journal.ts` now fails that test and
+passes every other one in the file.
+
+`OBS-API-008` wanted a window-scoped timer. The audit spelled it `activeWindow.setTimeout`,
+which is not importable from `obsidian` and which this repository's own
+`obsidianmd/prefer-window-timers` rejects in favour of `window`; both sites use `window`.
+`src/main.ts` supplies it and `src/adapters/http/app.ts` keeps its fallback, because the
+default has to answer for a host that composes nothing.
+
+**`OBS-API-006` was declined, and the reason is in the code.** The link graph is deep-copied
+per request, which is O(sources x links) for a plain note read. Lazy per-row getters were
+built and typecheck clean, and they are wrong here: a row mutated between the snapshot and
+the read would reach the response, and
+`tests/unit/vault-ports.test.ts` ("is independent of the live resolvedLinks object") is what
+says it must not. Priority 1 is that one response cannot show two answers. The exposure is
+already bounded by A13's in-flight cap. The `shortcut:` comment on `freezeTable` names the
+ceiling and the honest upgrade — a single-row read for the note routes, so only the two walk
+routes pay for the graph.
+
+Also deleted: `type ServeFunction` and the `guardRequestBody` import in `app.ts`. Both were
+dead after A23 and HTTP-001 moved the code that used them, and both were lint warnings
+pointing at a place where a reader would look for a guard that is elsewhere.
 
 **Wave 7 — one real fix and three prose corrections.** `A29`.
 

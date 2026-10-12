@@ -140,7 +140,14 @@ function vaultFileOf(file: MockFile): VaultFile {
 		extension: file.extension,
 		mtime: file.stat.mtime,
 		size: file.stat.size,
-		parent: file.parent === null ? null : { path: file.parent.path, name: file.parent.name, parent: null },
+		parent:
+			file.parent === null
+				? null
+				: {
+						path: file.parent.path,
+						name: file.parent.name,
+						parentPath: file.parent.parent === null ? null : file.parent.parent.path,
+					},
 	};
 }
 
