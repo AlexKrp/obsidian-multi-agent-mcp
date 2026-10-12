@@ -278,7 +278,7 @@ sufficient and OBS-API-003's fix is the same edit.
 
 ### OBS-API-005 — MEDIUM — the Obsidian search adapter is unreachable, and a comment cites a function that is never called
 
-**Where.** `src/integrations/search-obsidian.ts` (108 lines) and
+**Where.** The Obsidian search adapter, since deleted (108 lines), and
 `src/core/search/prefilter.ts:29`.
 
 Production wires the pure-core fallback, not Obsidian's matcher:
@@ -308,7 +308,7 @@ excludes the candidate and increments `unindexed` — but the argument rests on 
 function the reader would have to go looking for.
 
 **Fix.** Either wire `createObsidianMatcher()` and delete `createFallbackMatcher`
-from the composition root, or delete `src/integrations/search-obsidian.ts` until
+from the composition root, or delete the adapter until
 the search feature is served. Either way, replace the `structureOrEmpty`
 citation with the two lines of `prefilter.ts:465-472` that actually implement the
 rule.
@@ -471,7 +471,7 @@ Every Obsidian API this repository calls, with the floor read out of
 | `Plugin.loadData` / `saveData` | `main.ts:150,184` | 0.9.7 |
 | `Notice` | `main.ts:121,133,393` | 0.9.7 |
 | `normalizePath` | `obsidian-path.ts:57` | **untagged** |
-| `prepareSimpleSearch` | `search-obsidian.ts:73` | **untagged** |
+| `prepareSimpleSearch` | the deleted adapter, line 73 | **untagged** |
 | `MetadataCache.resolvedLinks` / `unresolvedLinks` | `obsidian-vault.ts:337` | **untagged** |
 
 **The floor is 1.13.0, and the API that forces it is the declarative settings
@@ -766,7 +766,7 @@ document had to leave open.
 | 1 | **OBS-API-001** — decide the `absolute` contract, then make `rooted` read the raw input. Add the two-normaliser test table. | 2–3 h, incl. deciding the contract |
 | 2 | **OBS-API-002** — gate `cachedRead` on a plaintext extension at the port boundary; add the error code to `docs/api-contract.md`. | 3–4 h |
 | 3 | **OBS-API-003 + OBS-API-004** — one `this.register` call, moved before the await. The same edit fixes both. | 30 min |
-| 4 | **OBS-API-005** — wire `createObsidianMatcher()` or delete `search-obsidian.ts`; correct the `structureOrEmpty` citation. | 1 h |
+| 4 | **OBS-API-005** — **done**: the adapter is deleted and the `structureOrEmpty` citation is replaced by the rule it stood for. | was 1 h |
 | 5 | **OBS-API-006** — bound the link-table copy and report the omission when the budget runs out. Additive to the contract. | 3–4 h |
 | 6 | **OBS-API-007** — narrow the folder projection; update the `TFolderUnportedIsOnlyTraversal` assertion with it. | 2 h |
 | 7 | **OBS-API-012 / OBS-API-009** — align `AGENTS.md:159-160` and `AGENTS.md:6-9` with the code and with `docs/tooling.md`. | 30 min |

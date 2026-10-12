@@ -163,8 +163,8 @@ function utf8Bytes(text: string): number {
 export interface TextSearchRequest {
 	/**
 	 * The query. Space-separated words, all of which must appear — see
-	 * `createFallbackMatcher` for the semantics and `src/integrations/search-obsidian.ts` for
-	 * Obsidian's.
+	 * `createFallbackMatcher` in `matcher.ts` for the semantics this build ships. Obsidian's
+	 * own differ and are not used; `docs/audit-obsidian-api.md` OBS-API-005.
 	 */
 	readonly query: string;
 	/**

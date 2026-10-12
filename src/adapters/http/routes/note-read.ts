@@ -81,6 +81,7 @@ import { normalizeVaultPath, type PathNormaliser } from '../../../core/vault/pat
 import { frontMatterWarnings } from '../advisories.js';
 import { maxBytesQueryField } from '../budget.js';
 import { revisionOf } from '../../../core/vault/revision.js';
+import { byteCostOf } from '../../../core/search/scan.js';
 import {
 	linkedSources,
 	propertyBoolean,
@@ -120,8 +121,12 @@ export const pathQueryField = z.string().openapi({
 /**
  * `max_response_bytes` and its sibling query forms live in `../budget.ts`, beside the body form, so the
  * coercion difference between a query parameter and a JSON body field is stated once. See
- * `maxBytesQueryField` there, and `maxItemsQueryField` below for the one parameter that is *not*
+ * `maxBytesQueryField` there, and `maxResultsQueryField` below for the one parameter that is *not*
  * a twin of anything in that module.
+ *
+ * `docs/audit-hono-http.md` HTTP-009: this pointer named `maxItemsQueryField`, which exists
+ * nowhere in `src/` or `tests/`. The export three lines below is `maxResultsQueryField`; a
+ * reader following the old name found nothing.
  */
 
 /**
@@ -448,14 +453,6 @@ export function noteNotFound(path: string): ApiError {
  * gone. All of them now live in `src/core/budget.ts` as
  * `requireAcceptableByteBudget`. See `docs/phase-1-issues.md`, F1.
  */
-
-/** UTF-8 bytes of one payload part. `String.length` would undercount every non-ASCII note. */
-const utf8 = new TextEncoder();
-
-/** What one payload part costs against the byte budget. */
-function byteCostOf(value: unknown): number {
-	return utf8.encode(JSON.stringify(value) ?? 'null').byteLength;
-}
 
 /**
  * Offer one part to the budget, whole or not at all.

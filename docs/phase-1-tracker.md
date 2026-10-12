@@ -76,7 +76,7 @@ of the record.
 | A24 | HTTP-004 — delete the `Math.random()` request-id override | done | this commit |
 | A25 | HTTP-005 — `Cache-Control: no-store` on success and failure | done | this commit |
 | A26 | R-010 — direct assertions for `src/settings.ts` | done | this commit |
-| A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | next | — |
+| A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | done | this commit |
 | A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | next | — |
 | A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | next | — |
 | A30 | HTTP-006 — the TLS seam | blocked | Phase 6 |
@@ -150,7 +150,7 @@ of any client cache. `A26` rides along because the `obsidian` module stub
 
 **Wave 5 — delete before you write.** `A27`.
 
-`OBS-API-005` is not a fix: `src/integrations/search-obsidian.ts` has no importer in
+`OBS-API-005` is not a fix: the 108-line Obsidian search adapter had no importer in
 `src/`, `tests/`, `tools/` or `scripts/`, and production composes
 `createFallbackMatcher()`. `R-011` collapses three copies of `byteCostOf` onto the one
 already exported, deleting about fifteen lines. `HTTP-009` removes or adopts the field

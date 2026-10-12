@@ -176,6 +176,7 @@ import {
 	type BudgetReport,
 	type OmittedItem,
 } from '../budget.js';
+import { byteCostOf } from '../search/scan.js';
 import { assertFeatureEnabled, requireFeature, type GateContext } from '../features/gate.js';
 import {
 	ACCEPTED_CONTEXT_INCLUDES,
@@ -1042,14 +1043,6 @@ export function excerptOf(content: string, maxBytes: number): { readonly text: s
 /* ------------------------------------------------------------------------- *
  * Budget primitives
  * ------------------------------------------------------------------------- */
-
-/** UTF-8 bytes of one payload part. `String.length` would undercount every non-ASCII note. */
-const utf8 = new TextEncoder();
-
-/** What one payload part costs against the byte budget. */
-function byteCostOf(value: unknown): number {
-	return utf8.encode(JSON.stringify(value) ?? 'null').byteLength;
-}
 
 /**
  * One part's offer, as a discriminated union.

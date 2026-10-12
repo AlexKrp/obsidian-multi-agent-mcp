@@ -224,6 +224,20 @@ const utf8 = new TextEncoder();
  * `JSON.stringify` returning `undefined` (a function, a symbol) becomes `'null'`, so a
  * value with no serialised form still costs something. Nothing this API returns is
  * either, and the substitution is a floor rather than a hole.
+ *
+ * ## One copy, and it is this one
+ *
+ * `docs/audit-repository.md` R-011: there were **three**, in this module,
+ * `src/adapters/http/routes/note-read.ts`, and `src/core/context/service.ts`, all
+ * identical. A header here claimed there was one, which is the failure mode worth naming:
+ * three copies of a byte rule is three ceilings that can drift, and the module whose own
+ * comment says "two copies are two ceilings" was holding the third. The other two now import
+ * this.
+ *
+ * **What this does not fix.** It measures one value in isolation, so it charges no key
+ * names, no braces, and no envelope — which is why `max_response_bytes` does not bound the
+ * assembled response. That is R-006, and it is not solved here: fixing it means charging
+ * the assembly, which changes what fits under every ceiling.
  */
 export function byteCostOf(value: unknown): number {
 	return utf8.encode(JSON.stringify(value) ?? 'null').byteLength;

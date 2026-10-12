@@ -8,7 +8,7 @@
  * word semantics, the score scale, and the coordinate convention are that function's
  * and are documented nowhere this repository can check. So the core declares the
  * *capability* — "turn a query into a predicate over text" — and
- * `src/integrations/search-obsidian.ts` supplies the implementation. The core
+ * `createFallbackMatcher` below supplies the only implementation this build ships. The core
  * imports nothing from `obsidian`, which is what keeps it testable without a running
  * editor; the same trade `DependencyProbe` and `VaultPorts` already make.
  *
@@ -94,7 +94,10 @@ export interface TextMatcher {
  * [from offset, to offset]").
  *
  * Declared structurally rather than imported so the conversion stays in core and can
- * be tested without a runtime; see `src/integrations/search-obsidian.ts`.
+ * be tested without a runtime. Obsidian's own `prepareSimpleSearch` returns a compatible
+ * shape and is the natural implementation if that plugin's semantics are ever wanted —
+ * `docs/audit-obsidian-api.md` OBS-API-005 recorded the adapter that did it, and it was
+ * deleted with the rest of the unreachable adapter.
  */
 export type MatchRange = readonly [number, number];
 

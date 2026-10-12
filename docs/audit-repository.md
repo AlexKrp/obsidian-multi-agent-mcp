@@ -382,8 +382,8 @@ the one route that silently changes the type of a value it returns.
 ### R-010 · MEDIUM · 1,070 lines of `src/` are loaded by no test, including the composition root
 
 **Where.** `src/main.ts` (449 lines), `src/settings.ts` (282),
-`src/contract/main.ts` (175), `src/integrations/search-obsidian.ts` (108),
-`src/integrations/obsidian-path.ts` (56). No test imports any of them;
+`src/contract/main.ts` (175), `src/integrations/obsidian-path.ts` (56), and — since
+deleted as unreachable — a 108-line Obsidian search adapter. No test imports any of them;
 `tests/unit/e2e-harness.test.ts` exercises the shell guard scripts and never the
 built plugin.
 
@@ -477,7 +477,7 @@ live.
 | `docs/audit-hono-http.md` HTTP-004 | `Math.random()` request ids | `src/main.ts:323` overrides the correct `crypto.randomUUID()` at `src/adapters/http/middleware.ts:250`. |
 | `docs/audit-hono-http.md` HTTP-003 | `request_deadline_ms` unreachable | Compounds R-002: the pre-filter runs before the scan loop that would have observed it. |
 | `docs/audit-obsidian-api.md` OBS-API-006 | whole link graph copied per request | `src/core/vault/ports.ts:225` and `:263`, reached from `src/integrations/obsidian-vault.ts:332`. Unbudgeted and, per HTTP-002, unadmitted. |
-| `docs/audit-obsidian-api.md` OBS-API-005 | `search-obsidian.ts` unreachable | 108 lines, no importer in `src/`, `tests/`, `tools/` or `scripts/` — only doc comments in `text.ts:166` and `matcher.ts:11,97`. The module's own recommendation is to delete it. |
+| `docs/audit-obsidian-api.md` OBS-API-005 | the Obsidian search adapter unreachable | **Resolved** — the 108 lines had no importer in `src/`, `tests/`, `tools/` or `scripts/`, only doc comments, and are now deleted with every pointer repaired. |
 
 ---
 

@@ -10,16 +10,16 @@
     "entry": "src root"
   },
   "counts": {
-    "modules": 61,
+    "modules": 60,
     "by_layer": {
       "adapters": 25,
       "contract": 4,
       "core": 23,
       "entry": 5,
       "features": 0,
-      "integrations": 4
+      "integrations": 3
     },
-    "internal_edges": 258,
+    "internal_edges": 259,
     "known_cycles": 2,
     "over_size_threshold": 9
   },
@@ -350,8 +350,8 @@
     {
       "path": "src/adapters/http/routes/note-read.ts",
       "layer": "adapters",
-      "code_lines": 497,
-      "total_lines": 1199,
+      "code_lines": 494,
+      "total_lines": 1196,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -361,6 +361,7 @@
         "src/adapters/http/schema.ts",
         "src/core/budget.ts",
         "src/core/limits.ts",
+        "src/core/search/scan.ts",
         "src/core/vault/markdown.ts",
         "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
@@ -760,8 +761,8 @@
     {
       "path": "src/core/context/service.ts",
       "layer": "core",
-      "code_lines": 472,
-      "total_lines": 1093,
+      "code_lines": 469,
+      "total_lines": 1086,
       "external_imports": [
         "asked for and got nothing"
       ],
@@ -772,6 +773,7 @@
         "src/core/journal.ts",
         "src/core/limits.ts",
         "src/core/ratelimit.ts",
+        "src/core/search/scan.ts",
         "src/core/vault/markdown.ts",
         "src/core/vault/ports.ts",
         "src/core/vault/revision.ts",
@@ -946,13 +948,12 @@
       "path": "src/core/search/matcher.ts",
       "layer": "core",
       "code_lines": 103,
-      "total_lines": 325,
+      "total_lines": 328,
       "external_imports": [],
       "internal_imports": [],
       "importers": [
         "src/adapters/http/routes/search-runtime.ts",
         "src/core/search/text.ts",
-        "src/integrations/search-obsidian.ts",
         "src/main.ts"
       ]
     },
@@ -982,7 +983,7 @@
       "path": "src/core/search/prefilter.ts",
       "layer": "core",
       "code_lines": 241,
-      "total_lines": 579,
+      "total_lines": 583,
       "external_imports": [],
       "internal_imports": [
         "src/core/search/scan.ts",
@@ -999,7 +1000,7 @@
       "path": "src/core/search/scan.ts",
       "layer": "core",
       "code_lines": 118,
-      "total_lines": 394,
+      "total_lines": 408,
       "external_imports": [],
       "internal_imports": [
         "src/core/budget.ts",
@@ -1009,8 +1010,10 @@
         "src/errors.ts"
       ],
       "importers": [
+        "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/routes/search.ts",
+        "src/core/context/service.ts",
         "src/core/search/cache.ts",
         "src/core/search/metadata.ts",
         "src/core/search/prefilter.ts",
@@ -1196,20 +1199,6 @@
       "importers": [
         "src/main.ts"
       ]
-    },
-    {
-      "path": "src/integrations/search-obsidian.ts",
-      "layer": "integrations",
-      "code_lines": 24,
-      "total_lines": 108,
-      "external_imports": [
-        "matched with a low score",
-        "obsidian"
-      ],
-      "internal_imports": [
-        "src/core/search/matcher.ts"
-      ],
-      "importers": []
     },
     {
       "path": "src/main.ts",

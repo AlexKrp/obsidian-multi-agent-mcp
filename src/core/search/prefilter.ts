@@ -26,11 +26,15 @@
  * candidate — or reads the note directly. Bounded documented staleness is preferable to
  * silent wrongness (docs/concurrency.md, "Pre-filter before reading anything").
  *
- * **A cache miss is an exclusion, not a guess.** `structureOrEmpty`'s own note in
- * `src/integrations/obsidian-vault.ts` settles the question this module would otherwise
- * have to invent: a candidate is being tested for the *absence* of a tag or property and
- * a miss is the same answer as an empty entry. So an unindexed candidate is excluded and
- * counted — never read speculatively, and never reported as a match it might not be.
+ * **A cache miss is an exclusion, not a guess.** The question this module would otherwise
+ * have to invent is whether a missing cache entry means "no tags" or "unknown": the
+ * candidate is being tested for the *absence* of a tag or property, and a miss is the
+ * same answer as an empty entry. So an unindexed candidate is excluded and counted — never
+ * read speculatively, and never reported as a match it might not be.
+ *
+ * Stated here rather than by appeal to `structureOrEmpty`, which
+ * `docs/audit-obsidian-api.md` OBS-API-005 found has no caller anywhere: the rule is the
+ * `cached === null` branch below, and that is where a reader should look for it.
  *
  * ## The path prefix needs the normal form, so it is required here too
  *
