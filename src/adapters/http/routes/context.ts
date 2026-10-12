@@ -70,14 +70,15 @@ import {
 } from '../../../core/context/includes.js';
 import { normalizeVaultPath } from '../../../core/vault/paths.js';
 import { assembleContext, type ContextAssembly } from '../../../core/context/service.js';
-import { maxBytesField, maxItemsField, omittedItemSchema } from '../budget.js';
+import { maxBytesField, maxItemsField, omittedItemSchema, requestDeadlineMsHeader } from '../budget.js';
+import { REQUEST_DEADLINE_MS_HEADER } from '../middleware.js';
 import { frontMatterWarnings } from '../advisories.js';
 import { narrowProperties } from './note-read.js';
 import { contentEnvelope, errorRefusal, jsonBody } from '../schema.js';
 import {
 	actorOf,
 	guardFor,
-	routeRequirement,
+	deadlineRequirement,
 	type RouteMount,
 } from './mount.js';
 import { admitSearch, requireSearchRuntime, scanBudgetFrom } from './search-runtime.js';
@@ -304,7 +305,10 @@ const route = createRoute({
 		'the contract and not served in this build, and asking for it is a typed refusal rather than ' +
 		'an unknown field. See docs/context-retrieval.md.',
 	...scopeExtension('vault:read', 'search:read'),
-	request: { body: { content: { 'application/json': { schema: requestSchema } } } },
+	request: {
+		body: { content: { 'application/json': { schema: requestSchema } } },
+		headers: z.object({ [REQUEST_DEADLINE_MS_HEADER]: requestDeadlineMsHeader.optional() }),
+	},
 	responses: {
 		200: {
 			description:
@@ -353,7 +357,7 @@ export function registerContext(mount: RouteMount, services: ResolvedAppServices
 			...route,
 			middleware: guardFor(
 				mount.chain,
-				routeRequirement('vault:read', 'search:read'),
+				deadlineRequirement('vault:read', 'search:read'),
 				mount.journal,
 				mount.environment,
 				'read_context',

@@ -55,6 +55,8 @@
 
 import { createRoute, z } from '@hono/zod-openapi';
 
+import { REQUEST_DEADLINE_MS_HEADER } from '../middleware.js';
+
 import { scopeExtension } from '../../../core/auth/scopes.js';
 import { omitted, type OmittedItem } from '../../../core/budget.js';
 import { buildContentMeta } from '../../../core/envelope.js';
@@ -64,10 +66,10 @@ import type { SearchFilterInput } from '../../../core/search/prefilter.js';
 import type { ScanReport } from '../../../core/search/scan.js';
 import type { BudgetReport } from '../../../core/budget.js';
 import { errorRefusal, jsonBody } from '../schema.js';
-import { guardFor, routeRequirement, type RouteMount, type RouteContext } from './mount.js';
+import { deadlineRequirement, guardFor, type RouteMount, type RouteContext } from './mount.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
 import { cursorField, resultList, searchEnvelope } from '../search-schema.js';
-import { maxBytesField, maxItemsField } from '../budget.js';
+import { maxBytesField, maxItemsField, requestDeadlineMsHeader } from '../budget.js';
 import {
 	admitSearch,
 	scanBudgetFrom,
@@ -294,7 +296,10 @@ export const textRoute = createRoute({
 		'reason rate_limit rather than an error, because work already done is worth keeping. Lexical ' +
 		'results are never presented as semantic: the provider and both modes are in meta.search.',
 	...scopeExtension('search:read'),
-	request: { body: { content: { 'application/json': { schema: searchTextRequestSchema } } } },
+	request: {
+		body: { content: { 'application/json': { schema: searchTextRequestSchema } } },
+		headers: z.object({ [REQUEST_DEADLINE_MS_HEADER]: requestDeadlineMsHeader.optional() }),
+	},
 	responses: {
 		200: searchResponse(z.object({ results: resultList(textResultSchema) }), 'SearchTextResponse'),
 		400: errorRefusal(400, ['INVALID_ARGUMENT'], 'A body that is not valid JSON, or a field this API does not accept.'),
@@ -323,7 +328,10 @@ export const metadataRoute = createRoute({
 		'want. The cache is eventually consistent, so a note whose frontmatter changed moments ago may be ' +
 		'missing; that staleness is reported in meta.scan.',
 	...scopeExtension('search:read'),
-	request: { body: { content: { 'application/json': { schema: searchMetadataRequestSchema } } } },
+	request: {
+		body: { content: { 'application/json': { schema: searchMetadataRequestSchema } } },
+		headers: z.object({ [REQUEST_DEADLINE_MS_HEADER]: requestDeadlineMsHeader.optional() }),
+	},
 	responses: {
 		200: searchResponse(z.object({ results: resultList(metadataResultSchema) }), 'SearchMetadataResponse'),
 		400: errorRefusal(400, ['INVALID_ARGUMENT'], 'A body that is not valid JSON, an empty property name, or a field this API does not accept.'),
@@ -524,7 +532,13 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 	mount.app.openapi(
 		{
 			...textRoute,
-			middleware: guardFor(mount.chain, routeRequirement('search:read'), mount.journal, mount.environment, 'search_text'),
+			middleware: guardFor(
+			mount.chain,
+			deadlineRequirement('search:read'),
+			mount.journal,
+			mount.environment,
+			'search_text',
+		),
 		},
 		async (c) => {
 			const scope = await openScope(c, services);
@@ -579,7 +593,13 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 	mount.app.openapi(
 		{
 			...metadataRoute,
-			middleware: guardFor(mount.chain, routeRequirement('search:read'), mount.journal, mount.environment, 'search_metadata'),
+			middleware: guardFor(
+			mount.chain,
+			deadlineRequirement('search:read'),
+			mount.journal,
+			mount.environment,
+			'search_metadata',
+		),
 		},
 		async (c) => {
 			const scope = await openScope(c, services);

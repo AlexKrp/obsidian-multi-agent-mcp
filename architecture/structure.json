@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 3
     },
-    "internal_edges": 259,
+    "internal_edges": 261,
     "known_cycles": 2,
     "over_size_threshold": 9
   },
@@ -125,8 +125,8 @@
     {
       "path": "src/adapters/http/budget.ts",
       "layer": "adapters",
-      "code_lines": 43,
-      "total_lines": 142,
+      "code_lines": 61,
+      "total_lines": 172,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -178,8 +178,8 @@
     {
       "path": "src/adapters/http/middleware.ts",
       "layer": "adapters",
-      "code_lines": 368,
-      "total_lines": 961,
+      "code_lines": 386,
+      "total_lines": 1020,
       "external_imports": [
         " +\n\t\t\t\t",
         "@hono/zod-openapi",
@@ -200,7 +200,9 @@
       "importers": [
         "src/adapters/http/app.ts",
         "src/adapters/http/routes/capabilities.ts",
-        "src/adapters/http/routes/mount.ts"
+        "src/adapters/http/routes/context.ts",
+        "src/adapters/http/routes/mount.ts",
+        "src/adapters/http/routes/search.ts"
       ]
     },
     {
@@ -250,8 +252,8 @@
     {
       "path": "src/adapters/http/routes/context.ts",
       "layer": "adapters",
-      "code_lines": 250,
-      "total_lines": 526,
+      "code_lines": 254,
+      "total_lines": 530,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -259,6 +261,7 @@
         "src/adapters/http/advisories.ts",
         "src/adapters/http/app.ts",
         "src/adapters/http/budget.ts",
+        "src/adapters/http/middleware.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search-runtime.ts",
@@ -321,8 +324,8 @@
     {
       "path": "src/adapters/http/routes/mount.ts",
       "layer": "adapters",
-      "code_lines": 96,
-      "total_lines": 250,
+      "code_lines": 106,
+      "total_lines": 274,
       "external_imports": [
         "@hono/zod-openapi",
         "hono"
@@ -493,14 +496,15 @@
     {
       "path": "src/adapters/http/routes/search.ts",
       "layer": "adapters",
-      "code_lines": 400,
-      "total_lines": 626,
+      "code_lines": 419,
+      "total_lines": 646,
       "external_imports": [
         "@hono/zod-openapi"
       ],
       "internal_imports": [
         "src/adapters/http/app.ts",
         "src/adapters/http/budget.ts",
+        "src/adapters/http/middleware.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/schema.ts",

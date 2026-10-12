@@ -610,3 +610,54 @@ describe('the provenance schema', () => {
 		);
 	});
 });
+/**
+ * `request_deadline_ms` is a knob a caller can move.
+ *
+ * `docs/audit-hono-http.md` HTTP-003: `/v1/capabilities` advertised a
+ * `request_deadline_ms` `default`/`ceiling` pair that nothing set, so every request took the
+ * default branch — and A16's pre-filter stop, which observes `stopReason()`, could never see
+ * a deadline at all. The fix is one registration field; this is what proves it took.
+ */
+describe('POST /v1/search/text — the caller sets the deadline', () => {
+	function withDeadline(value: string): Request {
+		return new Request('http://localhost/v1/search/text', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', 'request_deadline_ms': value },
+			body: JSON.stringify({ query: 'release' }),
+		});
+	}
+
+	it('reports no deadline trouble when the caller does not ask for one', async () => {
+		const response = await appOver(VAULT).request(
+			postJson('/v1/search/text', { query: 'release' }),
+		);
+		const body = (await response.json()) as { data: unknown; meta: { omitted: { reason: string }[] } };
+
+		expect(body.meta.omitted.some((item) => item.reason === 'deadline')).toBe(false);
+	});
+
+	it('refuses a deadline it cannot parse, rather than silently using the default', async () => {
+		// Two mechanisms, in this order. The check chain reads the header **before** any
+		// validator runs and cannot trust it, so it falls back to the published default and
+		// buys no unbounded work; then the generated validator sees the same value and refuses
+		// the request. The caller therefore learns their header was wrong, which is the
+		// outcome worth having — a silent default would leave a knob that appears to work.
+		const response = await appOver(VAULT).request(withDeadline('not-a-number'));
+
+		expect(response.status).toBe(400);
+	});
+
+	it('refuses a zero deadline, which would otherwise mean "stop immediately"', async () => {
+		const response = await appOver(VAULT).request(withDeadline('0'));
+
+		expect(response.status).toBe(400);
+	});
+
+	it('honours a generous deadline without stopping the scan early', async () => {
+		const response = await appOver(VAULT).request(withDeadline('30000'));
+		const body = (await response.json()) as { data: unknown; meta: { omitted: { reason: string }[] } };
+
+		expect(body.meta.omitted.some((item) => item.reason === 'deadline')).toBe(false);
+	});
+
+});

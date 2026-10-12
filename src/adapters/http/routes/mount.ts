@@ -42,7 +42,9 @@ import type { Context } from 'hono';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 
 import {
+	REQUEST_DEADLINE_MS_HEADER,
 	coreRequirement,
+	deadlineFromHeader,
 	middlewareFor,
 	type CallerIdentity,
 	type CheckChain,
@@ -230,6 +232,28 @@ export function coreRouteRequirement(): CheckRequirement {
  */
 export function routeRequirement(...scopes: readonly Scope[]): CheckRequirement {
 	return Object.freeze({ transport: 'rest', feature: null, scopes: Object.freeze([...scopes]) });
+}
+
+/**
+ * A requirement that also honours the caller's deadline.
+ *
+ * `docs/audit-hono-http.md` HTTP-003: `GET /v1/capabilities` advertised a
+ * `request_deadline_ms` `default`/`ceiling` pair that no caller could move, because nothing
+ * ever set `CheckRequirement.deadlineMs`. The plumbing was all present and unused —
+ * `clampDeadlineMs`, `deadlineFor`, the ceiling — so the fix is one registration field, not
+ * a mechanism.
+ *
+ * Separate from `routeRequirement` rather than an extra argument to it, because that one is
+ * variadic over scopes and a trailing options object would be indistinguishable from a scope
+ * the author mistyped.
+ */
+export function deadlineRequirement(...scopes: readonly Scope[]): CheckRequirement {
+	return Object.freeze({
+		transport: 'rest',
+		feature: null,
+		scopes: Object.freeze([...scopes]),
+		deadlineMs: deadlineFromHeader(REQUEST_DEADLINE_MS_HEADER),
+	});
 }
 
 /**

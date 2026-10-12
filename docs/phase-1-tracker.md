@@ -70,7 +70,7 @@ of the record.
 | A18 | R-009, R-012, R-005 — the three wrong answers a caller cannot detect | done | `aad360e` |
 | A19 | R-008 — the real omission reason, and the boundary where the history stops | done | this commit |
 | A20 | R-006 — charge the assembled response, not each value in isolation | next | — |
-| A21 | HTTP-003 — settle `request_deadline_ms`, which A16 now depends on | next | — |
+| A21 | HTTP-003 — expose `request_deadline_ms` on the three scan routes | done | this commit |
 | A22 | OBS-API-003, OBS-API-004 — register the listener teardown once, before the bind | done | this commit |
 | A23 | R-007 — attribute a scope denial to the denied credential | done | this commit |
 | A24 | HTTP-004 — delete the `Math.random()` request-id override | done | this commit |

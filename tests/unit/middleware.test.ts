@@ -50,6 +50,8 @@ import {
 	coreRequirement,
 	createCheckChain,
 	deadlineFor,
+	deadlineFromHeader,
+	REQUEST_DEADLINE_MS_HEADER,
 	isDeadlineSpent,
 	middlewareFor,
 	NO_FEATURES,
@@ -1027,5 +1029,86 @@ describe('attribution on the refusal path', () => {
 		// No identity was ever established, so `null` is the truthful answer here — the two
 		// cases must not look alike.
 		expect(reported[0]?.credentialId).toBeNull();
+	});
+});
+
+/**
+ * A requirement can carry the caller's deadline, not only a fixed one.
+ *
+ * `docs/audit-hono-http.md` HTTP-003: `CheckRequirement.deadlineMs` was declared, read by
+ * `deadlineFor`, and never set by any registration — so `/v1/capabilities` advertised a
+ * `default`/`ceiling` pair no caller could move, and A16's pre-filter stop, which watches
+ * `stopReason()`, could never see a deadline.
+ *
+ * The header rather than a body field, because all three routes that take one are `POST`s
+ * whose body is read *after* the chain; reading it here would consume the stream the body
+ * guard exists to protect.
+ */
+describe('the requested deadline', () => {
+	const requirement = {
+		transport: 'rest' as const,
+		feature: null,
+		scopes: Object.freeze([]),
+		deadlineMs: deadlineFromHeader(REQUEST_DEADLINE_MS_HEADER),
+	};
+
+	it('reads a caller-supplied deadline from the header', () => {
+		const read = deadlineFromHeader(REQUEST_DEADLINE_MS_HEADER);
+
+		expect(read(new Request('http://x/', { headers: { request_deadline_ms: '1234' } }))).toBe(1234);
+	});
+
+	it('reads nothing when the header is absent or blank', () => {
+		const read = deadlineFromHeader(REQUEST_DEADLINE_MS_HEADER);
+
+		expect(read(new Request('http://x/'))).toBeUndefined();
+		expect(
+			read(new Request('http://x/', { headers: { request_deadline_ms: '   ' } })),
+		).toBeUndefined();
+	});
+
+	it('reads nothing from a value it cannot parse, so the chain falls back to the default', () => {
+		const read = deadlineFromHeader(REQUEST_DEADLINE_MS_HEADER);
+
+		expect(read(new Request('http://x/', { headers: { request_deadline_ms: 'soon' } }))).toBeUndefined();
+		expect(read(new Request('http://x/', { headers: { request_deadline_ms: '1e' } }))).toBeUndefined();
+
+		// **A hex literal is not an error.** `Number('0x10')` is 16, and the generated
+		// validator coerces the same way, so accepting it is what keeps the chain and the
+		// document telling the caller the same thing about the same header.
+		expect(read(new Request('http://x/', { headers: { request_deadline_ms: '0x10' } }))).toBe(16);
+	});
+
+	it('clamps whatever it read into the published range', () => {
+		// The clamp is what stops a caller buying unbounded work, or making the API do
+		// nothing, by sending a huge value or a negative one.
+		expect(clampDeadlineMs(1_000_000)).toBe(REQUEST_DEADLINE_MS_CEILING);
+		expect(clampDeadlineMs(-5)).toBe(1);
+		expect(clampDeadlineMs(0)).toBe(1);
+		expect(clampDeadlineMs(Number.NaN)).toBe(REQUEST_DEADLINE_MS_DEFAULT);
+	});
+
+	it('turns a resolved deadline into the absolute instant work must stop by', () => {
+		expect(deadlineFor(1_000, 500)).toBe(1_500);
+		// Absent means the published default, which is what every pre-A21 request got.
+		expect(deadlineFor(1_000)).toBe(1_000 + REQUEST_DEADLINE_MS_DEFAULT);
+	});
+
+	it('reaches the run the chain built, rather than only being readable in isolation', async () => {
+		const chain = createCheckChain(stubServices({ transportOn: true }));
+		const request = new Request('http://127.0.0.1:27124/v1/search/text', {
+			headers: { request_deadline_ms: '1234' },
+		});
+		const begun = chain.begin(request);
+		await chain
+			.run(begun, request, requirement)
+			.then((caller) => {
+				// The caller state carries the same absolute instant the scan loop is given,
+				// so this is the value a request actually runs under.
+				expect(caller.deadlineAtMs).toBe(begun.startedAtMs + 1234);
+			})
+			.catch(() => {
+				expect.unreachable('a scope-less requirement should not refuse');
+			});
 	});
 });

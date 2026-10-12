@@ -2868,6 +2868,20 @@
         "x-scopes": [
           "search:read"
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+              "example": 5000
+            },
+            "required": false,
+            "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+            "name": "request_deadline_ms",
+            "in": "header"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2961,6 +2975,20 @@
         "description": "The cheap path, and the one to reach for when the question is structured — \"every note where status is active\". Served entirely from the in-memory metadata cache, so meta.scan.files_read is 0 and this is cheap under a swarm of agents. Returns identities and matching properties rather than note bodies, so a caller can page a large result set cheaply and then read only what it needs; there is deliberately no revision here, because nothing was read to hash. With neither a property nor tags this is a bounded, paged listing of the vault, which is a legitimate thing to want. The cache is eventually consistent, so a note whose frontmatter changed moments ago may be missing; that staleness is reported in meta.scan.",
         "x-scopes": [
           "search:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+              "example": 5000
+            },
+            "required": false,
+            "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+            "name": "request_deadline_ms",
+            "in": "header"
+          }
         ],
         "requestBody": {
           "content": {
@@ -3101,6 +3129,20 @@
         "x-scopes": [
           "vault:read",
           "search:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+              "example": 5000
+            },
+            "required": false,
+            "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+            "name": "request_deadline_ms",
+            "in": "header"
+          }
         ],
         "requestBody": {
           "content": {

@@ -35,7 +35,11 @@
 import { z } from '@hono/zod-openapi';
 
 import { OMISSION_REASONS } from '../../core/budget.js';
-import { MAX_BYTES_PER_RESPONSE } from '../../core/limits.js';
+import {
+	MAX_BYTES_PER_RESPONSE,
+	REQUEST_DEADLINE_MS_CEILING,
+	REQUEST_DEADLINE_MS_DEFAULT,
+} from '../../core/limits.js';
 
 /* ------------------------------------------------------------------------- *
  * Request side — what a caller may ask for
@@ -49,6 +53,32 @@ import { MAX_BYTES_PER_RESPONSE } from '../../core/limits.js';
  * the caller sent*, which is a different mistake from a quoted number in a query, and it gets the
  * refusal that says so.
  */
+/**
+ * `request_deadline_ms`, the one request knob that is a header rather than a field.
+ *
+ * `docs/audit-hono-http.md` HTTP-003: `/v1/capabilities` advertised this
+ * `default`/`ceiling` pair and no caller could move it, because every route that could take
+ * a deadline is a `POST` whose body is read *after* the check chain. A header is available
+ * when the chain runs and costs nothing to read.
+ *
+ * Declared here so the generated document names the same header `deadlineFromHeader` reads —
+ * one spelling, not two that can drift.
+ */
+export const requestDeadlineMsHeader = z
+	.coerce
+	.number()
+	.int()
+	.min(1)
+	.optional()
+	.openapi({
+		description:
+			`Milliseconds this request may spend before it stops and reports a partial answer. ` +
+			`Default ${REQUEST_DEADLINE_MS_DEFAULT}, ceiling ${REQUEST_DEADLINE_MS_CEILING}; ` +
+			'anything above the ceiling is clamped to it. Only the routes that scan the vault ' +
+			'honour it.',
+		example: 5000,
+	});
+
 export const maxBytesField = z
 	.number()
 	.int()

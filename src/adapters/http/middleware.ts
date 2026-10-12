@@ -280,8 +280,59 @@ export interface CheckRequirement {
 	/**
 	 * Requested deadline in milliseconds, clamped to the published ceiling.
 	 * Absent means the published default.
+	 *
+	 * A **resolver** as well as a number, because a requirement is built once at route
+	 * registration while a deadline is a property of one request.
+	 * `docs/audit-hono-http.md` HTTP-003 found this field declared, read, and never set by any
+	 * registration — so `clampDeadlineMs`, `REQUEST_DEADLINE_MS_CEILING`, and the
+	 * `default`/`ceiling` pair `GET /v1/capabilities` advertises all resolved to the default
+	 * branch, and A16's pre-filter stop could never see a deadline.
 	 */
-	readonly deadlineMs?: number;
+	readonly deadlineMs?: number | RequestDeadlineResolver;
+}
+
+/**
+ * The header carrying a requested deadline.
+ *
+ * Named here rather than in `mount.ts` beside the other request headers because the resolver
+ * below is what consumes it, and a name with no reader is a name that drifts.
+ */
+export const REQUEST_DEADLINE_MS_HEADER = 'request_deadline_ms';
+
+/**
+ * Read one request's requested deadline.
+ *
+ * Takes the request rather than a value because the requirement that holds it is built once
+ * at registration and shared by every request to that route.
+ */
+export type RequestDeadlineResolver = (request: Request) => number | undefined;
+
+/**
+ * A deadline read from a request header.
+ *
+ * ## Why a header, not a body field
+ *
+ * All three routes that take a deadline are `POST`s with a JSON body, and the check chain
+ * runs **before** that body is read — the body guard was moved behind the chain in HTTP-001.
+ * A deadline read from the body would have to consume the stream here, which is exactly what
+ * the guard exists to prevent. A header is available at chain time and costs nothing.
+ *
+ * ## The value is not trusted
+ *
+ * Clamped by `clampDeadlineMs`: anything unparseable, non-finite, zero, or negative becomes
+ * the published default, and anything above the ceiling becomes the ceiling. A caller cannot
+ * buy unbounded work, and cannot make the API do nothing by sending `request_deadline_ms=0`.
+ * The same discipline `journal` applies to the raw path in an audit entry.
+ */
+export function deadlineFromHeader(name: string): RequestDeadlineResolver {
+	return (request: Request): number | undefined => {
+		const raw = request.headers.get(name);
+		if (raw === null || raw.trim() === '') {
+			return undefined;
+		}
+		const parsed = Number(raw);
+		return Number.isFinite(parsed) ? parsed : undefined;
+	};
 }
 
 /**
@@ -314,6 +365,14 @@ export function clampDeadlineMs(requestedMs: number): number {
 		return REQUEST_DEADLINE_MS_DEFAULT;
 	}
 	return Math.min(REQUEST_DEADLINE_MS_CEILING, Math.max(1, Math.ceil(requestedMs)));
+}
+
+/** The number a requirement carries, or the one this particular request asked for. */
+function resolveDeadlineMs(
+	deadline: number | RequestDeadlineResolver | undefined,
+	request: Request,
+): number | undefined {
+	return typeof deadline === 'function' ? deadline(request) : deadline;
 }
 
 /** The absolute instant this request's work must stop by. */
@@ -704,7 +763,7 @@ export function createCheckChain(services: CheckServices): CheckChain {
 				begun,
 				request,
 				requirement,
-				deadlineAtMs: deadlineFor(begun.startedAtMs, requirement.deadlineMs),
+				deadlineAtMs: deadlineFor(begun.startedAtMs, resolveDeadlineMs(requirement.deadlineMs, request)),
 				identity: null,
 				gate: null,
 				featureScopes: Object.freeze([]),
