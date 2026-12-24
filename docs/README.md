@@ -65,8 +65,8 @@ audit is the record that was taken at commit `1f15b88`.
 
 ## Status
 
-These documents describe the agreed design. Phases 0 to 2 are complete; phase 3,
-roles and sessions, is built and awaits its load test in real Obsidian. The [roadmap](roadmap.md) says what the phases are, and the
+These documents describe the agreed design. Phases 0 to 3 are complete;
+read-only MCP, phase 5a, is next. The [roadmap](roadmap.md) says what the phases are, and the
 [phase 1 tracker](phase-1-tracker.md) records what was delivered and what is still
 blocked. API details become executable contract tests as they are implemented, and
 an endpoint is not complete until its contract test passes.

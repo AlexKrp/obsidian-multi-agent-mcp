@@ -259,11 +259,13 @@ Each with the trigger that closes it.
    only the two sizes are open. Closes in Phase 4, before the first write. Until then the bound and its `truncated` flag are the honest
    statement of what is retained. Recorded under "Contract" as a decision whose
    *current* state is deliberate; this is what remains undecided.
-9. **Whether hidden-window search needs a different yield on older Obsidian.**
-   1.15.1 disables background timer throttling itself; the 1.12.7 payload does not, and
-   nothing between them was checked. Closes with the Phase 7 compatibility matrix: run
-   `task e2e:load` hidden on the oldest supported version. If it is slow, either yield
-   with `MessageChannel` or raise `minAppVersion`.
+9. **How to keep search working while Obsidian is minimized.** On 1.15.1 a minimized
+   window slows timers so much that a 2,000-note search is cut off at 5 seconds; see the
+   [Phase 3 results](phase-3-tracker.md#load-test-results). Recommended: yield with
+   `MessageChannel`, as planned in [P2-5](phase-2-tracker.md#p2-5--if-hidden-search-collapses),
+   and add a minimized mode to `task e2e:load`. Computation slows down too, so the new yield
+   may not be enough by itself. Older Obsidian versions are still unchecked and belong to the
+   Phase 7 compatibility matrix.
 
 ## Rejected
 

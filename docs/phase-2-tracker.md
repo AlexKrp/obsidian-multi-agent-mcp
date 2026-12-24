@@ -107,8 +107,9 @@ Two things the numbers show that the checks do not:
 
 ## P2-5 — if hidden search collapses
 
-Not needed on Obsidian 1.15.1. If an older supported version turns out to throttle, this is
-the fix. The scan yields with `window.setTimeout(0)` after every eight files, about 250 times
+Not needed for a window hidden with `hide()`. **Phase 3 found that a minimized window does
+throttle on 1.15.1**, so this is now the recommended fix; see
+[open-decisions.md](open-decisions.md#open), item 9. The scan yields with `window.setTimeout(0)` after every eight files, about 250 times
 for a full 2,000-file search.
 
 - Yield between batches with `MessageChannel` instead, in `src/main.ts` and in the default

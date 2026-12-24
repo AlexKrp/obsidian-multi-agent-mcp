@@ -14,8 +14,8 @@ vault safely, with every agent session visible.
 | 0 Foundation | Complete | — |
 | 1 Core read path | Complete | One agent can read and search |
 | 2 Team reads | Complete | Five agents can read at once, proven in real Obsidian |
-| 3 Roles and sessions | **Built**, load test in real Obsidian still to run | You decide what agents may do, and see who is connected |
-| 5a Read-only MCP | Planned | Agents connect with no code, get a session automatically, and read as a team |
+| 3 Roles and sessions | Complete | You decide what agents may do, and see who is connected |
+| 5a Read-only MCP | **Next** | Agents connect with no code, get a session automatically, and read as a team |
 | 4 Safe writes | Planned | Agents edit notes without losing work, and you can undo |
 | 5b MCP write tools | Planned | The same MCP agents can edit |
 | 6 Search index and integrations | Planned | Fast search on large vaults, semantic search |
@@ -76,7 +76,8 @@ The target is a team, not a swarm; see
    agents, window visible and hidden. Five pass everywhere; ten, which was information and
    not a gate, does not.
 3. **Act on the result — nothing to change.** Hidden search is as fast as visible on
-   Obsidian 1.15.1, so the timer yield stays.
+   Obsidian 1.15.1, so the timer yield stayed. Phase 3 later found that a *minimized* window
+   does slow it; see [open-decisions.md](open-decisions.md#open), item 9.
 
 **Exit check:** five agents search and read at once, nothing stays locked afterwards, and
 the editor stays responsive, window visible or hidden.
@@ -93,7 +94,7 @@ the editor stays responsive, window visible or hidden.
   [open-decisions.md](open-decisions.md#provisional-and-verified), with full results in
   the [tracker](phase-1-tracker.md#the-probe-answers)
 
-## Phase 3 — Roles and sessions
+## Phase 3 — Roles and sessions (complete)
 
 The design is [credentials.md](credentials.md). Task by task in
 [phase-3-tracker.md](phase-3-tracker.md).

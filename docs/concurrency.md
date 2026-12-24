@@ -146,11 +146,11 @@ The control for a frozen editor is **cooperative yielding**: the scan amortizes
 across event-loop ticks with a yield between batches, so a user keystroke gets a
 slot. A deadline (5s default, 30s ceiling) is checked before every read.
 
-**Hiding the window does not slow a scan on Obsidian 1.15.1.** The yield is
-`window.setTimeout(0)`, which Chromium can slow in a hidden window, but Obsidian 1.15.1
-switches that off itself. The [Phase 2 load test](phase-2-tracker.md#results) measured the
-same search times visible, just hidden, and hidden over five minutes. Older supported
-versions are not checked; see [open-decisions.md](open-decisions.md#open), item 9.
+**Minimizing the window slows a scan until the deadline cuts it off.** The yield is
+`window.setTimeout(0)`, which is slowed heavily while Obsidian 1.15.1 is minimized; see the
+[Phase 3 results](phase-3-tracker.md#load-test-results). Hiding it with Electron's `hide()`,
+as the [Phase 2 load test](phase-2-tracker.md#results) did, has no such effect. The fix is
+open in [open-decisions.md](open-decisions.md#open), item 9.
 
 A full 2,000-file scan takes about 2.7 seconds, longer than the 2-second wait below. So
 when five agents search at the same instant, two are refused once and succeed on retry.

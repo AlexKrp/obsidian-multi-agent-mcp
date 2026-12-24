@@ -11,15 +11,40 @@ Goal: you decide what agents may do, and see who is connected. The phase is defi
 | P3-4 | Login check on every route but discovery | `tests/contract/sessions.test.ts` | done |
 | P3-5 | Attribution: `parent_id`, `session_opened`, read counts and last note | `tests/contract/sessions.test.ts` | done |
 | P3-6 | Settings screen | `tests/unit/settings.test.ts` | done |
-| P3-7 | `task e2e:load` opens real sessions; run it in real Obsidian | `task e2e:load -- --agents 5` | written, not run |
-| P3-8 | Record the outcome, close the phase | Exit check below | open |
+| P3-7 | `task e2e:load` opens real sessions; run it in real Obsidian | `task e2e:load -- --agents 5` | done |
+| P3-8 | Record the outcome, close the phase | Exit check below | done |
 
 **Exit check:** two sessions from one role credential appear separately, each with its own
 limits. A `reader` is refused every write scope. Revoking the role ends both on their next
 request.
 
-The contract tests prove all three on the real app and the real limiter. P3-7 proves the
-first in real Obsidian.
+**Met on 2026-12-24.** The contract tests prove all three on the real app and the real
+limiter. The load test confirms in real Obsidian that every agent is its own session with
+its own read count, and that revoking the role ends them all.
+
+## Load test results
+
+Obsidian 1.15.1, five agents, each with its own session from one `reader` role, 2,000 notes.
+Times are milliseconds.
+
+| Window | Search p50 / max | Note p95 / max | Searches cut off at 5 s | Ten timers | Pass |
+| --- | --- | --- | --- | --- | --- |
+| Minimized during the run | 4712 / 5138 | 296 / 353 | 3 of 25 | 432 | no |
+| Minimized at the start, restored partway | 2408 / 7612 | 148 / 153 | 2 of 25 | 384 | no |
+| Visible throughout, 3 rounds | 2399 / 4797 | 24 / 26 | 0 of 15 | 18 | yes |
+| Visible throughout, kept on top | 2426 / 4843 | 31 / 38 | 0 of 25 | 18 | yes |
+
+The session checks passed in all four. The first two rows are not a session problem:
+
+**Minimizing Obsidian slows searches until they are cut off.** Switching one window back and
+forth three times, 50 timer pauses took 11 to 16 seconds minimized and 0.2 seconds restored.
+Plain computation was also two to six times slower. Fifty `MessageChannel` pauses took 2 ms
+either way. A search pauses about 250 times, so it runs out of time and says so with an
+`omitted` entry. Phase 2 missed this because it hid the window with Electron's `hide()`,
+which leaves `document.visibilityState` at `visible`; minimizing turns it to `hidden`.
+
+A single search also hit the deadline just after the window was restored, for a reason not
+established. What to do about it is in [open-decisions.md](open-decisions.md#open), item 9.
 
 ## What was settled while building
 
@@ -37,13 +62,13 @@ first in real Obsidian.
   the time of this very request.
 - **Tests keep the anonymous caller.** It stays the default of `createApp`, which listens on
   nothing. Only `src/main.ts` composes the real login.
-
 - **An unload during a bind no longer leaves the port held.** The Obsidian audit's OBS-API-003
   was recorded as fixed in Phase 1, but only OBS-API-004 was. A bind that finishes after the
   plugin unloaded, or after a newer bind started, now stops itself.
 
 ## Left for later
 
+- **Search while Obsidian is minimized.** See the results above.
 - **The write count.** Nothing can write yet, so it arrives with the first write in Phase 4.
 - **An agent cannot end its own session.** It times out, or the user ends it. Ten live
   sessions per role absorbs crashed agents. Add a route if real use hits the cap.
