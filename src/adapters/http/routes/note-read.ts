@@ -140,15 +140,10 @@ export const pathQueryField = z.string().openapi({
  * leaving the byte ceiling to do the bounding — and it does bound this route, because every part
  * of the payload is offered against the byte budget regardless of what `max_results` says.
  *
- * The default is **2000**, which is `max_link_rows_walked` — the same number as before this
- * knob was split out, when it was borrowed from `max_files_per_request`. It is deliberately
- * *not* that limit now, because it describes a different operation: this walk reads no files.
- *
- * The number is inherited rather than chosen for a page. 2000 rows of inbound graph is a
- * generous page allowance, and lowering it would change what every hub note returns; `max_results`
- * has no published ceiling and the byte ceiling bounds the response either way. Kept at 2000
- * because this change is a rename, and lowering a published default is a behaviour change an
- * agent may have planned around. See [phase-1-issues.md](../../../docs/phase-1-issues.md) F13.
+ * The default is `max_link_rows_walked`, because on `GET /v1/note` this budget pays for the
+ * inbound walk. It is deliberately *not* `max_files_per_request`: the walk reads no files.
+ * `max_results` has no published ceiling, and the byte ceiling bounds the response either way.
+ * See [phase-1-issues.md](../../../docs/phase-1-issues.md) F13.
  *
  * ## What it used to do as well
  *

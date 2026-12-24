@@ -39,7 +39,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { MAX_BYTES_PER_RESPONSE } from '../../src/core/limits.js';
+import { MAX_BYTES_PER_RESPONSE, MAX_LINK_ROWS_WALKED } from '../../src/core/limits.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { SCOPES } from '../../src/core/auth/scopes.js';
 import { linkSnapshot, type VaultFile, type VaultPorts } from '../../src/core/vault/ports.js';
@@ -469,7 +469,7 @@ describe('GET /v1/note/links', () => {
 		expect(body.meta.budget).toEqual({
 			requested_bytes: MAX_BYTES_PER_RESPONSE,
 			returned_bytes: body.meta.returned_bytes ?? 0,
-			requested_items: 2000,
+			requested_items: MAX_LINK_ROWS_WALKED,
 			returned_items: 0,
 		});
 		expect(body.meta.returned_bytes).toBeGreaterThan(0);

@@ -29,7 +29,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { MAX_BYTES_PER_RESPONSE } from '../../src/core/limits.js';
+import { MAX_BYTES_PER_RESPONSE, MAX_LINK_ROWS_WALKED } from '../../src/core/limits.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
 import { SCOPES } from '../../src/core/auth/scopes.js';
@@ -283,7 +283,7 @@ describe('GET /v1/note', () => {
 		expect(body.meta.budget).toEqual({
 			requested_bytes: MAX_BYTES_PER_RESPONSE,
 			returned_bytes: body.meta.returned_bytes ?? 0,
-			requested_items: 2000,
+			requested_items: MAX_LINK_ROWS_WALKED,
 			returned_items: 0,
 		});
 		expect(body.meta.returned_bytes).toBeGreaterThan(0);
@@ -291,6 +291,22 @@ describe('GET /v1/note', () => {
 		expect(body.meta.returned_bytes).toBeGreaterThan(
 			new TextEncoder().encode(ROADMAP_CONTENT).byteLength,
 		);
+	});
+
+	it('counts inbound links by default in a vault of more than 2,000 notes', async () => {
+		// One row per note, so a default of 2,000 dropped the count from every larger vault.
+		const base = vault();
+		const linking = Array.from({ length: 2_001 }, (_, index) => ({
+			path: `Many/${String(index)}.md`,
+			content: '[[Projects/Roadmap]]',
+			links: ['Projects/Roadmap'],
+		}));
+		const { app } = appWithMockVault({ files: [...base.files, ...linking] });
+
+		const body = await readSuccess<NoteBody>(await app.request(`/v1/note?path=${encodeURIComponent(ROADMAP)}`));
+
+		expect(body.data.links?.inbound).toBe(2_003);
+		expect(body.meta.truncated).toBe(false);
 	});
 
 	it('reports inbound as null and names it when the walk does not fit', async () => {

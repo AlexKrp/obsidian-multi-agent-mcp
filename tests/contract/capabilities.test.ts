@@ -368,11 +368,8 @@ describe('the published limits block', () => {
 	});
 
 	it('separates the row count from the file count, which bound different things', () => {
-		// `max_link_rows_walked` and `max_files_per_request` are both 2000 and both appear as
-		// published limits, which is exactly why they need two names: the inbound walk reads no
-		// files at all, so an agent reading them as one number cannot tell whether raising one
-		// raises the other. Sharing the value is not a reason to share the name.
-		expect(LIMITS.max_link_rows_walked).toBe(LIMITS.max_files_per_request);
-		expect(LIMITS).toHaveProperty('max_link_rows_walked');
+		// The inbound walk reads no files, so the file limit must not decide when a note loses
+		// its backlink count. Sharing one value did exactly that above 2,000 notes.
+		expect(LIMITS.max_link_rows_walked).toBeGreaterThan(LIMITS.max_files_per_request);
 	});
 });

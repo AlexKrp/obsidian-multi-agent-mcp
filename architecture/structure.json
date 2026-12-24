@@ -352,7 +352,7 @@
       "path": "src/adapters/http/routes/note-read.ts",
       "layer": "adapters",
       "code_lines": 494,
-      "total_lines": 1196,
+      "total_lines": 1191,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -881,7 +881,7 @@
       "path": "src/core/limits.ts",
       "layer": "core",
       "code_lines": 68,
-      "total_lines": 231,
+      "total_lines": 233,
       "external_imports": [],
       "internal_imports": [],
       "importers": [
@@ -1207,8 +1207,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 227,
-      "total_lines": 489,
+      "code_lines": 224,
+      "total_lines": 481,
       "external_imports": [
         "@hono/node-server",
         "obsidian"

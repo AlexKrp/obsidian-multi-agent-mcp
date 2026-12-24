@@ -417,6 +417,10 @@ raised the other.
 value unchanged. Nothing about any response moves. The knob's own description now says it is a
 default rather than a ceiling, so an agent does not pace itself as though exceeding it is refused.
 
+**Value raised later.** After Phase 2 the default went from 2,000 to 50,000, because a default
+note read lost its backlink count in any larger vault. Copying the link table costs far more than
+walking it, so the low default saved almost nothing.
+
 **Why no 413 ceiling.** `RESULT_LIMIT_EXCEEDED` for a request that is not too large is a lie, and
 the request is not too large — it is bounded twice over by deadline and in-flight cap. Refusing
 would reject something the server can serve safely.

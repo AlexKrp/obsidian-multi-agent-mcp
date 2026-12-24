@@ -2285,11 +2285,11 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "default": 2000,
-              "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 2000. No published ceiling."
+              "default": 50000,
+              "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 50000. No published ceiling."
             },
             "required": false,
-            "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 2000. No published ceiling.",
+            "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 50000. No published ceiling.",
             "name": "max_results",
             "in": "query"
           }
@@ -2496,11 +2496,11 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "default": 2000,
-              "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 2000. No published ceiling."
+              "default": 50000,
+              "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 50000. No published ceiling."
             },
             "required": false,
-            "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 2000. No published ceiling.",
+            "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 50000. No published ceiling.",
             "name": "max_results",
             "in": "query"
           },
@@ -2508,11 +2508,11 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "default": 2000,
-              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes."
+              "default": 50000,
+              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 50000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes."
             },
             "required": false,
-            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes.",
+            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 50000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes.",
             "name": "max_inbound_rows",
             "in": "query"
           }
@@ -2630,11 +2630,11 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "default": 2000,
-              "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 2000. No published ceiling."
+              "default": 50000,
+              "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 50000. No published ceiling."
             },
             "required": false,
-            "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 2000. No published ceiling.",
+            "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 50000. No published ceiling.",
             "name": "max_results",
             "in": "query"
           }
@@ -2764,11 +2764,11 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "default": 2000,
-              "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 2000. No published ceiling."
+              "default": 50000,
+              "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 50000. No published ceiling."
             },
             "required": false,
-            "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 2000. No published ceiling.",
+            "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 50000. No published ceiling.",
             "name": "max_results",
             "in": "query"
           },
@@ -2776,11 +2776,11 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "default": 2000,
-              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes."
+              "default": 50000,
+              "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 50000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes."
             },
             "required": false,
-            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 2000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes.",
+            "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 50000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes.",
             "name": "max_inbound_rows",
             "in": "query"
           }

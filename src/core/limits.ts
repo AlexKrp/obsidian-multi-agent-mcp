@@ -112,8 +112,10 @@ export interface PublishedLimits {
 	 * Most indexed link rows the inbound walk may visit, which is what `max_inbound_rows`
 	 * defaults to.
 	 *
-	 * Published under its own name, and the value is unchanged from when the default reused
-	 * `max_files_per_request`. That reuse was a naming defect rather than a numerical one:
+	 * Published under its own name. It used to reuse `max_files_per_request`, and kept that
+	 * value of 2,000 until a default note read lost its backlink count in any larger vault.
+	 * The snapshot copies the whole link table before the walk starts, and the walk adds about
+	 * an eighth of that cost, so a low default saved almost nothing. The two are not one limit:
 	 * `max_files_per_request` bounds **file reads**, and this walk reads none — it iterates
 	 * `metadataCache.resolvedLinks`, which is already in memory, at one map lookup per row. An
 	 * agent reading `max_files_per_request` and `max_inbound_rows` was reading the same number
@@ -179,7 +181,7 @@ export const LIMITS = deepFreeze({
 	/** Most bytes one response may carry. The context-window budget ceiling. */
 	max_bytes_per_response: 50000,
 	/** Most indexed link rows the inbound walk may visit. A default, not a ceiling. */
-	max_link_rows_walked: 2000,
+	max_link_rows_walked: 50000,
 	/**
 	 * Most bytes one request body may carry. Small on purpose: a body holds a query and
 	 * filters, never note content.

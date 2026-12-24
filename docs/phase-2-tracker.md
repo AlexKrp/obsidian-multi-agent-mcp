@@ -101,9 +101,9 @@ Two things the numbers show that the checks do not:
 - **Two of five simultaneous searches are always refused once.** Three run at a time, a full
   scan takes about 2.7 seconds, and `in_flight_wait_ms` is 2,000. The retry works, so the
   limit was left alone.
-- **`GET /v1/note` loses its backlink count above 2,000 notes.** The walk visits one row per
-  note and the default stops at 2,000, so `links.inbound` is `null`, with a warning and a
-  `max_items` omission. `max_results=3000` returned the count. The default was left alone.
+- **`GET /v1/note` lost its backlink count above 2,000 notes.** The walk visits one row per
+  note and the default stopped at 2,000, so `links.inbound` was `null`. Fixed after the phase
+  closed: `max_link_rows_walked` is now 50,000.
 
 ## P2-5 — if hidden search collapses
 

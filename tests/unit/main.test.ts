@@ -97,6 +97,22 @@ vi.mock('obsidian', () => ({
 			.trim(),
 }));
 
+/** Every handle the fake bind returned, so a rebind can be counted without opening a socket. */
+const handles: Array<{ readonly stop: ReturnType<typeof vi.fn> }> = [];
+
+vi.mock('../../src/adapters/http/listener.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('../../src/adapters/http/listener.js')>()),
+	startListener: () => {
+		const handle = {
+			stop: vi.fn(),
+			status: () => ({ state: 'listening', host: '127.0.0.1', port: 27131 }),
+			subscribe: () => () => {},
+		};
+		handles.push(handle);
+		return Promise.resolve(handle);
+	},
+}));
+
 const { default: AgenticObsidianPlugin } = await import('../../src/main.js');
 
 /** The four vault events `onload` must subscribe to, per R-001. */
@@ -140,6 +156,7 @@ beforeEach(() => {
 	registrations.cleanups.length = 0;
 	registrations.commands.length = 0;
 	registrations.settingTabs.length = 0;
+	handles.length = 0;
 });
 
 describe('the composition root', () => {
@@ -193,12 +210,19 @@ describe('the composition root', () => {
 
 		expect(registrations.cleanups).toHaveLength(1);
 
-		// The transport is off, so a rebind does not bind; what is under test is that the
-		// registration count does not move, which is the half that was wrong either way.
-		await plugin.applyTransportSettings({ restEnabled: false });
-		await plugin.applyTransportSettings({ restEnabled: false });
+		// The transport must be **on**: `startListener` returns early when it is off, so a rebind
+		// with it off never reaches the code that used to register a second callback.
+		await plugin.applyTransportSettings({ restEnabled: true });
+		await plugin.applyTransportSettings({ restEnabled: true });
 
+		expect(handles).toHaveLength(2);
 		expect(registrations.cleanups).toHaveLength(1);
+
+		// And the one callback stops the listener that is live now, not the one it was
+		// registered beside.
+		expect(handles[1]?.stop).not.toHaveBeenCalled();
+		registrations.cleanups[0]?.();
+		expect(handles[1]?.stop).toHaveBeenCalledTimes(1);
 	});
 
 	it('binds nothing on load while the transport is switched off', async () => {

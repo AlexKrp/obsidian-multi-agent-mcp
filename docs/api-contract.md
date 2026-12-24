@@ -286,8 +286,8 @@ means one thing everywhere it appears:
 | Knob | Bounds | Unit | Default |
 | --- | --- | --- | --- |
 | `max_response_bytes` | the **payload** — `data`, not the envelope | bytes | `max_bytes_per_response`, also its ceiling |
-| `max_results` | the items one response carries | items | 20 on search and context, 2000 on the note routes |
-| `max_inbound_rows` | the indexed rows the **inbound link walk** may visit | rows | `max_link_rows_walked` (2000) |
+| `max_results` | the items one response carries | items | 20 on search and context, `max_link_rows_walked` (50000) on the note routes |
+| `max_inbound_rows` | the indexed rows the **inbound link walk** may visit | rows | `max_link_rows_walked` (50000) |
 
 **Only `max_response_bytes` has a published ceiling**, and exceeding it is
 `RESULT_LIMIT_EXCEEDED`. The other two are defaults, not ceilings: a larger value is honoured.
@@ -430,7 +430,7 @@ agent what exists, what it may do, and what things cost:
     "limits": {
       "max_files_per_request": 2000,
       "max_bytes_per_response": 50000,
-      "max_link_rows_walked": 2000,
+      "max_link_rows_walked": 50000,
       "file_reads": {
         "per_credential": { "burst": 2000, "refill_per_second": 500 },
         "global": { "burst": 10000, "refill_per_second": 2000 }

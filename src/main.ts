@@ -172,7 +172,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 	}
 
 	override onunload(): void {
-		// The listener is torn down through `this.register(...)` below, so there is nothing to
+		// The listener is torn down through `this.register(...)` in `onload`, so there is nothing to
 		// stop here. Never detach open leaves manually: they must reinitialise in place when
 		// the plugin updates.
 		this.releaseStatusSubscriptions();
@@ -319,7 +319,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 	/**
 	 * Start the listener if the transport is on, and do nothing if it is off.
 	 *
-	 * Registered with `this.register` so Obsidian stops it on unload. The callback is
+	 * `onload` registers the one teardown, so nothing is registered here. That callback is
 	 * synchronous because `onunload` is, and `stop()` is documented as synchronous for the same
 	 * reason: a teardown that could not complete would leave the port held across a reload.
 	 */
@@ -409,14 +409,6 @@ export default class AgenticObsidianPlugin extends Plugin {
 		);
 
 		this.listener = handle;
-
-		// Teardown through `register`, so Obsidian stops the listener on unload without this file
-		// writing one. This is the whole reason it goes through the plugin rather than through
-		// `onunload`: a teardown that only runs when someone remembers to call it is how a plugin
-		// reload leaves a port held and the next load reporting `PORT_IN_USE` against itself.
-		this.register(() => {
-			this.listener?.stop();
-		});
 
 		// One subscription, doing both jobs. Two would be two places a bind failure could be
 		// reported from, and the second is the one that gets forgotten.
