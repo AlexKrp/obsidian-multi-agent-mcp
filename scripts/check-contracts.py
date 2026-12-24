@@ -40,6 +40,7 @@ SHELL_TARGETS = (
     "scripts/e2e-cli.sh",
     "scripts/e2e-status.sh",
     "scripts/e2e-reset.sh",
+    "scripts/e2e-load.sh",
 )
 
 PYTHON_TARGETS = (
@@ -47,6 +48,7 @@ PYTHON_TARGETS = (
     "scripts/check-docs.py",
     "scripts/check-manifest.py",
     "scripts/check-boundaries.py",
+    "scripts/e2e-load.py",
 )
 
 # Contracts the repository promises regardless of build phase.
@@ -103,6 +105,7 @@ REQUIRED_TASKS = (
     "e2e:down",
     "e2e:status",
     "e2e:reset",
+    "e2e:load",
 )
 
 # Contracts that only make sense once src/ exists.

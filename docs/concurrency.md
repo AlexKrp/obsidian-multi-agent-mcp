@@ -24,7 +24,8 @@ buys is fewer conflicts and someone to settle them.
 ### Why not a swarm
 
 A swarm is ten or more agents with no lead. The write guarantees would not change.
-These would, and none has been shown to work:
+These would, and none has been shown to work. At ten agents the Phase 2 load test failed
+two checks: note reads took up to 2.8 seconds, and some retries were refused again.
 
 - **Search capacity.** Every scan shares Obsidian's single event loop. Three run at
   once, so most of a swarm waits.
@@ -145,10 +146,14 @@ The control for a frozen editor is **cooperative yielding**: the scan amortizes
 across event-loop ticks with a yield between batches, so a user keystroke gets a
 slot. A deadline (5s default, 30s ceiling) is checked before every read.
 
-**Unproven when the window is hidden.** The yield is `window.setTimeout(0)`, and
-Chromium can slow timers in a hidden window to one per second or fewer. At one per
-second a 5s scan would cover about 40 files. This is a hypothesis from one spike
-measurement, and the Phase 2 load test exists to settle it.
+**Hiding the window does not slow a scan on Obsidian 1.15.1.** The yield is
+`window.setTimeout(0)`, which Chromium can slow in a hidden window, but Obsidian 1.15.1
+switches that off itself. The [Phase 2 load test](phase-2-tracker.md#results) measured the
+same search times visible, just hidden, and hidden over five minutes. Older supported
+versions are not checked; see [open-decisions.md](open-decisions.md#open), item 9.
+
+A full 2,000-file scan takes about 2.7 seconds, longer than the 2-second wait below. So
+when five agents search at the same instant, two are refused once and succeed on retry.
 
 When the in-flight cap is reached the request waits briefly (2s) and then fails
 with `RATE_LIMITED` and `retry_after`. **Queueing is not used as the default**,

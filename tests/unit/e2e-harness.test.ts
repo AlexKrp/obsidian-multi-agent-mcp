@@ -19,6 +19,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 const REPO = resolve(import.meta.dirname, '..', '..');
 const ENV_SCRIPT = join(REPO, 'scripts', 'e2e-env.sh');
 const RESET_SCRIPT = join(REPO, 'scripts', 'e2e-reset.sh');
+const LOAD_SCRIPT = join(REPO, 'scripts', 'e2e-load.sh');
 
 /**
  * Obsidian's default configuration directory.
@@ -118,6 +119,12 @@ describe('the vault guard refuses an unsafe target', () => {
 		expect(result.status).not.toBe(0);
 		expect(result.stderr).toContain('refusing to run');
 		expect(result.stderr).not.toContain('does not exist');
+	});
+
+	it('stops the load test before it can write 2,000 notes into a live vault', () => {
+		const result = guard('/Users/someone/workspace/vault/Real Notes', LOAD_SCRIPT);
+		expect(result.status).toBe(77);
+		expect(result.stderr).toContain('refusing to run');
 	});
 
 	it('names the path it refused, so the failure is actionable', () => {

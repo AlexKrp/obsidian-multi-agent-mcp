@@ -13,8 +13,8 @@ vault safely, with every agent session visible.
 | --- | --- | --- |
 | 0 Foundation | Complete | — |
 | 1 Core read path | Complete | One agent can read and search |
-| 2 Team reads | **Next** | Five agents can read at once, proven in real Obsidian |
-| 3 Roles and sessions | Planned | You decide what agents may do, and see who is connected |
+| 2 Team reads | Complete | Five agents can read at once, proven in real Obsidian |
+| 3 Roles and sessions | **Next** | You decide what agents may do, and see who is connected |
 | 5a Read-only MCP | Planned | Agents connect with no code, get a session automatically, and read as a team |
 | 4 Safe writes | Planned | Agents edit notes without losing work, and you can undo |
 | 5b MCP write tools | Planned | The same MCP agents can edit |
@@ -63,7 +63,7 @@ Both shipped searches are core, needing no plugin, no toggle, and no index. The
 `search` feature stays in the registry for Phase 6 and says so in its own
 description. See [search.md](search.md).
 
-## Phase 2 — Team reads
+## Phase 2 — Team reads (complete)
 
 The target is a team, not a swarm; see
 [concurrency.md](concurrency.md#the-team-model). Task by task in
@@ -72,11 +72,11 @@ The target is a team, not a swarm; see
 1. **Fix the slot leak — done.** The five note-read routes release their in-flight slot
    on success and on failure. `tests/contract/admission.test.ts` holds it with the real
    limiter rather than the no-op stub.
-2. **Run a read load test in real Obsidian** at 1, 3, and 5 agents, with the window
-   visible and hidden. Until sessions exist, the test supplies its own caller identities,
-   because every real caller is `anonymous`. A run at 10 is information, not a gate.
-3. **Act on the result.** If hidden-window search collapses, replace the timer yield
-   before going on. Child processes are the next option, not the first.
+2. **Run a read load test in real Obsidian — done.** `task e2e:load`, at 1, 3, 5, and 10
+   agents, window visible and hidden. Five pass everywhere; ten, which was information and
+   not a gate, does not.
+3. **Act on the result — nothing to change.** Hidden search is as fast as visible on
+   Obsidian 1.15.1, so the timer yield stays.
 
 **Exit check:** five agents search and read at once, nothing stays locked afterwards, and
 the editor stays responsive, window visible or hidden.

@@ -189,6 +189,11 @@ tasks:
     cmds:
       - sh scripts/e2e-reset.sh
 
+  e2e:load:
+    desc: Load-test reads in the isolated Obsidian; options after --, such as --agents 5 --window hidden
+    cmds:
+      - sh scripts/e2e-load.sh {{.CLI_ARGS}}
+
   typecheck:
     desc: Type-check the plugin with no emit
     cmds:

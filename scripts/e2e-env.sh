@@ -269,7 +269,9 @@ e2e_cli() {
 e2e_wait_cli() {
 	i=0
 	while [ "$i" -lt 60 ]; do
-		if e2e_cli vault info=path >/dev/null 2>&1; then
+		# The answer, not the exit status: the CLI exits 0 while it still reports the
+		# command as unknown during startup.
+		if [ "$(e2e_cli vault info=path 2>/dev/null)" = "$E2E_VAULT" ]; then
 			return 0
 		fi
 		i=$((i + 1))

@@ -226,7 +226,7 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
   `docs/open-decisions.md`, which `contract:lint` enforces.
 - `task typecheck` / `task lint` / `task test` / `task build` / `task check` —
   the plugin gate. `task check` is all four in order.
-- `task e2e:up` / `e2e:down` / `e2e:status` / `e2e:reset` — the harness that
+- `task e2e:up` / `e2e:down` / `e2e:status` / `e2e:reset` / `e2e:load` — the harness that
   runs the plugin in an isolated Obsidian against a test vault. The only way to
   observe behaviour that needs a real editor.
 - `task dev` — esbuild watch, no HMR into Obsidian. Reload the plugin manually.

@@ -223,6 +223,18 @@ application, so it cannot run headless or inside a commit hook. Its *policy* is
 not exempt: `tests/unit/e2e-harness.test.ts` asserts the guard, the reset, and the
 recorded environment on every `task test` run.
 
+#### The load test
+
+```shell
+task e2e:load -- --agents 5 --window visible
+task e2e:load -- --agents 5 --window hidden --hidden-for 330
+```
+
+It needs a running instance, fills the vault with 2,000 generated notes, and prints
+latencies, refusals, omissions, and a pass or fail per check. Run one at a time on an
+otherwise idle machine, then `task e2e:reset`. Results so far are in the
+[phase 2 tracker](phase-2-tracker.md#results).
+
 #### The guard, and why it is this shape
 
 Every `e2e-*.sh` sources `scripts/e2e-env.sh`, and the vault policy runs while it

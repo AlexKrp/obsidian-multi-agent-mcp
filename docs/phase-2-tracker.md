@@ -7,11 +7,11 @@ defined in [roadmap.md](roadmap.md) and the team model in
 | Task | What | State |
 | --- | --- | --- |
 | P2-1 | Release the in-flight slot on the five note-read routes | done |
-| P2-2 | Check the two assumptions the load test rests on | next |
-| P2-3 | `task e2e:load`: seed a large vault, run agents, report | planned |
-| P2-4 | Run the matrix and record the results here | planned |
-| P2-5 | Replace the scan's timer pause, only if P2-4 fails when hidden | conditional |
-| P2-6 | Record the outcome, close the phase | planned |
+| P2-2 | Check the two assumptions the load test rests on | done |
+| P2-3 | `task e2e:load`: seed a large vault, run agents, report | done |
+| P2-4 | Run the matrix and record the results here | done |
+| P2-5 | Replace the scan's timer pause, only if P2-4 fails when hidden | not needed |
+| P2-6 | Record the outcome, close the phase | done |
 
 ## P2-1 — the slot leak
 
@@ -21,7 +21,7 @@ later ones returned 429 until a restart. The suite missed it because the shared 
 `release` does nothing. `tests/contract/admission.test.ts` now runs all five routes over the
 real limiter, on success and on a missing note. It failed 10 of 10 before the fix.
 
-**Not yet re-checked in real Obsidian.** P2-4 does that.
+Re-checked in real Obsidian by P2-4: no slot was held after any run.
 
 ## P2-2 — two assumptions to check first
 
@@ -35,8 +35,11 @@ real limiter, on success and on a missing note. It failed 10 of 10 before the fi
    reachable from the renderer. If it is not, hide the app by the harness's own process id,
    never by name, because the user's Obsidian may be running too.
 
-If the first fails, stop and choose another way to supply identities. Do not add a test
-switch to the shipped plugin.
+**Both hold, with one surprise.** Replacing `plugin.runtime` works. `window.electronWindow`
+hides the window, but `document.visibilityState` stays `visible` and timers keep full
+speed. Obsidian 1.15.1 appends Chromium's `disable-background-timer-throttling` switch
+itself; the 1.12.7 payload bundled with the installer does not. So the load test judges
+"hidden" by `electronWindow.isVisible()`, and records timer speed as evidence.
 
 ## P2-3 — the load test
 
@@ -64,7 +67,7 @@ report those apart from deadline cut-offs.
 | Just hidden | 1, 3, 5 | Timers may slow to about one per second |
 | Hidden over 5 minutes | 5 | Timers may slow to about one per minute |
 
-It passes at five agents when all of these hold. The thresholds are proposed, not settled:
+It passes at five agents when all of these hold. The thresholds were set before the runs:
 
 - No search is cut off by the 5-second deadline.
 - 95% of note reads finish within 1 second.
@@ -75,13 +78,38 @@ It passes at five agents when all of these hold. The thresholds are proposed, no
 
 ### Results
 
-None yet. Record the Obsidian version with them. The machine moved from 1.14.4 to 1.15.1
-after the spike below, so its numbers may not carry over.
+Obsidian 1.15.1, installer 1.12.7, 2026-12-24: 2,000 notes of about 3 KB, every search
+reading all of them. Times are milliseconds and include any refusal and its wait.
+
+| Window | Agents | Search p50 / max | Note p95 / max | Searches refused once | Pass |
+| --- | --- | --- | --- | --- | --- |
+| Visible | 1 | 2567 / 2591 | 13 / 13 | 0 of 6 | yes |
+| Visible | 3 | 2683 / 2720 | 27 / 27 | 0 of 18 | yes |
+| Visible | 5 | 2725 / 5417 | 29 / 31 | 10 of 25 | yes |
+| Visible | 10 | 4532 / 5562 | 2823 / 2836 | 35 of 50 | no |
+| Just hidden | 1 | 2581 / 2601 | 14 / 14 | 0 of 6 | yes |
+| Just hidden | 3 | 2697 / 2717 | 31 / 33 | 0 of 18 | yes |
+| Just hidden | 5 | 2752 / 5471 | 31 / 38 | 10 of 25 | yes |
+| Hidden over 5 minutes | 5 | 2717 / 5408 | 27 / 29 | 10 of 25 | yes |
+
+No run had a deadline cut-off, a held slot, or a main-thread task over 50 ms. The detector
+was checked against a deliberate 200 ms freeze. In the ten-agent row, "refused once" counts
+searches refused at least once, 15 note reads were refused too, and some second tries failed.
+
+Two things the numbers show that the checks do not:
+
+- **Two of five simultaneous searches are always refused once.** Three run at a time, a full
+  scan takes about 2.7 seconds, and `in_flight_wait_ms` is 2,000. The retry works, so the
+  limit was left alone.
+- **`GET /v1/note` loses its backlink count above 2,000 notes.** The walk visits one row per
+  note and the default stops at 2,000, so `links.inbound` is `null`, with a warning and a
+  `max_items` omission. `max_results=3000` returned the count. The default was left alone.
 
 ## P2-5 — if hidden search collapses
 
-The scan yields with `window.setTimeout(0)` after every eight files, about 250 times for a
-full 2,000-file search.
+Not needed on Obsidian 1.15.1. If an older supported version turns out to throttle, this is
+the fix. The scan yields with `window.setTimeout(0)` after every eight files, about 250 times
+for a full 2,000-file search.
 
 - Yield between batches with `MessageChannel` instead, in `src/main.ts` and in the default
   in `src/adapters/http/app.ts`.
@@ -92,9 +120,8 @@ full 2,000-file search.
 
 ## P2-6 — closing
 
-Record results here, correct the "Unproven when the window is hidden" paragraph in
-[concurrency.md](concurrency.md), update the roadmap, reset the test vault, and stop the
-isolated Obsidian. If a published limit looks wrong, bring the numbers to a decision first.
+Exit check met on 2026-12-24. The older-version question moved to
+[open-decisions.md](open-decisions.md#open), item 9.
 
 ## Evidence: the October 2026 runtime spike
 
@@ -111,5 +138,5 @@ was otherwise recorded only in a chat session. The raw probe scripts were not ke
 | `node:child_process`, 5×10⁸ iterations | 775 ms, longest main-loop gap 374 ms |
 
 **Do not trust the 59,998 ms row as a cost of yielding.** It is suspiciously close to the
-once-per-minute limit Chromium puts on timers in a hidden window. That is a hypothesis, and
-P2-4 exists to settle it.
+once-per-minute limit Chromium puts on timers in a hidden window. P2-4 did not reproduce it
+on 1.15.1. The 1.14.4 payload is no longer available here, so the cause stays unproven.
