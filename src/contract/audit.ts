@@ -543,14 +543,6 @@ function removedFieldFinding(location: string, field: string): ContractFinding {
 	};
 }
 
-/**
- * One approved exception, removed in the commit after this one.
- *
- * Requests without `equals` were always refused, and v1 has never been released:
- * docs/open-decisions.md, "`equals` became required inside v1".
- */
-const EQUALS_LOCATION = '#/components/schemas/MetadataPropertyCondition';
-
 function addedRequiredRequestFields(
 	baseline: JsonObject,
 	document: JsonObject,
@@ -577,7 +569,7 @@ function addedRequiredRequestFields(
 			continue;
 		}
 		for (const field of [...fields.required].sort()) {
-			if (!previous.required.includes(field) && !(location === EQUALS_LOCATION && field === 'equals')) {
+			if (!previous.required.includes(field)) {
 				findings.push({
 					check: 'breaking',
 					code: 'added_required_field',

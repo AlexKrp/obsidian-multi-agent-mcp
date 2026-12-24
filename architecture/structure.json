@@ -682,8 +682,8 @@
     {
       "path": "src/contract/audit.ts",
       "layer": "contract",
-      "code_lines": 714,
-      "total_lines": 1239,
+      "code_lines": 713,
+      "total_lines": 1231,
       "external_imports": [
         "${baselineVersion}"
       ],
