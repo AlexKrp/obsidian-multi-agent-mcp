@@ -36,7 +36,11 @@ than silently receiving degraded results.
 | Smart Connections | `search` | Semantic and hybrid search |
 | Templater | `templates` | Template execution |
 | Dataview | `dataview` | Dataview queries |
-| periodic-notes | periodic note features | Periodic note resolution |
+| periodic-notes | periodic note features | Weekly, monthly, and yearly notes |
+
+Daily notes need no third-party plugin: `GET /v1/daily-note` reads the settings of Obsidian's own Daily notes
+plugin. Those are not in its public API, so only `src/integrations/obsidian-app.ts` touches them, and
+`task e2e:check` asks a real Obsidian about them.
 
 ## Capability discovery
 

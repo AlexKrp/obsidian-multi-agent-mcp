@@ -388,7 +388,7 @@ always-on core and a set of independently toggleable features.
 - Response envelope and stable error codes
 - `GET /v1/capabilities`
 - Health and status
-- Note read
+- Note read, folders, tags, property names, and the daily note
 - Revision read
 - Audit query
 
@@ -401,6 +401,7 @@ always-on core and a set of independently toggleable features.
 - Commands
 - Dataview
 - Delete
+- Open notes (`workspace`): what the user has open, and opening a note
 - Change events (SSE or WebSocket)
 - Legacy API adapter
 

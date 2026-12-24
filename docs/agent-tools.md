@@ -10,7 +10,7 @@ the primary agent interface.
 ## Tools
 
 A tool's name **is** its route's `operationId`, so there is one vocabulary for both adapters.
-There are ten. Seven read, and three change notes:
+There are sixteen. Three change notes, `open_note` changes what the user sees, and the rest read:
 
 | Tool | `session` argument | Scope | Core or feature |
 | --- | --- | --- | --- |
@@ -21,6 +21,10 @@ There are ten. Seven read, and three change notes:
 | `search_text` | yes | `search:read` | Core |
 | `search_metadata` | yes | `search:read` | Core |
 | `read_context` | yes | `vault:read`, `search:read` | `context` feature |
+| `list_folder` | yes | `vault:read` | Core |
+| `list_tags`, `list_properties` | yes | `metadata:read` | Core |
+| `find_daily_note` | yes | `vault:read` | Core, and Obsidian's own Daily notes plugin |
+| `read_workspace`, `open_note` | yes | `vault:read` | `workspace` feature |
 | `plan_changes` | yes | `vault:read` | `changes` feature |
 | `apply_changes` | yes | `vault:update`, and what the plan lists in `required_scopes` | `changes` feature, and `delete` to delete |
 | `undo_changes` | yes | `vault:update`, and `vault:delete` to undo a create | `changes` feature, and `delete` to undo a create |

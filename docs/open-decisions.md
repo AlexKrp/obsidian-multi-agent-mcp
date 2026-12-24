@@ -134,6 +134,9 @@ Status values:
 | MCP test client | `@modelcontextprotocol/client`, development only | Tests run through a real client with no socket |
 | MCP tool calls | A request to a second in-process instance of the HTTP app | Validation, scopes, features, limits, the journal, and read counts are the same code, not a copy |
 | MCP write tools | `plan_changes`, `apply_changes`, `undo_changes` | One for each route. One for each of the 11 operations would cost every agent more context, and split one workflow |
+| Reading a long note | By character offset, `content_from` | Headings already carry offsets, so one parameter reads the rest of a note or one section |
+| Seeing and opening notes on screen | Behind the `workspace` switch, off by default | What a person is looking at is private in a way shared notes are not, and opening one moves their typing |
+| Scopes for the new routes | Existing ones | A credential keeps the scopes it was made with, so a new scope would lock out every existing one |
 | `read_revision` and `query_audit` as MCP tools | No | `read_note` and `apply_changes` return the revision, and an agent has the `change_id` from its own apply. Reopen the second if agents lose ids |
 | Body limit on `/mcp` | `max_change_body_bytes`, 256 KiB | The tool is not known until the body is read. A caller needs a valid role credential first, and the app behind it holds other tools to 16 KiB |
 | First MCP client | Claude Code | The only one tested. "Copy MCP client config" writes its JSON `mcpServers` format. Other clients are unchecked |

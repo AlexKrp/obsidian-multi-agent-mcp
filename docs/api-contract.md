@@ -45,11 +45,18 @@ POST /v1/sessions
 GET  /v1/health
 GET  /v1/audit
 
-GET  /v1/note?path=
+GET  /v1/note?path=&content_from=
 GET  /v1/revision?path=
 GET  /v1/note/structure?path=
 GET  /v1/note/properties?path=
 GET  /v1/note/links?path=&direction=out|in|both
+
+GET  /v1/folder?path=
+GET  /v1/tags
+GET  /v1/properties
+GET  /v1/daily-note?date=
+GET  /v1/workspace
+POST /v1/workspace/open
 
 POST /v1/search/text
 POST /v1/search/metadata
@@ -116,6 +123,9 @@ Declared, rather than inferred per route:
 | `/v1/audit` | `metadata:read` | Reads the change journal, which attributes operations to credentials |
 | `/v1/note`, `/v1/note/structure` | `vault:read`, `links:read` | Returns link counts, which is the whole-vault graph |
 | `/v1/revision`, `/v1/note/properties` | `vault:read` | Reads one file and returns nothing about the graph |
+| `/v1/folder`, `/v1/daily-note` | `vault:read` | Names files and reads none |
+| `/v1/tags`, `/v1/properties` | `metadata:read` | Names and counts from the index |
+| `/v1/workspace`, `/v1/workspace/open` | `vault:read` | Also needs the `workspace` feature, because it shows what the user is looking at |
 | `/v1/changes/plan` | `vault:read` | Works out a change and makes none |
 | `/v1/changes/apply` | `vault:update`, and the scope of the operation | See [write-model.md](write-model.md#structured-operations) |
 | `/v1/changes/undo` | `vault:update` | Puts back what a change replaced |
@@ -548,6 +558,38 @@ tags, headings and link counts with no body. A wider vocabulary belongs to
 parameters under one name with two vocabularies would be a trap rather than a
 convenience. An unrecognised value is refused with `INVALID_ARGUMENT` naming the
 accepted set, and the rejected value is not echoed back.
+
+### Long notes
+
+A note whose text does not fit the byte budget comes without `content`, named in `meta.omitted`, and with a
+warning. Read it in parts with `?content_from=`, a character offset starting at 0:
+
+```json
+{ "content": "…", "content_range": { "from": 0, "to": 49120, "total": 105040 } }
+```
+
+- A part holds as many whole lines as fit. Only a line longer than the budget is cut inside.
+- While `to` is less than `total`, ask again with `content_from` set to `to`.
+- Each part carries `revision`. If it changes on the way, start again.
+- Offsets are the ones in `headings[].offset`, so one section is read without the rest.
+- A part carries no properties, headings, or links: the first read gave them.
+
+## Looking around
+
+| Route | Answers |
+| --- | --- |
+| `GET /v1/folder` | What is directly inside a folder: subfolders with their number of notes, then files, attachments included |
+| `GET /v1/tags`, `GET /v1/properties` | Which names are in use, and in how many notes, most used first |
+| `GET /v1/daily-note` | Where the note for a day is, whether it exists, and which template is set |
+| `GET /v1/workspace` | Which file is in front, and which others are open |
+| `POST /v1/workspace/open` | Shows a file to the user, in the tab that already has it or a new one |
+
+The first three take `max_response_bytes`, `max_results` (100), and `cursor`. Tags and properties are counted
+per spelling, and a nested tag only for itself, so an agent sees what is written. A note Obsidian has not
+indexed yet is not counted, and a warning says so.
+
+The daily note follows the core Daily notes plugin only. When that is off, the answer is
+`INTEGRATION_UNAVAILABLE`. The route creates nothing; a missing note is created with `create_file`.
 
 ## Links
 

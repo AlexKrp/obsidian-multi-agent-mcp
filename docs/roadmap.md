@@ -161,6 +161,16 @@ Tasks and results are in the [Phase 5b plan](plans/2026-12-24-2258-phase-5b-mcp-
 **Exit check:** the same team completes an editing task with no lost update, and its
 changes can be undone. Passed 2026-12-24.
 
+### 5c — The rest of the basics (complete)
+
+Tasks and results are in the [basic API plan](plans/2026-12-24-2353-basic-api.md).
+
+- Folders, tags, property names, the daily note, and the open notes, over HTTP and MCP
+- Notes longer than one answer, read in parts
+
+**Exit check:** an agent finishes a task that needs all of them without being told which tools to use.
+Passed 2026-12-24.
+
 ## Phase 6 — Retrieval index and integrations
 
 - In-plugin SQLite index: FTS5 plus vectors, validated on read against

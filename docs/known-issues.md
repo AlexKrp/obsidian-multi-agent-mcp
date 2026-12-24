@@ -24,6 +24,8 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | A vault clearly larger than 2,000 notes can have searches cut off while Obsidian is minimized | Phase 6 index |
 | Ten agents failed the load test in Phase 2, not repeated since. Five is the supported size | Not planned |
 | Agents that add to one shared note at the same time often collide, because each reads, plans, and applies in separate steps. In the Phase 5b team run, 3 of 20 lines were given up after three conflicts and added by the lead. Nothing is lost. Letting one agent write the shared note avoids it | Open |
+| Files that are not notes are listed, but cannot be read, created, or changed | Open |
+| Daily notes follow Obsidian's own plugin. Settings of the community plugin Periodic Notes are not read | Open |
 | An agent cannot end its own session. It times out, or the user ends it | Open |
 | Moving a note does not rewrite links to it. The plan warns, with the number of notes | By design: undo could not take the rewrites back |
 | An edit made outside this API in the instant before a move or a delete can be missed. Obsidian has no single step for either | Open, unlikely |
