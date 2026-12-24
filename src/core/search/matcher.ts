@@ -219,8 +219,54 @@ export function matchOf(score: number, ranges: readonly MatchRange[]): Match | n
 /** Whitespace runs, which is how a query is split into words. */
 const WHITESPACE = /\s+/;
 
+const HAS_NON_ASCII = /[^\0-\x7f]/;
+const ACCENTS = /([\p{Script=Latin}\p{Script=Greek}])\p{M}+/gu;
+
 /**
- * The words of a query, in order, trimmed and lower-cased, de-duplicated.
+ * Text as it is compared: lower case, with no accents on Latin and Greek letters.
+ *
+ * `prepareSimpleSearch` ignores the same accents since Obsidian 1.15.0. It also makes the two ways
+ * of storing an accent, as one character or as two, equal in every script.
+ */
+function folded(text: string): string {
+	return (
+		HAS_NON_ASCII.test(text) ? text.normalize('NFD').replace(ACCENTS, '$1').normalize('NFC') : text
+	).toLowerCase();
+}
+
+/** Where ascending positions in `folded(text)` are in `text` itself, whose length can differ. */
+function positionsInText(text: string, positions: readonly number[]): readonly number[] {
+	if (!HAS_NON_ASCII.test(text)) {
+		return positions;
+	}
+	const found: number[] = [];
+	let wordStart = 0;
+	let foldedStart = 0;
+	// Word by word, so a long note is folded once and not once per step of the search below.
+	for (const word of text.split(/\s/)) {
+		const foldedEnd = foldedStart + folded(word).length;
+		for (let at = positions[found.length]; at !== undefined && at <= foldedEnd; at = positions[found.length]) {
+			// The longest start of the word that folds to no more than the text before the match.
+			let low = 0;
+			let high = word.length;
+			while (low < high) {
+				const middle = Math.ceil((low + high) / 2);
+				if (folded(word.slice(0, middle)).length <= at - foldedStart) {
+					low = middle;
+				} else {
+					high = middle - 1;
+				}
+			}
+			found.push(wordStart + low);
+		}
+		wordStart += word.length + 1;
+		foldedStart = foldedEnd + 1;
+	}
+	return found;
+}
+
+/**
+ * The words of a query, in order, trimmed and folded, de-duplicated.
  *
  * De-duplicated because a repeated word cannot change an AND search: `plan plan` and
  * `plan` select the same notes, and treating the second copy as a separate term would
@@ -229,7 +275,7 @@ const WHITESPACE = /\s+/;
 export function queryTerms(query: string): readonly string[] {
 	const seen = new Set<string>();
 	const terms: string[] = [];
-	for (const word of query.toLowerCase().split(WHITESPACE)) {
+	for (const word of folded(query).split(WHITESPACE)) {
 		if (word.length === 0 || seen.has(word)) {
 			continue;
 		}
@@ -275,7 +321,7 @@ function countOccurrences(haystack: string, term: string, from: number): number 
  *
  * ## Case folding is `toLowerCase`, not full Unicode case folding
  *
- * Case-insensitive substring matching over `toLowerCase()` handles the ASCII and the
+ * Case-insensitive substring matching over `folded()` handles the ASCII and the
  * common Latin cases correctly. It does not implement locale-sensitive matching, and
  * a Turkish `İ` will not fold the way a Turkish locale would. That is stated rather
  * than patched: a full case-folding table would have to be a runtime dependency, and
@@ -300,7 +346,7 @@ export function createFallbackMatcher(): TextMatcher {
 			}
 
 			return (text: string): Match | null => {
-				const haystack = text.toLowerCase();
+				const haystack = folded(text);
 				const positions: number[] = [];
 				let hits = 0;
 
@@ -320,7 +366,7 @@ export function createFallbackMatcher(): TextMatcher {
 
 				return Object.freeze({
 					score: roundScore(density),
-					positions: Object.freeze(positions.slice(0, MAX_MATCH_POSITIONS)),
+					positions: Object.freeze(positionsInText(text, positions.slice(0, MAX_MATCH_POSITIONS))),
 				});
 			};
 		},

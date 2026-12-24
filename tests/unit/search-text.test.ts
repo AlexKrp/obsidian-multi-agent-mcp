@@ -839,6 +839,22 @@ describe('snippets', () => {
 describe('the fallback matcher', () => {
 	const matcher = createFallbackMatcher();
 
+	it.each(['Caf\u00e9', 'Cafe\u0301', 'cafe'])('finds %j however the note stores the accent', (query) => {
+		expect(matcher.match(query)('At the Cafe\u0301')?.positions).toEqual([7]);
+		expect(matcher.match(query)('At the CAF\u00c9')?.positions).toEqual([7]);
+	});
+
+	it('reports positions in the text as it is stored, not as it is compared', () => {
+		const text = 'Re\u0301sume\u0301 \ud83d\ude00\nna\u00efve de\u0301ja\u0300 plan';
+		expect(matcher.match('plan deja')(text)?.positions).toEqual([text.indexOf('de\u0301'), text.indexOf('plan')]);
+	});
+
+	it('ignores accents on Latin and Greek only, as Obsidian does', () => {
+		// In Cyrillic the mark makes a different letter.
+		expect(matcher.match('\u0438')('\u0439')).toBeNull();
+		expect(matcher.match('\u03b1')('\u03ac')).not.toBeNull();
+	});
+
 	it('requires every word of the query', () => {
 		expect(matcher.match('release plan')('the release plan')).not.toBeNull();
 		expect(matcher.match('release plan')('the release only')).toBeNull();

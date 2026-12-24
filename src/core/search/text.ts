@@ -507,15 +507,14 @@ async function scanVault(
 
 	// A pre-filter that stopped early narrowed a subset of the vault, and saying so is the
 	// difference between a partial answer and an answer that merely looks complete. The
-	// omission carries the first file this request never judged, which is the one thing a
-	// caller can act on — candidates are path-ordered, so a `path_prefix` at or after it
-	// reaches the rest. `docs/audit-repository.md` R-002.
+	// omission carries the first file this request never judged: candidates are path-ordered,
+	// so everything from it onward is missing. `docs/audit-repository.md` R-002.
 	if (outcome.stoppedAt !== null) {
 		omissions.push(omitted(outcome.stoppedAt, 'rate_limit'));
 		warnings.push(
 			'The read budget or the deadline stopped the pre-filter, so files from ' +
 				`${outcome.stoppedAt} onward were never narrowed and could match. The first is named in ` +
-				'meta.omitted; ask again with a path_prefix that starts at or after it.',
+				'meta.omitted. Search again with a path_prefix, which is one folder, to reach them.',
 		);
 	}
 
@@ -538,16 +537,15 @@ async function scanVault(
 		const firstUnconsidered = all[candidates.length];
 		if (firstUnconsidered !== undefined) {
 			capped = true;
-			// The first candidate this request did not look at, which is the one thing that
-			// makes the gap actionable: candidates are path-ordered, so a caller can resume
-			// with a `path_prefix` at or after it.
+			// The first candidate this request did not look at: candidates are path-ordered, so
+			// everything from it onward is missing. There is no way to resume from a path.
 			omissions.push(omitted(firstUnconsidered.path, 'max_items'));
 			warnings.push(
 				`This request may read at most ${String(ceiling)} files (max_files_per_request), so the ` +
 					`scan stopped at ${firstUnconsidered.path} without reading ${String(all.length - ceiling)} ` +
 					'candidate(s) the pre-filter had left. The first unconsidered candidate is named in ' +
-					'meta.omitted with reason "max_items"; ask again with a path_prefix that starts at or ' +
-					'after it to reach the rest.',
+					'meta.omitted with reason "max_items". Search again with a path_prefix, which is one ' +
+					'folder, or with tags, so that fewer files are left to read.',
 			);
 		}
 	}

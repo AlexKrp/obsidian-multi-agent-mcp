@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 3
     },
-    "internal_edges": 285,
+    "internal_edges": 286,
     "known_cycles": 2,
     "over_size_threshold": 10
   },
@@ -359,8 +359,8 @@
     {
       "path": "src/adapters/http/routes/note-read.ts",
       "layer": "adapters",
-      "code_lines": 494,
-      "total_lines": 1191,
+      "code_lines": 496,
+      "total_lines": 1193,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -371,6 +371,7 @@
         "src/core/budget.ts",
         "src/core/limits.ts",
         "src/core/search/scan.ts",
+        "src/core/search/text.ts",
         "src/core/vault/markdown.ts",
         "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
@@ -502,8 +503,8 @@
     {
       "path": "src/adapters/http/routes/search.ts",
       "layer": "adapters",
-      "code_lines": 423,
-      "total_lines": 655,
+      "code_lines": 424,
+      "total_lines": 656,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -1058,8 +1059,8 @@
     {
       "path": "src/core/search/matcher.ts",
       "layer": "core",
-      "code_lines": 103,
-      "total_lines": 328,
+      "code_lines": 137,
+      "total_lines": 374,
       "external_imports": [],
       "internal_imports": [],
       "importers": [
@@ -1093,8 +1094,8 @@
     {
       "path": "src/core/search/prefilter.ts",
       "layer": "core",
-      "code_lines": 241,
-      "total_lines": 583,
+      "code_lines": 245,
+      "total_lines": 587,
       "external_imports": [],
       "internal_imports": [
         "src/core/search/scan.ts",
@@ -1137,7 +1138,7 @@
       "path": "src/core/search/text.ts",
       "layer": "core",
       "code_lines": 390,
-      "total_lines": 787,
+      "total_lines": 785,
       "external_imports": [
         " +\n\t\t\t\t`${outcome.stoppedAt} onward were never narrowed and could match. The first is named in ` +\n\t\t\t\t"
       ],
@@ -1156,6 +1157,7 @@
         "src/errors.ts"
       ],
       "importers": [
+        "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/routes/search.ts",
         "src/main.ts"

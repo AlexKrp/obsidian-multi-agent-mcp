@@ -180,7 +180,8 @@ const metadataPropertySchema = z
 		}),
 		equals: z.unknown().openapi({
 			description:
-				'The value to match. Compared against a third-party index whose value type is unknown, so ' +
+				'The value to match. Always needed, though the schema cannot say so without breaking v1: a ' +
+				'condition without it is refused. Compared against a third-party index whose value type is unknown, so ' +
 				'it is narrowed by core rather than typed by this contract.',
 		}),
 	})

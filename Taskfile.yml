@@ -189,6 +189,11 @@ tasks:
     cmds:
       - sh scripts/e2e-reset.sh
 
+  e2e:check:
+    desc: Ask the isolated Obsidian questions with known answers about the seed notes
+    cmds:
+      - sh scripts/e2e-check.sh
+
   e2e:load:
     desc: Load-test reads in the isolated Obsidian; options after --, such as --agents 5 --transport mcp --window hidden
     cmds:

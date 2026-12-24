@@ -377,7 +377,8 @@ describe('GET /v1/note', () => {
 		);
 
 		expect(body.error.retryable).toBe(false);
-		expect(body.error.recovery).toMatchObject({ action: 'search_text', tool: 'search_text' });
+		// The parameters are the ones `search_text` takes, so the hint can be followed as it is.
+		expect(body.error.recovery).toEqual({ action: 'search_text', tool: 'search_text', parameters: { query: 'Gone' } });
 	});
 
 	it('refuses a missing path parameter with the field named', async () => {

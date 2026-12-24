@@ -15,6 +15,7 @@ is not a supported target; see [concurrency.md](concurrency.md#the-team-model).
 | [Product](product.md) | Scope, identity, the two priorities, and what this is not |
 | [Architecture](architecture.md) | Adding a service, route, adapter, or tool |
 | [Roadmap](roadmap.md) | Deciding what to build next |
+| [Known issues](known-issues.md) | Choosing a bug to fix, or meeting a problem that may be known |
 | [Phase 5a tracker](phase-5a-tracker.md) | Picking up the next task, or checking what is in flight |
 | [Phase 3 tracker](phase-3-tracker.md) | What Phase 3 delivered, and the load test while minimized |
 | [Phase 2 tracker](phase-2-tracker.md) | The team load test and its results |

@@ -260,6 +260,7 @@ you find yourself trusting a fact that only prose attests, that is the gap.
 | `docs/testing.md` | Writing or running tests |
 | `docs/tooling.md` | Build, lint, dependency, or contract tooling decisions |
 | `docs/roadmap.md` | Deciding what to build next |
+| `docs/known-issues.md` | Choosing a bug to fix, or recording one you found |
 | `docs/phase-5a-tracker.md` | Picking up the next atomic task, or checking what is in flight |
 | `docs/phase-3-tracker.md` | What Phase 3 delivered, and the load test while minimized |
 | `docs/phase-2-tracker.md` | The team load test and its results |

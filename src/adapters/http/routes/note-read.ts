@@ -82,6 +82,7 @@ import { frontMatterWarnings } from '../advisories.js';
 import { maxBytesQueryField } from '../budget.js';
 import { revisionOf } from '../../../core/vault/revision.js';
 import { byteCostOf } from '../../../core/search/scan.js';
+import { MAX_QUERY_CHARS } from '../../../core/search/text.js';
 import {
 	linkedSources,
 	propertyBoolean,
@@ -426,12 +427,13 @@ export async function revisionProbeOf(ports: VaultPorts, path: string): Promise<
  * holding a stale path is best served by the search that finds the note that replaced it.
  */
 export function noteNotFound(path: string): ApiError {
+	const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '') || path;
 	return new ApiError('NOTE_NOT_FOUND', `The vault holds no note at ${path}.`, {
 		retryable: false,
 		recovery: {
 			action: 'search_text',
 			tool: 'search_text',
-			parameters: { path_filter: path },
+			parameters: { query: name.slice(0, MAX_QUERY_CHARS) },
 		},
 		details: { path },
 	});
@@ -1092,7 +1094,7 @@ export function advisoryWarnings(input: {
 		lines.push(
 			'Inbound link count is null rather than a number: Obsidian indexes links in one direction, ' +
 				'so counting backlinks means walking every source row in the index, and the walk did not ' +
-				'finish within max_results. Raise max_results, or ask GET /v1/note/links for one direction.',
+				'finish within max_results. Raise max_results, or read this note\u2019s links for one direction.',
 		);
 	}
 

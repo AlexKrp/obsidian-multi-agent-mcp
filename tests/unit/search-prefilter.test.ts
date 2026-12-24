@@ -457,3 +457,16 @@ describe('the pre-filter stops when the admitted budget says stop', () => {
 		expect(outcome.candidates).toHaveLength(MANY.length);
 	});
 });
+
+describe('an accent stored as a separate character', () => {
+	it('does not hide a tag or a property value', () => {
+		expect(tagSatisfies(normaliseTag('caf\u00e9'), '#cafe\u0301/menu')).toBe(true);
+		expect(tagSatisfies(normaliseTag('cafe\u0301'), '#caf\u00e9')).toBe(true);
+		expect(propertyMatches({ place: 'Cafe\u0301' }, { name: 'place', equals: 'Caf\u00e9' })).toBe(true);
+		expect(propertyMatches({ place: ['Caf\u00e9'] }, { name: 'place', equals: 'Cafe\u0301' })).toBe(true);
+	});
+
+	it('still tells an accented tag from a plain one', () => {
+		expect(tagSatisfies(normaliseTag('cafe'), '#caf\u00e9')).toBe(false);
+	});
+});

@@ -195,7 +195,7 @@ export function createFilters(input: SearchFiltersInput, normalise: PathNormalis
  * match every note or none and neither is what a caller writing `" "` meant.
  */
 export function normaliseTag(tag: string): string {
-	const trimmed = tag.trim();
+	const trimmed = tag.trim().normalize('NFC');
 	if (trimmed.length === 0) {
 		return '';
 	}
@@ -306,7 +306,8 @@ export function tagSatisfies(requested: string, cached: string): boolean {
 	if (requested.length === 0) {
 		return false;
 	}
-	return cached === requested || cached.startsWith(`${requested}/`);
+	const held = cached.normalize('NFC');
+	return held === requested || held.startsWith(`${requested}/`);
 }
 
 /** A value narrowed to the shapes a cached property can be compared in. */
@@ -325,11 +326,14 @@ type Comparable = string | number | boolean | readonly string[] | null;
  * narrows to `null`, which matches nothing.
  */
 function comparable(value: unknown): Comparable {
-	if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+	if (typeof value === 'string') {
+		return value.normalize('NFC');
+	}
+	if (typeof value === 'number' || typeof value === 'boolean') {
 		return value;
 	}
 	if (Array.isArray(value)) {
-		const list = propertyStringList({ value }, 'value');
+		const list = propertyStringList({ value }, 'value').map((entry) => entry.normalize('NFC'));
 		return list.length === 0 && value.length > 0 ? null : list;
 	}
 	return null;

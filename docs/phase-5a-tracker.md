@@ -47,7 +47,8 @@ Run on 2026-12-24 in the isolated Obsidian 1.15.1, with Claude Code 2.1.358.
 
 Every check passed in both. Two of the 45 MCP searches were partial, on `rate_limit`. An earlier MCP run
 failed one check, a 111 ms freeze against a limit of 100, while other work had the machine at a load
-average above 20. It did not recur. MCP was not run with the window hidden or minimized.
+average above 20. It did not recur. Later the same day it also passed over MCP
+while minimized, and on Obsidian 1.16.2.
 
 **P5a-8, exit check: passed.** A lead and four subagents answered a real question about the vault in
 under two minutes, as five sessions with their own read counts. What they ran into:
@@ -57,10 +58,13 @@ under two minutes, as five sessions with their own read counts. What they ran in
 | Tag filters found nothing for tags set in a note's properties, with no warning. Older than MCP, and in REST too | Fixed: the search index now joins property tags and inline tags |
 | `tags` on a note read looks empty when the tags are in its properties | Kept, it is by design. The description now says where they are |
 | Search was described as word matching, but matches parts of words | Description corrected |
-| `search_metadata` needs `equals`, but its schema marks only `name` as required | Description corrected. The schema is still wrong |
-| `read_context` stops incoming links at 200 rows and points to a REST path | Description points to `read_note_links`. The warning text is unchanged |
-| `NOTE_NOT_FOUND` suggests a `path_filter` parameter that no tool has | Open |
-| A query for `Café` misses text that stores the accent as a separate character | Open |
+| `search_metadata` needs `equals`, but its schema marks only `name` as required | Descriptions corrected. The schema waits for v2, because marking it is a breaking change |
+| `read_context` stops incoming links at 200 rows and points to a REST path | Fixed: the description and the warning point to the links tool |
+| `NOTE_NOT_FOUND` suggests a `path_filter` parameter that no tool has | Fixed: it suggests a search by the note's name that works as it is |
+| A search that stopped early says to resume from a path, which is not possible | Fixed: it suggests a folder or tags |
+| A query for `Café` misses text that stores the accent as a separate character | Fixed: search ignores accents, as Obsidian does since 1.15.0 |
+
+What is still open is in [known-issues.md](known-issues.md).
 
 ## What the protocol changed
 

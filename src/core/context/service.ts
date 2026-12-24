@@ -529,8 +529,8 @@ export async function assembleContext(
 			warnings.push(
 				`The inbound side of ${request.path} is incomplete: Obsidian indexes links in one direction, ` +
 					`so listing backlinks means walking every source row in the index, and the walk stopped at ` +
-					`${String(MAX_NEIGHBOUR_CANDIDATES)} rows. Ask GET /v1/note/links?direction=in for the ` +
-					'whole inbound list.',
+					`${String(MAX_NEIGHBOUR_CANDIDATES)} rows. Read this note's links with direction "in" for ` +
+					'the whole inbound list.',
 			);
 		}
 		if (scan.candidatesOutbound > MAX_NEIGHBOUR_CANDIDATES) {
