@@ -213,82 +213,86 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 
 			// Admission before any vault access, so a refused request costs one in-flight
 			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
-			await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
-			const query = c.req.valid('query');
+			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
+			try {
+				const query = c.req.valid('query');
 
-			requireAcceptableByteBudget(query.max_response_bytes);
-			const include = requireNoteInclude(query.include, 'read_note');
-			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note');
+				requireAcceptableByteBudget(query.max_response_bytes);
+				const include = requireNoteInclude(query.include, 'read_note');
+				const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note');
 
-			const vault = requireVault(services);
-			// `GET /v1/note` runs the inbound walk but publishes no `max_inbound_rows` knob — that
-			// field belongs only to the two operations that let a caller price a walk they
-			// asked for. So the walk is charged against the page budget here, exactly as it
-			// was before the split. The alternative, a fixed internal row limit, would be a
-			// second ceiling nothing publishes.
-			const budget = createBudget(query.max_response_bytes, query.max_results);
+				const vault = requireVault(services);
+				// `GET /v1/note` runs the inbound walk but publishes no `max_inbound_rows` knob — that
+				// field belongs only to the two operations that let a caller price a walk they
+				// asked for. So the walk is charged against the page budget here, exactly as it
+				// was before the split. The alternative, a fixed internal row limit, would be a
+				// second ceiling nothing publishes.
+				const budget = createBudget(query.max_response_bytes, query.max_results);
 
-			// One read. `snapshotOf` returns the bytes, the revision of those bytes, and the
-			// structure parsed out of them, so nothing below can reach for a second source.
-			const snapshot = await snapshotOf(vault, path);
+				// One read. `snapshotOf` returns the bytes, the revision of those bytes, and the
+				// structure parsed out of them, so nothing below can reach for a second source.
+				const snapshot = await snapshotOf(vault, path);
 
-			// The graph query is charged to the item budget before anything is serialised,
-			// because a caller who cannot afford the walk must be told through `inbound: null`
-			// rather than discovering it after the payload has been assembled.
-			const links = await linkCountsFor(vault, path, budget);
+				// The graph query is charged to the item budget before anything is serialised,
+				// because a caller who cannot afford the walk must be told through `inbound: null`
+				// rather than discovering it after the payload has been assembled.
+				const links = await linkCountsFor(vault, path, budget);
 
-			const narrowed = narrowProperties(snapshot.parsed.properties);
-			const candidate: StructureCandidate = {
-				properties: narrowed.properties,
-				headings: headingsOf(snapshot.parsed),
-				tags: tagsOf(snapshot.parsed),
-				links: links.links,
-				warnings: snapshot.parsed.warnings,
-				unrepresentableProperties: narrowed.unrepresentable,
-			};
+				const narrowed = narrowProperties(snapshot.parsed.properties);
+				const candidate: StructureCandidate = {
+					properties: narrowed.properties,
+					headings: headingsOf(snapshot.parsed),
+					tags: tagsOf(snapshot.parsed),
+					links: links.links,
+					warnings: snapshot.parsed.warnings,
+					unrepresentableProperties: narrowed.unrepresentable,
+				};
 
-			const fit = fitStructure(path, budget, candidate, links.inboundIncomplete);
-			const omissions = [...fit.omitted];
-			const warnings = advisoryWarnings({
-				inboundIncomplete: links.inboundIncomplete,
-				unrepresentableProperties: narrowed.unrepresentable,
-				frontmatterWarnings: snapshot.parsed.warnings,
-			});
+				const fit = fitStructure(path, budget, candidate, links.inboundIncomplete);
+				const omissions = [...fit.omitted];
+				const warnings = advisoryWarnings({
+					inboundIncomplete: links.inboundIncomplete,
+					unrepresentableProperties: narrowed.unrepresentable,
+					frontmatterWarnings: snapshot.parsed.warnings,
+				});
 
-			// The body last, and only when it was asked for. `include=metadata` is a decision,
-			// not an omission: the caller did not ask for the bytes, so naming the note as
-			// dropped would be inventing a fact about their request.
-			let finalBudget = fit.budget;
-			let body: string | undefined;
-			if (include === undefined) {
-				const taken = offer(fit.budget, snapshot.content);
-				if (taken.taken) {
-					body = snapshot.content;
-					finalBudget = taken.budget;
-				} else {
-					omissions.push(partOmitted(path, 'content', taken.reason ?? 'max_bytes'));
+				// The body last, and only when it was asked for. `include=metadata` is a decision,
+				// not an omission: the caller did not ask for the bytes, so naming the note as
+				// dropped would be inventing a fact about their request.
+				let finalBudget = fit.budget;
+				let body: string | undefined;
+				if (include === undefined) {
+					const taken = offer(fit.budget, snapshot.content);
+					if (taken.taken) {
+						body = snapshot.content;
+						finalBudget = taken.budget;
+					} else {
+						omissions.push(partOmitted(path, 'content', taken.reason ?? 'max_bytes'));
+					}
 				}
-			}
 
-			return c.json(
-				successContent(
-					{
-						path: snapshot.path,
-						revision: snapshot.revision,
-						mtime: snapshot.file.mtime,
-						size: snapshot.file.size,
-						...(fit.properties === undefined ? {} : { properties: fit.properties }),
-						...(fit.headings === undefined ? {} : { headings: fit.headings }),
-						...(fit.tags === undefined ? {} : { tags: fit.tags }),
-						...(fit.links === undefined ? {} : { links: fit.links }),
-						...(body === undefined ? {} : { content: body }),
-						frontmatter_warnings: snapshot.parsed.warnings,
-					},
-					{ requestId: caller.requestId, ...(warnings.length === 0 ? {} : { warnings }) },
-					{ report: budgetReport(finalBudget), omitted: omissions },
-				),
-				200,
-			);
+				return c.json(
+					successContent(
+						{
+							path: snapshot.path,
+							revision: snapshot.revision,
+							mtime: snapshot.file.mtime,
+							size: snapshot.file.size,
+							...(fit.properties === undefined ? {} : { properties: fit.properties }),
+							...(fit.headings === undefined ? {} : { headings: fit.headings }),
+							...(fit.tags === undefined ? {} : { tags: fit.tags }),
+							...(fit.links === undefined ? {} : { links: fit.links }),
+							...(body === undefined ? {} : { content: body }),
+							frontmatter_warnings: snapshot.parsed.warnings,
+						},
+						{ requestId: caller.requestId, ...(warnings.length === 0 ? {} : { warnings }) },
+						{ report: budgetReport(finalBudget), omitted: omissions },
+					),
+					200,
+				);
+			} finally {
+				admission.release();
+			}
 		},
 	);
 }

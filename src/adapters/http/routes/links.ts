@@ -468,105 +468,109 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 
 			// Admission before any vault access, so a refused request costs one in-flight
 			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
-			await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
-			const query = c.req.valid('query');
+			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
+			try {
+				const query = c.req.valid('query');
 
-			requireAcceptableByteBudget(query.max_response_bytes);
-			const direction = requireLinkDirection(query.direction, 'read_note_links');
-			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_links');
+				requireAcceptableByteBudget(query.max_response_bytes);
+				const direction = requireLinkDirection(query.direction, 'read_note_links');
+				const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_links');
 
-			const vault = requireVault(services);
-			// One read, for every direction. The 404 has to be the same answer whichever way
-			// the graph is turned, and `snapshotOf` is the one place that decides it; a second
-			// existence check here would be a second rule for the same refusal.
-			const snapshot = await snapshotOf(vault, path);
+				const vault = requireVault(services);
+				// One read, for every direction. The 404 has to be the same answer whichever way
+				// the graph is turned, and `snapshotOf` is the one place that decides it; a second
+				// existence check here would be a second rule for the same refusal.
+				const snapshot = await snapshotOf(vault, path);
 
-			// Two budgets, because the walk is work and the response is a page. `budget` is
-			// spent only on parts the caller receives; `walk` is spent only on rows the response
-			// never serialises. One budget serving both meant asking for more items silently
-			// raised the walk ceiling, and capping the walk silently capped the page.
-			let budget = createBudget(query.max_response_bytes, query.max_results);
-			const walk = createBudget(query.max_response_bytes, query.max_inbound_rows);
-			const omissions: OmittedItem[] = [];
+				// Two budgets, because the walk is work and the response is a page. `budget` is
+				// spent only on parts the caller receives; `walk` is spent only on rows the response
+				// never serialises. One budget serving both meant asking for more items silently
+				// raised the walk ceiling, and capping the walk silently capped the page.
+				let budget = createBudget(query.max_response_bytes, query.max_results);
+				const walk = createBudget(query.max_response_bytes, query.max_inbound_rows);
+				const omissions: OmittedItem[] = [];
 
-			// Ascending cost, and the whole-vault part last. Each part is offered whole: a
-			// truncated link list is a wrong graph wearing an array.
-			let outbound: readonly OutboundLinkValue[] | undefined;
-			let unresolved: readonly UnresolvedLinkValue[] | undefined;
-			let inbound: readonly InboundLinkRow[] | null | undefined;
+				// Ascending cost, and the whole-vault part last. Each part is offered whole: a
+				// truncated link list is a wrong graph wearing an array.
+				let outbound: readonly OutboundLinkValue[] | undefined;
+				let unresolved: readonly UnresolvedLinkValue[] | undefined;
+				let inbound: readonly InboundLinkRow[] | null | undefined;
 
-			if (direction !== 'in') {
-				const graph = await outboundFor(vault, snapshot.path, snapshot.content);
+				if (direction !== 'in') {
+					const graph = await outboundFor(vault, snapshot.path, snapshot.content);
 
-				const takenOutbound = offer(budget, graph.outbound);
-				budget = takenOutbound.budget;
-				if (takenOutbound.taken) {
-					outbound = graph.outbound;
-				} else {
-					omissions.push(partOmitted(path, 'outbound', takenOutbound.reason ?? 'max_bytes'));
-				}
-
-				const takenUnresolved = offer(budget, graph.unresolved);
-				budget = takenUnresolved.budget;
-				if (takenUnresolved.taken) {
-					unresolved = graph.unresolved;
-				} else {
-					omissions.push(partOmitted(path, 'unresolved', takenUnresolved.reason ?? 'max_bytes'));
-				}
-			}
-
-			if (direction !== 'out') {
-				// The only call that touches the vault-wide index. It is charged to `walk`,
-				// never to `budget`, so the rows it visits cost the caller the walk allowance
-				// and not one item of the page they asked for. `direction=out` never reaches
-				// it, which is why its `returned_items` is zero.
-				const walked = walkInboundRows(
-					await vault.structure.linkSnapshot(),
-					snapshot.path,
-					walk,
-				);
-
-				if (walked.rows === null) {
-					// A question the walk could not afford to answer, not a part that
-					// failed to fit — so it is declared after the byte passes rather than
-					// among them, and the field is null rather than a partial list.
-					omissions.push(partOmitted(path, 'inbound', 'max_items'));
-					inbound = null;
-				} else {
-					// Bytes against the page budget, because rows are part of the payload.
-					//
-					// **No item charge, and that is the point of the split.** Before it, the walk
-					// spent this budget one item per *row visited* — including rows whose count was
-					// zero and rows that were never returned — so `returned_items` described the
-					// server's work rather than the caller's answer, and `max_results` silently
-					// bounded how many links a graph could contain. Now the visit is paid to
-					// `max_inbound_rows` and this budget pays only for bytes.
-					const takenInbound = offer(budget, walked.rows);
-					budget = takenInbound.budget;
-					if (takenInbound.taken) {
-						inbound = walked.rows;
+					const takenOutbound = offer(budget, graph.outbound);
+					budget = takenOutbound.budget;
+					if (takenOutbound.taken) {
+						outbound = graph.outbound;
 					} else {
-						omissions.push(partOmitted(path, 'inbound', takenInbound.reason ?? 'max_bytes'));
+						omissions.push(partOmitted(path, 'outbound', takenOutbound.reason ?? 'max_bytes'));
+					}
+
+					const takenUnresolved = offer(budget, graph.unresolved);
+					budget = takenUnresolved.budget;
+					if (takenUnresolved.taken) {
+						unresolved = graph.unresolved;
+					} else {
+						omissions.push(partOmitted(path, 'unresolved', takenUnresolved.reason ?? 'max_bytes'));
 					}
 				}
+
+				if (direction !== 'out') {
+					// The only call that touches the vault-wide index. It is charged to `walk`,
+					// never to `budget`, so the rows it visits cost the caller the walk allowance
+					// and not one item of the page they asked for. `direction=out` never reaches
+					// it, which is why its `returned_items` is zero.
+					const walked = walkInboundRows(
+						await vault.structure.linkSnapshot(),
+						snapshot.path,
+						walk,
+					);
+
+					if (walked.rows === null) {
+						// A question the walk could not afford to answer, not a part that
+						// failed to fit — so it is declared after the byte passes rather than
+						// among them, and the field is null rather than a partial list.
+						omissions.push(partOmitted(path, 'inbound', 'max_items'));
+						inbound = null;
+					} else {
+						// Bytes against the page budget, because rows are part of the payload.
+						//
+						// **No item charge, and that is the point of the split.** Before it, the walk
+						// spent this budget one item per *row visited* — including rows whose count was
+						// zero and rows that were never returned — so `returned_items` described the
+						// server's work rather than the caller's answer, and `max_results` silently
+						// bounded how many links a graph could contain. Now the visit is paid to
+						// `max_inbound_rows` and this budget pays only for bytes.
+						const takenInbound = offer(budget, walked.rows);
+						budget = takenInbound.budget;
+						if (takenInbound.taken) {
+							inbound = walked.rows;
+						} else {
+							omissions.push(partOmitted(path, 'inbound', takenInbound.reason ?? 'max_bytes'));
+						}
+					}
+				}
+
+				const warnings = linkWarnings(inbound === null);
+
+				return c.json(
+					successContent(
+						{
+							path: snapshot.path,
+							direction,
+							...(outbound === undefined ? {} : { outbound }),
+							...(inbound === undefined ? {} : { inbound }),
+							...(unresolved === undefined ? {} : { unresolved }),
+						},
+						{ requestId: caller.requestId, ...(warnings.length === 0 ? {} : { warnings }) },
+						{ report: budgetReport(budget), omitted: omissions },
+					),
+					200,
+				);
+			} finally {
+				admission.release();
 			}
-
-			const warnings = linkWarnings(inbound === null);
-
-			return c.json(
-				successContent(
-					{
-						path: snapshot.path,
-						direction,
-						...(outbound === undefined ? {} : { outbound }),
-						...(inbound === undefined ? {} : { inbound }),
-						...(unresolved === undefined ? {} : { unresolved }),
-					},
-					{ requestId: caller.requestId, ...(warnings.length === 0 ? {} : { warnings }) },
-					{ report: budgetReport(budget), omitted: omissions },
-				),
-				200,
-			);
 		},
 	);
 }

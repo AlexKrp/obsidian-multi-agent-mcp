@@ -148,27 +148,31 @@ export function registerRevision(mount: RouteMount, services: ResolvedAppService
 
 			// Admission before any vault access, so a refused request costs one in-flight
 			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
-			await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
-			const query = c.req.valid('query');
-			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_revision');
+			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
+			try {
+				const query = c.req.valid('query');
+				const path = resolveNotePath(query.path, services.pathNormaliser, 'read_revision');
 
-			// `revisionProbeOf`, not `snapshotOf`: one read and one hash, with no `parseNote`
-			// behind it. That is the whole difference between this route and `/v1/note`, and it
-			// is the reason both exist.
-			const probe = await revisionProbeOf(requireVault(services), path);
+				// `revisionProbeOf`, not `snapshotOf`: one read and one hash, with no `parseNote`
+				// behind it. That is the whole difference between this route and `/v1/note`, and it
+				// is the reason both exist.
+				const probe = await revisionProbeOf(requireVault(services), path);
 
-			return c.json(
-				success(
-					{
-						path: probe.path,
-						revision: probe.revision,
-						mtime: probe.file.mtime,
-						size: probe.file.size,
-					},
-					caller.envelope,
-				),
-				200,
-			);
+				return c.json(
+					success(
+						{
+							path: probe.path,
+							revision: probe.revision,
+							mtime: probe.file.mtime,
+							size: probe.file.size,
+						},
+						caller.envelope,
+					),
+					200,
+				);
+			} finally {
+				admission.release();
+			}
 		},
 	);
 }

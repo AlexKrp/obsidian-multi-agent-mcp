@@ -156,6 +156,9 @@ export interface AdmissionServices {
  * arrival cost is the whole cost, and a request that empties its bucket *mid*
  * read cannot be half-answered anyway.
  *
+ * The caller must `release()` the returned admission in a `finally`: a slot nobody
+ * gives back refuses every later read by the same credential.
+ *
  * @throws ApiError `RATE_LIMITED` when the budget or the cap refuses on arrival,
  * or `INTERNAL_ERROR` when no runtime is composed.
  */
@@ -163,8 +166,8 @@ export async function admitVaultRead(
 	services: AdmissionServices,
 	credentialId: string,
 	deadlineAtMs: number | null,
-): Promise<void> {
-	await admitSearch(requireSearchRuntime(services.search), {
+): Promise<SearchAdmission> {
+	return await admitSearch(requireSearchRuntime(services.search), {
 		credentialId,
 		expectedCost: 1,
 		// Null and absent both mean "no deadline", and the two are different types at the

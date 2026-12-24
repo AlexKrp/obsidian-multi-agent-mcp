@@ -296,8 +296,8 @@
     {
       "path": "src/adapters/http/routes/links.ts",
       "layer": "adapters",
-      "code_lines": 302,
-      "total_lines": 594,
+      "code_lines": 306,
+      "total_lines": 598,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -381,8 +381,8 @@
     {
       "path": "src/adapters/http/routes/note.ts",
       "layer": "adapters",
-      "code_lines": 167,
-      "total_lines": 294,
+      "code_lines": 171,
+      "total_lines": 298,
       "external_imports": [
         "@hono/zod-openapi",
         "it did\n * not fit"
@@ -404,8 +404,8 @@
     {
       "path": "src/adapters/http/routes/properties.ts",
       "layer": "adapters",
-      "code_lines": 116,
-      "total_lines": 207,
+      "code_lines": 120,
+      "total_lines": 211,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -426,8 +426,8 @@
     {
       "path": "src/adapters/http/routes/revision.ts",
       "layer": "adapters",
-      "code_lines": 79,
-      "total_lines": 174,
+      "code_lines": 83,
+      "total_lines": 178,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -448,7 +448,7 @@
       "path": "src/adapters/http/routes/search-runtime.ts",
       "layer": "adapters",
       "code_lines": 83,
-      "total_lines": 190,
+      "total_lines": 193,
       "external_imports": [],
       "internal_imports": [
         "src/core/ratelimit.ts",
@@ -522,8 +522,8 @@
     {
       "path": "src/adapters/http/routes/structure.ts",
       "layer": "adapters",
-      "code_lines": 144,
-      "total_lines": 227,
+      "code_lines": 148,
+      "total_lines": 231,
       "external_imports": [
         "@hono/zod-openapi",
         "a ",

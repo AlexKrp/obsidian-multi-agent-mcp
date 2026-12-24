@@ -170,58 +170,62 @@ export function registerNoteStructure(mount: RouteMount, services: ResolvedAppSe
 
 			// Admission before any vault access, so a refused request costs one in-flight
 			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
-			await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
-			const query = c.req.valid('query');
+			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
+			try {
+				const query = c.req.valid('query');
 
-			requireAcceptableByteBudget(query.max_response_bytes);
-			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_structure');
+				requireAcceptableByteBudget(query.max_response_bytes);
+				const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_structure');
 
-			const vault = requireVault(services);
-			const snapshot = await snapshotOf(vault, path);
+				const vault = requireVault(services);
+				const snapshot = await snapshotOf(vault, path);
 
-			// Two budgets, because the walk is work and the response is a page. The walk is
-			// charged before anything is serialised, so a caller who cannot afford it learns it
-			// from `inbound: null` — but it is charged against `max_inbound_rows`, not against the
-			// `max_results` they asked for. One budget serving both meant asking for more items
-			// silently raised the walk ceiling, and capping the walk silently capped the page.
-			const page = createBudget(query.max_response_bytes, query.max_results);
-			const walk = createBudget(query.max_response_bytes, query.max_inbound_rows);
-			const links = await linkCountsFor(vault, path, walk);
+				// Two budgets, because the walk is work and the response is a page. The walk is
+				// charged before anything is serialised, so a caller who cannot afford it learns it
+				// from `inbound: null` — but it is charged against `max_inbound_rows`, not against the
+				// `max_results` they asked for. One budget serving both meant asking for more items
+				// silently raised the walk ceiling, and capping the walk silently capped the page.
+				const page = createBudget(query.max_response_bytes, query.max_results);
+				const walk = createBudget(query.max_response_bytes, query.max_inbound_rows);
+				const links = await linkCountsFor(vault, path, walk);
 
-			const narrowed = narrowProperties(snapshot.parsed.properties);
-			const candidate: StructureCandidate = {
-				properties: narrowed.properties,
-				headings: headingsOf(snapshot.parsed),
-				tags: tagsOf(snapshot.parsed),
-				links: links.links,
-				warnings: snapshot.parsed.warnings,
-				unrepresentableProperties: narrowed.unrepresentable,
-			};
+				const narrowed = narrowProperties(snapshot.parsed.properties);
+				const candidate: StructureCandidate = {
+					properties: narrowed.properties,
+					headings: headingsOf(snapshot.parsed),
+					tags: tagsOf(snapshot.parsed),
+					links: links.links,
+					warnings: snapshot.parsed.warnings,
+					unrepresentableProperties: narrowed.unrepresentable,
+				};
 
-			const fit = fitStructure(path, page, candidate, links.inboundIncomplete);
-			const warnings = advisoryWarnings({
-				inboundIncomplete: links.inboundIncomplete,
-				unrepresentableProperties: narrowed.unrepresentable,
-				frontmatterWarnings: snapshot.parsed.warnings,
-			});
+				const fit = fitStructure(path, page, candidate, links.inboundIncomplete);
+				const warnings = advisoryWarnings({
+					inboundIncomplete: links.inboundIncomplete,
+					unrepresentableProperties: narrowed.unrepresentable,
+					frontmatterWarnings: snapshot.parsed.warnings,
+				});
 
-			return c.json(
-				successContent(
-					{
-						path: snapshot.path,
-						revision: snapshot.revision,
-						frontmatter_present: snapshot.parsed.frontMatter.present,
-						...(fit.properties === undefined ? {} : { properties: fit.properties }),
-						...(fit.headings === undefined ? {} : { headings: fit.headings }),
-						...(fit.tags === undefined ? {} : { tags: fit.tags }),
-						...(fit.links === undefined ? {} : { links: fit.links }),
-						frontmatter_warnings: snapshot.parsed.warnings,
-					},
-					{ requestId: caller.requestId, ...(warnings.length === 0 ? {} : { warnings }) },
-					{ report: budgetReport(fit.budget), omitted: fit.omitted },
-				),
-				200,
-			);
+				return c.json(
+					successContent(
+						{
+							path: snapshot.path,
+							revision: snapshot.revision,
+							frontmatter_present: snapshot.parsed.frontMatter.present,
+							...(fit.properties === undefined ? {} : { properties: fit.properties }),
+							...(fit.headings === undefined ? {} : { headings: fit.headings }),
+							...(fit.tags === undefined ? {} : { tags: fit.tags }),
+							...(fit.links === undefined ? {} : { links: fit.links }),
+							frontmatter_warnings: snapshot.parsed.warnings,
+						},
+						{ requestId: caller.requestId, ...(warnings.length === 0 ? {} : { warnings }) },
+						{ report: budgetReport(fit.budget), omitted: fit.omitted },
+					),
+					200,
+				);
+			} finally {
+				admission.release();
+			}
 		},
 	);
 }

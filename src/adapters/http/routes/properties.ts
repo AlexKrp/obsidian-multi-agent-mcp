@@ -165,43 +165,47 @@ export function registerNoteProperties(mount: RouteMount, services: ResolvedAppS
 
 			// Admission before any vault access, so a refused request costs one in-flight
 			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
-			await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
-			const query = c.req.valid('query');
+			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
+			try {
+				const query = c.req.valid('query');
 
-			requireAcceptableByteBudget(query.max_response_bytes);
-			const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_properties');
+				requireAcceptableByteBudget(query.max_response_bytes);
+				const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_properties');
 
-			const vault = requireVault(services);
-			// No `linkCountsFor` here, so the item budget is never spent and never constrained:
-			// this route answers no graph question, and charging it for one it did not ask would
-			// make `max_results` mean two different things across the four note routes.
-			const budget = createBudget(query.max_response_bytes, query.max_results);
-			const snapshot = await snapshotOf(vault, path);
+				const vault = requireVault(services);
+				// No `linkCountsFor` here, so the item budget is never spent and never constrained:
+				// this route answers no graph question, and charging it for one it did not ask would
+				// make `max_results` mean two different things across the four note routes.
+				const budget = createBudget(query.max_response_bytes, query.max_results);
+				const snapshot = await snapshotOf(vault, path);
 
-			const narrowed = narrowProperties(snapshot.parsed.properties);
-			const taken = offer(budget, narrowed.properties);
-			const omissions = taken.taken ? [] : [omitted(path, taken.reason ?? 'max_bytes', 'properties')];
+				const narrowed = narrowProperties(snapshot.parsed.properties);
+				const taken = offer(budget, narrowed.properties);
+				const omissions = taken.taken ? [] : [omitted(path, taken.reason ?? 'max_bytes', 'properties')];
 
-			const warnings = advisoryWarnings({
-				inboundIncomplete: false,
-				unrepresentableProperties: narrowed.unrepresentable,
-				frontmatterWarnings: snapshot.parsed.warnings,
-			});
+				const warnings = advisoryWarnings({
+					inboundIncomplete: false,
+					unrepresentableProperties: narrowed.unrepresentable,
+					frontmatterWarnings: snapshot.parsed.warnings,
+				});
 
-			return c.json(
-				successContent(
-					{
-						path: snapshot.path,
-						revision: snapshot.revision,
-						frontmatter_present: snapshot.parsed.frontMatter.present,
-						...(taken.taken ? { properties: narrowed.properties } : {}),
-						frontmatter_warnings: snapshot.parsed.warnings,
-					},
-					{ requestId: caller.requestId, ...(warnings.length === 0 ? {} : { warnings }) },
-					{ report: budgetReport(taken.budget), omitted: omissions },
-				),
-				200,
-			);
+				return c.json(
+					successContent(
+						{
+							path: snapshot.path,
+							revision: snapshot.revision,
+							frontmatter_present: snapshot.parsed.frontMatter.present,
+							...(taken.taken ? { properties: narrowed.properties } : {}),
+							frontmatter_warnings: snapshot.parsed.warnings,
+						},
+						{ requestId: caller.requestId, ...(warnings.length === 0 ? {} : { warnings }) },
+						{ report: budgetReport(taken.budget), omitted: omissions },
+					),
+					200,
+				);
+			} finally {
+				admission.release();
+			}
 		},
 	);
 }
