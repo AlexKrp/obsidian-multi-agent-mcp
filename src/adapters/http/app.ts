@@ -56,11 +56,12 @@ import type { CredentialStore } from '../../core/auth/credentials.js';
 import type { ChangeService } from '../../core/changes/service.js';
 import { ChangeJournal } from '../../core/journal.js';
 import { nfcNormalise, type PathNormaliser } from '../../core/vault/paths.js';
-import type { VaultPorts } from '../../core/vault/ports.js';
+import type { AppPort, VaultPorts } from '../../core/vault/ports.js';
 import { errorResponse, invalidArgumentFromValidation } from './errors.js';
 import { NO_RUNTIME, type RuntimeStatus } from './runtime.js';
 import { registerCapabilities } from './routes/capabilities.js';
 import { registerAudit } from './routes/audit.js';
+import { registerBrowse } from './routes/browse.js';
 import { registerChanges } from './routes/changes.js';
 import { registerHealth } from './routes/health.js';
 import { registerNoteLinks } from './routes/links.js';
@@ -145,6 +146,8 @@ export interface AppServices {
 	readonly sessions?: SessionService;
 	/** Changing notes. Absent only where nothing may be changed, such as when the document is generated. */
 	readonly changes?: ChangeService;
+	/** The running app: folders, the daily note, and open tabs. Absent means the routes that need it answer `INTERNAL_ERROR`. */
+	readonly obsidian?: AppPort;
 	/** Toggle state and third-party plugin availability. */
 	readonly features?: FeatureState;
 	/** The clock and the correlation-id source. */
@@ -228,6 +231,7 @@ export interface AppServices {
 export interface ResolvedAppServices extends CheckServices {
 	readonly sessions: SessionService | null;
 	readonly changes: ChangeService | null;
+	readonly obsidian: AppPort | null;
 	readonly vault: VaultPorts | null;
 	readonly journal: ChangeJournal;
 	readonly runtime: RuntimeStatus;
@@ -258,6 +262,7 @@ export function resolveAppServices(services: AppServices): ResolvedAppServices {
 		auth: services.auth ?? anonymousAuthenticator,
 		sessions: services.sessions ?? null,
 		changes: services.changes ?? null,
+		obsidian: services.obsidian ?? null,
 		features: services.features ?? NO_FEATURES,
 		environment,
 		// Per app, not module state: two apps in one process must not share a
@@ -570,6 +575,7 @@ export function createApp(services: AppServices): OpenAPIHono {
 	registerSearchStatus(mount, resolved);
 	registerContext(mount, resolved);
 	registerChanges(mount, resolved);
+	registerBrowse(mount, resolved);
 
 	return app;
 }

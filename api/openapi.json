@@ -498,6 +498,29 @@
           "omitted"
         ]
       },
+      "ContentRange": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "total"
+        ],
+        "description": "With content_from: which characters `content` holds, and how many the note has. While `to` is less than `total`, ask again with content_from set to `to`. If `revision` changes on the way, start again."
+      },
       "ContextBundle": {
         "type": "object",
         "properties": {
@@ -776,6 +799,57 @@
         "additionalProperties": false,
         "description": "Create a note, and its folders. The path must be free."
       },
+      "DailyNote": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The day, as YYYY-MM-DD."
+          },
+          "path": {
+            "type": "string",
+            "description": "Where the note for that day is, or would be."
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "template_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The template Obsidian is set to use for a new daily note, or null."
+          }
+        },
+        "required": [
+          "date",
+          "path",
+          "exists",
+          "template_path"
+        ]
+      },
+      "DailyNoteResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/DailyNote"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
       "DeleteFile": {
         "type": "object",
         "properties": {
@@ -905,6 +979,80 @@
           "missing_dependencies",
           "required_scopes",
           "hot_reloadable"
+        ]
+      },
+      "FolderEntry": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "folder",
+              "file"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "For a folder: how many notes it holds, subfolders included."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "For a file: bytes on disk."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "For a file: when it last changed, UTC ISO 8601."
+          }
+        },
+        "required": [
+          "kind",
+          "path",
+          "name"
+        ]
+      },
+      "FolderResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "entries": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FolderEntry"
+                }
+              }
+            },
+            "required": [
+              "path",
+              "entries"
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ContentMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
         ]
       },
       "FrontMatterWarning": {
@@ -1239,6 +1387,23 @@
           "result",
           "code",
           "detail"
+        ]
+      },
+      "LabelCount": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "How many notes have it."
+          }
+        },
+        "required": [
+          "name",
+          "notes"
         ]
       },
       "MetadataPropertyCondition": {
@@ -1605,6 +1770,9 @@
             "type": "string",
             "description": "The note body, verbatim. Absent when include=metadata was asked for, or when it did not fit; in the latter case meta.omitted names this path with reason max_response_bytes."
           },
+          "content_range": {
+            "$ref": "#/components/schemas/ContentRange"
+          },
           "frontmatter_warnings": {
             "type": "array",
             "items": {
@@ -1757,6 +1925,49 @@
           "reason"
         ]
       },
+      "OpenNoteRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Vault-relative path, with its extension."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "OpenNoteResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
       "OpenSessionRequest": {
         "type": "object",
         "properties": {
@@ -1834,6 +2045,39 @@
           },
           "data": {
             "$ref": "#/components/schemas/ChangePlan"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ContentMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
+      "PropertyNamesResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LabelCount"
+                }
+              }
+            },
+            "required": [
+              "results"
+            ]
           },
           "meta": {
             "$ref": "#/components/schemas/ContentMeta"
@@ -2613,6 +2857,39 @@
         "additionalProperties": false,
         "description": "Add or replace properties. The ones not named stay as they are."
       },
+      "TagsResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LabelCount"
+                }
+              }
+            },
+            "required": [
+              "results"
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ContentMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
       "TextSearchFilters": {
         "type": "object",
         "properties": {
@@ -2773,6 +3050,51 @@
         "required": [
           "linktext",
           "from"
+        ]
+      },
+      "Workspace": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The file in front, or null."
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every file open in a tab, the active one included."
+          }
+        },
+        "required": [
+          "active",
+          "open"
+        ]
+      },
+      "WorkspaceResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/Workspace"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
         ]
       }
     },
@@ -3160,7 +3482,7 @@
           "notes"
         ],
         "summary": "Read one note: content, revision, properties, tags, headings, and link counts.",
-        "description": "One call answers what a note is. Content and every structure field except `links` are derived from the same revision of the same bytes, so the response cannot describe a note that never existed. `links` is a whole-vault graph query over an eventually-consistent index and says so in its own `source` field. Pass include=metadata for the shape of a note without its body; omit it for everything. Each part of the payload is budgeted and anything not returned is named in meta.omitted.",
+        "description": "One call answers what a note is. Content and every structure field except `links` are derived from the same revision of the same bytes, so the response cannot describe a note that never existed. `links` is a whole-vault graph query over an eventually-consistent index and says so in its own `source` field. Pass include=metadata for the shape of a note without its body; omit it for everything. Each part of the payload is budgeted and anything not returned is named in meta.omitted. A note whose text is too long for one answer is read in parts with content_from.",
         "x-scopes": [
           "vault:read",
           "links:read"
@@ -3186,6 +3508,20 @@
             "required": false,
             "description": "Ask for less than the whole note. Accepted values: metadata. `metadata` returns properties, tags, headings, and link counts with no body. Omit the parameter for the full read.",
             "name": "include",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Read only the text, from this character offset on: for a note too long for one answer, or for one section, from the offset of its heading. As many whole lines as fit are returned, and content_range says where they end. Not with include=metadata."
+            },
+            "required": false,
+            "description": "Read only the text, from this character offset on: for a note too long for one answer, or for one section, from the offset of its heading. As many whole lines as fit are returned, and content_range says where they end. Not with include=metadata.",
+            "name": "content_from",
             "in": "query"
           },
           {
@@ -4732,6 +5068,747 @@
           },
           "503": {
             "description": "The listener or the feature is switched off, or changes cannot be recorded, so none are made. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, JOURNAL_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/folder": {
+      "get": {
+        "operationId": "list_folder",
+        "tags": [
+          "browse"
+        ],
+        "summary": "List what is directly inside one folder.",
+        "description": "Folders first, then files, each by name. Files that are not notes are listed too. Hidden folders, such as the one with the settings, are not part of the vault and are never listed.",
+        "x-scopes": [
+          "vault:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "default": "",
+              "description": "The folder, as a vault-relative path. Leave it out for the top of the vault.",
+              "example": "Projects"
+            },
+            "required": false,
+            "description": "The folder, as a vault-relative path. Leave it out for the top of the vault.",
+            "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50000,
+              "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+            },
+            "required": false,
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000.",
+            "name": "max_response_bytes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 100,
+              "description": "Most entries one page may hold. The rest follow with meta.next_cursor."
+            },
+            "required": false,
+            "description": "Most entries one page may hold. The rest follow with meta.next_cursor.",
+            "name": "max_results",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+              "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+            },
+            "required": false,
+            "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the folder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A bad path or limit, or a cursor that no longer fits. One of: INVALID_PATH, INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault holds no folder at that path. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The in-flight cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tags": {
+      "get": {
+        "operationId": "list_tags",
+        "tags": [
+          "browse"
+        ],
+        "summary": "List the tags in use, with how many notes have each.",
+        "description": "Tags in the text and in the properties. Each spelling is counted on its own, and a nested tag counts only for itself: #project/web is not added to #project. Served from the index, so no file is read.",
+        "x-scopes": [
+          "metadata:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50000,
+              "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+            },
+            "required": false,
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000.",
+            "name": "max_response_bytes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 100,
+              "description": "Most entries one page may hold. The rest follow with meta.next_cursor."
+            },
+            "required": false,
+            "description": "Most entries one page may hold. The rest follow with meta.next_cursor.",
+            "name": "max_results",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+              "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+            },
+            "required": false,
+            "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+              "example": 5000
+            },
+            "required": false,
+            "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+            "name": "request_deadline_ms",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page, most used first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A bad limit, or a cursor from another question or an older vault state. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The in-flight cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/properties": {
+      "get": {
+        "operationId": "list_properties",
+        "tags": [
+          "browse"
+        ],
+        "summary": "List the property names in use, with how many notes have each.",
+        "description": "Names only, each spelling on its own. Served from the index, so no file is read.",
+        "x-scopes": [
+          "metadata:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50000,
+              "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+            },
+            "required": false,
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000.",
+            "name": "max_response_bytes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 100,
+              "description": "Most entries one page may hold. The rest follow with meta.next_cursor."
+            },
+            "required": false,
+            "description": "Most entries one page may hold. The rest follow with meta.next_cursor.",
+            "name": "max_results",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+              "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+            },
+            "required": false,
+            "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+              "example": 5000
+            },
+            "required": false,
+            "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+            "name": "request_deadline_ms",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page, most used first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyNamesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A bad limit, or a cursor from another question or an older vault state. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget above the published ceiling. One of: RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The in-flight cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/daily-note": {
+      "get": {
+        "operationId": "find_daily_note",
+        "tags": [
+          "browse"
+        ],
+        "summary": "Say where the daily note for a day is, and whether it exists.",
+        "description": "From the settings of the core \"Daily notes\" plugin. It creates nothing: a missing note is created with create_file, like any other.",
+        "x-scopes": [
+          "vault:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "YYYY-MM-DD. Leave it out for today, by the user's own clock.",
+              "example": "2026-12-24"
+            },
+            "required": false,
+            "description": "YYYY-MM-DD. Leave it out for today, by the user's own clock.",
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where it is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyNoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No such day, or a daily note folder this API does not reach. One of: INVALID_ARGUMENT, INVALID_PATH.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The in-flight cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener or the core Daily notes plugin is off. One of: TRANSPORT_DISABLED, INTEGRATION_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspace": {
+      "get": {
+        "operationId": "read_workspace",
+        "tags": [
+          "browse"
+        ],
+        "summary": "Say which note the user is looking at, and what else is open.",
+        "description": "Paths only. Needs the \"workspace\" feature.",
+        "x-scopes": [
+          "vault:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "What is open.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The in-flight cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener or the feature is switched off. One of: TRANSPORT_DISABLED, FEATURE_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspace/open": {
+      "post": {
+        "operationId": "open_note",
+        "tags": [
+          "browse"
+        ],
+        "summary": "Show one file to the user in Obsidian.",
+        "description": "Goes to the tab that already shows it, or opens a new one. It changes what the user is looking at and where their typing goes, and no file. Needs the \"workspace\" feature.",
+        "x-scopes": [
+          "vault:read"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenNoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It is in front now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenNoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A bad path. One of: INVALID_PATH, INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault holds no file at that path. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A body over the published limit. One of: FILE_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A Content-Type other than application/json. One of: UNSUPPORTED_MEDIA_TYPE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The in-flight cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener or the feature is switched off. One of: TRANSPORT_DISABLED, FEATURE_DISABLED.",
             "content": {
               "application/json": {
                 "schema": {

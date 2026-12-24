@@ -430,6 +430,29 @@ export interface VaultWriter {
 	revisionAt(path: string): Promise<string | null>;
 }
 
+/** One thing directly inside a folder. */
+export type FolderEntry =
+	| { readonly kind: 'folder'; readonly path: string; readonly name: string; readonly notes: number }
+	| { readonly kind: 'file'; readonly path: string; readonly name: string; readonly size: number; readonly mtime: number };
+
+export interface DailyNote {
+	/** The day it is for, as `YYYY-MM-DD`. */
+	readonly date: string;
+	readonly path: string;
+	readonly template: string | null;
+}
+
+/** What only the running app knows: folders, the Daily notes settings, and what is open. */
+export interface AppPort {
+	/** The direct children of a folder, `''` being the vault itself. Null when there is no such folder. */
+	listFolder(path: string): readonly FolderEntry[] | null;
+	/** Null when the core Daily notes plugin is off. `date` null is today, and `undefined` comes back for a day that does not exist. */
+	dailyNote(date: string | null): DailyNote | null | undefined;
+	openNotes(): { readonly active: string | null; readonly open: readonly string[] };
+	/** Show a file, in the tab that already has it or in a new one. False when there is no such file. */
+	show(path: string): Promise<boolean>;
+}
+
 export interface VaultPorts {
 	readonly files: VaultReader;
 	readonly structure: StructureReader;

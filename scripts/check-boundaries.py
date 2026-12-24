@@ -122,6 +122,7 @@ ROUTE_SIBLING_FILES = ("mount.ts", "note-read.ts", "search-runtime.ts")
 KNOWN_CYCLES: tuple[tuple[str, ...], ...] = (
     (
         "src/adapters/http/app.ts",
+        "src/adapters/http/routes/browse.ts",
         "src/adapters/http/routes/capabilities.ts",
         "src/adapters/http/routes/changes.ts",
         "src/adapters/http/routes/context.ts",

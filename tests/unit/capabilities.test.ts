@@ -4,7 +4,7 @@ import { buildCapabilityReport } from '../../src/core/capabilities/service.js';
 import { NO_DEPENDENCIES, staticProbe, type DependencyStatus } from '../../src/core/dependencies.js';
 import { assertFeatureEnabled, requireFeature, type GateContext } from '../../src/core/features/gate.js';
 import { ApiError } from '../../src/types.js';
-import type { FeatureId } from '../../src/toggles.js';
+import { FEATURE_TOGGLES, type FeatureId } from '../../src/toggles.js';
 
 const ALL_AVAILABLE: DependencyStatus = {
 	'smart-connections': true,
@@ -67,7 +67,7 @@ describe('capability report', () => {
 	});
 
 	it('lists every feature in the registry', () => {
-		expect(report([]).features).toHaveLength(9);
+		expect(report([]).features.map(({ id }) => id)).toEqual(FEATURE_TOGGLES.map(({ id }) => id));
 	});
 
 	it('marks an untouched feature disabled with a reason', () => {

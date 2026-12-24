@@ -48,6 +48,7 @@ export const FEATURE_IDS = [
 	'delete',
 	'events',
 	'legacy-adapter',
+	'workspace',
 ] as const;
 
 export type FeatureId = (typeof FEATURE_IDS)[number];
@@ -78,6 +79,8 @@ export interface FeatureToggle {
 	 * UI rather than silently waiting for a restart.
 	 */
 	readonly hotReloadable: boolean;
+	/** Reserved for a later version. Not offered in settings, because switching it on would do nothing. */
+	readonly planned?: true;
 }
 
 export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
@@ -104,6 +107,7 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		scopes: ['search:read'],
 		dependencies: ['smart-connections'],
 		hotReloadable: true,
+		planned: true,
 	},
 	{
 		id: 'context',
@@ -156,6 +160,7 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		scopes: ['templates:execute'],
 		dependencies: ['templater'],
 		hotReloadable: true,
+		planned: true,
 	},
 	{
 		id: 'commands',
@@ -165,6 +170,7 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		scopes: ['commands:execute'],
 		dependencies: [],
 		hotReloadable: true,
+		planned: true,
 	},
 	{
 		id: 'dataview',
@@ -174,6 +180,7 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		scopes: ['search:read'],
 		dependencies: ['dataview'],
 		hotReloadable: true,
+		planned: true,
 	},
 	{
 		id: 'delete',
@@ -194,6 +201,7 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		scopes: ['vault:read'],
 		dependencies: [],
 		hotReloadable: false,
+		planned: true,
 	},
 	{
 		id: 'legacy-adapter',
@@ -204,6 +212,18 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		scopes: ['vault:read', 'vault:update'],
 		dependencies: [],
 		hotReloadable: false,
+		planned: true,
+	},
+	{
+		id: 'workspace',
+		label: 'Open notes',
+		description:
+			'Let agents see which notes you have open, and open a note for you. Opening one changes what is on ' +
+			'your screen and where your typing goes.',
+		defaultEnabled: false,
+		scopes: ['vault:read'],
+		dependencies: [],
+		hotReloadable: true,
 	},
 ] as const satisfies readonly FeatureToggle[];
 

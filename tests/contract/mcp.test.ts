@@ -5,6 +5,7 @@
  */
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import type { App } from 'obsidian';
 import { describe, expect, it } from 'vitest';
 
 import { createMcpEndpoint } from '../../src/adapters/mcp/endpoint.js';
@@ -14,6 +15,7 @@ import { breakingToolChanges, renderMcpTools } from '../../src/contract/mcp-tool
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import type { FeatureId } from '../../src/toggles.js';
 import { MAX_CHANGE_BODY_BYTES, MAX_REQUEST_BODY_BYTES } from '../../src/core/limits.js';
+import { createObsidianAppPort } from '../../src/integrations/obsidian-app.js';
 import { openChanges } from '../support/changes-harness.js';
 import { mockVaultServices, portsOver } from './fixtures.js';
 
@@ -49,6 +51,7 @@ async function setUp(
 	const services: AppServices = {
 		...mockVaultServices(),
 		vault: portsOver(changes.mock),
+		obsidian: createObsidianAppPort(changes.mock as unknown as App, () => null),
 		changes: changes.service,
 		journal,
 		transport: { enabled: (id) => on[id] },
@@ -161,6 +164,12 @@ describe('the tool list', () => {
 			['search_text', true],
 			['search_metadata', true],
 			['read_context', true],
+			['list_folder', true],
+			['list_tags', true],
+			['list_properties', true],
+			['find_daily_note', true],
+			['read_workspace', true],
+			['open_note', false],
 			['plan_changes', true],
 			['apply_changes', false],
 			['undo_changes', false],
@@ -224,6 +233,14 @@ describe('the same call over REST and MCP', () => {
 		['search_metadata', { tags: 'plan' }, '/v1/search/metadata', 'POST'],
 		['read_context', { path: 'Plan A.md', purpose: 'test', include: ['content', 'links'] }, '/v1/context', 'POST'],
 		['read_context', { path: 'Plan A.md' }, '/v1/context', 'POST'],
+		['read_note', { path: 'Plan A.md', content_from: 8 }, '/v1/note?path=Plan%20A.md&content_from=8', 'GET'],
+		['list_folder', {}, '/v1/folder', 'GET'],
+		['list_folder', { path: 'Missing' }, '/v1/folder?path=Missing', 'GET'],
+		['list_tags', { max_results: 5 }, '/v1/tags?max_results=5', 'GET'],
+		['list_properties', {}, '/v1/properties', 'GET'],
+		['find_daily_note', {}, '/v1/daily-note', 'GET'],
+		['read_workspace', {}, '/v1/workspace', 'GET'],
+		['open_note', { path: 'Beta.md' }, '/v1/workspace/open', 'POST'],
 		['plan_changes', { path: 'Beta.md', expected_revision: 'old', operation: { type: 'delete_file' } }, '/v1/changes/plan', 'POST'],
 		['apply_changes', { change_id: 'chg_none', idempotency_key: 'k' }, '/v1/changes/apply', 'POST'],
 		['undo_changes', { change_id: 'chg_none', idempotency_key: 'k' }, '/v1/changes/undo', 'POST'],

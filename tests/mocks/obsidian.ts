@@ -391,6 +391,16 @@ export interface MockMetadataCache {
 export interface MockWorkspace {
 	readonly layoutReady: boolean;
 	onLayoutReady(callback: () => void): void;
+	getActiveFile(): MockFile | null;
+	iterateRootLeaves(callback: (leaf: MockLeaf) => unknown): void;
+	getLeaf(newLeaf?: 'tab'): MockLeaf;
+	setActiveLeaf(leaf: MockLeaf, params?: { focus?: boolean }): void;
+	revealLeaf(leaf: MockLeaf): Promise<void>;
+}
+
+export interface MockLeaf {
+	getViewState(): { readonly type: string; readonly state?: Record<string, unknown> };
+	openFile(file: MockFile): Promise<void>;
 }
 
 /**
@@ -885,11 +895,33 @@ export function createMockApp(fixture: MockVaultFixture = {}): MockApp {
 		unresolvedLinks: links.unresolved,
 	};
 
+	const leaves: MockLeaf[] = [];
+	const shown = new Map<MockLeaf, MockFile>();
+	let activeLeaf: MockLeaf | null = null;
 	const workspace: MockWorkspace = {
 		layoutReady: true,
 		onLayoutReady: (callback) => {
 			callback();
 		},
+		getActiveFile: () => (activeLeaf === null ? null : (shown.get(activeLeaf) ?? null)),
+		iterateRootLeaves: (callback) => {
+			leaves.forEach((leaf) => callback(leaf));
+		},
+		getLeaf: () => {
+			const leaf: MockLeaf = {
+				getViewState: () => ({ type: 'markdown', state: { file: shown.get(leaf)?.path } }),
+				openFile: async (file) => {
+					shown.set(leaf, file);
+					activeLeaf = leaf;
+				},
+			};
+			leaves.push(leaf);
+			return leaf;
+		},
+		setActiveLeaf: (leaf) => {
+			activeLeaf = leaf;
+		},
+		revealLeaf: async () => undefined,
 	};
 
 	const fileManager: MockFileManager = {

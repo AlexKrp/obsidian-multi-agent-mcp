@@ -40,7 +40,7 @@
  * held and the next load reporting `PORT_IN_USE` against itself.
  */
 
-import { FileSystemAdapter, Notice, Plugin } from 'obsidian';
+import { FileSystemAdapter, moment, Notice, Plugin } from 'obsidian';
 import { serve } from '@hono/node-server';
 
 import { buildCapabilityReport, type CapabilityReport } from './core/capabilities/service.js';
@@ -55,6 +55,7 @@ import type { TextSearchItem } from './core/search/text.js';
 import type { MetadataSearchItem } from './core/search/metadata.js';
 import type { DependencyStatus } from './core/dependencies.js';
 import { historyFolder, openChangeStore } from './integrations/change-store.js';
+import { createObsidianAppPort } from './integrations/obsidian-app.js';
 import { createObsidianDependencyProbe } from './integrations/dependencies-obsidian.js';
 import { obsidianNormalise } from './integrations/obsidian-path.js';
 import { createObsidianVaultPorts } from './integrations/obsidian-vault.js';
@@ -464,6 +465,10 @@ export default class AgenticObsidianPlugin extends Plugin {
 			auth: this.credentials,
 			sessions: this.credentials,
 			...(this.changes === null ? {} : { changes: this.changes }),
+			obsidian: createObsidianAppPort(this.app, (date, pattern) => {
+				const day = date === null ? moment() : moment(date, 'YYYY-MM-DD', true);
+				return day.isValid() ? day.format(pattern) : null;
+			}),
 
 			// The search services. Built per listener rather than held on the plugin, so a
 			// settings change that restarts the transport does not silently swap the caches out

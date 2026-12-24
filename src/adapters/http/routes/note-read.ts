@@ -70,6 +70,7 @@ import { ApiError } from '../../../errors.js';
 import {
 	blockingReasons,
 	omitted,
+	remainingBytes,
 	spend,
 	type Budget,
 	type BudgetOmissionReason,
@@ -481,6 +482,38 @@ export function offer<T>(
  * `headings`, `tags`, `links`, `content`, and `inbound` are the relations these routes report.
  * `path` is the note, which is where a dropped part can be found again.
  */
+/**
+ * The part of a text from `from` on that fits the budget, ending after a whole line when one fits.
+ *
+ * Returns where it ends. That is `from` itself when not even one character fits.
+ */
+export function fittingEnd(budget: Budget, text: string, from: number): number {
+	const fits = (end: number): boolean => offer(budget, text.slice(from, end)).taken;
+	if (fits(text.length)) {
+		return text.length;
+	}
+	let low = from;
+	// A character costs at least one byte, so nothing past this can fit.
+	let high = Math.min(text.length, from + remainingBytes(budget) + 1);
+	while (high - low > 1) {
+		const middle = Math.floor((low + high) / 2);
+		if (fits(middle)) {
+			low = middle;
+		} else {
+			high = middle;
+		}
+	}
+	if (low === from) {
+		return from;
+	}
+	const line = text.lastIndexOf('\n', low - 1) + 1;
+	if (line > from) {
+		return line;
+	}
+	// One very long line: cut inside it, but never between the two halves of one character.
+	return /[\ud800-\udbff]/.test(text.charAt(low - 1)) ? low - 1 : low;
+}
+
 export function partOmitted(path: string, relation: string, reason: BudgetOmissionReason): OmittedItem {
 	return omitted(path, reason, relation);
 }
@@ -1126,6 +1159,12 @@ export const noteQuerySchema = z
 	.object({
 		path: pathQueryField,
 		include: includeQueryField,
+		content_from: z.coerce.number().int().min(0).optional().openapi({
+			description:
+				'Read only the text, from this character offset on: for a note too long for one answer, or for ' +
+				'one section, from the offset of its heading. As many whole lines as fit are returned, and ' +
+				'content_range says where they end. Not with include=metadata.',
+		}),
 		max_response_bytes: maxBytesQueryField,
 		max_results: maxResultsQueryField,
 	})

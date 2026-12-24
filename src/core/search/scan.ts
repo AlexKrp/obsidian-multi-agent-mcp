@@ -335,6 +335,11 @@ export function takePage<T extends { readonly path: string }>(
 	items: readonly T[],
 	request: PageRequest,
 ): Page<T> {
+	return pageOf(items, request, ({ path }) => path);
+}
+
+/** `takePage` for things that are not files. `nameOf` is how an item that did not fit is named. */
+export function pageOf<T>(items: readonly T[], request: PageRequest, nameOf: (item: T) => string): Page<T> {
 	let budget = createBudget(request.max_response_bytes, request.max_results);
 	const offset =
 		request.cursor === undefined
@@ -359,7 +364,7 @@ export function takePage<T extends { readonly path: string }>(
 		if (blocked.length > 0) {
 			// `max_results` cannot be the blocker here — the loop bound above already refused
 			// that — so this is a byte refusal, and `max_response_bytes` is the honest reason to name.
-			omissions.push(omitted(item.path, blocked.includes('max_bytes') ? 'max_bytes' : 'max_items'));
+			omissions.push(omitted(nameOf(item), blocked.includes('max_bytes') ? 'max_bytes' : 'max_items'));
 			next = index;
 			break;
 		}

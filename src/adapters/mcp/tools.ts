@@ -22,6 +22,8 @@ interface ToolText {
 	/** Input descriptions that replace the route's. */
 	readonly wording?: Readonly<Record<string, string>>;
 	readonly changesNotes?: true;
+	/** It changes something, but no note. */
+	readonly acts?: true;
 }
 
 const NOTE_PATH =
@@ -37,6 +39,7 @@ const TOOL_TEXTS: readonly ToolText[] = [
 			'subagents included: never reuse or hand over an id, because the user sees one row per session. ' +
 			'A session ends after an hour unused; if a call answers AUTH_REQUIRED, open another.',
 		session: 'none',
+		acts: true,
 	},
 	{
 		name: 'read_capabilities',
@@ -54,7 +57,9 @@ const TOOL_TEXTS: readonly ToolText[] = [
 			'revision. Pass include="metadata" to get everything except the text, which is much smaller. ' +
 			'Tags set in the properties are in properties.tags; the tags field lists only #tags in the text. ' +
 			'Costs one file read. If meta.truncated is true the answer is partial, and meta.omitted says what ' +
-			'is missing and why. It does not list the links themselves: use read_note_links.',
+			'is missing and why. A text over about 50,000 bytes does not fit: read it in parts with content_from, ' +
+			'starting at 0. With the offset of a heading, content_from reads from that heading on. It does not ' +
+			'list the links themselves: use read_note_links.',
 		session: 'required',
 		without: ['max_results'],
 		wording: { path: NOTE_PATH },
@@ -105,6 +110,53 @@ const TOOL_TEXTS: readonly ToolText[] = [
 			'Parts that do not fit are named in meta.omitted. "similar" is not available yet.',
 		session: 'required',
 		wording: { path: NOTE_PATH },
+	},
+	{
+		name: 'list_folder',
+		description:
+			'List what is directly inside one folder: subfolders, each with how many notes it holds, and files, ' +
+			'also ones that are not notes. Leave out path for the top of the vault. Use it to learn how a vault is ' +
+			'organised, or where a new note belongs. It costs no read budget. To list all notes under a folder, ' +
+			'use search_metadata with path_prefix.',
+		session: 'required',
+	},
+	{
+		name: 'list_tags',
+		description:
+			'List the tags in use and how many notes have each, most used first. Use it before filtering by tag, ' +
+			'or before tagging a note, so that you use the spelling this vault uses. It reads no notes.',
+		session: 'required',
+	},
+	{
+		name: 'list_properties',
+		description:
+			'List the property names in use and how many notes have each, most used first. Use it before searching ' +
+			'by property or setting one, so that you use the name this vault uses. Names only, not values.',
+		session: 'required',
+	},
+	{
+		name: 'find_daily_note',
+		description:
+			"Say where the user's daily note is, for today or another day, and whether it exists. Use it whenever " +
+			'the user says "today\'s note", and never guess the path. It creates nothing: if exists is false and ' +
+			'you should write to it, create it at that path with plan_changes and create_file, and start from the ' +
+			'note at template_path if there is one.',
+		session: 'required',
+	},
+	{
+		name: 'read_workspace',
+		description:
+			'Say which note the user has in front of them, and what else is open. Use it when they say "this note" ' +
+			'or "the note I have open". Paths only: read the text with read_note.',
+		session: 'required',
+	},
+	{
+		name: 'open_note',
+		description:
+			'Show a note to the user in Obsidian. It changes what is on their screen, so do it only when they ask ' +
+			'to see or open something, not after every edit.',
+		session: 'required',
+		acts: true,
 	},
 	{
 		name: 'plan_changes',
@@ -208,7 +260,7 @@ export function buildTools(document: ToolSource): readonly McpTool[] {
 				annotations:
 					text.changesNotes === true
 						? { readOnlyHint: false, destructiveHint: true, idempotentHint: true }
-						: { readOnlyHint: text.name !== 'open_session' },
+						: { readOnlyHint: text.acts !== true, ...(text.name === 'open_note' ? { destructiveHint: false, idempotentHint: true } : {}) },
 				_meta: { 'anthropic/maxResultSizeChars': MAX_RESULT_CHARS },
 			},
 		};

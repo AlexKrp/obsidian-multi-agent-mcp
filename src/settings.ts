@@ -567,7 +567,7 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		return {
 			type: 'group',
 			heading: 'Features',
-			items: FEATURE_TOGGLES.map((toggle) => {
+			items: FEATURE_TOGGLES.filter(({ planned }) => planned !== true).map((toggle) => {
 				const capability = report.features.find((entry) => entry.id === toggle.id);
 				const missing = capability?.missing_dependencies ?? [];
 				const notes = [`Requires ${toggle.scopes.join(', ')}.`];

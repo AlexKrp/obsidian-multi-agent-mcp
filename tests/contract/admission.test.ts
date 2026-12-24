@@ -19,6 +19,8 @@ const ROUTES = [
 	'/v1/note/links',
 ] as const;
 
+const BROWSE = ['/v1/folder', '/v1/tags', '/v1/properties', '/v1/daily-note', '/v1/workspace'] as const;
+
 function appOverRealRuntime() {
 	const runtime = createRuntime();
 	let admitted = 0;
@@ -60,4 +62,13 @@ describe.each(ROUTES)('GET %s', (route) => {
 		expect(admitted()).toBe(1);
 		expect(runtime.inFlightScans()).toBe(0);
 	});
+});
+
+it.each(BROWSE)('GET %s releases its slot, whether it is served or refused', async (route) => {
+	const { app, runtime, admitted } = appOverRealRuntime();
+	for (const query of ['', '?path=Missing', '?max_results=1']) {
+		await app.request(`${route}${query}`);
+	}
+	expect(admitted()).toBeGreaterThan(0);
+	expect(runtime.inFlightScans()).toBe(0);
 });

@@ -45,6 +45,7 @@ def main() -> int:
         if status["state"] != "listening":
             sys.exit(f"e2e: the listener did not start: {status}")
         failed = ask(load.Client("mcp", status["port"], status["token"], "check"))
+        failed += look(load.Client("mcp", status["port"], status["token"], "check"))
         failed += change(status["port"])
     finally:
         load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(status['role'])}).then(()=>true)")
@@ -97,6 +98,62 @@ def ask(client: load.Client) -> list[str]:
     hint = data("read_note", path="Old folder/Alpha Note.md")["recovery"]
     expect("a missing note, found by following the hint",
            "Alpha Note.md" in paths(hint["tool"], **hint["parameters"]), True)
+    return failed
+
+
+def look(client: load.Client) -> list[str]:
+    """Folders, labels, the daily note, and open tabs, as Obsidian itself sees them."""
+    failed: list[str] = []
+    features = load.evaluate(f"{load.PLUGIN}.settings.features")
+    daily = "app.internalPlugins.plugins['daily-notes']"
+    before = load.evaluate(f"({{on:{daily}.enabled,options:{daily}.instance.options??null}})")
+
+    def expect(question: str, actual: object, wanted: object) -> None:
+        good = actual == wanted
+        print(f"{'ok  ' if good else 'FAIL'} {question}" + ("" if good else f": wanted {wanted}, got {actual}"))
+        if not good:
+            failed.append(question)
+
+    def data(tool: str, **arguments: object) -> dict:
+        payload = client.call(tool, arguments)[1]
+        return payload.get("data") or payload["error"]
+
+    def set_daily(on: bool, options: object) -> None:
+        load.evaluate(f"(async()=>{{await {daily}.{'enable' if on else 'disable'}(false);"
+                      f"{daily}.instance.options={json.dumps(options)};return true}})()")
+
+    try:
+        top = data("list_folder")["entries"]
+        expect("the top of the vault", [entry["path"] for entry in top],
+               ["Notes", "Alpha Note.md", "Beta Note.md", "Café.md", "README.md"])
+        expect("the size of a file", top[1]["size"], load.evaluate("app.vault.getFileByPath('Alpha Note.md').stat.size"))
+        expect("inside a folder", [entry["path"] for entry in data("list_folder", path="Notes")["entries"]], ["Notes/Nested.md"])
+        expect("tags in use", data("list_tags")["results"][0], {"name": "#fixture", "notes": len(SEED)})
+        expect("property names in use", [found["name"] for found in data("list_properties")["results"]], ["tags", "type"])
+
+        set_daily(True, None)
+        today = load.evaluate("window.moment().format('YYYY-MM-DD')")
+        expect("today's note, with nothing set", data("find_daily_note"),
+               {"date": today, "path": f"{today}.md", "exists": False, "template_path": None})
+        set_daily(True, {"folder": "Notes", "format": "[Nes]YY", "template": "README"})
+        expect("a daily note, with everything set", data("find_daily_note", date="2026-12-24"),
+               {"date": "2026-12-24", "path": "Notes/Nes26.md", "exists": False, "template_path": "README.md"})
+        set_daily(False, None)
+        expect("a daily note, with the plugin off", data("find_daily_note")["code"], "INTEGRATION_UNAVAILABLE")
+
+        load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('workspace',false).then(()=>true)")
+        expect("open notes, switched off", data("read_workspace")["code"], "FEATURE_DISABLED")
+        load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('workspace',true).then(()=>true)")
+        load.evaluate("(()=>{app.workspace.detachLeavesOfType('markdown');return true})()")
+        for path in ("Beta Note.md", "Café.md", "Beta Note.md"):
+            expect(f"open {ascii(path)}", data("open_note", path=path), {"path": path})
+        expect("what is open", data("read_workspace"), {"active": "Beta Note.md", "open": ["Beta Note.md", "Café.md"]})
+        expect("one tab for each", load.evaluate("app.workspace.getLeavesOfType('markdown').length"), 2)
+    finally:
+        load.evaluate("(()=>{app.workspace.detachLeavesOfType('markdown');return true})()")
+        set_daily(before["on"], before["options"])
+        if "workspace" not in features:
+            load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('workspace',false).then(()=>true)")
     return failed
 
 
