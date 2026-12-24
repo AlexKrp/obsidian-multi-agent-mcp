@@ -1,20 +1,18 @@
 """The write half of `task e2e:load`: a team changing one note at the same moment.
 
-Run as `task e2e:load -- --writes`. In each round every agent reads the shared note, then all of them plan
-and apply together, so nearly every round has a conflict. Each agent adds one line of its own, retries twice
-after a conflict, and gives up after that, as docs/write-model.md tells it to. Some answers are thrown away
-and asked for again with the same key.
+Run as `task e2e:load -- --writes`, over either transport. In each round every agent reads the shared
+note, then all of them plan and apply together, so nearly every round has a conflict. Each agent adds one
+line of its own, retries twice after a conflict, and gives up after that, as docs/write-model.md tells it
+to. Some answers are thrown away and asked for again with the same key.
 
 The proof is the note itself: every line that was reported as applied is there once, and no other line is.
 """
 
 from __future__ import annotations
 
-import http.client
 import json
 import threading
 import time
-import urllib.parse
 import uuid
 
 RETRIES = 2
@@ -22,51 +20,43 @@ APPLY_P95_MS = 1000
 
 
 class Writer(threading.Thread):
-    def __init__(self, load, index: int, port: int, token: str, run: "Run") -> None:
+    def __init__(self, index: int, client, run: "Run") -> None:
         super().__init__(daemon=True)
-        self.load, self.index, self.port, self.run_, self.token = load, index, port, run, token
+        self.index, self.client, self.run_ = index, client, run
         self.applied: list[tuple[str, str]] = []
         self.given_up: list[str] = []
         self.conflicts = self.lost = 0
         self.apply_ms: list[float] = []
         self.wrong: list[str] = []
 
-    def call(self, method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+    def call(self, tool: str, arguments: dict) -> tuple[int, dict]:
         for _ in range(6):
-            status, payload = self.load.request(self.port, self.token, method, path, body)
+            status, payload = self.client.call(tool, arguments)
             if status != 429:
                 break
             time.sleep(payload["error"]["recovery"]["parameters"]["retry_after_ms"] / 1000)
         return status, payload
 
-    def lose_reply(self, body: dict) -> None:
-        """Send an apply and hang up without reading the answer."""
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
-        connection.request("POST", "/v1/changes/apply", json.dumps(body), {
-            "authorization": f"Bearer {self.token}", "content-type": "application/json",
-        })
-        connection.close()
-        self.lost += 1
-
     def add(self, note: str, line: str, together: bool, lose: bool) -> None:
         key = str(uuid.uuid4())
         for attempt in range(1 + RETRIES):
-            status, read = self.call("GET", f"/v1/revision?{urllib.parse.urlencode({'path': note})}")
+            status, read = self.call("read_note", {"path": note, "include": "metadata"})
             if together and attempt == 0:
                 self.run_.barrier.wait()
-            status, plan = self.call("POST", "/v1/changes/plan", {
+            status, plan = self.call("plan_changes", {
                 "path": note, "expected_revision": read["data"]["revision"],
                 "operation": {"type": "append_to_section", "content": line},
             })
             if status == 200:
                 body = {"change_id": plan["data"]["change_id"], "idempotency_key": key}
                 if lose:
-                    self.lose_reply(body)
+                    self.client.call("apply_changes", body, lose=True)
+                    self.lost += 1
                 started = time.monotonic()
-                status, answer = self.call("POST", "/v1/changes/apply", body)
+                status, answer = self.call("apply_changes", body)
                 self.apply_ms.append((time.monotonic() - started) * 1000)
                 if status == 200:
-                    again = self.call("POST", "/v1/changes/apply", body)[1]
+                    again = self.call("apply_changes", body)[1]
                     if again.get("data") != answer["data"] or not again["meta"]["warnings"]:
                         self.wrong.append(f"a repeated key answered differently: {again}")
                     self.applied.append((note, line))
@@ -121,13 +111,15 @@ def main(load, options) -> int:
     load.evaluate("(window.__load.long.length=0,true)")
 
     run = Run(options.agents, options.seconds)
-    tokens = [load.Client("rest", status["port"], status["token"], f"writer-{i}").token for i in range(options.agents)]
-    team = [Writer(load, index, status["port"], token, run) for index, token in enumerate(tokens)]
+    team = [
+        Writer(index, load.Client(options.transport, status["port"], status["token"], f"writer-{index}"), run)
+        for index in range(options.agents)
+    ]
     for note in [run.shared, *(run.own(index) for index in range(options.agents))]:
-        plan = team[0].call("POST", "/v1/changes/plan", {
+        plan = team[0].call("plan_changes", {
             "path": note, "expected_revision": None, "operation": {"type": "create_file", "content": "# Log\n"},
         })[1]
-        team[0].call("POST", "/v1/changes/apply", {"change_id": plan["data"]["change_id"], "idempotency_key": note})
+        team[0].call("apply_changes", {"change_id": plan["data"]["change_id"], "idempotency_key": note})
     for writer in team:
         writer.start()
     for writer in team:
@@ -171,6 +163,7 @@ def main(load, options) -> int:
     print(json.dumps({
         "obsidian": load.evaluate("require('electron').ipcRenderer.sendSync('version')"),
         "agents": options.agents,
+        "transport": options.transport,
         "window": options.window,
         "rounds": run.rounds,
         "applied": len(applied),

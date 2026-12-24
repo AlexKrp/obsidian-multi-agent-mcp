@@ -131,12 +131,16 @@ def set_window(mode: str, hidden_for: float) -> None:
     time.sleep(max(0, hidden_for - since))
 
 
-def request(port: int, token: str, method: str, path: str, body: dict | None) -> tuple[int, dict]:
+def request(port: int, token: str, method: str, path: str, body: dict | None, lose: bool = False) -> tuple[int, dict]:
+    """Send one request. With `lose`, hang up without reading the answer."""
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=90)
     headers = {"authorization": f"Bearer {token}", "accept": "application/json, text/event-stream"}
     if body is not None:
         headers["content-type"] = "application/json"
     connection.request(method, path, None if body is None else json.dumps(body), headers)
+    if lose:
+        connection.close()
+        return 0, {}
     response = connection.getresponse()
     text = response.read().decode("utf-8")
     connection.close()
@@ -145,20 +149,22 @@ def request(port: int, token: str, method: str, path: str, body: dict | None) ->
     return response.status, json.loads(text)
 
 
-def rest(port: int, token: str, tool: str, arguments: dict) -> tuple[int, dict]:
-    if tool == "open_session":
-        return request(port, token, "POST", "/v1/sessions", arguments)
-    if tool == "search_text":
-        return request(port, token, "POST", "/v1/search/text", arguments)
+def rest(port: int, token: str, tool: str, arguments: dict, lose: bool = False) -> tuple[int, dict]:
+    posts = {
+        "open_session": "/v1/sessions", "search_text": "/v1/search/text",
+        "plan_changes": "/v1/changes/plan", "apply_changes": "/v1/changes/apply",
+    }
+    if tool in posts:
+        return request(port, token, "POST", posts[tool], arguments, lose)
     path = {"read_note": "/v1/note", "read_note_links": "/v1/note/links"}[tool]
     return request(port, token, "GET", f"{path}?{urllib.parse.urlencode(arguments)}", None)
 
 
-def mcp(port: int, token: str, tool: str, arguments: dict) -> tuple[int, dict]:
+def mcp(port: int, token: str, tool: str, arguments: dict, lose: bool = False) -> tuple[int, dict]:
     """One tool call as a 2025-11-25 client sends it. Returns the envelope, as `rest` does."""
     status, reply = request(port, token, "POST", "/mcp", {
         "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments},
-    })
+    }, lose)
     if status != 200:
         return status, reply
     envelope = reply["result"]["structuredContent"]
@@ -179,8 +185,8 @@ class Client:
         else:
             self.token = payload["data"]["token"]
 
-    def call(self, tool: str, arguments: dict) -> tuple[int, dict]:
-        return self.send(self.port, self.token, tool, {**self.extra, **arguments})
+    def call(self, tool: str, arguments: dict, lose: bool = False) -> tuple[int, dict]:
+        return self.send(self.port, self.token, tool, {**self.extra, **arguments}, lose)
 
 
 class Agent(threading.Thread):
@@ -264,7 +270,7 @@ def main() -> int:
     parser.add_argument("--window", choices=("visible", "hidden", "minimized"), default="visible")
     parser.add_argument("--hidden-for", type=float, default=0, help="least seconds hidden or minimized before measuring")
     parser.add_argument("--seconds", type=float, default=45, help="when to stop starting new rounds")
-    parser.add_argument("--writes", action="store_true", help="change one shared note instead of reading, over REST")
+    parser.add_argument("--writes", action="store_true", help="change one shared note instead of reading")
     options = parser.parse_args()
     if options.writes:
         return importlib.import_module("e2e-load-writes").main(sys.modules[__name__], options)

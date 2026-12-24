@@ -4,7 +4,7 @@ Goal: the MCP agents that read the vault can also edit it. The phase is defined 
 [roadmap.md](../roadmap.md), the write rules in [write-model.md](../write-model.md), and the tool rules
 in [agent-tools.md](../agent-tools.md).
 
-**Status: approved 2026-12-24. P5b-1 and P5b-2 are built, P5b-3 is next.** Opening Obsidian (P5b-3 to P5b-5) and each commit still
+**Status: approved 2026-12-24. P5b-1 to P5b-4 are done, P5b-5 is next.** Opening Obsidian (P5b-3 to P5b-5) and each commit still
 need a yes from the user.
 
 **Exit check:** the same team as in Phase 5a, a lead and four subagents, completes an editing task with
@@ -38,8 +38,8 @@ No new switch, scope, error code, dependency, or route.
 | P5b-0 | Approve this plan | This page | done |
 | P5b-1 | The three tools, and the two adapter fixes | Contract tests | done |
 | P5b-2 | A hint that works over MCP | Contract test | done |
-| P5b-3 | One Claude Code agent edits in real Obsidian | Manual run, recorded here | open |
-| P5b-4 | The write load test over MCP | `task e2e:load -- --writes --transport mcp` | open |
+| P5b-3 | One Claude Code agent edits in real Obsidian | Manual run, recorded here | done |
+| P5b-4 | The write load test over MCP | `task e2e:load -- --writes --transport mcp` | done |
 | P5b-5 | The team run | Exit check | open |
 | P5b-6 | Update the docs, close the phase | `task verify` and `task check` | open |
 
@@ -159,6 +159,17 @@ What to look for:
 - Which operation it picks, which key it sends, and whether it reports the `change_id`.
 - What it shows for `REVISION_CONFLICT`, after a line is added by hand between plan and apply.
 
+**Result, 2026-12-24, Obsidian 1.15.1, Claude Code 2.1.358 with Opus 5.6: passed.** One run.
+
+- **`operation` arrived as an object in all six plans.** The schema stays as it is.
+- It chose the smallest operation each time: `append_to_section`, `replace_text` with the right count,
+  `set_properties`, and `create_file`. Never `replace_file`.
+- It used the suggested keys, passed `new_revision` on without reading the note again, and reported every
+  `change_id`. Unprompted, it set the status last, because an undo needs the note unchanged since.
+- After a line was added by hand between plan and apply, it got `REVISION_CONFLICT`, read the note again,
+  planned on the new text, and asked before writing, because it had been told to wait for a yes.
+- 27 seconds and 14 turns for the five jobs. No description needed a correction.
+
 ### P5b-4 — Load
 
 `scripts/e2e-load-writes.py` calls REST paths itself. It changes to the `Client` in
@@ -171,6 +182,18 @@ What to look for:
 Run it over REST and over MCP, back to back, five agents, window visible, then over MCP hidden. Every
 present check must pass: no update lost, none applied twice, conflicts and lost answers really
 happened, 95% of applies within 1,000 ms, no freeze over 100 ms.
+
+**Result, 2026-12-24, Obsidian 1.15.1: every check passed in all three runs.** Five agents, back to back,
+25 seconds each. No update was lost, none was applied twice, and there was no freeze.
+
+| | Applied | Conflicts | Given up | Answers lost | Apply p50 / p95 / max |
+| --- | --- | --- | --- | --- | --- |
+| REST, visible | 523 | 563 | 117 | 250 | 70 / 132 / 267 ms |
+| MCP, visible | 448 | 504 | 112 | 245 | 75 / 112 / 203 ms |
+| MCP, hidden | 176 | 198 | 44 | 89 | 159 / 298 / 459 ms |
+
+"Given up" is a line whose agent met three conflicts in a row and stopped, as it is told to. The test makes
+all five write to one note at the same moment in every round, which a real team would not.
 
 ### P5b-5 — The team
 
