@@ -84,6 +84,7 @@ import {
 	type FeatureState,
 	type RequestEnvironment,
 	type TransportState,
+	type TransportId,
 } from './middleware.js';
 
 /**
@@ -134,6 +135,8 @@ export interface AppServices {
 	readonly vault?: VaultPorts;
 	/** Which surfaces are listening. Read per request so settings hot-apply. */
 	readonly transport?: TransportState;
+	/** The transport this instance answers for, `rest` unless the MCP adapter owns it. */
+	readonly serves?: TransportId;
 	/** Who a token belongs to. The default lets everyone in, for the document generator and tests. */
 	readonly auth?: Authenticator;
 	/** Where sessions are opened and their reads counted. The same object as `auth` in a real install. */
@@ -246,6 +249,7 @@ export function resolveAppServices(services: AppServices): ResolvedAppServices {
 	return {
 		vault: services.vault ?? null,
 		transport: services.transport ?? NO_TRANSPORTS,
+		serves: services.serves ?? 'rest',
 		auth: services.auth ?? anonymousAuthenticator,
 		sessions: services.sessions ?? null,
 		features: services.features ?? NO_FEATURES,
@@ -400,7 +404,7 @@ export function notFoundHandlerFor(
 					retryable: false,
 					recovery: {
 						action: 'read_capabilities',
-						tool: 'capabilities',
+						tool: 'read_capabilities',
 						parameters: {},
 					},
 					details: { method, path },
@@ -487,24 +491,12 @@ export function validationHookFor(chain: CheckChain): ValidationHook {
  * running the API, not by a test, which is exactly the gap this closes: the rule is stated once,
  * in the module that owns the transport axes, and can be asserted.
  *
- * ## MCP is Phase 5
- *
- * When the MCP adapter lands, this is the line that changes, and it should change by *removing*
- * the exclusion rather than by adding a second condition.
- *
- * Worth being precise about what a caller actually receives today, because it is **not**
- * `TRANSPORT_DISABLED`: no MCP route is registered, so a request to `/mcp` is refused by the
- * router with `OPERATION_NOT_FOUND` and never reaches the check chain at all. The transport
- * state is what makes that honest rather than confusing — `GET /v1/capabilities` and
- * `GET /v1/health` both report `mcp` as disabled, so an agent is told the surface is absent
- * instead of having to infer it from a 404 whose recovery hint points back at capabilities.
- *
- * The reader is a function rather than a boolean so a settings change hot-applies without a
+ * The readers are functions rather than booleans so a settings change hot-applies without a
  * reload — `docs/transport.md`'s rule, and the reason `TransportState` is a function at all.
  */
-export function servedTransports(isRestEnabled: () => boolean): TransportState {
+export function servedTransports(isRestEnabled: () => boolean, isMcpEnabled: () => boolean): TransportState {
 	return {
-		enabled: (transport) => transport === 'rest' && isRestEnabled(),
+		enabled: (transport) => (transport === 'mcp' ? isMcpEnabled() : isRestEnabled()),
 	};
 }
 

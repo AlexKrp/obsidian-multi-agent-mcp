@@ -246,7 +246,7 @@ describe('GET /v1/capabilities', () => {
 		expect(body.error.retryable).toBe(false);
 		expect(body.error.recovery).toEqual({
 			action: 'enable_transport',
-			tool: 'capabilities',
+			tool: 'read_capabilities',
 			parameters: { transport: 'rest' },
 		});
 		expect(body.meta.request_id).toMatch(/^req_fixed_\d+$/);

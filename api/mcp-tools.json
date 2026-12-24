@@ -1,0 +1,2169 @@
+[
+  {
+    "name": "open_session",
+    "description": "Open your own session on this Obsidian vault. Call it once, before any tool that reads notes, and pass the returned data.credential_id as \"session\" on every later call. Each agent opens its own, subagents included: never reuse or hand over an id, because the user sees one row per session. A session ends after an hour unused; if a call answers AUTH_REQUIRED, open another.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "What to call this session, such as \"lead\" or \"research-2\". Shown to the user and journalled as an untrusted hint; it decides nothing."
+        }
+      },
+      "required": []
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/Session"
+        },
+        "meta": {
+          "$ref": "#/$defs/ResponseMeta"
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "Session": {
+          "type": "object",
+          "properties": {
+            "credential_id": {
+              "type": "string",
+              "example": "sess_91be2c04d7a3f581"
+            },
+            "parent_id": {
+              "type": "string",
+              "description": "The role credential that opened it."
+            },
+            "label": {
+              "type": "string",
+              "description": "The role credential's label."
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scopes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "expires_at": {
+              "type": "string",
+              "description": "ISO 8601. Moves forward with each request, up to the expiry of the role credential."
+            }
+          },
+          "required": [
+            "credential_id",
+            "parent_id",
+            "label",
+            "name",
+            "scopes",
+            "expires_at"
+          ]
+        },
+        "ResponseMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "description": "Server-generated correlation id for this request."
+            },
+            "api_version": {
+              "type": "string",
+              "description": "The API version this build speaks."
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Human-legible advisories. Empty, never absent."
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
+    "name": "read_capabilities",
+    "description": "Report what this server can do: which features are on, the limits that apply, and, with a session, what you may access. Use it when a call is refused with FEATURE_DISABLED, PERMISSION_DENIED, or RATE_LIMITED, or to plan a large read. It reads no notes and costs no read budget. It does not describe the vault content.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        }
+      },
+      "required": []
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/CapabilityReport"
+        },
+        "meta": {
+          "$ref": "#/$defs/ResponseMeta"
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "CapabilityReport": {
+          "type": "object",
+          "properties": {
+            "api_version": {
+              "type": "string"
+            },
+            "plugin_version": {
+              "type": "string"
+            },
+            "core": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/FeatureCapability"
+              }
+            },
+            "transports": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Transport"
+              }
+            },
+            "limits": {
+              "$ref": "#/$defs/PublishedLimits"
+            },
+            "authentication_required": {
+              "type": "boolean",
+              "description": "True when every route but this one needs a session, opened with POST /v1/sessions. False when no credential store is composed, which means any local process can read the vault."
+            },
+            "caller": {
+              "$ref": "#/$defs/Caller"
+            }
+          },
+          "required": [
+            "api_version",
+            "plugin_version",
+            "core",
+            "features",
+            "transports",
+            "limits",
+            "authentication_required"
+          ]
+        },
+        "FeatureCapability": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "example": "search"
+            },
+            "label": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "unavailable_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "missing_dependencies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "required_scopes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "hot_reloadable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "label",
+            "description",
+            "enabled",
+            "unavailable_reason",
+            "missing_dependencies",
+            "required_scopes",
+            "hot_reloadable"
+          ]
+        },
+        "Transport": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "example": "rest"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "base_path": {
+              "type": "string",
+              "example": "/v1"
+            }
+          },
+          "required": [
+            "id",
+            "enabled",
+            "base_path"
+          ]
+        },
+        "PublishedLimits": {
+          "type": "object",
+          "properties": {
+            "max_files_per_request": {
+              "type": "integer"
+            },
+            "max_bytes_per_response": {
+              "type": "integer"
+            },
+            "max_link_rows_walked": {
+              "type": "integer"
+            },
+            "max_request_body_bytes": {
+              "type": "integer"
+            },
+            "file_reads": {
+              "type": "object",
+              "properties": {
+                "per_credential": {
+                  "type": "object",
+                  "properties": {
+                    "burst": {
+                      "type": "integer"
+                    },
+                    "refill_per_second": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "burst",
+                    "refill_per_second"
+                  ]
+                },
+                "global": {
+                  "type": "object",
+                  "properties": {
+                    "burst": {
+                      "type": "integer"
+                    },
+                    "refill_per_second": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "burst",
+                    "refill_per_second"
+                  ]
+                }
+              },
+              "required": [
+                "per_credential",
+                "global"
+              ]
+            },
+            "concurrent_scans": {
+              "type": "object",
+              "properties": {
+                "per_credential": {
+                  "type": "integer"
+                },
+                "global": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "per_credential",
+                "global"
+              ]
+            },
+            "request_deadline_ms": {
+              "type": "object",
+              "properties": {
+                "default": {
+                  "type": "integer"
+                },
+                "ceiling": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "default",
+                "ceiling"
+              ]
+            },
+            "in_flight_wait_ms": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "max_files_per_request",
+            "max_bytes_per_response",
+            "max_link_rows_walked",
+            "max_request_body_bytes",
+            "file_reads",
+            "concurrent_scans",
+            "request_deadline_ms",
+            "in_flight_wait_ms"
+          ]
+        },
+        "Caller": {
+          "type": "object",
+          "properties": {
+            "credential_id": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "tier": {
+              "type": "string",
+              "enum": [
+                "scoped",
+                "session"
+              ]
+            },
+            "scopes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "expires_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "ISO 8601, or null when it does not expire. A session's moves forward with each request."
+            }
+          },
+          "required": [
+            "credential_id",
+            "label",
+            "tier",
+            "scopes",
+            "expires_at"
+          ]
+        },
+        "ResponseMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "description": "Server-generated correlation id for this request."
+            },
+            "api_version": {
+              "type": "string",
+              "description": "The API version this build speaks."
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Human-legible advisories. Empty, never absent."
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
+    "name": "read_note",
+    "description": "Read one note whose path you know: its text, properties, tags, headings, link counts, and revision. Pass include=\"metadata\" to get everything except the text, which is much smaller. Tags set in the properties are in properties.tags; the tags field lists only #tags in the text. Costs one file read. If meta.truncated is true the answer is partial, and meta.omitted says what is missing and why. It does not list the links themselves: use read_note_links.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        },
+        "path": {
+          "type": "string",
+          "description": "The note to read, as a vault-relative path with its extension, such as \"Projects/Roadmap.md\". Plain text: do not percent-encode it.",
+          "example": "Projects/Roadmap.md"
+        },
+        "include": {
+          "type": "string",
+          "description": "Ask for less than the whole note. Accepted values: metadata. `metadata` returns properties, tags, headings, and link counts with no body. Omit the parameter for the full read.",
+          "example": "metadata"
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50000,
+          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+        }
+      },
+      "required": [
+        "session",
+        "path"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/NoteRead"
+        },
+        "meta": {
+          "$ref": "#/$defs/ContentMeta"
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "NoteRead": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "The validated, normalised path that was read."
+            },
+            "revision": {
+              "type": "string",
+              "description": "Content hash of the bytes in this response, usable as a write precondition. Every structure field here except `links` was parsed from those same bytes."
+            },
+            "mtime": {
+              "type": "integer",
+              "description": "Epoch milliseconds, from stat. Never a precondition."
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Bytes on disk, from stat."
+            },
+            "properties": {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NoteProperty"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "description": "YAML frontmatter, narrowed to JSON. Absent when the budget refused it."
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Distinct inline tag names, no leading #. Absent when the budget refused it."
+            },
+            "headings": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/NoteHeading"
+              },
+              "description": "ATX headings, each with a character offset into the note as stored — frontmatter included, whether or not `content` was returned. Absent when the budget refused it."
+            },
+            "links": {
+              "$ref": "#/$defs/NoteLinkCounts"
+            },
+            "content": {
+              "type": "string",
+              "description": "The note body, verbatim. Absent when include=metadata was asked for, or when it did not fit; in the latter case meta.omitted names this path with reason max_response_bytes."
+            },
+            "frontmatter_warnings": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/FrontMatterWarning"
+              },
+              "description": "Why the properties block could not be read as written. Never absent."
+            }
+          },
+          "required": [
+            "path",
+            "revision",
+            "mtime",
+            "size",
+            "frontmatter_warnings"
+          ]
+        },
+        "NoteProperty": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NoteProperty"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NoteProperty"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "NoteHeading": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            "text": {
+              "type": "string"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Character offset of the first # within the note as stored, frontmatter included. Slicing the note at this offset yields the heading line."
+            }
+          },
+          "required": [
+            "level",
+            "text",
+            "offset"
+          ]
+        },
+        "NoteLinkCounts": {
+          "type": "object",
+          "properties": {
+            "outbound": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Resolved link occurrences leaving this note."
+            },
+            "inbound": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Link occurrences pointing at this note, or null when the whole-table walk did not finish inside max_results. Null is not zero: it means \"not counted\", and the reason appears in meta.omitted with relation \"inbound\"."
+            },
+            "unresolved": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Link occurrences in this note that resolve to nothing."
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "metadata_cache"
+              ],
+              "description": "These counts come from Obsidian’s eventually-consistent link index, not from the bytes in this response. Every other field here does. Inbound additionally requires walking every source row in the index."
+            }
+          },
+          "required": [
+            "outbound",
+            "inbound",
+            "unresolved",
+            "source"
+          ],
+          "description": "Link counts from the cache-backed index. Absent when the budget refused it."
+        },
+        "FrontMatterWarning": {
+          "type": "string",
+          "enum": [
+            "unterminated",
+            "not_a_mapping",
+            "unparseable"
+          ]
+        },
+        "ContentMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "api_version": {
+              "type": "string"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "Whether this is a partial answer."
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. Same value as budget.returned_bytes."
+            },
+            "budget": {
+              "$ref": "#/$defs/BudgetReport"
+            },
+            "omitted": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OmittedItem"
+              }
+            },
+            "next_cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings",
+            "truncated",
+            "returned_bytes",
+            "budget",
+            "omitted"
+          ]
+        },
+        "BudgetReport": {
+          "type": "object",
+          "properties": {
+            "requested_bytes": {
+              "type": "integer"
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. May exceed requested_bytes, which bounds the payload alone."
+            },
+            "requested_items": {
+              "type": "integer"
+            },
+            "returned_items": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "requested_bytes",
+            "returned_bytes",
+            "requested_items",
+            "returned_items"
+          ]
+        },
+        "OmittedItem": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Where the omitted item can be found again."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "max_items",
+                "max_bytes",
+                "deadline",
+                "rate_limit",
+                "path_filter",
+                "depth_limit",
+                "cursor",
+                "not_cached",
+                "retention"
+              ]
+            },
+            "relation": {
+              "type": "string",
+              "description": "Why the item was a candidate at all."
+            }
+          },
+          "required": [
+            "path",
+            "reason"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
+    "name": "read_note_links",
+    "description": "List the links of one note. direction=\"out\", the default, is what it links to; \"in\" is what links to it; \"both\" is both. Use it to walk from one note to related ones. Incoming links walk the whole link index, so ask for them only when you need them. It returns paths, not note text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        },
+        "path": {
+          "type": "string",
+          "description": "The note to read, as a vault-relative path with its extension, such as \"Projects/Roadmap.md\". Plain text: do not percent-encode it.",
+          "example": "Projects/Roadmap.md"
+        },
+        "direction": {
+          "type": "string",
+          "description": "Which way the graph is walked. Accepted values: out, in, both. `out` (the default) returns what this note points at, `in` returns what points at it, `both` returns both. `out` never scans the link index, so it costs no items and is the cheap direction over a large vault.",
+          "example": "both"
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50000,
+          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+        },
+        "max_inbound_rows": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50000,
+          "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 50000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes."
+        }
+      },
+      "required": [
+        "session",
+        "path"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/NoteLinks"
+        },
+        "meta": {
+          "$ref": "#/$defs/ContentMeta"
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "NoteLinks": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "The validated, normalised path that was read."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "out",
+                "in",
+                "both"
+              ],
+              "description": "The direction this response answers, after defaulting. Absent from `data` would be ambiguous with \"no direction asked for\", so it is echoed rather than inferred."
+            },
+            "outbound": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OutboundLink"
+              },
+              "description": "What this note links to, parsed from the bytes this request read and resolved relative to this note, so each entry names a file in the vault. Absent for direction=in, and absent when the budget refused it."
+            },
+            "inbound": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/InboundLink"
+              },
+              "description": "What links here, from the whole-vault link index, which is the only place backlinks exist. Absent for direction=out and when the budget refused it. Null means the walk did not finish inside max_results, which is why meta.omitted then names this path with relation \"inbound\" — null is not zero and not a lower bound."
+            },
+            "unresolved": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/UnresolvedLink"
+              },
+              "description": "One entry per distinct target this note writes that resolves to no note, in first-appearance order. Absent for direction=in, and absent when the budget refused it."
+            }
+          },
+          "required": [
+            "path",
+            "direction"
+          ]
+        },
+        "OutboundLink": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "description": "Vault-relative path of the note this target resolved to, resolved relative to this note. Two notes that both write `[[Beta]]` can therefore report different targets, because Obsidian resolves a link against the file it appears in. A target that resolved to nothing has no path and is reported in `unresolved` instead."
+            },
+            "link_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many times this note links this target, counting every occurrence in the bytes this request read. Occurrences written differently but resolving to the same note are counted together, because they are one target."
+            },
+            "resolved": {
+              "type": "boolean",
+              "description": "Whether this target resolved. Every entry in this list is true by construction, since an unresolved target appears in `unresolved` where it can carry the source path."
+            }
+          },
+          "required": [
+            "target",
+            "link_count",
+            "resolved"
+          ]
+        },
+        "InboundLink": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "description": "Vault-relative path of the note that links here, as the vault addresses it. The link index is keyed by source, so counting backlinks means visiting every row of it."
+            },
+            "link_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many times that source links to this note, per the link index."
+            }
+          },
+          "required": [
+            "source",
+            "link_count"
+          ]
+        },
+        "UnresolvedLink": {
+          "type": "object",
+          "properties": {
+            "linktext": {
+              "type": "string",
+              "description": "The destination as written, which resolved to no note in the vault."
+            },
+            "from": {
+              "type": "string",
+              "description": "The note the reference is written in. Always this response's `path`."
+            }
+          },
+          "required": [
+            "linktext",
+            "from"
+          ]
+        },
+        "ContentMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "api_version": {
+              "type": "string"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "Whether this is a partial answer."
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. Same value as budget.returned_bytes."
+            },
+            "budget": {
+              "$ref": "#/$defs/BudgetReport"
+            },
+            "omitted": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OmittedItem"
+              }
+            },
+            "next_cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings",
+            "truncated",
+            "returned_bytes",
+            "budget",
+            "omitted"
+          ]
+        },
+        "BudgetReport": {
+          "type": "object",
+          "properties": {
+            "requested_bytes": {
+              "type": "integer"
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. May exceed requested_bytes, which bounds the payload alone."
+            },
+            "requested_items": {
+              "type": "integer"
+            },
+            "returned_items": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "requested_bytes",
+            "returned_bytes",
+            "requested_items",
+            "returned_items"
+          ]
+        },
+        "OmittedItem": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Where the omitted item can be found again."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "max_items",
+                "max_bytes",
+                "deadline",
+                "rate_limit",
+                "path_filter",
+                "depth_limit",
+                "cursor",
+                "not_cached",
+                "retention"
+              ]
+            },
+            "relation": {
+              "type": "string",
+              "description": "Why the item was a candidate at all."
+            }
+          },
+          "required": [
+            "path",
+            "reason"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
+    "name": "search_text",
+    "description": "Find notes by the words in them. Every word must appear somewhere, in any order, and may be part of a longer word; there are no phrases and no search by meaning, so try other wordings before concluding that nothing exists. Filter by folder or tag when you can: each candidate costs a file read, and one search reads at most 2,000. Results are paths with short snippets: open the good ones with read_note. If meta.truncated is true there is more, and meta.next_cursor, when present, gets the next page.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        },
+        "query": {
+          "type": "string",
+          "description": "Space-separated words, all of which must appear. An empty query is refused: use search_metadata to list notes without words.",
+          "example": "release plan"
+        },
+        "filters": {
+          "$ref": "#/$defs/TextSearchFilters"
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50000,
+          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+        },
+        "max_results": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 20,
+          "description": "Most results one page may hold. The byte ceiling bounds the response regardless."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+          "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+        }
+      },
+      "required": [
+        "session",
+        "query"
+      ],
+      "$defs": {
+        "TextSearchFilters": {
+          "type": "object",
+          "properties": {
+            "path_prefix": {
+              "type": "string",
+              "description": "Vault-relative prefix, normalised in the delegated form before comparison, so a prefix written in another Unicode form still matches. The vault root is the empty string, which matches everything.",
+              "example": "Projects/"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 32,
+              "description": "Tags that must all be present. Each matches on a segment boundary: `project` matches `#project` and `#project/obsidian`, never `#projectile`. The leading `#` is optional. At most 32 values."
+            },
+            "properties": {
+              "type": "object",
+              "additionalProperties": {},
+              "description": "Frontmatter values that must match exactly, as a name-to-value map. Applied against the metadata cache before any file is read, and therefore eventually consistent: a note whose properties changed moments ago may be missed. That staleness is reported in meta.scan. Drop the filters for exactness.",
+              "example": {
+                "status": "active"
+              }
+            },
+            "modified_after": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Epoch milliseconds; a candidate must have been modified at or after this. A number rather than an ISO string because this is a comparison and core holds no date-format opinion."
+            }
+          }
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "results": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TextSearchResult"
+              }
+            }
+          },
+          "required": [
+            "results"
+          ]
+        },
+        "meta": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ContentMeta"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "search": {
+                  "$ref": "#/$defs/SearchProvenance"
+                },
+                "scan": {
+                  "$ref": "#/$defs/SearchScan"
+                }
+              },
+              "required": [
+                "search",
+                "scan"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "TextSearchResult": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Vault-relative path, as the vault addresses it."
+            },
+            "title": {
+              "type": "string",
+              "description": "File name without the extension."
+            },
+            "score": {
+              "type": "number",
+              "description": "The provider's own score, which is a relevance order and not a probability. Comparing it across providers is meaningless, which is why `provider` sits beside it in meta."
+            },
+            "snippet": {
+              "type": "string",
+              "description": "Text around the first match, byte-bounded, prefixed and/or suffixed with `…` when the window does not reach the ends of the note."
+            },
+            "headings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Up to 12 heading texts in document order. Fenced code is skipped."
+            },
+            "properties": {
+              "type": "object",
+              "additionalProperties": {},
+              "description": "Exactly the properties the request filtered on. Absent when it named none."
+            },
+            "updated_at": {
+              "type": "string",
+              "description": "mtime of the bytes read for this result, as UTC ISO 8601."
+            },
+            "revision": {
+              "type": "string",
+              "description": "Content hash of those bytes, so this result can be written against."
+            }
+          },
+          "required": [
+            "path",
+            "title",
+            "score",
+            "snippet",
+            "headings",
+            "updated_at",
+            "revision"
+          ]
+        },
+        "ContentMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "api_version": {
+              "type": "string"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "Whether this is a partial answer."
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. Same value as budget.returned_bytes."
+            },
+            "budget": {
+              "$ref": "#/$defs/BudgetReport"
+            },
+            "omitted": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OmittedItem"
+              }
+            },
+            "next_cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings",
+            "truncated",
+            "returned_bytes",
+            "budget",
+            "omitted"
+          ]
+        },
+        "BudgetReport": {
+          "type": "object",
+          "properties": {
+            "requested_bytes": {
+              "type": "integer"
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. May exceed requested_bytes, which bounds the payload alone."
+            },
+            "requested_items": {
+              "type": "integer"
+            },
+            "returned_items": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "requested_bytes",
+            "returned_bytes",
+            "requested_items",
+            "returned_items"
+          ]
+        },
+        "OmittedItem": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Where the omitted item can be found again."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "max_items",
+                "max_bytes",
+                "deadline",
+                "rate_limit",
+                "path_filter",
+                "depth_limit",
+                "cursor",
+                "not_cached",
+                "retention"
+              ]
+            },
+            "relation": {
+              "type": "string",
+              "description": "Why the item was a candidate at all."
+            }
+          },
+          "required": [
+            "path",
+            "reason"
+          ]
+        },
+        "SearchProvenance": {
+          "type": "object",
+          "properties": {
+            "requested_mode": {
+              "type": "string",
+              "enum": [
+                "text",
+                "metadata"
+              ],
+              "description": "The mode named in the request path."
+            },
+            "used_mode": {
+              "type": "string",
+              "enum": [
+                "text",
+                "metadata"
+              ],
+              "description": "The mode that produced these results. Equal to requested_mode on every response this build can produce: an unavailable mode fails with a typed error rather than silently answering with another one."
+            },
+            "provider": {
+              "type": "string",
+              "enum": [
+                "obsidian-core"
+              ],
+              "description": "`obsidian-core` means no index was involved, which is how a caller tells a fast lexical answer from a semantic one without reading prose."
+            },
+            "index_revision": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The semantic index revision these results were served from, or null when no index was involved — which is the ordinary case for a lexical search."
+            },
+            "degraded": {
+              "type": "boolean",
+              "enum": [
+                false
+              ],
+              "description": "Whether the answer is worse than what was asked for. Always false, because a degraded answer fails with a typed error instead. Published so a caller can assert on it and be proven right when this API grows a fallback."
+            }
+          },
+          "required": [
+            "requested_mode",
+            "used_mode",
+            "provider",
+            "index_revision",
+            "degraded"
+          ]
+        },
+        "SearchScan": {
+          "type": "object",
+          "properties": {
+            "files_considered": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Candidates the pre-filter left, after the per-request file ceiling."
+            },
+            "files_read": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "File reads this request performed. 0 on a cache hit, and 0 for metadata search."
+            },
+            "pre_filter": {
+              "type": "string",
+              "description": "What narrowed the candidate set, readable without parsing prose: `properties.status=active`, `path_prefix=Projects/`. Absent when nothing narrowed, which is the \"drop the filters for exactness\" case."
+            },
+            "pre_filter_stale": {
+              "type": "boolean",
+              "description": "True when a cache-backed narrower ran, so the answer can miss a file whose properties changed since Obsidian indexed it. Absent otherwise."
+            },
+            "unindexed": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Candidates the metadata cache held no entry for, excluded by a filter because there was nothing to judge them against."
+            },
+            "elapsed_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Wall time this request spent. Zero on a cache hit, because no scan ran."
+            },
+            "result_cache": {
+              "type": "string",
+              "enum": [
+                "hit",
+                "miss"
+              ],
+              "description": "Whether the ranked set came from the shared cache."
+            }
+          },
+          "required": [
+            "files_considered",
+            "files_read",
+            "elapsed_ms",
+            "result_cache"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
+    "name": "search_metadata",
+    "description": "Find notes by tags or by one property, such as {\"name\": \"status\", \"equals\": \"draft\"}, without reading any note text. A property needs both name and equals. It is the cheap search: prefer it when the question is about how notes are labelled. It cannot match words inside a note: use search_text. Results are paths, paged with meta.next_cursor.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        },
+        "property": {
+          "$ref": "#/$defs/MetadataPropertyCondition"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "description": "Tags that must all be present, matched on a segment boundary as in text search. At most 32 values."
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50000,
+          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+        },
+        "max_results": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 20,
+          "description": "Most results one page may hold. The byte ceiling bounds the response regardless."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+          "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+        }
+      },
+      "required": [
+        "session"
+      ],
+      "$defs": {
+        "MetadataPropertyCondition": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Property name. An empty name is refused rather than matching every note."
+            },
+            "equals": {
+              "description": "The value to match. Compared against a third-party index whose value type is unknown, so it is narrowed by core rather than typed by this contract."
+            }
+          },
+          "required": [
+            "name"
+          ]
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "results": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/MetadataSearchResult"
+              }
+            }
+          },
+          "required": [
+            "results"
+          ]
+        },
+        "meta": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ContentMeta"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "search": {
+                  "$ref": "#/$defs/SearchProvenance"
+                },
+                "scan": {
+                  "$ref": "#/$defs/SearchScan"
+                }
+              },
+              "required": [
+                "search",
+                "scan"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "MetadataSearchResult": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Vault-relative path."
+            },
+            "title": {
+              "type": "string",
+              "description": "File name without the extension."
+            },
+            "updated_at": {
+              "type": "string",
+              "description": "Modification time from the vault listing. Coarser than a text result, deliberately: this endpoint reads no bytes, so there is no stat to take beside content."
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Every tag the metadata cache holds, leading `#` included, so a caller can check which tag satisfied a hierarchical match instead of trusting it."
+            },
+            "properties": {
+              "type": "object",
+              "additionalProperties": {},
+              "description": "Only the property the request asked about, when it asked."
+            }
+          },
+          "required": [
+            "path",
+            "title",
+            "updated_at",
+            "tags"
+          ]
+        },
+        "ContentMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "api_version": {
+              "type": "string"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "Whether this is a partial answer."
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. Same value as budget.returned_bytes."
+            },
+            "budget": {
+              "$ref": "#/$defs/BudgetReport"
+            },
+            "omitted": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OmittedItem"
+              }
+            },
+            "next_cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings",
+            "truncated",
+            "returned_bytes",
+            "budget",
+            "omitted"
+          ]
+        },
+        "BudgetReport": {
+          "type": "object",
+          "properties": {
+            "requested_bytes": {
+              "type": "integer"
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. May exceed requested_bytes, which bounds the payload alone."
+            },
+            "requested_items": {
+              "type": "integer"
+            },
+            "returned_items": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "requested_bytes",
+            "returned_bytes",
+            "requested_items",
+            "returned_items"
+          ]
+        },
+        "OmittedItem": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Where the omitted item can be found again."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "max_items",
+                "max_bytes",
+                "deadline",
+                "rate_limit",
+                "path_filter",
+                "depth_limit",
+                "cursor",
+                "not_cached",
+                "retention"
+              ]
+            },
+            "relation": {
+              "type": "string",
+              "description": "Why the item was a candidate at all."
+            }
+          },
+          "required": [
+            "path",
+            "reason"
+          ]
+        },
+        "SearchProvenance": {
+          "type": "object",
+          "properties": {
+            "requested_mode": {
+              "type": "string",
+              "enum": [
+                "text",
+                "metadata"
+              ],
+              "description": "The mode named in the request path."
+            },
+            "used_mode": {
+              "type": "string",
+              "enum": [
+                "text",
+                "metadata"
+              ],
+              "description": "The mode that produced these results. Equal to requested_mode on every response this build can produce: an unavailable mode fails with a typed error rather than silently answering with another one."
+            },
+            "provider": {
+              "type": "string",
+              "enum": [
+                "obsidian-core"
+              ],
+              "description": "`obsidian-core` means no index was involved, which is how a caller tells a fast lexical answer from a semantic one without reading prose."
+            },
+            "index_revision": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The semantic index revision these results were served from, or null when no index was involved — which is the ordinary case for a lexical search."
+            },
+            "degraded": {
+              "type": "boolean",
+              "enum": [
+                false
+              ],
+              "description": "Whether the answer is worse than what was asked for. Always false, because a degraded answer fails with a typed error instead. Published so a caller can assert on it and be proven right when this API grows a fallback."
+            }
+          },
+          "required": [
+            "requested_mode",
+            "used_mode",
+            "provider",
+            "index_revision",
+            "degraded"
+          ]
+        },
+        "SearchScan": {
+          "type": "object",
+          "properties": {
+            "files_considered": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Candidates the pre-filter left, after the per-request file ceiling."
+            },
+            "files_read": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "File reads this request performed. 0 on a cache hit, and 0 for metadata search."
+            },
+            "pre_filter": {
+              "type": "string",
+              "description": "What narrowed the candidate set, readable without parsing prose: `properties.status=active`, `path_prefix=Projects/`. Absent when nothing narrowed, which is the \"drop the filters for exactness\" case."
+            },
+            "pre_filter_stale": {
+              "type": "boolean",
+              "description": "True when a cache-backed narrower ran, so the answer can miss a file whose properties changed since Obsidian indexed it. Absent otherwise."
+            },
+            "unindexed": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Candidates the metadata cache held no entry for, excluded by a filter because there was nothing to judge them against."
+            },
+            "elapsed_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Wall time this request spent. Zero on a cache hit, because no scan ran."
+            },
+            "result_cache": {
+              "type": "string",
+              "enum": [
+                "hit",
+                "miss"
+              ],
+              "description": "Whether the ranked set came from the shared cache."
+            }
+          },
+          "required": [
+            "files_considered",
+            "files_read",
+            "elapsed_ms",
+            "result_cache"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
+    "name": "read_context",
+    "description": "Read one note together with what surrounds it, in one call: choose any of content, properties, headings, links, and neighbours. Use it instead of several read_note and read_note_links calls when you need a note and its place in the vault. State your purpose: it is logged for the user. Parts that do not fit are named in meta.omitted. For all incoming links of a note use read_note_links. \"similar\" is not available yet.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The note to read, as a vault-relative path with its extension, such as \"Projects/Roadmap.md\". Plain text: do not percent-encode it."
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Why this context is being fetched. Recorded in the audit journal; it does not change retrieval today."
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "content",
+              "properties",
+              "headings",
+              "links",
+              "neighbours",
+              "similar"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "Parts to assemble. Accepted: content, properties, headings, links, neighbours, similar."
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50000,
+          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+        },
+        "max_results": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 20,
+          "description": "Most results one page may hold. The byte ceiling bounds the response regardless."
+        }
+      },
+      "required": [
+        "session",
+        "path",
+        "purpose",
+        "include"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/ContextBundle"
+        },
+        "meta": {
+          "$ref": "#/$defs/ContentMeta"
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "ContextBundle": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "The note this bundle is for."
+            },
+            "revision": {
+              "type": "string",
+              "description": "Content revision of the note, as read for this response."
+            },
+            "content": {
+              "type": "string",
+              "description": "Note body. Present when include names content."
+            },
+            "properties": {
+              "type": "object",
+              "additionalProperties": {},
+              "description": "Frontmatter properties, narrowed to JSON. Values with no JSON spelling are null, and meta.warnings names how many. Present when include names properties."
+            },
+            "headings": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ContextHeading"
+              },
+              "description": "Heading structure. Present when include names headings."
+            },
+            "graph": {
+              "$ref": "#/$defs/ContextGraph"
+            },
+            "neighbours": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ContextNeighbour"
+              },
+              "description": "First-hop neighbours. Present when include names neighbours."
+            },
+            "omitted": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OmittedItem"
+              },
+              "description": "Candidates dropped for budget or readability, each with a reason."
+            }
+          },
+          "required": [
+            "path",
+            "revision",
+            "omitted"
+          ]
+        },
+        "ContextHeading": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Heading level, 1 for an H1."
+            },
+            "text": {
+              "type": "string",
+              "description": "Heading text, without the leading hashes."
+            }
+          },
+          "required": [
+            "level",
+            "text"
+          ]
+        },
+        "ContextGraph": {
+          "type": "object",
+          "properties": {
+            "outbound": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ContextOutboundEdge"
+              },
+              "description": "What this note links to."
+            },
+            "inbound": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ContextInboundEdge"
+              },
+              "description": "What links to this note."
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "metadata_cache"
+              ],
+              "description": "Where the graph came from. Inbound edges come from Obsidian's link index, which is eventually consistent; outbound edges are derived from this response's own read."
+            }
+          },
+          "required": [
+            "outbound",
+            "inbound",
+            "source"
+          ],
+          "description": "Link graph. Present when include names links or neighbours."
+        },
+        "ContextOutboundEdge": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "description": "Vault-relative path this note links to."
+            },
+            "link_count": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "How many times this note links there."
+            }
+          },
+          "required": [
+            "target",
+            "link_count"
+          ]
+        },
+        "ContextInboundEdge": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "description": "Vault-relative path of a note that links here."
+            },
+            "link_count": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "How many times that note links here."
+            }
+          },
+          "required": [
+            "source",
+            "link_count"
+          ]
+        },
+        "ContextNeighbour": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Vault-relative path of the neighbour."
+            },
+            "relation": {
+              "type": "string",
+              "enum": [
+                "outbound",
+                "inbound",
+                "mutual"
+              ],
+              "description": "How this note relates to it."
+            },
+            "link_count": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Links between the two notes."
+            },
+            "revision": {
+              "type": "string",
+              "description": "Content revision of the neighbour."
+            },
+            "excerpt": {
+              "type": "string",
+              "description": "Opening excerpt of the neighbour, for context."
+            },
+            "excerpt_truncated": {
+              "type": "boolean",
+              "description": "True when the excerpt was cut short rather than the note being short."
+            },
+            "mtime": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Neighbour modification time, epoch milliseconds."
+            }
+          },
+          "required": [
+            "path",
+            "relation",
+            "link_count",
+            "revision",
+            "excerpt",
+            "excerpt_truncated",
+            "mtime"
+          ]
+        },
+        "OmittedItem": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Where the omitted item can be found again."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "max_items",
+                "max_bytes",
+                "deadline",
+                "rate_limit",
+                "path_filter",
+                "depth_limit",
+                "cursor",
+                "not_cached",
+                "retention"
+              ]
+            },
+            "relation": {
+              "type": "string",
+              "description": "Why the item was a candidate at all."
+            }
+          },
+          "required": [
+            "path",
+            "reason"
+          ]
+        },
+        "ContentMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "api_version": {
+              "type": "string"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "Whether this is a partial answer."
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. Same value as budget.returned_bytes."
+            },
+            "budget": {
+              "$ref": "#/$defs/BudgetReport"
+            },
+            "omitted": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OmittedItem"
+              }
+            },
+            "next_cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings",
+            "truncated",
+            "returned_bytes",
+            "budget",
+            "omitted"
+          ]
+        },
+        "BudgetReport": {
+          "type": "object",
+          "properties": {
+            "requested_bytes": {
+              "type": "integer"
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. May exceed requested_bytes, which bounds the payload alone."
+            },
+            "requested_items": {
+              "type": "integer"
+            },
+            "returned_items": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "requested_bytes",
+            "returned_bytes",
+            "requested_items",
+            "returned_items"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  }
+]

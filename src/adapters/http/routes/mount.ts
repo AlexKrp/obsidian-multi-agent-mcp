@@ -200,7 +200,12 @@ export function guardFor(
 	environment: RequestEnvironment,
 	operationId: string,
 ) {
-	return middlewareFor(chain, requirement, journalObserverFor(journal, environment, operationId));
+	// The app knows which transport it serves; a route does not, so every route declares REST.
+	return middlewareFor(
+		chain,
+		{ ...requirement, transport: chain.serves },
+		journalObserverFor(journal, environment, operationId),
+	);
 }
 
 /** The requirement every core route on the REST transport declares. */

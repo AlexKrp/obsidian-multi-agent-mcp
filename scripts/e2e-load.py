@@ -89,7 +89,7 @@ def prepare() -> dict:
         load.observer?.disconnect();
         load.observer=new PerformanceObserver((l)=>load.long.push(...l.getEntries().map((e)=>e.duration)));
         load.observer.observe({type:'longtask'});
-        let status=await p.applyTransportSettings({restEnabled:true});
+        let status=await p.applyTransportSettings({restEnabled:true,mcpEnabled:true});
         for(let i=0;i<50&&status.state==='starting';i++){
             await new Promise((r)=>window.setTimeout(r,100));
             status=p.listenerHandle().status();
@@ -130,49 +130,80 @@ def set_window(mode: str, hidden_for: float) -> None:
     time.sleep(max(0, hidden_for - since))
 
 
-def open_session(port: int, role_token: str, name: str) -> str:
-    """Exchange the role credential for one agent's own session, as a real client does."""
+def request(port: int, token: str, method: str, path: str, body: dict | None) -> tuple[int, dict]:
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=90)
-    connection.request("POST", "/v1/sessions", json.dumps({"name": name}), {
-        "authorization": f"Bearer {role_token}", "content-type": "application/json",
-    })
+    headers = {"authorization": f"Bearer {token}", "accept": "application/json, text/event-stream"}
+    if body is not None:
+        headers["content-type"] = "application/json"
+    connection.request(method, path, None if body is None else json.dumps(body), headers)
     response = connection.getresponse()
-    payload = json.loads(response.read())
+    text = response.read().decode("utf-8")
     connection.close()
-    if response.status != 201:
-        sys.exit(f"e2e: no session was opened: {payload.get('error')}")
-    return payload["data"]["token"]
+    if response.headers.get("content-type", "").startswith("text/event-stream"):
+        text = next(line[5:] for line in text.splitlines() if line.startswith("data:") and line[5:].strip())
+    return response.status, json.loads(text)
+
+
+def rest(port: int, token: str, tool: str, arguments: dict) -> tuple[int, dict]:
+    if tool == "open_session":
+        return request(port, token, "POST", "/v1/sessions", arguments)
+    if tool == "search_text":
+        return request(port, token, "POST", "/v1/search/text", arguments)
+    path = {"read_note": "/v1/note", "read_note_links": "/v1/note/links"}[tool]
+    return request(port, token, "GET", f"{path}?{urllib.parse.urlencode(arguments)}", None)
+
+
+def mcp(port: int, token: str, tool: str, arguments: dict) -> tuple[int, dict]:
+    """One tool call as a 2025-11-25 client sends it. Returns the envelope, as `rest` does."""
+    status, reply = request(port, token, "POST", "/mcp", {
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments},
+    })
+    if status != 200:
+        return status, reply
+    envelope = reply["result"]["structuredContent"]
+    codes = {"AUTH_REQUIRED": 401, "RATE_LIMITED": 429}
+    return 200 if envelope["ok"] else codes.get(envelope["error"]["code"], 500), envelope
+
+
+class Client:
+    """One agent's way in: a session token over REST, or the role credential and a session id over MCP."""
+
+    def __init__(self, transport: str, port: int, role_token: str, name: str) -> None:
+        self.send, self.port, self.token, self.extra = {"rest": rest, "mcp": mcp}[transport], port, role_token, {}
+        status, payload = self.send(port, role_token, "open_session", {"name": name})
+        if not payload.get("ok"):
+            sys.exit(f"e2e: no session was opened: {status} {payload.get('error')}")
+        if transport == "mcp":
+            self.extra = {"session": payload["data"]["credential_id"]}
+        else:
+            self.token = payload["data"]["token"]
+
+    def call(self, tool: str, arguments: dict) -> tuple[int, dict]:
+        return self.send(self.port, self.token, tool, {**self.extra, **arguments})
 
 
 class Agent(threading.Thread):
-    def __init__(self, index: int, port: int, token: str, clock: "Clock") -> None:
+    def __init__(self, index: int, client: Client, clock: "Clock") -> None:
         super().__init__(daemon=True)
-        self.index, self.port, self.token, self.clock = index, port, token, clock
+        self.index, self.client, self.clock = index, client, clock
         self.records: list[dict] = []
         self.error: str | None = None
 
-    def call(self, kind: str, method: str, path: str, body: dict | None = None) -> None:
+    def call(self, kind: str, tool: str, arguments: dict) -> None:
         """One request, retried once after the suggested wait, timed as the agent feels it."""
         started = time.monotonic()
         refused = 0
         for _ in range(2):
-            connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=90)
-            headers = {"authorization": f"Bearer {self.token}"}
-            if body:
-                headers["content-type"] = "application/json"
-            connection.request(method, path, json.dumps(body) if body else None, headers)
-            response = connection.getresponse()
-            payload = json.loads(response.read())
-            connection.close()
-            if response.status != 429:
+            status, payload = self.client.call(tool, arguments)
+            if status != 429:
                 break
             refused += 1
-            time.sleep(float(response.headers["retry-after-ms"]) / 1000)
+            time.sleep(payload["error"]["recovery"]["parameters"]["retry_after_ms"] / 1000)
         meta = payload.get("meta", {})
         self.records.append({
             "kind": kind,
             "ms": (time.monotonic() - started) * 1000,
-            "status": response.status,
+            "status": status,
             "refused": refused,
             "omitted": sorted({item["reason"] for item in meta.get("omitted", [])}),
             "cache": meta.get("search", {}).get("result_cache"),
@@ -182,12 +213,12 @@ class Agent(threading.Thread):
         try:
             while self.clock.next_round():
                 key = self.clock.unique()
-                self.call("search", "POST", "/v1/search/text", {
+                self.call("search", "search_text", {
                     "query": f"item{key:04d}", "filters": {"path_prefix": FOLDER + "/"},
                 })
                 for step in (1, 2):
-                    self.call("note", "GET", "/v1/note?path=" + urllib.parse.quote(note_path((key + step) % NOTES)))
-                self.call("links", "GET", "/v1/note/links?path=" + urllib.parse.quote(note_path(key)))
+                    self.call("note", "read_note", {"path": note_path((key + step) % NOTES)})
+                self.call("links", "read_note_links", {"path": note_path(key)})
         except Exception as error:  # noqa: BLE001 - reported by the main thread, which fails the run
             self.error = f"agent {self.index}: {type(error).__name__}: {error}"
             self.clock.barrier.abort()
@@ -228,6 +259,7 @@ def percentile(values: list[float], share: float) -> float:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--agents", type=int, default=5)
+    parser.add_argument("--transport", choices=("rest", "mcp"), default="rest")
     parser.add_argument("--window", choices=("visible", "hidden", "minimized"), default="visible")
     parser.add_argument("--hidden-for", type=float, default=0, help="least seconds hidden or minimized before measuring")
     parser.add_argument("--seconds", type=float, default=45, help="when to stop starting new rounds")
@@ -244,7 +276,7 @@ def main() -> int:
 
     clock = Clock(options.agents, options.seconds)
     team = [
-        Agent(index, status["port"], open_session(status["port"], status["token"], f"agent-{index}"), clock)
+        Agent(index, Client(options.transport, status["port"], status["token"], f"agent-{index}"), clock)
         for index in range(options.agents)
     ]
     for agent in team:
@@ -266,7 +298,7 @@ def main() -> int:
     # Leaves nothing behind in plugin data, and is the last third of the Phase 3 exit check.
     evaluate(f"{PLUGIN}.credentials.revokeRole({json.dumps(status['role'])}).then(()=>true)")
     for agent in team:
-        agent.call("revoked", "GET", "/v1/health")
+        agent.call("revoked", "read_note", {"path": note_path(0)})
 
     errors = [agent.error for agent in team if agent.error]
     everything = [record for agent in team for record in agent.records]
@@ -299,6 +331,7 @@ def main() -> int:
         # Asked of the app itself: it can download an update while it is running.
         "obsidian": evaluate("require('electron').ipcRenderer.sendSync('version')"),
         "agents": options.agents,
+        "transport": options.transport,
         "window": options.window,
         "hidden_for_s": options.hidden_for,
         "rounds": clock.rounds,

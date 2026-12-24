@@ -338,7 +338,7 @@ describe('step 1, the transport', () => {
 		expect(refusal.retryable).toBe(false);
 		expect(refusal.recovery).toEqual({
 			action: 'enable_transport',
-			tool: 'capabilities',
+			tool: 'read_capabilities',
 			parameters: { transport: 'rest' },
 		});
 	});
@@ -478,7 +478,7 @@ describe('step 3, the feature gate', () => {
 		expect(refusal.message).toContain('Semantic search');
 		expect(refusal.recovery).toEqual({
 			action: 'enable_feature',
-			tool: 'capabilities',
+			tool: 'read_capabilities',
 			parameters: { feature: 'search' },
 		});
 	});

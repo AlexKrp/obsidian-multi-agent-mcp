@@ -15,8 +15,8 @@ vault safely, with every agent session visible.
 | 1 Core read path | Complete | One agent can read and search |
 | 2 Team reads | Complete | Five agents can read at once, proven in real Obsidian |
 | 3 Roles and sessions | Complete | You decide what agents may do, and see who is connected |
-| 5a Read-only MCP | **Next** | Agents connect with no code, get a session automatically, and read as a team |
-| 4 Safe writes | Planned | Agents edit notes without losing work, and you can undo |
+| 5a Read-only MCP | Complete | Agents connect with no code, get a session automatically, and read as a team |
+| 4 Safe writes | **Next** | Agents edit notes without losing work, and you can undo |
 | 5b MCP write tools | Planned | The same MCP agents can edit |
 | 6 Search index and integrations | Planned | Fast search on large vaults, semantic search |
 | 7 Release hardening | Planned | Safe to publish |
@@ -138,16 +138,18 @@ works after Obsidian restarts.
 
 ## Phase 5 — MCP adapter
 
-### 5a — Read-only, right after Phase 3
+### 5a — Read-only, right after Phase 3 (complete)
+
+Tasks and results are in [phase-5a-tracker.md](phase-5a-tracker.md).
 
 - Read, search, and context tools over the same services and the same schemas
-- A session opened automatically when an MCP client connects
+- One session per agent, opened with the `open_session` tool
 - `/mcp` on the existing listener, behind its own enable switch
 - Copy-MCP-client-config action minting a role credential
 - Shared budget, limits, and error codes with HTTP
 
 **Exit check:** a team of MCP agents, lead included, completes a real research task on the
-test vault, and each one is visible as its own session.
+test vault, and each one is visible as its own session. Passed 2026-12-24.
 
 ### 5b — Write tools, right after Phase 4
 

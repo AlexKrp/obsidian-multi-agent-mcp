@@ -61,7 +61,11 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 	}
 
 	override hide(): void {
-		this.revealed = null;
+		if (this.revealed !== null) {
+			this.revealed = null;
+			// Obsidian redraws the rows it built last, so without this the token is back on reopening.
+			this.update();
+		}
 		super.hide();
 	}
 
@@ -79,6 +83,9 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		}
 		if (key === 'restEnabled') {
 			return this.plugin.settings.restEnabled;
+		}
+		if (key === 'mcpEnabled') {
+			return this.plugin.settings.mcpEnabled;
 		}
 		if (key === 'restHost') {
 			return this.plugin.settings.restHost;
@@ -121,8 +128,8 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 			await this.plugin.saveSettings();
 			return;
 		}
-		if (key === 'restEnabled') {
-			await this.plugin.applyTransportSettings({ restEnabled: value === true });
+		if (key === 'restEnabled' || key === 'mcpEnabled') {
+			await this.plugin.applyTransportSettings({ [key]: value === true });
 			this.update();
 			if (value === true && this.plugin.settings.credentials.length === 0) {
 				new Notice('The server is on, but no agent can read anything until you create a credential.');
@@ -187,13 +194,21 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 			heading: 'Server',
 			items: [
 				{
-					name: 'Enable the API server',
+					name: 'Enable the REST API',
 					desc:
 						'Off by default. When on, this plugin listens for agent requests. Agents are not ' +
 						'browsers and cannot read anything until they hold a credential, but the port is ' +
 						'open from the moment this is switched on.',
 					aliases: ['rest', 'listener', 'http'],
 					control: { type: 'toggle' as const, key: 'restEnabled', defaultValue: false },
+				},
+				{
+					name: 'Enable MCP',
+					desc:
+						'Off by default. Lets MCP clients such as Claude Code connect at /mcp, on the same ' +
+						'address and port. It works with the REST API on or off, and needs a credential too.',
+					aliases: ['mcp', 'claude', 'agent'],
+					control: { type: 'toggle' as const, key: 'mcpEnabled', defaultValue: false },
 				},
 				{
 					name: 'Address',
@@ -237,9 +252,9 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		if (state === 'starting') {
 			return 'Starting.';
 		}
-		return this.plugin.settings.restEnabled
+		return this.plugin.serverEnabled()
 			? 'Not running. The server is enabled but no listener is bound.'
-			: 'Off. Enable the server above to let agents reach this vault.';
+			: 'Off. Enable REST or MCP above to let agents reach this vault.';
 	}
 
 	private newCredentialGroup(): SettingDefinitionItem {
@@ -274,7 +289,25 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 					name: 'Create credential',
 					desc: 'Shows the token once. Only its hash is saved.',
 					action: () => {
-						this.run(() => this.createCredential());
+						this.run(async () => {
+							const label = this.draft.label.trim();
+							if (label === '') {
+								new Notice('Enter a label first.');
+								return;
+							}
+							await this.createCredential(label);
+						});
+					},
+				},
+				{
+					name: 'Copy MCP client config',
+					desc:
+						'Creates a credential with the choices above and copies JSON for the client, such as ' +
+						'Claude Code. It holds the token, so keep it out of a project .mcp.json: that file is ' +
+						'meant to be committed.',
+					aliases: ['mcp', 'claude'],
+					action: () => {
+						this.run(() => this.copyMcpConfig());
 					},
 				},
 				...(revealed === null
@@ -352,15 +385,33 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		};
 	}
 
-	private async createCredential(): Promise<void> {
-		const label = this.draft.label.trim();
-		if (label === '') {
-			new Notice('Enter a label first.');
-			return;
-		}
+	private async createCredential(label: string): Promise<string> {
 		const { token } = await this.plugin.credentials.createRole({ ...this.draft, label });
 		this.revealed = { label, token };
 		this.draft = EMPTY_DRAFT;
+		return token;
+	}
+
+	/** JSON rather than a command to paste, because a command leaves the token in shell history. */
+	private async copyMcpConfig(): Promise<void> {
+		const token = await this.createCredential(this.draft.label.trim() || 'MCP client');
+		const { restHost, restPort, mcpEnabled } = this.plugin.settings;
+		const host = restHost.includes(':') ? `[${restHost}]` : restHost;
+		const config = {
+			mcpServers: {
+				'agentic-obsidian': {
+					type: 'http',
+					url: `http://${host}:${String(restPort)}/mcp`,
+					headers: { Authorization: `Bearer ${token}` },
+				},
+			},
+		};
+		await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
+		new Notice(
+			'Config copied. It holds a secret token: do not paste it into a project .mcp.json that you commit.' +
+				(mcpEnabled ? '' : ' MCP is switched off, so enable it before connecting.'),
+			0,
+		);
 	}
 
 	/** Run a button's work, redraw, and say so if the change could not be saved. */

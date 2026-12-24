@@ -7,9 +7,9 @@ The plugin is scaffolded and the HTTP adapter is **built and served**:
 `manifest.json`, the esbuild/TypeScript/vitest toolchain, the core layer with the
 toggle registry and capability report, and `src/adapters/http/` composed in
 `src/main.ts` and bound to the loopback. `src/integrations/` holds the Obsidian
-adapters. **The MCP adapter does not exist** — it is a later phase, and
-`servedTransports` refuses to advertise it rather than serving a surface that is
-not there. Read this file before planning work, then load
+adapters. `src/adapters/mcp/` serves read-only MCP tools at `/mcp` on the same
+listener, behind its own switch, by calling the same app in process. MCP write
+tools are Phase 5b. Read this file before planning work, then load
 `.agent/skills/project/SKILL.md` for layout and conventions.
 
 <!-- Staleness note. `docs/audit-obsidian-api.md` OBS-API-009 found this paragraph
@@ -260,7 +260,8 @@ you find yourself trusting a fact that only prose attests, that is the gap.
 | `docs/testing.md` | Writing or running tests |
 | `docs/tooling.md` | Build, lint, dependency, or contract tooling decisions |
 | `docs/roadmap.md` | Deciding what to build next |
-| `docs/phase-3-tracker.md` | Picking up the next atomic task, or checking what is in flight |
+| `docs/phase-5a-tracker.md` | Picking up the next atomic task, or checking what is in flight |
+| `docs/phase-3-tracker.md` | What Phase 3 delivered, and the load test while minimized |
 | `docs/phase-2-tracker.md` | The team load test and its results |
 | `docs/phase-1-tracker.md` | What Phase 1 delivered, what is blocked, and the probe answers |
 | `docs/phase-1-issues.md` | A known contract divergence, or what a structural review already settled |

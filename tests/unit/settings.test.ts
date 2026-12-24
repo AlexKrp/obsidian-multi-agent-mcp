@@ -31,7 +31,11 @@ vi.mock('obsidian', () => ({
 		) {}
 		add(): void {}
 		hide(): void {}
-		update(): void {}
+		// Obsidian draws these rows again when the tab reopens, without asking for new ones.
+		settingItems: unknown;
+		update(): void {
+			this.settingItems = (this as unknown as { getSettingDefinitions(): unknown }).getSettingDefinitions();
+		}
 	},
 	Plugin: class {
 		constructor(
@@ -97,6 +101,7 @@ function pluginOver(initial: Partial<PluginSettings> = {}) {
 				() => Date.now(),
 			),
 			listenerHandle: () => null,
+			serverEnabled: () => settings.restEnabled || settings.mcpEnabled,
 			dependencyStatus: () => NO_DEPENDENCIES,
 			capabilities: () => ({
 				api_version: 'v1',
@@ -128,6 +133,7 @@ function tabOver(plugin: ReturnType<typeof pluginOver>) {
 		}[];
 		hide(): void;
 		update(): void;
+		readonly settingItems: unknown;
 	};
 }
 
@@ -202,6 +208,16 @@ describe('writing a control', () => {
 		expect(plugin.saved.at(-1)?.restEnabled).toBe(true);
 	});
 
+	it('switches MCP on without touching REST', async () => {
+		const plugin = pluginOver();
+		const tab = tabOver(plugin);
+
+		await tab.setControlValue('mcpEnabled', true);
+
+		expect(tab.getControlValue('mcpEnabled')).toBe(true);
+		expect(plugin.saved.at(-1)).toMatchObject({ mcpEnabled: true, restEnabled: false });
+	});
+
 	it('ignores a blank host and a non-integer port rather than rebinding to nonsense', async () => {
 		const plugin = pluginOver({ restHost: '127.0.0.1', restPort: 27124 });
 		const tab = tabOver(plugin);
@@ -257,8 +273,10 @@ describe('credentials', () => {
 		expect((await plugin.plugin.credentials.identify(token))?.scopes).toContain('vault:update');
 		expect(JSON.stringify(plugin.saved)).not.toContain(token);
 
+		await vi.waitFor(() => expect(JSON.stringify(tab.settingItems)).toContain(token));
 		tab.hide();
 		expect(rowOf(tab, 'Copy the token')).toBeUndefined();
+		expect(JSON.stringify(tab.settingItems)).not.toContain(token);
 	});
 
 	it('refuses a blank label rather than creating a credential nobody can recognise', async () => {
@@ -266,6 +284,32 @@ describe('credentials', () => {
 		rowOf(tabOver(plugin), 'Create credential')?.action?.();
 		await Promise.resolve();
 		expect(plugin.plugin.settings.credentials).toEqual([]);
+	});
+
+	it('copies a working MCP client config, and saves only the hash', async () => {
+		const writeText = vi.fn((_text: string) => Promise.resolve());
+		vi.stubGlobal('navigator', { clipboard: { writeText } });
+		const consoled = vi.spyOn(console, 'log');
+		try {
+			const plugin = pluginOver({ restHost: '::1', restPort: 27125, mcpEnabled: true });
+			rowOf(tabOver(plugin), 'Copy MCP client config')?.action?.();
+			await vi.waitFor(() => expect(writeText).toHaveBeenCalled());
+
+			const config = JSON.parse(String(writeText.mock.calls[0]?.[0])) as {
+				mcpServers: Record<string, { type: string; url: string; headers: { Authorization: string } }>;
+			};
+			const entry = config.mcpServers['agentic-obsidian'];
+			expect(entry).toMatchObject({ type: 'http', url: 'http://[::1]:27125/mcp' });
+			const token = entry?.headers.Authorization.replace('Bearer ', '') ?? '';
+			const holder = await plugin.plugin.credentials.identify(token);
+			expect(holder).toMatchObject({ tier: 'scoped', label: 'MCP client' });
+			expect(holder?.scopes).not.toContain('vault:update');
+			expect(JSON.stringify(plugin.saved)).not.toContain(token);
+			expect(consoled).not.toHaveBeenCalled();
+		} finally {
+			vi.unstubAllGlobals();
+			consoled.mockRestore();
+		}
 	});
 
 	it('lists live sessions, ends the chosen one, and revokes a role with the rest', async () => {

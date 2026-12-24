@@ -9,37 +9,40 @@ the primary agent interface.
 
 ## Tools
 
-| Tool | Scope | Core or feature |
-| --- | --- | --- |
-| `vault_capabilities` | any valid credential | Core |
-| `read_note` | `vault:read` | Core |
-| `get_note_context` | `vault:read` | Core |
-| `get_note_structure` | `vault:read` | Core |
-| `get_properties` | `vault:read` | Core |
-| `get_links` | `links:read` | Core |
-| `get_backlinks` | `links:read` | Core |
-| `search_vault` | `search:read` | `search` feature |
-| `plan_changes` | `vault:read` | `note-write` feature |
-| `apply_changes` | `vault:create`, `vault:update` | `changes` feature |
-| `undo_changes` | `vault:create`, `vault:update` | `changes` feature |
-| `execute_template` | `templates:execute` | `templates` feature |
+A tool's name **is** its route's `operationId`, so there is one vocabulary for both adapters.
+Phase 5a ships seven, all read-only:
 
-`get_properties` uses Obsidian's own term for YAML frontmatter rather than the
-internal method name, matching the HTTP surface in
-[api-contract.md](api-contract.md).
+| Tool | `session` argument | Scope | Core or feature |
+| --- | --- | --- | --- |
+| `open_session` | no | any role credential | Core |
+| `read_capabilities` | optional | none | Core |
+| `read_note` | yes | `vault:read`, `links:read` | Core |
+| `read_note_links` | yes | `vault:read`, `links:read` | Core |
+| `search_text` | yes | `search:read` | Core |
+| `search_metadata` | yes | `search:read` | Core |
+| `read_context` | yes | `vault:read`, `search:read` | `context` feature |
 
-`plan_changes` requires only read scope. Planning reads and computes; it does not
-mutate. Requiring write authority to *propose* a change would be wrong.
+Left out, because every tool costs context in every agent: `read_note_structure` and
+`read_note_properties` (`read_note` with `include=metadata` covers them), `read_revision`
+(decided with the write tools in Phase 5b), and `read_health`, `read_search_status`, and
+`query_audit`, which are for people and scripts over REST.
 
-Every tool calls the same internal service as its HTTP counterpart. The tool
-definitions are generated from the same schemas, so a tool cannot describe a
-shape the HTTP route does not serve.
+The write tools are designed in Phase 5b. Planning a change will need only read scope: it
+reads and computes, and requiring write authority to *propose* a change would be wrong.
+
+**A tool call is a request to the same app, in process.** The MCP adapter holds a second
+instance of the HTTP app that listens on nothing, so validation, scopes, features, rate
+limits, budgets, the journal, and read counts are the same code rather than a copy. Input
+and output schemas are generated from the app's own OpenAPI document. Only the
+descriptions are written by hand.
+
+The tool list never depends on toggles. A disabled feature answers `FEATURE_DISABLED`.
 
 ## Authentication
 
-MCP uses the same credentials as HTTP: a role credential in the client's
-config, and a session the plugin opens when the client connects. There is no more privileged
-credential in the system, so there is nothing special to protect MCP from.
+MCP uses the same role credentials as HTTP, sent on every `/mcp` request. An agent then calls
+`open_session` and passes the returned id to every tool that reads the vault. There is no
+more privileged credential in the system, so there is nothing special to protect MCP from.
 
 An MCP client is a third-party tool holding its credential in a config file on
 disk, which makes it the least trusted component in the chain. It receives the
@@ -53,7 +56,7 @@ See [credentials.md](credentials.md).
 
 ## Discovery
 
-`vault_capabilities` reports the same payload as `GET /v1/capabilities`:
+`read_capabilities` reports the same payload as `GET /v1/capabilities`:
 
 - API version and plugin version
 - Core capabilities
@@ -74,10 +77,10 @@ settings UI, and a tool that gets throttled with no warning looks broken.
 Every tool has:
 
 - A short, stable description
-- An explicit input schema, validated at runtime
-- Structured output in the shared envelope
+- An explicit input schema, validated at runtime by the app, so a refusal keeps its code and hint
+- Structured output in the shared envelope, repeated as text for clients that read only text
 - **Stable error codes identical to HTTP** — the same `ApiError`, the same code
-  strings, in MCP's own error shape
+  strings, in the same envelope, marked `isError: true`
 - Declared limits and pagination, including `truncated` and `omitted`
 - Stated permission requirements
 - Idempotency behaviour where it mutates data

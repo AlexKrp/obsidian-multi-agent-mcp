@@ -92,7 +92,7 @@ Status values:
 | Vault access | Sessions only. A role credential can open sessions and nothing else | Sessions exist for visibility, and work done without one would belong to nobody |
 | Roles | Fixed: `reader` and `writer`. No custom roles, no per-token scope picker, no `lead` role | A team needs to separate agents that may write from those that may not, and nothing more yet. Leading is a client job. Reopens when a shipped feature needs a scope neither role should hold |
 | Admin token | **None exists** | Once the issuance endpoint was removed, every remaining function of an admin tier was either dead or better served by a role credential. Credential management is a local settings-UI capability, not an API operation — so there is no admin credential to leak, which is a structural property rather than a behavioural rule |
-| Token issuance | A role credential can open sessions with its own scopes. Nothing can create a role credential over the API | Replaces "no endpoint, ever". That rule stopped an agent minting itself `vault:delete`, and it still cannot: a session never exceeds its role, never opens another, and dies with it. At most 10 live per role credential (provisional), so one agent cannot multiply its read budget |
+| Token issuance | A role credential can open sessions with its own scopes. Nothing can create a role credential over the API | Replaces "no endpoint, ever". That rule stopped an agent minting itself `vault:delete`, and it still cannot: a session never exceeds its role, never opens another, and dies with it. At most 10 live per role credential (provisional), so one agent cannot multiply its read budget. At the cap, a session unused for ten minutes gives way to the new one |
 | Default expiry | Role 30 days, with an explicit no-expiry opt-in shown with a warning. Session 1 hour after last use | A leaked non-expiring token is a permanent liability. Counting from last use keeps one long agent run as one identity, and clears crashed ones |
 | Credential storage | Only `sha256(token)` persisted, shown once, prefix for display | Plugin data is in the sync path, so nothing sensitive is stored. Revocation is read live, never cached at startup |
 | Comparison | `timingSafeEqual` over a hash | Hashing first means a length difference is not observable |
@@ -125,8 +125,14 @@ Status values:
 | --- | --- | --- |
 | Plugin shape | One plugin, HTTP and MCP adapters | Two plugins would version independently and drift. One plugin makes skew structurally impossible and gives one settings tab, credential store, and journal |
 | MCP transport | Same listener, `/mcp`, own enable switch | Network isolation is not needed on loopback, and a second port doubles the surface and the TLS story |
-| MCP order | Read-only tools right after Phase 3, write tools after Phase 4 | Sessions become automatic with MCP, and a real reading team is worth learning from before the write path is built |
+| MCP order | Read-only tools right after Phase 3, write tools after Phase 4 | A real reading team is worth learning from before the write path is built |
 | MCP credentials | A role credential, `reader` by default | MCP clients hold credentials in third-party config files. That is the least trusted component in the chain |
+| MCP protocol | 2026-07-28, with older clients served too | The current revision. It removed the handshake and the session id, so a connection can no longer identify an agent |
+| MCP agent identity | A handle from the `open_session` tool, passed as `session` | The protocol has no sessions, and a connection never separated subagents: measured with Claude Code, a lead and two subagents shared one session id but opened three handles unprompted |
+| MCP server SDK | `@modelcontextprotocol/server` 2.x | Built for 2026-07-28 and serves older clients by default. Adds 233 KB to a 734 KB bundle. The 1.x package `@modelcontextprotocol/sdk` is smaller but stops at 2025-11-25, and hand-written protocol code would make header checks, version negotiation, and older clients ours to maintain |
+| MCP test client | `@modelcontextprotocol/client`, development only | Tests run through a real client with no socket |
+| MCP tool calls | A request to a second in-process instance of the HTTP app | Validation, scopes, features, limits, the journal, and read counts are the same code, not a copy |
+| First MCP client | Claude Code | The only one tested. "Copy MCP client config" writes its JSON `mcpServers` format. Other clients are unchecked |
 | stdio MCP | Not supported | A plugin cannot be spawned as a process. Only a sidecar could offer it, and that would reintroduce the version skew we rejected. Recorded as a consequence, not a preference |
 | Transports vs capabilities | Two independent axes | A transport is a surface choice, a capability is what the surface can do. Conflating them is the most common mistake in this kind of API |
 | Disabled transport or feature | A typed error with a recovery hint, never a 404 | A recoverable condition with a named remedy is not nonexistence |
@@ -234,9 +240,7 @@ Each with the trigger that closes it.
 2. **Supported versions of Smart Connections and Templater.** Closes before the
    corresponding features ship, since compatibility is asserted in the
    capability report.
-3. **First MCP client compatibility targets.** Closes when the
-   Copy-MCP-client-config output format is written. The format differs
-   materially between clients.
+3. **First MCP client compatibility targets.** Closed: Claude Code. See "Adapters" above.
 4. **Embedding strategy for first-party semantic search.** Local model in
    process, versus an explicit opt-in API call. Closes when the provider and its
    privacy posture are chosen. Both have real costs: a local model competes with

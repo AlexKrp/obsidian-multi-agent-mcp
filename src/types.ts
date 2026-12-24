@@ -228,6 +228,8 @@ export interface PluginSettings {
 	 * the deliberate act.
 	 */
 	readonly restEnabled: boolean;
+	/** Whether `/mcp` is served, on the same port. Off by default, like REST. */
+	readonly mcpEnabled: boolean;
 	/** Address to bind. Loopback by default; anything else is refused without TLS. */
 	readonly restHost: string;
 	/** Port to bind. `DEFAULT_PORT` rather than an ephemeral port, so the address is stable. */
@@ -240,6 +242,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	features: [],
 	debugLogging: false,
 	restEnabled: false,
+	mcpEnabled: false,
 	restHost: DEFAULT_BINDING_HOST,
 	restPort: DEFAULT_PORT,
 	credentials: [],

@@ -159,7 +159,7 @@ describe('GET /v1/revision', () => {
 			'NOTE_NOT_FOUND',
 		);
 
-		expect(body.error.recovery).toMatchObject({ action: 'search_vault' });
+		expect(body.error.recovery).toMatchObject({ action: 'search_text' });
 		expect(mock.reads.total).toBe(0);
 	});
 

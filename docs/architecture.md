@@ -87,12 +87,12 @@ would be fiction.
 
 ```text
 HTTP /v1/search/text  ─┐
-MCP  search_vault     ─┼──> SearchService ──> core lexical / metadata
+MCP  search_text      ─┼──> SearchService ──> core lexical / metadata
                        ┘                      └─> Smart Connections adapter
                                                    (only when the toggle is on)
 
 HTTP POST /v1/context ─┐
-MCP  get_note_context ─┴──> ContextService ──> vault, metadata, links
+MCP  read_context     ─┴──> ContextService ──> vault, metadata, links
 ```
 
 ## Layering invariants
@@ -151,7 +151,7 @@ compares bytes.
 That is deliberate, and it is the correction of a real failure. This section
 previously carried a hand-maintained tree that had gone stale while every path
 cited anywhere in `docs/` still resolved: it listed `core/audit/`,
-`core/changes/`, `features/`, and `adapters/mcp/`, none of which exist, and
+`core/changes/`, `features/`, and `adapters/mcp/`, none of which existed then, and
 omitted `contract/`, `core/auth/`, `core/features/`, and `adapters/http/routes/`,
 all of which do. The reason a schematic rots while citations do not is that a
 document citing `src/core/vault/paths.ts` breaks when the file is renamed, so

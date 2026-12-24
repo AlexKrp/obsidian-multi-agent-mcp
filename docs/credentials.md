@@ -84,10 +84,13 @@ belong to no session.
 
 ### How a session opens
 
-- **MCP:** the client's config holds the role credential. The plugin opens a session
-  when the client connects and binds it to that connection. The agent does nothing.
-  Later requests need both the role credential and the MCP session id, because the id
-  alone proves nothing.
+- **MCP:** the client's config holds the role credential, and every `/mcp` request carries it.
+  The agent calls the `open_session` tool once and passes the returned id as `session` to
+  every tool that reads the vault. The id is a name, not a secret: it works only together
+  with the role credential that opened it. A missing, unknown, ended, or foreign id is
+  refused with one answer, `AUTH_REQUIRED` and an `open_session` hint. The token
+  `POST /v1/sessions` returns never appears in an MCP result, because an agent's
+  transcript would keep it.
 - **HTTP:** the client calls `POST /v1/sessions` once with the role credential and uses
   the returned token from then on. A missing token, a wrong one, an ended session, and a
   role credential on any other authenticated route are all refused identically: with
@@ -104,9 +107,10 @@ and journalled as an untrusted hint, never used to decide anything.
   their next request.
 
 At most **10 sessions** may be live per role credential, twice the supported team, so
-crashed agents do not lock out new ones while they time out. The eleventh is refused
-with `RATE_LIMITED`. Without a cap, one agent could open sessions to multiply its own
-read budget. The number is provisional.
+crashed agents do not lock out new ones while they time out. At the cap, the stalest session
+is ended to make room if it has been unused for **ten minutes**; an agent ended this way
+opens another. If none is that old, the eleventh is refused with `RATE_LIMITED`. Without a cap, one agent could open sessions to multiply its own
+read budget. Both numbers are provisional.
 
 ### Agents may share a role credential
 
@@ -114,8 +118,9 @@ Three writers can hold the same role credential, because each still gets its own
 session, scan slot, and journal identity. Use separate role credentials only when they
 should be revocable separately.
 
-**One limit on visibility:** subagents that share one MCP connection share one session
-and look like one agent. Each needs its own connection to be seen separately.
+**One limit on visibility:** a session is whatever id the agent passes, so two agents
+that share an id look like one. MCP subagents share a connection but not a session: each
+calls `open_session` for itself. Sharing affects visibility and rate limits, never permissions.
 
 ### What the user sees
 

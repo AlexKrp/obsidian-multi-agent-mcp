@@ -369,3 +369,23 @@ describe('the reader refuses a file that is not a note', () => {
 		await expect(port.read('Nope.md')).rejects.toMatchObject({ code: 'NOTE_NOT_FOUND' });
 	});
 });
+
+describe('the tags search filters on', () => {
+	const at = { start: { line: 0, col: 0, offset: 0 }, end: { line: 0, col: 0, offset: 0 } };
+
+	it('are the ones in the properties and the ones in the text, each once', () => {
+		// Obsidian's cache keeps the two apart, and most notes are tagged only in their properties.
+		const { tags } = structureOf({
+			frontmatter: { tags: ['project', '#draft', 'shared'] },
+			tags: [
+				{ tag: '#shared', position: at },
+				{ tag: '#inline', position: at },
+			],
+		});
+		expect(tags).toEqual(['#project', '#draft', '#shared', '#inline']);
+	});
+
+	it('read a comma-separated property too', () => {
+		expect(structureOf({ frontmatter: { tags: 'project, draft' } }).tags).toEqual(['#project', '#draft']);
+	});
+});

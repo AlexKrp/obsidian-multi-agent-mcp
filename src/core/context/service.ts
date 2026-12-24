@@ -662,7 +662,7 @@ function assertServed(include: readonly ContextInclude[], gate: GateContext): vo
 			retryable: false,
 			recovery: {
 				action: 'read_capabilities',
-				tool: 'capabilities',
+				tool: 'read_capabilities',
 				parameters: { feature: 'search', include: ['similar'] },
 			},
 			details: { include: ['similar'], served: [...SERVED_CONTEXT_INCLUDES] },

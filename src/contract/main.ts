@@ -10,6 +10,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { access, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 
 import { classifyBaselineFailure, formatAuditReport, type AuditReport } from './audit.js';
@@ -20,6 +21,7 @@ import {
 	SPEC_MODES,
 	check,
 	contract,
+	describeDrift,
 	formatCheckOutcome,
 	formatWriteResult,
 	write,
@@ -27,6 +29,7 @@ import {
 	type SpecFileSystem,
 	type SpecMode,
 } from './cli.js';
+import { breakingToolChanges, renderMcpTools, type ToolContract } from './mcp-tools.js';
 
 /**
  * Paths resolve against the working directory, which the runner sets to the
@@ -108,6 +111,51 @@ function firstLine(text: string): string {
 	return text.split('\n').find((line) => line.trim().length > 0)?.trim() ?? '';
 }
 
+/** The tool contract is committed beside the OpenAPI document it is generated from. */
+function toolsPathFor(documentPath: string): string {
+	return join(dirname(documentPath), 'mcp-tools.json');
+}
+
+/** Why the committed tool contract is not what the routes generate, or `null`. */
+async function toolDrift(path: string): Promise<string | null> {
+	if (!(await fileSystem.exists(path))) {
+		return `${path} is missing; run api:spec to generate it`;
+	}
+	const committed = await fileSystem.read(path);
+	const generated = renderMcpTools();
+	return committed === generated
+		? null
+		: `${path} is stale; run api:spec and commit the result\n${describeDrift(generated, committed)}`;
+}
+
+/** Everything wrong with the tool contract: it is stale, or it breaks the one at HEAD. */
+async function toolFindings(path: string): Promise<readonly string[]> {
+	const baseline = readBaseline(path);
+	if (baseline.status === 'error') {
+		throw new Error(baseline.detail);
+	}
+	const drift = await toolDrift(path);
+	return [
+		...(drift === null ? [] : [drift]),
+		...(baseline.status === 'absent'
+			? []
+			: breakingToolChanges(
+					JSON.parse(baseline.text) as readonly ToolContract[],
+					JSON.parse(renderMcpTools()) as readonly ToolContract[],
+				)),
+	];
+}
+
+/** Print what is wrong with the tool contract, and return the exit code it earns. */
+function reportTools(path: string, findings: readonly string[]): number {
+	if (findings.length === 0) {
+		process.stdout.write(`${path} is current\n`);
+		return 0;
+	}
+	process.stderr.write(`${findings.join('\n')}\n`);
+	return 1;
+}
+
 /**
  * Run one mode and return the process exit code.
  *
@@ -130,25 +178,30 @@ async function main(argv: readonly string[]): Promise<number> {
 		return EXIT_ERROR;
 	}
 
+	const tools = toolsPathFor(path);
 	if (mode === 'write') {
 		process.stdout.write(`${formatWriteResult(await write(path, fileSystem))}\n`);
+		await fileSystem.write(tools, renderMcpTools());
+		process.stdout.write(`wrote ${tools}\n`);
 		return 0;
 	}
 
 	if (mode === 'contract') {
-		return report(
+		const document = report(
 			await contract({
 				artifactPath: path,
 				fs: fileSystem,
 				readBaseline: () => Promise.resolve(readBaseline(path)),
 			}),
 		);
+		return Math.max(document, reportTools(tools, await toolFindings(tools)));
 	}
 
 	const result = await check(path, fileSystem);
 	const code = CHECK_EXIT_CODES[result.status];
 	(code === 0 ? process.stdout : process.stderr).write(`${formatCheckOutcome(path, result)}\n`);
-	return code;
+	const drift = await toolDrift(tools);
+	return Math.max(code, reportTools(tools, drift === null ? [] : [drift]));
 }
 
 /**

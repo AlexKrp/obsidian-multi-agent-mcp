@@ -23,10 +23,10 @@ agent reads both from `GET /v1/capabilities`, in separate blocks, and can tell
 ## Settings
 
 ```text
-enableHttpListener   boolean   default false   serves /v1/*
-enableMcpListener    boolean   default false   serves /mcp
-port                 number    default 27124
-bindingHost          string    default 127.0.0.1, loopback only
+restEnabled   boolean   default false        serves /v1/*
+mcpEnabled    boolean   default false        serves /mcp
+restPort      number    default 27124        shared by both
+restHost      string    default 127.0.0.1    shared by both, loopback only
 ```
 
 ### One socket, two independent gates
@@ -35,13 +35,13 @@ Both surfaces share a single listener and port. The gates are per path:
 
 | | `/v1/*` | `/mcp` |
 | --- | --- | --- |
-| `enableHttpListener` only | served | `503` |
-| `enableMcpListener` only | `503` | served |
+| `restEnabled` only | served | `503` |
+| `mcpEnabled` only | `503` | served |
 | both | served | served |
 | neither | not listening | not listening |
 
-Running MCP without REST is therefore supported: the port is bound, but no
-`/v1` routes are registered on it.
+Running MCP without REST is therefore supported: the port is bound, and every
+`/v1` route answers `TRANSPORT_DISABLED`.
 
 A separate port for MCP was considered and rejected. On loopback it buys no
 meaningful network isolation, and it would double the listener surface, the
@@ -61,7 +61,7 @@ on. A bare 404 is unrecoverable; a typed error is not.
     "retryable": false,
     "recovery": {
       "action": "enable_transport",
-      "tool": "capabilities",
+      "tool": "read_capabilities",
       "parameters": { "transport": "mcp" }
     }
   },
@@ -163,6 +163,19 @@ might be removed.
 MCP must be HTTP-served. Obsidian plugins cannot be spawned as a standalone
 process, so a stdio MCP server is not possible for an in-plugin implementation;
 a desktop MCP client connects to this listener over Streamable HTTP.
+
+A request to `/mcp` is checked in this order before the MCP SDK sees it:
+
+| Case | Answer |
+| --- | --- |
+| A `Host` or `Origin` that is not loopback | `403` |
+| MCP off, port open for REST | `503 TRANSPORT_DISABLED` |
+| No role credential, a wrong one, or a session token | `401 AUTH_REQUIRED` with `WWW-Authenticate: Bearer`, journalled |
+| A body over the published cap | `413 FILE_TOO_LARGE` |
+| `GET` or `DELETE` | `405`, from the SDK |
+
+The origin check is required by the MCP transport specification. It stops a web page from
+reaching the port through the user's browser, including by DNS rebinding.
 
 MCP is authenticated exactly like REST and uses the same role credentials as
 any other client — there is no more privileged credential for it to use. See

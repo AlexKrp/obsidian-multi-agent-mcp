@@ -27,6 +27,8 @@ export const ROLE_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 /** Counted from last use, so one long agent run stays one session. */
 export const SESSION_IDLE_MS = 60 * 60 * 1000;
 export const MAX_SESSIONS_PER_ROLE = 10;
+/** At the cap, a session unused this long gives way to a new one. */
+export const SESSION_STALE_MS = 10 * 60 * 1000;
 
 /** A role credential as saved in plugin data. That file may sync, so it never holds a token. */
 export interface RoleCredential {
@@ -179,10 +181,22 @@ export class CredentialStore {
 	}
 
 	/**
-	 * Open a session for a role credential.
+	 * Who holds this session id, given the role credential it must belong to.
+	 *
+	 * For MCP, where the id is a name and the role credential is the proof. An id that is missing,
+	 * ended, or another role's yields the role itself: it holds no vault access, and a refusal is
+	 * then journalled under the role that made it. A match counts as a use.
+	 */
+	identifySession(roleId: string, sessionId: string | null): CredentialIdentity | null {
+		const found = this.live().find(([session]) => session.id === sessionId && session.parentId === roleId);
+		return found === undefined ? this.roleIdentity(roleId) : this.useSession(...found);
+	}
+
+	/**
+	 * Open a session for a role credential. At the cap, the stalest session is ended to make room.
 	 *
 	 * @throws ApiError `AUTH_REQUIRED` when the role was revoked after the login check, and
-	 * `RATE_LIMITED` when it already has as many live sessions as it may.
+	 * `RATE_LIMITED` when it already has as many live sessions as it may and all are in use.
 	 */
 	open(roleId: string, name: string | null): { readonly session: LiveSession; readonly token: string } {
 		const role = this.liveRole(roleId);
@@ -191,19 +205,24 @@ export class CredentialStore {
 		}
 		const now = this.now();
 		const siblings = this.sessions().filter((session) => session.parentId === roleId);
-		if (siblings.length >= MAX_SESSIONS_PER_ROLE) {
-			const retryAfterMs = Math.min(...siblings.map((session) => session.expiresAt)) - now;
-			throw new ApiError(
-				'RATE_LIMITED',
-				`This role credential already has ${String(MAX_SESSIONS_PER_ROLE)} live sessions. ` +
-					'One ends after an hour unused, or when the user ends it in settings.',
-				{
-					recovery: {
-						action: 'retry_after_delay',
-						parameters: { retry_after_ms: retryAfterMs, limit: 'live_sessions', scope: 'role_credential' },
+		const [stalest] = [...siblings].sort((left, right) => left.lastUsedAt - right.lastUsedAt);
+		if (stalest !== undefined && siblings.length >= MAX_SESSIONS_PER_ROLE) {
+			const retryAfterMs = stalest.lastUsedAt + SESSION_STALE_MS - now;
+			if (retryAfterMs <= 0) {
+				this.end(stalest.id);
+			} else {
+				throw new ApiError(
+					'RATE_LIMITED',
+					`This role credential already has ${String(MAX_SESSIONS_PER_ROLE)} live sessions. ` +
+						'One gives way after ten minutes unused, or when the user ends it in settings.',
+					{
+						recovery: {
+							action: 'retry_after_delay',
+							parameters: { retry_after_ms: retryAfterMs, limit: 'live_sessions', scope: 'role_credential' },
+						},
 					},
-				},
-			);
+				);
+			}
 		}
 
 		const token = newToken();
@@ -249,23 +268,28 @@ export class CredentialStore {
 	private lookUp(hash: string): CredentialIdentity | null {
 		const role = this.storage.read().find((each) => sameHash(each.token_hash, hash));
 		if (role !== undefined) {
-			return this.liveRole(role.id) === undefined
-				? null
-				: {
-						credentialId: role.id,
-						parentId: null,
-						label: role.label,
-						tier: 'scoped',
-						scopes: role.scopes,
-						expiresAt: role.expires_at,
-					};
+			return this.roleIdentity(role.id);
 		}
 
 		const found = this.live().find(([session]) => sameHash(session.tokenHash, hash));
-		if (found === undefined) {
-			return null;
-		}
-		const [session, parent] = found;
+		return found === undefined ? null : this.useSession(...found);
+	}
+
+	private roleIdentity(id: string): CredentialIdentity | null {
+		const role = this.liveRole(id);
+		return role === undefined
+			? null
+			: {
+					credentialId: role.id,
+					parentId: null,
+					label: role.label,
+					tier: 'scoped',
+					scopes: role.scopes,
+					expiresAt: role.expires_at,
+				};
+	}
+
+	private useSession(session: StoredSession, parent: RoleCredential): CredentialIdentity {
 		session.lastUsedAt = this.now();
 		const { id, parentId, label, scopes, expiresAt } = describe(session, parent);
 		return { credentialId: id, parentId, label, tier: 'session', scopes, expiresAt };

@@ -37,6 +37,7 @@ import { ApiError } from '../errors.js';
 import {
 	EMPTY_STRUCTURE,
 	linkSnapshot,
+	propertyStringList,
 	type CachedHeading,
 	type CachedLink,
 	type CachedStructure,
@@ -140,6 +141,22 @@ export function fileOf(file: TFile): VaultFile {
 }
 
 /**
+ * Every tag of a note, from its properties and its text, each once and with its `#`.
+ *
+ * `CachedMetadata.tags` holds only the inline ones. Obsidian's `getAllTags` joins the two, but it is
+ * a runtime import this module cannot make; see the header.
+ */
+function tagsOf(cache: CachedMetadata): readonly string[] {
+	const declared = propertyStringList(propertiesOf(cache.frontmatter), 'tags').map((tag) =>
+		tag.startsWith('#') ? tag : `#${tag}`,
+	);
+	const inline = (cache.tags ?? [])
+		.map((tag) => tag?.tag)
+		.filter((tag): tag is string => typeof tag === 'string' && tag.length > 0);
+	return Object.freeze([...new Set([...declared, ...inline])]);
+}
+
+/**
  * The parts of a cached entry the port carries, with every value narrowed.
  *
  * `CachedMetadata` is the least trustworthy type in the plugin's dependency: every
@@ -156,11 +173,7 @@ export function fileOf(file: TFile): VaultFile {
 export function structureOf(cache: CachedMetadata): CachedStructure {
 	return {
 		properties: propertiesOf(cache.frontmatter),
-		tags: Object.freeze(
-			(cache.tags ?? [])
-				.map((tag) => tag?.tag)
-				.filter((tag): tag is string => typeof tag === 'string' && tag.length > 0),
-		),
+		tags: tagsOf(cache),
 		headings: Object.freeze(
 			(cache.headings ?? [])
 				.map((heading): CachedHeading | null =>

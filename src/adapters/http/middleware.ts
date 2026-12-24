@@ -186,6 +186,8 @@ export interface CheckServices {
 	readonly auth: Authenticator;
 	readonly features: FeatureState;
 	readonly environment: RequestEnvironment;
+	/** The transport this app answers for. Absent means REST. */
+	readonly serves?: TransportId;
 }
 
 /* ------------------------------------------------------------------------- *
@@ -483,7 +485,7 @@ function transportStep(services: CheckServices): CheckStep {
 					retryable: false,
 					recovery: {
 						action: 'enable_transport',
-						tool: 'capabilities',
+						tool: 'read_capabilities',
 						parameters: { transport },
 					},
 					details: { transport },
@@ -513,12 +515,20 @@ function authenticateStep(services: CheckServices): CheckStep {
 			if (run.identity !== null && (run.identity.tier === 'scoped') === (needs === 'role')) {
 				return;
 			}
-			throw needs === 'role' ? roleRequired() : sessionRequired();
+			throw needs === 'role' ? roleRequired() : sessionRequired(run.requirement.transport);
 		},
 	};
 }
 
-function sessionRequired(): ApiError {
+function sessionRequired(transport: TransportId): ApiError {
+	if (transport === 'mcp') {
+		return new ApiError(
+			'AUTH_REQUIRED',
+			'This tool needs a live session. Call open_session once, then pass the credential_id it ' +
+				'returns as "session" on every call.',
+			{ retryable: false, recovery: { action: 'open_session', tool: 'open_session' } },
+		);
+	}
 	return new ApiError(
 		'AUTH_REQUIRED',
 		'This request needs a live session. Open one with POST /v1/sessions, using a role credential, ' +
@@ -711,6 +721,8 @@ export interface CallerState {
 }
 
 export interface CheckChain {
+	/** The transport every route on this chain is served over. */
+	readonly serves: TransportId;
 	/** The four steps, in the order they run. The order is the contract. */
 	readonly steps: readonly CheckStep[];
 	/**
@@ -764,6 +776,7 @@ export function createCheckChain(services: CheckServices): CheckChain {
 	const runByBegun = new WeakMap<RequestBegun, CheckRun>();
 
 	return {
+		serves: services.serves ?? 'rest',
 		steps,
 		begin(request: Request): RequestBegun {
 			const existing = begunByRequest.get(request);

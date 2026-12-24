@@ -224,6 +224,16 @@ export function defaultSearchRuntime(): SearchRuntime {
 	};
 }
 
+/** The vault, clock, and search services over a mock vault, for a test that builds its own app. */
+export function mockVaultServices(fixture: Parameters<typeof createMockApp>[0] = {}): AppServices {
+	return {
+		vault: portsOver(createMockApp(fixture)),
+		environment: fixedEnvironment(),
+		pluginVersion: '0.0.0-test',
+		search: defaultSearchRuntime(),
+	};
+}
+
 export function appWithMockVault(
 	fixture: Parameters<typeof createMockApp>[0] = {},
 	overrides: AppServices = {},

@@ -422,15 +422,15 @@ export async function revisionProbeOf(ports: VaultPorts, path: string): Promise<
  * vault-relative and contains no host directory, so echoing it reveals nothing the caller does not
  * know — the opposite of `invalidPath`, which refuses to echo a string that failed the policy.
  *
- * `search_vault` is the tool name docs/agent-tools.md publishes, not one invented here: a caller
+ * `search_text` is the tool name docs/agent-tools.md publishes, not one invented here: a caller
  * holding a stale path is best served by the search that finds the note that replaced it.
  */
 export function noteNotFound(path: string): ApiError {
 	return new ApiError('NOTE_NOT_FOUND', `The vault holds no note at ${path}.`, {
 		retryable: false,
 		recovery: {
-			action: 'search_vault',
-			tool: 'search_vault',
+			action: 'search_text',
+			tool: 'search_text',
 			parameters: { path_filter: path },
 		},
 		details: { path },

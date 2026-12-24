@@ -39,7 +39,7 @@ describe('an unmatched path', () => {
 		// The remedy belongs to a different question than NOTE_NOT_FOUND's, which is
 		// exactly why the two codes stay separate despite sharing a status.
 		expect(body.error.recovery.action).toBe('read_capabilities');
-		expect(body.error.recovery.tool).toBe('capabilities');
+		expect(body.error.recovery.tool).toBe('read_capabilities');
 	});
 
 	it('echoes the method and path so the caller can see what was asked for', async () => {

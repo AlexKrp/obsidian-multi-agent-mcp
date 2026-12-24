@@ -57,12 +57,12 @@ tasks:
       - sh scripts/contract-output.sh manifest:check python3 -B scripts/check-manifest.py
 
   api:spec:
-    desc: Regenerate the committed OpenAPI document from the routes
+    desc: Regenerate the committed OpenAPI document and MCP tool contract from the routes
     cmds:
       - sh scripts/contract-output.sh api:spec npm run api:spec
 
   api:spec:check:
-    desc: Check the committed OpenAPI document is byte-identical to the routes
+    desc: Check the committed OpenAPI document and MCP tool contract match the routes
     cmds:
       - sh scripts/contract-output.sh api:spec:check npm run api:spec:check
 
@@ -190,7 +190,7 @@ tasks:
       - sh scripts/e2e-reset.sh
 
   e2e:load:
-    desc: Load-test reads in the isolated Obsidian; options after --, such as --agents 5 --window hidden
+    desc: Load-test reads in the isolated Obsidian; options after --, such as --agents 5 --transport mcp --window hidden
     cmds:
       - sh scripts/e2e-load.sh {{.CLI_ARGS}}
 

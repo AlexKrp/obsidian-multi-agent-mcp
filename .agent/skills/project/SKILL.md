@@ -31,7 +31,8 @@ general Obsidian development patterns.
 - **Status**: Phase 1 core read path is built and contract-tested. The HTTP
   adapter, `src/integrations/`, the vault and search services, the budget and
   rate-limit machinery, the change journal, the OpenAPI generator, and the
-  contract auditor all exist. **The MCP adapter does not** — it is Phase 5, and
+  contract auditor all exist. `src/adapters/mcp/` serves the read-only MCP tools
+  by calling the same app in process; MCP write tools are Phase 5b, and
   `src/features/` is still empty. See `docs/roadmap.md` and
   `docs/phase-1-tracker.md` for what is in flight; `docs/phase-1-issues.md`
   records known divergences and what a structural review already settled.
@@ -112,7 +113,7 @@ src/
       routes/            one file per route, plus the registered siblings
       budget.ts          max_bytes, max_items, and the response-side budget
       search-schema.ts   search provenance, modes, providers, cursor
-    mcp/                 NOT BUILT — Phase 5
+    mcp/                 /mcp: the tool table, and the endpoint over the HTTP app
   integrations/          the only place that may import `obsidian`
   features/              NOT BUILT — empty; one directory per toggleable feature
 tests/

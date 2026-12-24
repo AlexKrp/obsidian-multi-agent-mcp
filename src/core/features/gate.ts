@@ -33,7 +33,7 @@ export function assertFeatureEnabled(id: FeatureId, context: GateContext): void 
 			retryable: false,
 			recovery: {
 				action: 'enable_feature',
-				tool: 'capabilities',
+				tool: 'read_capabilities',
 				parameters: { feature: id },
 			},
 			details: { feature: id },

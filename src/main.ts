@@ -56,9 +56,10 @@ import type { DependencyStatus } from './core/dependencies.js';
 import { createObsidianDependencyProbe } from './integrations/dependencies-obsidian.js';
 import { obsidianNormalise } from './integrations/obsidian-path.js';
 import { createObsidianVaultPorts } from './integrations/obsidian-vault.js';
-import { createApp, servedTransports } from './adapters/http/app.js';
+import { createApp, servedTransports, type AppServices } from './adapters/http/app.js';
 import type { SearchRuntime } from './adapters/http/routes/search-runtime.js';
 import { nodePortProbe, startListener, type ListenerDiagnostic, type ListenerHandle, type ListenerStatus } from './adapters/http/listener.js';
+import { createMcpEndpoint, MCP_PATH, type McpEndpoint } from './adapters/mcp/endpoint.js';
 import { TLS_ABSENT } from './adapters/http/transport.js';
 import { AgenticObsidianSettingTab } from './settings.js';
 import { DEFAULT_SETTINGS, type PluginSettings } from './types.js';
@@ -74,13 +75,16 @@ export default class AgenticObsidianPlugin extends Plugin {
 	override settings: PluginSettings = { ...DEFAULT_SETTINGS };
 
 	/**
-	 * The live listener, or `null` when the REST transport is switched off.
+	 * The live listener, or `null` when both transports are switched off.
 	 *
 	 * A field rather than a local because two things need it: teardown, which Obsidian drives
 	 * through the registered callback, and the settings tab, which has to show a bind failure
 	 * that arrives after the save returned.
 	 */
 	private listener: ListenerHandle | null = null;
+
+	/** Closed with the listener, because a client may hold a response open. */
+	private mcp: McpEndpoint | null = null;
 
 	/** Unsubscribers for the current listener, so a rebind does not accumulate them. */
 	private statusSubscriptions: Array<() => void> = [];
@@ -187,7 +191,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 		 */
 		this.register(() => {
 			this.bindGeneration += 1;
-			this.listener?.stop();
+			this.closeListener();
 		});
 
 		await this.startListener();
@@ -207,6 +211,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			features?: unknown;
 			debugLogging?: unknown;
 			restEnabled?: unknown;
+			mcpEnabled?: unknown;
 			restHost?: unknown;
 			restPort?: unknown;
 			credentials?: unknown;
@@ -226,6 +231,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			features: sanitiseFeatureIds(requested),
 			debugLogging: stored?.debugLogging === true,
 			restEnabled: stored?.restEnabled === true,
+			mcpEnabled: stored?.mcpEnabled === true,
 			// Host and port are narrowed rather than trusted. A hand-edited file, or one written
 		// by an older build with a different shape, can hold a number where a string belongs
 		// and a port of `"1e5"`. `startListener`'s validator is the real gate — it refuses a
@@ -274,6 +280,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 	 */
 	async applyTransportSettings(changes: {
 		readonly restEnabled?: boolean;
+		readonly mcpEnabled?: boolean;
 		readonly restHost?: string;
 		readonly restPort?: number;
 	}): Promise<ListenerStatus> {
@@ -346,7 +353,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 	 * ---------------------------------------------------------------------- */
 
 	/**
-	 * Start the listener if the transport is on, and do nothing if it is off.
+	 * Start the listener if either transport is on, and do nothing if both are off.
 	 *
 	 * `onload` registers the one teardown, so nothing is registered here. That callback is
 	 * synchronous because `onunload` is, and `stop()` is documented as synchronous for the same
@@ -356,7 +363,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 		// Before the early return, so switching off also replaces a bind still in flight.
 		this.bindGeneration += 1;
 		const generation = this.bindGeneration;
-		if (!this.settings.restEnabled) {
+		if (!this.serverEnabled()) {
 			return {
 				state: 'stopped',
 				host: this.settings.restHost,
@@ -364,7 +371,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			};
 		}
 
-		const app = createApp({
+		const services: AppServices = {
 			// The only place the vault enters the system. `createObsidianVaultPorts` is the
 			// adapter that maps Obsidian's shapes onto core's ports, and it is the only file
 			// allowed to know what a `TFile` is.
@@ -373,10 +380,10 @@ export default class AgenticObsidianPlugin extends Plugin {
 			// Read per request so a toggle change applies without a reload. Note this is the
 			// *setting*, not the listener's own state: a user who switches the transport off
 			// gets `TRANSPORT_DISABLED` immediately, without waiting for the socket to close.
-			//
-			// `servedTransports` also refuses to advertise MCP, which this build does not serve.
-			// See its comment for why that is stated there rather than here.
-			transport: servedTransports(() => this.settings.restEnabled),
+			transport: servedTransports(
+				() => this.settings.restEnabled,
+				() => this.settings.mcpEnabled,
+			),
 			features: {
 				enabled: () => this.settings.features,
 				dependencies: () => this.dependencyStatus(),
@@ -408,13 +415,15 @@ export default class AgenticObsidianPlugin extends Plugin {
 			// probe confirmed the two agree, so this is a preference rather than a risk — see
 			// docs/open-decisions.md, "Provisional and verified".
 			pathNormaliser: obsidianNormalise,
-		});
+		};
+		const app = createApp(services);
+		const mcp = createMcpEndpoint(services, this.credentials);
 
 		const handle = await startListener(
 			{ host: this.settings.restHost, port: this.settings.restPort },
 			{
 				serve,
-				handler: (request) => app.fetch(request),
+				handler: (request) => (new URL(request.url).pathname === MCP_PATH ? mcp.fetch(request) : app.fetch(request)),
 				// TLS arrives last, before public release, and is additive by design. Phase 1
 				// binds loopback, where cleartext is acceptable because that traffic cannot be
 				// sniffed off-host — see AGENTS.md, "Security defaults".
@@ -430,9 +439,11 @@ export default class AgenticObsidianPlugin extends Plugin {
 		);
 
 		if (generation !== this.bindGeneration) {
+			void mcp.close();
 			return handle.stop();
 		}
 		this.listener = handle;
+		this.mcp = mcp;
 
 		// One subscription, doing both jobs. Two would be two places a bind failure could be
 		// reported from, and the second is the one that gets forgotten.
@@ -461,8 +472,19 @@ export default class AgenticObsidianPlugin extends Plugin {
 	 */
 	private async stopListener(): Promise<void> {
 		this.releaseStatusSubscriptions();
+		this.closeListener();
+	}
+
+	private closeListener(): void {
+		void this.mcp?.close();
+		this.mcp = null;
 		this.listener?.stop();
 		this.listener = null;
+	}
+
+	/** Whether the port should be open: one port serves both transports. */
+	serverEnabled(): boolean {
+		return this.settings.restEnabled || this.settings.mcpEnabled;
 	}
 
 	private releaseStatusSubscriptions(): void {
@@ -476,7 +498,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 	describeListener(): string {
 		const handle = this.listener;
 		if (handle === null) {
-			return this.settings.restEnabled
+			return this.serverEnabled()
 				? 'The API server is not running: the listener has not started.'
 				: 'The API server is switched off. Enable it in Settings → Agentic Obsidian → Server.';
 		}

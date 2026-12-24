@@ -163,8 +163,8 @@ export interface CachedStructure {
 	/** Frontmatter properties, values untrusted. See the note above. */
 	readonly properties: Readonly<Record<string, unknown>>;
 	/**
-	 * Tags as the cache holds them, **including** the leading `#`, which is
-	 * `TagCache.tag`'s own convention and matches what `readInlineTags` returns.
+	 * Every tag of the note, from its properties and its text, **including** the leading `#`,
+	 * which is `TagCache.tag`'s own convention and matches what `readInlineTags` returns.
 	 */
 	readonly tags: readonly string[];
 	readonly headings: readonly CachedHeading[];

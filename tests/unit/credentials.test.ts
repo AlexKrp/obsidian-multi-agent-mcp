@@ -9,6 +9,7 @@ import {
 	ROLE_LIFETIME_MS,
 	ROLE_SCOPES,
 	SESSION_IDLE_MS,
+	SESSION_STALE_MS,
 	type RoleCredential,
 } from '../../src/core/auth/credentials.js';
 import { ApiError } from '../../src/errors.js';
@@ -57,7 +58,7 @@ describe('sessions', () => {
 		expect(await store.identify(roleToken)).toBeNull();
 	});
 
-	it('caps live sessions per role, and frees a place when one times out', async () => {
+	it('caps live sessions per role while all of them are in use', async () => {
 		const { store, clock } = storeAt();
 		const first = (await store.createRole(READER)).credential.id;
 		const second = (await store.createRole(READER)).credential.id;
@@ -71,12 +72,47 @@ describe('sessions', () => {
 		} catch (error: unknown) {
 			expect(error).toBeInstanceOf(ApiError);
 			expect((error as ApiError).code).toBe('RATE_LIMITED');
-			expect((error as ApiError).recovery?.parameters?.['retry_after_ms']).toBe(SESSION_IDLE_MS);
+			expect((error as ApiError).recovery?.parameters?.['retry_after_ms']).toBe(SESSION_STALE_MS);
 		}
 		expect(() => store.open(second, null)).not.toThrow();
 
-		clock.now += SESSION_IDLE_MS;
+		clock.now += SESSION_STALE_MS - 1;
+		expect(() => store.open(first, null)).toThrow();
+		clock.now += 1;
 		expect(() => store.open(first, null)).not.toThrow();
+	});
+
+	it('ends only the stalest session to make room at the cap', async () => {
+		const { store, clock } = storeAt();
+		const role = (await store.createRole(READER)).credential.id;
+		const opened = Array.from({ length: MAX_SESSIONS_PER_ROLE }, () => store.open(role, null).session.id);
+		clock.now += SESSION_STALE_MS - 1;
+		for (const id of opened.filter((_id, index) => index !== 3)) {
+			store.identifySession(role, id);
+		}
+		clock.now += 1;
+
+		const added = store.open(role, null).session.id;
+
+		expect(store.sessions().map(({ id }) => id)).toEqual([...opened.filter((id) => id !== opened[3]), added]);
+	});
+
+	it('is found by id only together with the role that opened it', async () => {
+		const { store, clock } = storeAt();
+		const mine = (await store.createRole(READER)).credential.id;
+		const other = (await store.createRole(READER)).credential.id;
+		const { session } = store.open(mine, 'lead');
+
+		clock.now += 5;
+		expect(store.identifySession(mine, session.id)).toMatchObject({ tier: 'session', credentialId: session.id });
+		expect(store.sessions()[0]?.lastUsedAt).toBe(clock.now);
+		// Anything else is only the role, which holds no vault access.
+		for (const [role, id] of [[other, session.id], [mine, 'sess_wrong'], [mine, null]] as const) {
+			expect(store.identifySession(role, id)).toMatchObject({ tier: 'scoped', credentialId: role });
+		}
+
+		await store.revokeRole(mine);
+		expect(store.identifySession(mine, session.id)).toBeNull();
 	});
 
 	it('stamps the role as used when a session opens', async () => {

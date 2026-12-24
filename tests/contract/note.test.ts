@@ -377,7 +377,7 @@ describe('GET /v1/note', () => {
 		);
 
 		expect(body.error.retryable).toBe(false);
-		expect(body.error.recovery).toMatchObject({ action: 'search_vault', tool: 'search_vault' });
+		expect(body.error.recovery).toMatchObject({ action: 'search_text', tool: 'search_text' });
 	});
 
 	it('refuses a missing path parameter with the field named', async () => {

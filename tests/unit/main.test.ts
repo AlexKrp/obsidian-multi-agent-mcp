@@ -143,7 +143,7 @@ const ALPHA = { path: 'Alpha.md', content: '# Alpha\n' };
 
 interface LoadedPlugin {
 	onload(): Promise<void>;
-	applyTransportSettings(changes: { readonly restEnabled?: boolean }): Promise<unknown>;
+	applyTransportSettings(changes: { readonly restEnabled?: boolean; readonly mcpEnabled?: boolean }): Promise<unknown>;
 	setFeatureEnabled(id: string, enabled: boolean): Promise<void>;
 	readonly credentials: CredentialStore;
 	/** `listener` is private on the class; this is the lifecycle fact under test. */
@@ -280,6 +280,41 @@ describe('switching the server off while it is still starting', () => {
 		await on;
 
 		expect(handles).toHaveLength(1);
+		expect(handles[0]?.stop).toHaveBeenCalled();
+		expect(plugin.listener).toBeNull();
+	});
+});
+
+describe('the two transport switches', () => {
+	const statusOf = async (path: string): Promise<number | undefined> =>
+		(
+			await handles
+				.at(-1)
+				?.handler(new Request(`http://127.0.0.1:27131${path}`, { headers: { host: '127.0.0.1:27131' } }))
+		)?.status;
+
+	// 401 is the login check answering, so the transport is on. 503 is the transport being off.
+	it.each([
+		[{ restEnabled: true, mcpEnabled: false }, 401, 503],
+		[{ restEnabled: false, mcpEnabled: true }, 503, 401],
+		[{ restEnabled: true, mcpEnabled: true }, 401, 401],
+	])('share one port: %j', async (switches, rest, mcp) => {
+		const plugin = await load(createMockApp());
+		await plugin.applyTransportSettings(switches);
+
+		expect(handles).toHaveLength(1);
+		expect(await statusOf('/v1/health')).toBe(rest);
+		expect(await statusOf('/mcp')).toBe(mcp);
+	});
+
+	it('close the port when both are off, and survive a restart', async () => {
+		const plugin = await load(createMockApp());
+		await plugin.applyTransportSettings({ mcpEnabled: true });
+		await load(createMockApp());
+		expect(handles).toHaveLength(2);
+
+		await plugin.applyTransportSettings({ mcpEnabled: false });
+		expect(handles).toHaveLength(2);
 		expect(handles[0]?.stop).toHaveBeenCalled();
 		expect(plugin.listener).toBeNull();
 	});
