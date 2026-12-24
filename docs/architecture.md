@@ -1,5 +1,47 @@
 # Architecture
 
+## Target: a team, not a swarm
+
+The API serves one user's team of **up to five agents, one of them the lead**. The
+lead is a role in the client, not in the API:
+
+```text
+        lead (splits the work, settles conflicts)
+          |            |            |
+       agent A      agent B      agent C       one session each
+          |            |            |
+          +------------+------------+
+                       |
+              HTTP /v1  or  MCP /mcp
+                       |
+   core: identity -> limits -> revision check -> journal
+                       |
+                 Obsidian vault
+```
+
+| Concern | Owner |
+| --- | --- |
+| Splitting work so agents rarely share a note | Lead |
+| Settling a conflict that retries did not | Lead |
+| Refusing a stale write, and never losing an update | API |
+| Saying who changed what, across restarts | API |
+| Keeping the editor responsive | API |
+
+The API must stay correct even when the lead splits work badly. Coordination makes
+conflicts rare; the revision check makes them safe. Numbers, the conflict rule, and
+what would reopen the swarm question are in
+[concurrency.md](concurrency.md#the-team-model).
+
+### What is not built yet
+
+The target above is the design. In the code today:
+
+- Every caller is the one `anonymous` identity, so a team shares a single budget and
+  the journal cannot tell its members apart. Credentials are Phase 3.
+- The journal is held in memory and is recreated with the listener, so a restart
+  erases it. Durable storage is a Phase 4 prerequisite.
+- There is no write route.
+
 ## One core, two adapters
 
 HTTP and MCP are adapters over one internal application layer:
@@ -36,7 +78,7 @@ The core layer owns:
 - Metadata and link operations
 - Change planning, application, and undo
 - Audit journal
-- **Authentication, authorization, and every swarm control**
+- **Authentication, authorization, and every concurrency control**
 
 That last one is deliberate. Rate limiting, read budgets, the in-flight cap, and
 journal attribution all key on `credential_id` and live in core. If they lived in

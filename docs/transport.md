@@ -164,7 +164,7 @@ MCP must be HTTP-served. Obsidian plugins cannot be spawned as a standalone
 process, so a stdio MCP server is not possible for an in-plugin implementation;
 a desktop MCP client connects to this listener over Streamable HTTP.
 
-MCP is authenticated exactly like REST and uses the same `scoped` credentials as
+MCP is authenticated exactly like REST and uses the same role credentials as
 any other client — there is no more privileged credential for it to use. See
 [credentials.md](credentials.md) for the model, and
 [agent-tools.md](agent-tools.md) for tool definitions and scope mapping.

@@ -208,7 +208,7 @@ to do with a folder is to read a note inside it. The `search_vault` recovery hin
 points at the right place either way. (`docs/audit-obsidian-api.md` OBS-API-010.)
 
 `PERMISSION_DENIED` names its remedy in human terms, because no API endpoint
-mints credentials:
+creates or widens a role credential:
 
 ```json
 "recovery": {
@@ -219,6 +219,11 @@ mints credentials:
 ```
 
 ## Contention metadata
+
+**Deferred, and served by no route.** A team's lead assigns notes, so locks would
+duplicate that. `FILE_LOCKED` stays reserved in the published error enum. The shape
+below is what locks would use if contention brings them back; see
+[concurrency.md](concurrency.md#file-locks-are-advisory).
 
 `meta.lock` reports who holds a contended path, so a collision is legible rather
 than mysterious. It appears on success and on failure alike, which keeps the

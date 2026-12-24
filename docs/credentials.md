@@ -25,12 +25,14 @@ A credential is a record, not a string.
 
 ```ts
 interface Credential {
-  id: string;            // "cred_7f3a" — the swarm isolation key, never the token
+  id: string;            // "cred_7f3a" or "sess_91be", never the token
+  parent_id: string | null;     // a session's role credential; null on a role
   token_hash: string;    // sha256 of the secret. The secret is shown once
   prefix: string;        // "aic_7f3a" — display only, cannot authenticate
   label: string;         // "research agent", "claude code"
-  tier: 'scoped' | 'session';
-  scopes: Scope[];       // subset of src/core/auth/scopes.ts, see "Scopes"
+  role: 'reader' | 'writer';
+  tier: 'scoped' | 'session';   // role credential | session
+  scopes: Scope[];       // copied from the role when created, see "Roles"
   issued_at: number;
   last_used_at: number | null;  // drives the "unused credential" cleanup view
   expires_at: number | null;
@@ -42,38 +44,102 @@ interface Credential {
 makes the settings list actionable: a credential unused for forty days is a
 credential to revoke. It also gives the "expiring this week" view teeth.
 
-Only `token_hash` is persisted. The plaintext token exists once, at creation,
-in the response that mints it. `prefix` exists so a human can tell two tokens
+For a role credential only `token_hash` is persisted; a session is never
+written to disk at all. A plaintext token exists once, when it is created. `prefix` exists so a human can tell two tokens
 apart in the settings list without being able to use either.
 
-## Two tiers
+## Two kinds: role and session
 
-| Tier | Lifetime | Storage | Who holds it |
-| --- | --- | --- | --- |
-| `scoped` | Default 30 days, user-chosen | Hashed in plugin data | **Agents.** The only kind of API credential |
-| `session` | Default 1 hour | Memory only, gone on reload | Users who refuse agent tokens on disk |
+There are two kinds of credential and nothing else. A person creates the first; the
+plugin creates the second.
 
-`scoped` is the primary credential. `session` exists for users who will not put
-an agent token on disk at all; those users re-mint after every Obsidian restart,
-which is a real cost and an acceptable one for them.
+| Kind | Published `tier` | Created by | Lifetime | Storage | What it can do |
+| --- | --- | --- | --- | --- | --- |
+| **Role** | `scoped` | A person, in settings | Default 30 days | Hashed in plugin data | Open sessions. Nothing else |
+| **Session** | `session` | The plugin, automatically, when an agent session connects | Ends after 1 hour unused | Memory only, gone on reload | Use the vault, with its role's scopes |
 
-A user who needs every scope mints a `scoped` token and selects all of them.
-That is explicit, labelled in the credentials list, and revocable — better than
-a hidden tier with more power.
+`scoped` and `session` are the names already in the published contract, so they stay.
+
+**Sessions exist for visibility.** Every vault read and write belongs to exactly one
+agent session, so "which agent changed this, and in which run?" always has an answer. That
+is why a role credential cannot touch the vault directly: work done with one would
+belong to no session.
+
+### Roles
+
+| Role | Scopes | Typical holder |
+| --- | --- | --- |
+| `reader` | `vault:read`, `metadata:read`, `search:read`, `links:read` | Research and review agents |
+| `writer` | Everything in `reader`, plus `vault:create`, `vault:update`, `metadata:write` | Agents that edit notes, and a lead that does |
+
+- **Roles are fixed, and there is no per-token scope picker.** The user picks a role
+  and a label. Fewer choices means fewer over-wide tokens.
+- **There is no `lead` role.** Leading is a client job and needs no extra power. A lead
+  that only assigns work is a `reader`.
+- **No role can delete, run commands, or execute templates.** Those features have not
+  shipped. Each one decides which role, if any, gains its scope when it does.
+- **Scopes are copied into the role credential when it is created.** A later change to a
+  role never widens a token that already exists.
+
+### How a session opens
+
+- **MCP:** the client's config holds the role credential. The plugin opens a session
+  when the client connects and binds it to that connection. The agent does nothing.
+  Later requests need both the role credential and the MCP session id, because the id
+  alone proves nothing.
+- **HTTP:** the client calls `POST /v1/sessions` once with the role credential and uses
+  the returned token from then on. A role credential on any other authenticated route is
+  refused with `AUTH_REQUIRED` and an `open_session` recovery hint.
+
+A client may send a name for the session, such as `lead` or `research-2`. It is shown
+and journalled as an untrusted hint, never used to decide anything.
+
+### What a session can never do
+
+- **Gain power.** It copies its role credential's scopes and cannot ask for more.
+- **Open another session.** Only a role credential can.
+- **Outlive its role credential.** Revoking or expiring the role ends its sessions on
+  their next request.
+
+At most **10 sessions** may be live per role credential, twice the supported team, so
+crashed agents do not lock out new ones while they time out. The eleventh is refused
+with `RATE_LIMITED`. Without a cap, one agent could open sessions to multiply its own
+read budget. The number is provisional.
+
+### Agents may share a role credential
+
+Three writers can hold the same role credential, because each still gets its own
+session, scan slot, and journal identity. Use separate role credentials only when they
+should be revocable separately.
+
+**One limit on visibility:** subagents that share one MCP connection share one session
+and look like one agent. Each needs its own connection to be seen separately.
+
+### What the user sees
+
+The settings tab lists live sessions: role label, session name, started, last used, and
+the count of reads and writes, and the last note opened, with a button to end each one. Ended sessions leave the
+list; their history stays in the journal, whose entries carry both the session id and
+the id of the role credential behind it.
+
+**Not every read is journalled.** The journal records session starts, context
+reads, refusals, and writes. An ordinary note read or search only moves the session's
+counters, because logging each one would bury the writes. The cost: after a session ends,
+you can see what it changed but not every note it read.
 
 ## There is no admin token
 
-**There is no admin credential, and no credential can create, revoke, or modify
-another credential over the API.** Credential management is a capability of the
+**There is no admin credential, and no credential can create, revoke, or modify a role
+credential over the API.** Managing role credentials is a capability of the
 local settings UI, not an API operation.
 
 An earlier draft specified a long-lived admin token that minted short-lived
-scoped tokens. It was removed for two reasons, in order:
+tokens. It was removed for two reasons, in order:
 
 1. **It had no job.** Once the token issuance endpoint was removed, the admin
    token's remaining powers were minting, revoking, and calling the API with all
    scopes. The first two happen in the settings UI. The third is *worse* than a
-   scoped token, not better, because it adds no capability to the API surface.
+   role credential, not better, because it adds no capability to the API surface.
 2. **The guarantee it provided was behavioural, not structural.** "The admin
    token never leaves the human's hands" is a rule someone has to keep. "There
    is no admin token to leak" is a property of the design.
@@ -87,37 +153,29 @@ no route reaches the settings UI, so an agent has no path to it either.
 A scope permitting credential creation would be self-escalating: an agent
 holding it could mint itself a wider token and continue. That is the reference
 project's god-token failure in a different costume. Since the settings UI is the
-only minting path, the escalation hole does not exist rather than being
+only way to create a role credential, the escalation hole does not exist rather than being
 restricted.
 
-## There is no token issuance endpoint
+## Only a person can grant access
 
-An agent **cannot** obtain a credential at runtime. Not over HTTP, not over MCP.
-If self-registration were possible, a compromised agent would simply mint itself
-`vault:delete`, and access control would be decorative.
+Opening a session is not self-registration. It exchanges access a person already
+granted for a narrower, shorter-lived identity with the same scopes. A compromised agent
+gains nothing by opening one.
 
-## There is no token issuance endpoint
-
-An agent **cannot** obtain a credential at runtime. Not through HTTP, not through
-MCP. If self-registration were possible, a compromised agent would simply mint
-itself `vault:delete`, and access control would be decorative.
-
-The only path to a new credential is the human acting in the Obsidian settings
-tab:
+What an agent **cannot** do, over HTTP or MCP, is create a role credential. If it could,
+it would simply mint itself `vault:delete`, and access control would be decorative. The
+only path to a role credential is a person acting in the Obsidian settings tab:
 
 1. Open Settings → Agentic Obsidian → Credentials
-2. Choose a label and a scope set
+2. Choose a label and a role
 3. Click create
 4. The token is displayed **once** and copied into the agent's own configuration
-5. It can be revoked at any time, immediately
-
-The scope picker groups scopes by the feature they unlock, so it is visible what
-each one buys rather than presenting a flat list of strings.
+5. It can be revoked at any time, immediately, along with every session it opened
 
 ### Copy MCP client config
 
-For convenience there is a settings action that mints a fresh `scoped` token
-scoped to the MCP tool set and copies a ready-made client configuration
+For convenience there is a settings action that mints a fresh role
+credential, `reader` unless the user picks `writer`, and copies a ready-made client configuration
 snippet, with the URL and token filled in.
 
 The privileged act there is the plugin writing a local file at the user's button
@@ -156,8 +214,8 @@ truth:
 - The list is **wider** than the registry on purpose. `metadata:write`,
   `links:read`, `tasks:read`, `tasks:write`, `commands:read`, and
   `extensions:manage` belong to features that have not shipped, and a scope no
-  credential can hold today is still a scope the user must be able to select for
-  one that ships tomorrow.
+  credential can hold today is still a name reserved for the role that gains it
+  tomorrow.
 
 What that still prevents is the thing the rule existed for: the registry cannot
 invent a scope that nothing can hold.
@@ -169,9 +227,8 @@ route needs without also reading the source. `scopeExtension()` in
 so a misspelled scope is a type error at the call site rather than a gate failure
 later.
 
-A credential is minted with the union of the scopes the user selected. There is
-no implicit `*` scope, and no way to express "all scopes" other than selecting
-them all.
+A credential's scopes are exactly its role's. There is no implicit `*` scope and no
+role that holds every scope.
 
 ## Check order
 
@@ -181,7 +238,7 @@ Every request, on every transport, in this order:
 1. transport enabled?   -> 503 TRANSPORT_DISABLED   fix: turn on the listener
 2. authenticate         -> 401 AUTH_REQUIRED        fix: use a valid token
 3. feature gate         -> FEATURE_DISABLED         fix: user enables the feature
-4. scope check          -> 403 PERMISSION_DENIED    fix: mint a wider token
+4. scope check          -> 403 PERMISSION_DENIED    fix: mint a wider role
 ```
 
 The order is deliberate and each step's remedy belongs to a different actor.
@@ -190,7 +247,7 @@ The order is deliberate and each step's remedy belongs to a different actor.
   not receive a 401 it cannot act on.
 - **Feature gate before scope.** If a feature is off, a token with perfect
   scopes still cannot use it. Reporting `PERMISSION_DENIED` would send the agent
-  to obtain a wider token when the actual fix is the user flipping a toggle.
+  to obtain a wider role when the actual fix is the user flipping a toggle.
   Feature state is already public through `GET /v1/capabilities`, so checking it
   first discloses nothing.
 
@@ -213,20 +270,28 @@ Hashing before comparison means a length difference cannot be observed. The
 presented token is never logged, at any severity, including in failure paths.
 Authentication failures are journalled as counts only.
 
-## The credential id is the swarm isolation key
+## The session id is the per-agent isolation key
 
 The identity attached in step 5 is not just an authorization result. It is the
-key every swarm mechanism buckets by:
+key every concurrency control buckets by:
 
 - the per-credential rate bucket and file-read budget
 - the per-credential concurrency slot
 - the `actor_id` recorded in the change journal
 - attribution in diagnostics
 
+The published limits say `per_credential`; the credential in question is the session.
+
 This is why a single shared token is not merely inelegant but structurally
 incapable of fairness: with no credential id, there is no unit to divide by, so
-ten agents compete for one global limit and the loudest wins. See
+agents compete for one global limit and the loudest wins. See
 [concurrency.md](concurrency.md).
+
+**One session per agent, the lead included.** The lead is a client job, and the API
+cannot tell it apart from any other session with the same role.
+
+**Idempotency keys belong to the role credential, not the session.** Otherwise an agent
+that reconnects and retries a write would arrive as a new session and apply it twice.
 
 ## Attribution
 
@@ -235,10 +300,11 @@ API does not pretend otherwise.**
 
 | Field | Source | Trust |
 | --- | --- | --- |
-| `actor_id` | The credential, server-side | Trustworthy |
+| `actor_id` | The session credential's id, server-side | Trustworthy |
+| `parent_id` | The role credential that opened the session, server-side | Trustworthy |
 | `credential_label` | The credential | Trustworthy |
 | `client_id` | Agent header `X-Client-Id` | Untrusted hint |
-| `session_id` | Agent header `X-Session-Id` | Untrusted hint |
+| `session_id` | Agent header `X-Session-Id`. **Not** the session credential, which is `actor_id` | Untrusted hint |
 | `request_id` | Server-generated, always | Trustworthy |
 | `idempotency_key` | Agent, on writes | Untrusted but load-bearing |
 
@@ -247,7 +313,8 @@ freely, "which agent changed this" would be unanswerable and revocation would
 mean nothing. The agent's self-declared identity is recorded alongside, clearly
 marked as a hint.
 
-A journal entry, in the shape `src/core/journal.ts` actually produces. The
+A journal entry, in the shape `src/core/journal.ts` actually produces, plus
+`parent_id`, which is an additive field that arrives with credentials. The
 route publishes core's field names unchanged: a route that reshaped the entry
 would create a second vocabulary for the same fact.
 
@@ -257,8 +324,9 @@ would create a second vocabulary for the same fact.
   "at": 1789911791000,
   "operation": "write_applied",
   "actor": {
-    "actor_id": "cred_7f3a",
-    "tier": "scoped",
+    "actor_id": "sess_91be",
+    "parent_id": "cred_7f3a",
+    "tier": "session",
     "client_id": "claude-code",
     "session_id": "01JQ8X…"
   },
@@ -295,12 +363,12 @@ request is authenticated it additionally reports a `caller` block:
 
 ```json
 "caller": {
-  "credential_id": "cred_7f3a",
+  "credential_id": "sess_91be",
   "label": "research agent",
-  "tier": "scoped",
-  "scopes": ["vault:read", "search:read"],
+  "tier": "session",
+  "scopes": ["vault:read", "metadata:read", "search:read", "links:read"],
   "last_used_at": "2026-09-26T14:02:58Z",
-  "expires_at": "2026-10-26T12:00:00Z"
+  "expires_at": "2026-09-26T15:02:58Z"
 }
 ```
 
@@ -324,7 +392,7 @@ hint tells it what to ask the user for, in human terms:
 "recovery": {
   "action": "mint_credential",
   "scopes": ["vault:update"],
-  "instructions": "Ask the user to create a credential with these scopes in Obsidian settings → Agentic Obsidian → Credentials."
+  "instructions": "Ask the user to create a credential whose role holds these scopes in Obsidian settings → Agentic Obsidian → Credentials."
 }
 ```
 
@@ -339,7 +407,7 @@ state machine, and at the current scale a manual mint covers the case. See
 
 Post-MVP, if automation genuinely needs it, the answer is **not** a bearer token
 in the same store. A `credentials:write` scope is self-escalating by
-construction, and an admin token reintroduces the exact defect the two-tier model
+construction, and an admin token reintroduces the exact defect the two-kind model
 removed.
 
 The viable anchors are a local transport trust anchor — a Unix socket or named

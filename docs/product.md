@@ -32,7 +32,7 @@ The product optimizes for:
 - Recoverable errors
 - Deterministic behavior
 - Auditability
-- Multi-agent coordination
+- Team coordination
 
 ## Two priorities
 
@@ -53,8 +53,8 @@ once and keep working; one built against an implementation detail cannot.
 
 ### 2. Token safety
 
-Every byte returned is spent from an agent's context window, and a swarm spends it
-ten times over.
+Every byte returned is spent from an agent's context window, and a team of
+agents multiplies that.
 
 - Budget in bytes, not item counts.
 - Every response declares truncation and **names what it omitted and why**.
@@ -63,14 +63,18 @@ ten times over.
 - One uniform envelope.
 - A response schema that omits truncation metadata must not typecheck.
 
-## Built for swarms
+## Built for a team
 
 This is not only for one agent in a pipeline. It must stay correct and useful
-when **ten agents read and write the vault simultaneously** — see
+when **a team of up to five agents reads and writes the vault at once**, with a
+lead that splits the work and settles conflicts — see
 [concurrency.md](concurrency.md) for what that forces: optimistic concurrency
-rather than locks, per-credential budgets with a global circuit breaker, an
-in-flight cap, and a change journal designed as a coordination substrate rather
-than a log.
+rather than locks, one session per agent, per-credential budgets with a global
+circuit breaker, an in-flight cap, and a durable change journal rather than a log.
+
+A swarm — ten or more agents with no lead — is not a supported target. The write
+guarantees would still hold, but search capacity and conflict handling at that
+scale are unproven, and an unproven claim is not made.
 
 ## Main workflow
 
@@ -117,6 +121,8 @@ The test: remove any rules layer and the API should still be complete and useful
   one, and no API call ever opens a picker or prompt.
 - Not dependent on third-party plugins for its core value. Everything in the
   first release works with zero integrations installed.
+- Not a swarm platform, and not a team orchestrator. It does not assign work, know
+  who the lead is, or merge conflicting edits.
 - Not multi-tenant. It is a local, single-user plugin, and the security model
   reflects that honestly rather than pretending otherwise.
 - Not a distributed system. Safety is guaranteed against writers that reach this

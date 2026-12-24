@@ -37,7 +37,8 @@ shape the HTTP route does not serve.
 
 ## Authentication
 
-MCP uses the same `scoped` credentials as HTTP. There is no more privileged
+MCP uses the same credentials as HTTP: a role credential in the client's
+config, and a session the plugin opens when the client connects. There is no more privileged
 credential in the system, so there is nothing special to protect MCP from.
 
 An MCP client is a third-party tool holding its credential in a config file on
@@ -45,7 +46,7 @@ disk, which makes it the least trusted component in the chain. It receives the
 narrowest credential that does the job, not a broad one.
 
 The settings tab provides a **Copy MCP client config** action that mints a fresh
-`scoped` token limited to the scopes above and copies a ready-made client
+role credential, `reader` unless the user picks `writer`, and copies a ready-made client
 configuration snippet. Rotating an MCP credential is a button press.
 
 See [credentials.md](credentials.md).

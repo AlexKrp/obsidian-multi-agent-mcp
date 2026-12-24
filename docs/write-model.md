@@ -1,7 +1,7 @@
 # Write model
 
 Writes use a plan/apply workflow rather than ambiguous direct patches. The model
-is built for **ten agents writing concurrently**, so concurrency is a design
+is built for **a team of agents writing concurrently**, so concurrency is a design
 constraint here, not an optimisation. See [concurrency.md](concurrency.md).
 
 ## Workflow
@@ -66,7 +66,7 @@ match. The reference project implemented it as an unanchored first-occurrence
 Every write carries an expected revision. A write whose precondition fails is
 rejected with `REVISION_CONFLICT` and nothing is written.
 
-A pessimistic lock would serialise the swarm behind one file and convert
+A pessimistic lock would serialise the team behind one file and convert
 contention into timeouts and deadlocks. An agent can reason about a conflict and
 re-read; it cannot reason about a lock timeout.
 
@@ -74,6 +74,13 @@ re-read; it cannot reason about a lock timeout.
 reference project's append and patch paths were all unguarded read-modify-write
 with no lock, no mtime precondition, and no atomic write, so any two concurrent
 agents silently lost one of the two writes.
+
+### After a conflict
+
+The API refuses the stale write and names the current revision. What happens next is
+the client's job, and the rule for a team is: re-read, re-plan against the new
+content, and retry **at most twice**. If it still conflicts, or the new content
+contradicts the edit, stop and report to the lead. The API never merges.
 
 ### Atomicity
 
@@ -87,6 +94,9 @@ reference for each. It is never reported as an unqualified success.
 Every mutating operation carries an `idempotency_key`. A retry after an ambiguous
 failure must be safe, because that safety is what makes optimistic concurrency
 practical — without it, a retried apply is indistinguishable from a double-apply.
+
+Keys are scoped to the role credential, so a retry from a new session of the same agent
+is still recognised.
 
 A repeated key returns the original result rather than performing the work again.
 
@@ -120,6 +130,36 @@ and operation.
 **The format is settled before the first write ships.** Retrofitting ordering and
 actor identity after writes exist is expensive, because existing entries cannot
 be backfilled with the data that make undo sound.
+
+### Durability
+
+A journal that a restart erases cannot back `undo`, so these hold before the first
+write ships:
+
+- Write entries survive a plugin reload, a listener restart, and an Obsidian restart,
+  and `seq` continues rather than starting again at 1.
+- The intent is stored **before** the file is touched, and the result after. An intent
+  with no result means the outcome is unknown, and is reported that way.
+- Undo has the previous content, not only its revision. A hash cannot be reversed.
+- Reads never evict writes. Write history has its own retention.
+- Idempotency results survive a restart too, or a retry across one double-applies.
+
+**None of this is built.** `src/core/journal.ts` is one in-memory window of 5,000
+entries shared by reads and refusals.
+
+### Where the journal lives
+
+In a local file **outside the vault**, in the user's application data folder, one per
+vault, readable only by that user.
+
+Undo needs previous note content, so the journal holds vault text. Plugin data sits in the
+sync path, which would copy that text, including text since deleted, to every synced
+device. What this costs, stated:
+
+- The journal is lost with the machine, and it is not in a vault backup.
+- Each device has its own history. A change made on one cannot be undone from another.
+
+The exact path and file format are chosen at the start of Phase 4.
 
 ## Verification
 

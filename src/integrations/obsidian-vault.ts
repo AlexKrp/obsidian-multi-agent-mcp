@@ -255,7 +255,7 @@ function readFailed(error: unknown): ApiError {
  * requirement, not an omission: the metadata cache is eventually consistent and an
  * agent must see its own writes, so a second layer of memoisation in this adapter
  * would turn a caching nuance into a read-your-writes failure — a correctness bug
- * (AGENTS.md, "Both, for swarms").
+ * (AGENTS.md, "Both, for a team of agents").
  *
  * `vault` and `metadataCache` are taken from an `App` at composition time in
  * `src/main.ts`; nothing here reaches for a global.

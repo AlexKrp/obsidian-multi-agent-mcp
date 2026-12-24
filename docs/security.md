@@ -42,8 +42,9 @@ default, giving that protection away for free.
 
 ## Credentials
 
-Full model in [credentials.md](credentials.md). In summary: two tiers, only
-`sha256(token)` persisted, no issuance endpoint, and **no admin credential at
+Full model in [credentials.md](credentials.md). In summary: role credentials
+created by a person, and sessions opened from them automatically that never exceed
+their role; only a role's `sha256(token)` is persisted; and **no admin credential at
 all** — credential management is a local settings-UI capability, so there is no
 root secret to leak.
 
@@ -52,7 +53,7 @@ root secret to leak.
 - A token is displayed once at creation and never again.
 - **Never** log a token, at any severity, including on failure paths.
 - Authentication failures are journalled as counts only.
-- Scoped tokens are revocable, and revocation takes effect on the next request
+- Credentials are revocable, and revocation takes effect on the next request
   because the credential is read live rather than cached at startup.
 - Credential labels are visible to other credentials. Accepted deliberately,
   since they are user-curated and not secret, and recorded so it is not an
@@ -60,8 +61,8 @@ root secret to leak.
 
 ## Safety boundary
 
-Safety is guaranteed against **writers that reach this API**. Ten agents writing
-concurrently through the API is the supported case, and the model in
+Safety is guaranteed against **writers that reach this API**. A team of up
+to five agents writing concurrently through the API is the supported case, and the model in
 [concurrency.md](concurrency.md) is designed for it.
 
 Concurrent editing of the same note by the user, in Obsidian, or by another

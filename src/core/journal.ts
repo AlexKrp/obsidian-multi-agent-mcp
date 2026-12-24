@@ -111,7 +111,7 @@ export interface ContextJournal {
  * The journal is bounded (5000 entries) and drops the oldest first, and undo is only well
  * defined over the entries that survive. Reads vastly outnumber writes in normal use, so a
  * read-heavy workload can push the write entries that undo needs out of the window. That is
- * a real concern and it is **not** solved here: it belongs to Phase 2, where separate
+ * a real concern and it is **not** solved here: it belongs to Phase 4, where separate
  * retention for reads and writes can be settled with evidence about real usage rather than
  * a guess made before any write exists. Until then the bound and its `truncated` flag are the
  * honest statement of what is retained.

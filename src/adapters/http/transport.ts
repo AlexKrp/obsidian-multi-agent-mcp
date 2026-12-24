@@ -466,7 +466,7 @@ function refuse(
  *
  * Occupancy cannot be answered synchronously — a real check opens a socket — and a
  * blocking answer would stall the single event loop the user is typing in (AGENTS.md,
- * "Both, for swarms"). Every rule here is otherwise pure, and a test can inject a
+ * "Both, for a team of agents"). Every rule here is otherwise pure, and a test can inject a
  * synchronous probe and read the result with a single `await`.
  */
 export async function validateBinding(

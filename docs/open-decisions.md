@@ -38,7 +38,9 @@ Status values:
 | `next_cursor` absence | Absent when there is no next page, never `null` | An absent key and an explicit `null` both mean "no more pages", so the null form spends about twenty bytes per response to say nothing. It is also weaker for a client: absent means the value is a real cursor if it is there at all, which is what `meta.next_cursor ?? 'first'` relies on |
 | Search provenance blocks | `meta.search` and `meta.scan` are **required** on search responses, in a `SearchMeta` that extends the shared `ContentMeta` | Both alternatives were worse. Adding them to `ContentMeta` would publish a `scan` block for every content response including `GET /v1/note`, where no scan ever runs — and `src/types.ts` records why a field that can never vary is not information. Putting them in `data` would put provenance about the response inside the payload, competing with the results for the byte budget. Extending keeps one envelope while making what is specific to search visible as specific. Required, because the rule that lexical results are never presented as semantic cannot be honoured by a caller who is not told which mode answered |
 | Journal operation for a served read | A sixth member, `context_served`, alongside the five write and rejection operations | A served read is not a `request_rejected` (nothing was refused) and above all not a `write_applied`. The journal is the substrate `undo` replays, and an entry there that misdescribes what happened cannot be told apart from a real one afterwards — a reader filtering `write_applied` would be reading retrievals as writes. Widening the enum is additive: a value no existing filter matched, so `task contract:check` passes and no previously-valid response changes |
-| Read-journal retention | **Open**, and deliberately not settled now. The journal is bounded at 5,000 and drops the oldest first | Reads vastly outnumber writes, so a read-heavy workload can push the write entries `undo` depends on out of the window. This is a real concern and it belongs to Phase 2, where separate retention for reads and writes can be settled with evidence about real usage rather than a guess made before any write exists. Recorded here rather than left implicit |
+| Read-journal retention | Reads and writes are retained **separately**, before the first write ships. Not built: today they share one window of 5,000 that drops the oldest first. The two sizes are **open** | Reads vastly outnumber writes, so in one window a read-heavy team pushes out the write entries `undo` depends on. Item 8 under "Open" tracks the sizes |
+| Journal location | A local file outside the vault, one per vault | Undo needs previous content, and plugin data would sync that text to every device. The cost is that history is per device and lost with the machine |
+| What is journalled | Session starts, context reads, refusals, and writes. Ordinary reads only move the live session's counters and last note | Logging every read would bury the writes. The cost is that after a session ends, not every note it read is known |
 | `context` feature dependencies | **Empty.** The toggle keeps `search:read` as a *scope* | The registry declared `dependencies: ['smart-connections']`, which contradicted `docs/context-retrieval.md` ("context retrieval is **core**… none of which require a third-party plugin") and would have gated a core route behind a plugin absent from the zero-plugin configuration Phase 1 targets. Only the future `similar` expansion needs Smart Connections, and that is gated by the `search` toggle, which does declare it. A scope and a plugin dependency answer different questions, so both survive — only the false dependency was removed |
 
 | Request budget knob names | **`max_results`** on all eight content operations, **`max_response_bytes`** everywhere, **`max_inbound_rows`** on `/v1/note/structure` and `/v1/note/links` only | `max_items` published one wire name for two things: page size, and — on two note routes — the inbound link walk as well, so one budget silently served both. An agent asking for a smaller page abandoned the walk; an agent capping the walk capped the page. One meaning per knob fixes that. `max_response_bytes` is coherence rather than disambiguation: `GET /v1/capabilities` publishes the limit as `max_bytes_per_response`, so the knob carries the same word, and `max_bytes` in a *request* is ambiguous about direction. **Defaults are unchanged** (20, 50, 2000, 50000) except that `max_inbound_rows` and `max_results` on the note routes both now read `max_link_rows_walked`. `BudgetReport`'s `requested_items` / `returned_items` are deliberately **not** renamed — accounting terms, not request knobs. Full reasoning, including the two mistakes this decision made and corrected, is in [budget-knob-names-mapping.md](budget-knob-names-mapping.md) and [phase-1-issues.md](phase-1-issues.md) F12 |
@@ -86,31 +88,35 @@ Status values:
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| Credential tiers | Two: `scoped` and `session` | Corrects an earlier three-tier draft. There is no admin token |
-| Admin token | **None exists** | Once the issuance endpoint was removed, every remaining function of an admin tier was either dead or better served by a scoped token. Credential management is a local settings-UI capability, not an API operation — so there is no admin credential to leak, which is a structural property rather than a behavioural rule |
-| Token issuance | No endpoint, ever, at present | Self-registration would let a compromised agent mint itself `vault:delete`. The settings UI mints; a compromised agent cannot reach the UI because no route touches it |
-| `scoped` default expiry | 30 days, with an explicit no-expiry opt-in shown with a warning | A leaked non-expiring token is a permanent liability |
+| Credential kinds | Two: **role** (published tier `scoped`), created by a person, and **session** (`session`), opened automatically per agent session | A role says what an agent may do; a session says which agent did it. The published tier names stay, so the contract does not move. There is no admin token |
+| Vault access | Sessions only. A role credential can open sessions and nothing else | Sessions exist for visibility, and work done without one would belong to nobody |
+| Roles | Fixed: `reader` and `writer`. No custom roles, no per-token scope picker, no `lead` role | A team needs to separate agents that may write from those that may not, and nothing more yet. Leading is a client job. Reopens when a shipped feature needs a scope neither role should hold |
+| Admin token | **None exists** | Once the issuance endpoint was removed, every remaining function of an admin tier was either dead or better served by a role credential. Credential management is a local settings-UI capability, not an API operation — so there is no admin credential to leak, which is a structural property rather than a behavioural rule |
+| Token issuance | A role credential can open sessions with its own scopes. Nothing can create a role credential over the API | Replaces "no endpoint, ever". That rule stopped an agent minting itself `vault:delete`, and it still cannot: a session never exceeds its role, never opens another, and dies with it. At most 10 live per role credential (provisional), so one agent cannot multiply its read budget |
+| Default expiry | Role 30 days, with an explicit no-expiry opt-in shown with a warning. Session 1 hour after last use | A leaked non-expiring token is a permanent liability. Counting from last use keeps one long agent run as one identity, and clears crashed ones |
 | Credential storage | Only `sha256(token)` persisted, shown once, prefix for display | Plugin data is in the sync path, so nothing sensitive is stored. Revocation is read live, never cached at startup |
 | Comparison | `timingSafeEqual` over a hash | Hashing first means a length difference is not observable |
 | Attribution | `actor_id` from the credential; `client_id` and `session_id` are untrusted agent hints | If an agent could set `actor_id`, "which agent changed this" would be unanswerable and revocation meaningless |
 | Check order | transport → auth → feature gate → scope | Each step's remedy belongs to a different actor. Transport first so a misconfigured client is not sent to fix a 401; feature before scope so an agent is not told to obtain a wider token when the real fix is enabling a toggle |
-| Swarm isolation | `credential_id` is the key every control buckets by | With no credential id there is no unit to divide by, so ten agents compete for one global limit and the loudest wins |
+| Per-agent isolation | `credential_id` is the key every control buckets by, one session per agent | With no credential id there is no unit to divide by, so agents compete for one global limit and the loudest wins |
 
 ### Concurrency
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| Write concurrency | Optimistic with expected revisions, not locks | A lock serialises a swarm behind one file and converts contention into timeouts. An agent can reason about a conflict; it cannot reason about a lock timeout |
+| Concurrency target | A team of up to five agents with a lead. **Not a swarm** | Write safety is the same at any size, but a swarm also needs search capacity and leaderless conflict handling, and neither has been shown to work in Obsidian. Reopens on a passing ten-agent load test |
+| Conflict resolution | Re-read and retry at most twice, then the lead decides. The API never merges | The API can prove a write is stale; it cannot know which of two edits was meant |
+| Write concurrency | Optimistic with expected revisions, not locks | A lock serialises a team behind one file and converts contention into timeouts. An agent can reason about a conflict; it cannot reason about a lock timeout |
 | Revision source | Content hash, never the metadata cache | The cache is eventually consistent, so an agent must see its own writes. Read-your-writes failure is a correctness bug |
 | Idempotency | Required on every mutation, per-key serialised | Retry after an ambiguous failure must be safe, which is what makes optimistic concurrency practical |
 | Multi-file operations | Not atomic. Preflight, journal the intent, report per file, never unqualified success | `vault.process` is per-file and Obsidian offers nothing wider. A commit-marker note would be theatre |
 | `replace_text` | Explicit occurrence count, refuses ambiguous matches | The reference implemented it as an unanchored first-occurrence `String.replace` — close to the worst primitive to hand a language model |
 | Read cost metric | File reads, not requests | One search touches thousands of files; one health check touches none |
-| Rate limiting | Per-credential buckets plus a global circuit breaker | Per-credential alone permits ten agents to burst past the point where the editor stays responsive. The global bucket is the anti-freeze guarantee |
+| Rate limiting | Per-credential buckets plus a global circuit breaker | Per-credential alone permits enough agents to burst past the point where the editor stays responsive. The global bucket is the anti-freeze guarantee |
 | Rate behaviour | Reject at admission; truncate honestly mid-flight | A partial answer labelled `truncated` with a named omission beats discarding useful work with a 429 |
 | Fairness | Fair queue keyed on `credential_id` | First-come-first-served lets the first agent take every slot |
 | Search pre-filter | Metadata cache, before any file read | The single highest-value control, and it costs nothing. A query with a path or tag filter can cut 5,000 candidates to a few dozen |
-| Result cache | LRU keyed on `(query, filters, budget, vault_revision)` | Swarm agents ask overlapping questions. Whole-revision invalidation is simpler and correct; per-path is not worth it yet |
+| Result cache | LRU keyed on `(query, filters, budget, vault_revision)` | Agents on one team ask overlapping questions. Whole-revision invalidation is simpler and correct; per-path is not worth it yet |
 | Concurrency limits | In core, not per adapter | If limiting were per-adapter a client could escape its budget by switching transports |
 
 ### Adapters
@@ -119,7 +125,8 @@ Status values:
 | --- | --- | --- |
 | Plugin shape | One plugin, HTTP and MCP adapters | Two plugins would version independently and drift. One plugin makes skew structurally impossible and gives one settings tab, credential store, and journal |
 | MCP transport | Same listener, `/mcp`, own enable switch | Network isolation is not needed on loopback, and a second port doubles the surface and the TLS story |
-| MCP credentials | `scoped`, like every credential | MCP clients hold credentials in third-party config files. That is the least trusted component in the chain |
+| MCP order | Read-only tools right after Phase 3, write tools after Phase 4 | Sessions become automatic with MCP, and a real reading team is worth learning from before the write path is built |
+| MCP credentials | A role credential, `reader` by default | MCP clients hold credentials in third-party config files. That is the least trusted component in the chain |
 | stdio MCP | Not supported | A plugin cannot be spawned as a process. Only a sidecar could offer it, and that would reintroduce the version skew we rejected. Recorded as a consequence, not a preference |
 | Transports vs capabilities | Two independent axes | A transport is a surface choice, a capability is what the surface can do. Conflating them is the most common mistake in this kind of API |
 | Disabled transport or feature | A typed error with a recovery hint, never a 404 | A recoverable condition with a named remedy is not nonexistence |
@@ -239,17 +246,17 @@ Each with the trigger that closes it.
    adapter.** Its role, domain, status, and authority filtering with an
    eligibility boundary maps closely onto context assembly. Closes when the
    first consumer is identified.
-6. **Whether file locks ship at all, or only the metadata field.** Closes on
-   observed contention in real use. The visibility half is nearly free and
-   useful; the gate half is an optimisation.
+6. **Whether file locks ship at all.** Deferred for a team, metadata included,
+   because the lead already assigns notes. Closes on observed contention in real
+   use.
 7. **In-app scope escalation.** Whether an agent hitting `PERMISSION_DENIED`
-   can raise a modal, or the user mints a wider token by hand. Closes when the
-   swarm scale makes the manual step a bottleneck.
+   can raise a modal, or the user mints a wider role by hand. Closes when the
+   team's size makes the manual step a bottleneck.
 8. **Separate retention for read and write journal entries.** `context_served`
    now shares one bounded, oldest-first window with the write operations `undo`
-   replays, and a read-heavy workload can evict the writes. Closes in Phase 2,
-   with evidence from real usage rather than a guess made before any write
-   exists. Until then the bound and its `truncated` flag are the honest
+   replays, and a read-heavy workload can evict the writes. **That they are
+   separate is now settled** (see [write-model.md](write-model.md#durability));
+   only the two sizes are open. Closes in Phase 4, before the first write. Until then the bound and its `truncated` flag are the honest
    statement of what is retained. Recorded under "Contract" as a decision whose
    *current* state is deliberate; this is what remains undecided.
 
@@ -262,7 +269,7 @@ Recorded so they are not re-proposed without new information.
 | A database as the source of truth | Obsidian would not write to it, and sync changes files behind its back. Two stores diverge silently |
 | A sidecar process | The governance layer is read-only and tested, so there is nothing to gain; and it reintroduces the plugin-versus-sidecar version skew that one-plugin-two-adapters exists to prevent |
 | Wrapping or reimplementing the vault's Python governance | Not applicable. Inspection found it read-only in production code, with 149 passing tests. It is a consumer of the API, not a candidate implementation of it |
-| An admin token or `credentials:write` scope | An agent holding it could escalate its own privileges. The settings UI is the only minting path and no route reaches it |
+| An admin token or `credentials:write` scope | An agent holding it could escalate its own privileges. The settings UI is the only way to create a role credential, and no route reaches it |
 | Programmatic credential management | Post-MVP and not currently needed. If it returns, the answer is a local transport trust anchor or a pairing code, not a bearer token in the same store |
 | A single `/v1/search` with a `mode` parameter | Conflates retrieval strategy with filtering style, and defaulted to the option that is usually unavailable |
 | A self-signed HTTPS certificate on loopback | Scheme-based security. Loopback cleartext is acceptable; a LAN listener is not, and that distinction is the real control |

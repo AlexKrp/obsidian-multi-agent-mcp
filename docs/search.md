@@ -85,7 +85,7 @@ Obsidian has **no `Vault.search()` method**. `prepareSimpleSearch` is a pure
 function applied to a string, so a lexical search must obtain the text of every
 candidate file. A search is a bulk read.
 
-Ten agents searching a 5,000-note vault is up to 50,000 file reads on the single
+Five agents searching a 5,000-note vault is up to 25,000 file reads on the single
 event loop the user is typing on. Every control in [concurrency.md](concurrency.md)
 exists because of this.
 
@@ -113,7 +113,7 @@ POST /v1/search/metadata
 
 Serves the structured case — "every note where `status` is `active`" — without a
 text query. Also core, and served entirely from the metadata cache, so it costs
-no file reads and is cheap under a swarm.
+no file reads and is cheap for a whole team.
 
 Returns identities and matching properties rather than note bodies, so a caller
 can page a large result set cheaply and then read only what it needs.
@@ -260,7 +260,7 @@ Search results are cached in a small LRU keyed on
 counter bumped on any vault change. Cache hits skip the scan entirely, reported
 as `meta.scan.result_cache: "hit"`.
 
-Swarm agents frequently ask overlapping questions, so a shared cache converts
+Agents on one team frequently ask overlapping questions, so a shared cache converts
 duplicate scans into one. Invalidation is wholesale on any revision change;
 per-path invalidation is finer but not worth the complexity yet.
 

@@ -4,8 +4,9 @@ The specification for the API. Read the entry point for your task, then the
 documents it points to.
 
 The project has two priorities, in order: **durable contracts first**, then
-**token safety**. It is built for agent swarms — ten agents reading and writing
-the vault at once — not only for a single agent in a pipeline.
+**token safety**. It is built for a team of up to five agents reading
+and writing the vault at once, not only for a single agent in a pipeline. A swarm
+is not a supported target; see [concurrency.md](concurrency.md#the-team-model).
 
 ## Start here
 
@@ -14,7 +15,8 @@ the vault at once — not only for a single agent in a pipeline.
 | [Product](product.md) | Scope, identity, the two priorities, and what this is not |
 | [Architecture](architecture.md) | Adding a service, route, adapter, or tool |
 | [Roadmap](roadmap.md) | Deciding what to build next |
-| [Phase 1 tracker](phase-1-tracker.md) | Picking up the next task, or checking what is in flight |
+| [Phase 2 tracker](phase-2-tracker.md) | Picking up the next task, or checking what is in flight |
+| [Phase 1 tracker](phase-1-tracker.md) | What Phase 1 delivered, and the probe answers |
 | [Phase 1 findings](phase-1-issues.md) | A known divergence, or what a structural review already settled |
 | [Budget knob rename map](budget-knob-names-mapping.md) | Before renaming a request knob — the two namespaces sharing these words, and what must not change |
 
@@ -63,7 +65,7 @@ audit is the record that was taken at commit `1f15b88`.
 ## Status
 
 These documents describe the agreed design. Phases 0 and 1 are complete; phase 2 is
-next. The [roadmap](roadmap.md) says what the phases are, and the
+next: its controls exist, and what remains is a load test in real Obsidian. The [roadmap](roadmap.md) says what the phases are, and the
 [phase 1 tracker](phase-1-tracker.md) records what was delivered and what is still
 blocked. API details become executable contract tests as they are implemented, and
 an endpoint is not complete until its contract test passes.

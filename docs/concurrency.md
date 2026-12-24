@@ -1,9 +1,40 @@
-# Concurrency and swarm safety
+# Concurrency and team safety
 
-The API is built for **ten agents reading and writing the vault at the same
-time**, not only for one agent in a pipeline. This is an architecture input, not
-a future optimisation. This document defines the limits, the guarantees, and the
-failure behaviour that follow from it.
+The API is built for **a team of up to five agents reading and writing the vault
+at the same time**, not only for one agent in a pipeline. This is an architecture
+input, not a future optimisation. This document defines the limits, the
+guarantees, and the failure behaviour that follow from it.
+
+## The team model
+
+- **Up to five agents, one of them the lead.** Each has its own session,
+  opened automatically; see [credentials.md](credentials.md#two-kinds-role-and-session).
+- **The lead splits the work** so that two agents rarely write the same note.
+- **A conflict is retried at most twice**, re-reading each time, then goes to the
+  lead. See [write-model.md](write-model.md#after-a-conflict).
+
+Five is the supported target, not an enforced cap. The API does not count agents or
+refuse the sixth; it applies the same limits and makes no promise about how useful
+the result is. Nor does it know who the lead is.
+
+**Coordination is never a safety mechanism.** Two agents are enough to lose an
+update, so every write guarantee below holds with no lead at all. What the lead
+buys is fewer conflicts and someone to settle them.
+
+### Why not a swarm
+
+A swarm is ten or more agents with no lead. The write guarantees would not change.
+These would, and none has been shown to work:
+
+- **Search capacity.** Every scan shares Obsidian's single event loop. Three run at
+  once, so most of a swarm waits.
+- **Conflict handling.** With no lead there is nobody to settle a repeated conflict,
+  and the API deliberately does not merge.
+
+It reopens on evidence: a load test in real Obsidian at ten agents, with the window
+visible and hidden, that keeps the editor responsive. Moving search work into a child
+process is the likely route. A spike found `node:child_process` works inside Obsidian
+and `node:worker_threads` does not.
 
 ## The two failure families
 
@@ -28,7 +59,7 @@ There are three read paths, and treating them as one thing is the mistake.
 The third row is the whole problem. Obsidian has **no `Vault.search()` method**.
 `prepareSimpleSearch` is a pure function applied to a string, so searching
 requires obtaining the string: a search is a bulk read wearing a different hat.
-Ten agents searching a 5,000-note vault is up to 50,000 file reads on one event
+Five agents searching a 5,000-note vault is up to 25,000 file reads on one event
 loop.
 
 ## Read controls
@@ -58,11 +89,11 @@ files; one health check touches none.
 | Per credential | 2,000 | 500/s |
 | **Global** | **10,000** | **2,000/s** |
 
-The **global bucket is the control that protects the editor**. Ten agents can
-burst at most 10,000 reads collectively, because the global bucket holds 10,000.
-Per-credential limits alone would permit 10 x 2,000 = 20,000. Sustained
-system-wide cost is capped at roughly 2,000 reads per second regardless of swarm
-size. That number is the anti-freeze guarantee.
+The **global bucket is the control that protects the editor**. A full team of five
+can burst 5 x 2,000 = 10,000 reads, which is exactly what the global bucket holds,
+so no team member's burst is cut short by another's. Sustained, five would refill
+at 2,500 per second, and the global bucket holds them to roughly 2,000 regardless
+of how many agents connect. That number is the anti-freeze guarantee.
 
 State is in memory only, keyed by `credential_id`, with LRU eviction. Limits are
 not persisted: a rate limit surviving a restart would block the user for no
@@ -105,14 +136,19 @@ answer, honestly labelled, and a signal to slow down. This is exactly what the
 
 Two independent limits, both required:
 
-- **Within a request**, a small worker pool (8 concurrent reads). Firing 5,000 at
-  once floods the I/O queue.
+- **Within a request**, files are read one at a time, yielding to the event loop
+  after every eight. Firing 5,000 at once floods the I/O queue.
 - **Between requests**, a global in-flight cap (3 concurrent scans) plus a
   per-credential cap of 1.
 
 The control for a frozen editor is **cooperative yielding**: the scan amortizes
 across event-loop ticks with a yield between batches, so a user keystroke gets a
-slot. A deadline (5s default, 30s ceiling) is checked per batch.
+slot. A deadline (5s default, 30s ceiling) is checked before every read.
+
+**Unproven when the window is hidden.** The yield is `window.setTimeout(0)`, and
+Chromium can slow timers in a hidden window to one per second or fewer. At one per
+second a 5s scan would cover about 40 files. This is a hypothesis from one spike
+measurement, and the Phase 2 load test exists to settle it.
 
 When the in-flight cap is reached the request waits briefly (2s) and then fails
 with `RATE_LIMITED` and `retry_after`. **Queueing is not used as the default**,
@@ -123,7 +159,7 @@ that could usefully do something else.
 ### Fairness
 
 Limits key on `credential_id`, with a fair queue. A first-come-first-served
-global pool lets the first agent take every slot while the other nine starve.
+global pool lets the first agent take every slot while the others starve.
 
 These controls live in **core**, not in an adapter. If limiting were per-adapter,
 an agent could dodge its entire budget by switching from HTTP to MCP. Both
@@ -134,7 +170,7 @@ transports draw from one global file-read bucket, or the cap is fiction.
 A small LRU keyed by `(query, filters, budget, vault_revision)`, where
 `vault_revision` is a monotonic counter bumped on any vault change.
 
-Swarm agents frequently ask overlapping questions — that is partly why they are
+Agents on one team frequently ask overlapping questions — that is partly why they are
 coordinating — so a cache converts duplicate scans into one. Cache hits skip the
 scan entirely.
 
@@ -177,8 +213,8 @@ on, so it is stated explicitly rather than left as an implementation detail.
 
 ### The safety boundary
 
-Safety is guaranteed against **writers that reach this API**. Ten agents writing
-concurrently is the supported case.
+Safety is guaranteed against **writers that reach this API**. A team of up to
+five agents writing concurrently is the supported case.
 
 Concurrent editing of the same note by the user, in Obsidian, or by another
 plugin while an agent writes is out of scope. It is not prevented, merely
@@ -245,9 +281,9 @@ from the user typing in the note.
 
 ### Planning is read-only, which shrinks the problem
 
-Ten agents can `plan_changes` **concurrently with no coordination at all.**
-Planning reads and computes; it mutates nothing. So the pressure is not "ten
-agents writing" but "ten agents briefly queueing to commit." A short per-file
+A whole team can `plan_changes` **concurrently with no coordination at all.**
+Planning reads and computes; it mutates nothing. So the pressure is not "five
+agents writing" but "five agents briefly queueing to commit." A short per-file
 queue is the correct shape — not a distributed transaction.
 
 ### Re-runnable versus position-dependent operations
@@ -270,7 +306,7 @@ first-occurrence `replace_text` is the archetype.
 Every write carries an `expected_revision`. A conflicting write fails fast with
 `REVISION_CONFLICT` so the agent re-reads and retries.
 
-A pessimistic lock would serialise the swarm behind a single file and convert
+A pessimistic lock would serialise the team behind a single file and convert
 contention into timeouts and deadlocks. An agent can reason about a conflict; it
 cannot reason about a lock timeout.
 
@@ -314,6 +350,10 @@ that succeeded.
 
 ## File locks are advisory
 
+**Deferred for a team.** The lead already decides who works on which note, so a lock
+would repeat that in a second place. The published `FILE_LOCKED` code stays reserved.
+The design below stands if contention in real use brings locks back.
+
 An agent can mark a path as one it is working on, so a peer can *see* the
 contention. Two things it is not:
 
@@ -324,7 +364,7 @@ contention. Two things it is not:
    atomic; nothing can.
 
 Its value is that a collision becomes **legible** rather than mysterious, which
-is the one thing swarm agents otherwise cannot perceive about each other. An
+is the one thing agents otherwise cannot perceive about each other. An
 agent learns who holds the path and for how long, and can choose to wait or work
 elsewhere.
 
@@ -349,6 +389,8 @@ Not a log. With concurrent writers, undo is only well defined if the journal is
 ordered and complete.
 
 - Append-only, monotonically sequenced
+- Durable: write entries survive a restart, and reads never evict them. **Not built**;
+  see [write-model.md](write-model.md#durability)
 - Records `actor_id` from the credential, plus the untrusted `client_id` and
   `session_id` hints
 - Records previous and new revision, result, and an undo reference

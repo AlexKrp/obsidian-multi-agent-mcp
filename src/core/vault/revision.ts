@@ -5,7 +5,7 @@
  * deliberately not an mtime, a file size, a `stat` result, or anything read out
  * of the metadata cache: the cache is eventually consistent, and an agent must
  * see its own writes. A read-your-writes failure is a correctness bug, not a
- * caching nuance — see AGENTS.md, "Both, for swarms", and docs/concurrency.md.
+ * caching nuance — see AGENTS.md, "Both, for a team of agents", and docs/concurrency.md.
  *
  * That is what makes a revision a usable write precondition. Inside the
  * `vault.process` callback an agent's `expected_revision` is compared against the

@@ -2,7 +2,7 @@
 
 An AI-first semantic vault API for Obsidian, with HTTP and MCP interfaces over
 one shared core. AI agents are the primary users, and the API is built for agent
-swarms — ten agents reading and writing the vault at once — not only for a single
+teams — up to five agents reading and writing the vault at once — not only for a single
 agent in a pipeline.
 
 Two priorities, in order: **durable contracts first**, then **token safety**.
@@ -26,6 +26,7 @@ Two priorities, in order: **durable contracts first**, then **token safety**.
 - [Tooling](docs/tooling.md)
 - [Roadmap](docs/roadmap.md)
 - [Phase 1 tracker](docs/phase-1-tracker.md)
+- [Phase 2 tracker](docs/phase-2-tracker.md)
 - [Phase 1 findings](docs/phase-1-issues.md)
 - [Budget knob rename map](docs/budget-knob-names-mapping.md)
 - [Compatibility](docs/compatibility.md)
@@ -55,7 +56,7 @@ results are never presented as semantic results.
 Reads are bounded in **bytes**, and every response declares truncation and **names
 what it omitted and why**, so an agent can always tell a complete answer from a
 partial one. Writes are plan, apply, verify, undo, with content-hash revisions
-and idempotency keys, using optimistic concurrency rather than locks so a swarm
+and idempotency keys, using optimistic concurrency rather than locks so a team
 of writers cannot silently lose an edit.
 
 `Taskfile.yml` is the only supported interface to the repository. Discover the

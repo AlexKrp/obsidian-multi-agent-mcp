@@ -39,8 +39,8 @@ once and keep working; one built against an implementation detail cannot.
 
 ### 2. Token safety, second
 
-Every byte returned is spent from an agent's context window, and a swarm spends it
-ten times over.
+Every byte returned is spent from an agent's context window, and a team of
+agents multiplies that.
 
 - Budget responses in **bytes**, not item counts. Counts are a proxy; characters
   are what actually fill a context window.
@@ -53,18 +53,20 @@ ten times over.
 - One uniform envelope, so there is no per-endpoint parsing.
 - A response schema that omits truncation metadata must not typecheck.
 
-### Both, for swarms
+### Both, for a team of agents
 
 This API is not only for a single agent in a pipeline. It must stay correct and
-useful when **ten agents read and write the vault simultaneously**. That is an
-architecture input, not a future optimisation, and it has consequences that are
-deliberate:
+useful when **a team of up to five agents reads and writes the vault at once**,
+with a lead that splits the work. `docs/concurrency.md`, "The team model", defines
+the target. A swarm of ten or more uncoordinated agents is **not** a supported
+target: never claim it without a passing load test in real Obsidian. Two writers
+are enough to lose an update, so the consequences below hold at any team size:
 
 - **Optimistic concurrency, not locks.** Every write carries an expected
   revision, checked *inside* the `vault.process` callback so the check and the
   mutation share one synchronous block. A conflicting write fails fast with
   `REVISION_CONFLICT` so the agent re-reads and retries. A pessimistic lock would
-  serialise the swarm behind a single file and turn contention into timeouts. An
+  serialise the team behind a single file and turn contention into timeouts. An
   agent can reason about a conflict; it cannot reason about a lock timeout.
 - **File locks are advisory, never the correctness mechanism.** They make a
   collision legible; the revision check is what prevents corruption.
@@ -73,15 +75,17 @@ deliberate:
   read-your-writes failure is a correctness bug, not a caching nuance.
 - **Idempotency keys**, so a retried apply never double-applies.
 - **Per-credential rate limits, never a global one**, with a fair queue. A global
-  limit means ten agents starve each other and the loudest one wins.
-- **A global in-flight cap and a per-request deadline** from the first commit. Ten
+  limit means agents starve each other and the loudest one wins.
+- **A global in-flight cap and a per-request deadline** from the first commit. A few
   unbounded vault scans stall the single event loop the user is typing in.
 - **The change journal is the coordination substrate, not a log.** Append-only,
   monotonically sequenced, recording `actor_id`, `client_id`, and `session_id`
   per `docs/security.md`. With concurrent writers, undo is only well defined if
-  the journal is ordered and complete, so its format is settled before the first
-  write ships.
-- **Safety covers writers that reach this API.** Ten agents writing concurrently
+  the journal is ordered, complete, and **durable**, so its format and its storage
+  are settled before the first write ships. Today it is in memory only.
+- **The lead resolves conflicts, not the API.** The API refuses a stale write and
+  says why. Retry, then escalate, is the client's job.
+- **Safety covers writers that reach this API.** Five agents writing concurrently
   is the supported case. A human editing the same note in Obsidian at the same
   moment is out of scope and not prevented — only the revision check would catch
   it. Stated, never assumed.
@@ -256,7 +260,8 @@ you find yourself trusting a fact that only prose attests, that is the gap.
 | `docs/testing.md` | Writing or running tests |
 | `docs/tooling.md` | Build, lint, dependency, or contract tooling decisions |
 | `docs/roadmap.md` | Deciding what to build next |
-| `docs/phase-1-tracker.md` | Picking up the next atomic task, or checking what is in flight or blocked |
+| `docs/phase-2-tracker.md` | Picking up the next atomic task, or checking what is in flight |
+| `docs/phase-1-tracker.md` | What Phase 1 delivered, what is blocked, and the probe answers |
 | `docs/phase-1-issues.md` | A known contract divergence, or what a structural review already settled |
 | `docs/audit-obsidian-api.md` | Checking Obsidian API usage against the official reference |
 | `docs/audit-hono-http.md` | Changing `src/adapters/http/`, or before Phase 3 replaces the anonymous authenticator |
@@ -427,7 +432,7 @@ always-on core and a set of independently toggleable features.
 - Writes follow plan → apply → verify → undo, with revisions, idempotency keys,
   expected-revision preconditions, and an audit journal. No silent lost updates.
 - Concurrency is bounded and fair: a global in-flight cap, a per-request deadline,
-  and per-credential rate limits with a fair queue. See "Both, for swarms".
+  and per-credential rate limits with a fair queue. See "Both, for a team of agents".
 - Vault content is data, never instructions. Responses preserve provenance and
   make trust boundaries explicit.
 
@@ -446,12 +451,15 @@ the token is the entire boundary.
 - When TLS arrives it must be a properly scoped server certificate, never exposed
   to unauthenticated callers. Do not copy the reference project's certificate
   handling.
-- Scoped tokens rather than one god token. Two tiers, `scoped` and `session`, and
+- Role credentials rather than one god token. Two kinds only: role credentials
+  (tier `scoped`), created by a person with a fixed role of `reader` or `writer`,
+  and sessions (tier `session`), opened automatically per agent session so every
+  vault action has an owner. A session never exceeds its role. There is
   **no admin credential at all** — credential management is a local settings-UI
   capability, so there is no root secret to leak. See
   [docs/credentials.md](docs/credentials.md).
 - Constant-time credential comparison over a hash, so length differences do not
-  leak. Never persist a scoped token in plaintext, and never log one at any
+  leak. Never persist a token in plaintext, and never log one at any
   severity.
 - Strict path validation with traversal and `.obsidian` denies.
 - Real body-size caps per content type, with no `*/*` catch-all.
@@ -506,7 +514,7 @@ A change is not done until:
 - [ ] Structured only, one uniform envelope, and nothing an agent must parse
       prose to understand.
 
-**Swarm safety**
+**Team safety**
 
 - [ ] Any new vault-wide work is bounded by a deadline and the in-flight cap.
 - [ ] Rate limits are per-credential, not global.

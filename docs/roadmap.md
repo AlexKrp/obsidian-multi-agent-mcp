@@ -1,8 +1,31 @@
 # Roadmap
 
 Phases are ordered so that the durable contract exists before the capability it
-describes, and so that the swarm-safety machinery is in place before anything
+describes, and so that the concurrency machinery is in place before anything
 that can contend.
+
+## Where this is going
+
+One user's team of up to five agents, one of them the lead, reading and writing the
+vault safely, with every agent session visible.
+
+| Phase | State | What works when it is done |
+| --- | --- | --- |
+| 0 Foundation | Complete | — |
+| 1 Core read path | Complete | One agent can read and search |
+| 2 Team reads | **Next** | Five agents can read at once, proven in real Obsidian |
+| 3 Roles and sessions | Planned | You decide what agents may do, and see who is connected |
+| 5a Read-only MCP | Planned | Agents connect with no code, get a session automatically, and read as a team |
+| 4 Safe writes | Planned | Agents edit notes without losing work, and you can undo |
+| 5b MCP write tools | Planned | The same MCP agents can edit |
+| 6 Search index and integrations | Planned | Fast search on large vaults, semantic search |
+| 7 Release hardening | Planned | Safe to publish |
+
+**The table is the build order.** Read-only MCP comes before writes, because sessions only
+become automatic with MCP, and a real team reading the vault teaches us something before
+the riskier write path is built. It keeps the number 5 because other documents refer to it.
+
+Each phase ends with an **exit check**. The next one does not start until it passes.
 
 ## Phase 0 — Foundation (complete)
 
@@ -40,52 +63,103 @@ Both shipped searches are core, needing no plugin, no toggle, and no index. The
 `search` feature stays in the registry for Phase 6 and says so in its own
 description. See [search.md](search.md).
 
-## Phase 2 — Swarm controls
+## Phase 2 — Team reads
 
-Some of this lands with Phase 1; this phase completes and hardens it.
+The target is a team, not a swarm; see
+[concurrency.md](concurrency.md#the-team-model). Task by task in
+[phase-2-tracker.md](phase-2-tracker.md).
+
+1. **Fix the slot leak — done.** The five note-read routes release their in-flight slot
+   on success and on failure. `tests/contract/admission.test.ts` holds it with the real
+   limiter rather than the no-op stub.
+2. **Run a read load test in real Obsidian** at 1, 3, and 5 agents, with the window
+   visible and hidden. Until sessions exist, the test supplies its own caller identities,
+   because every real caller is `anonymous`. A run at 10 is information, not a gate.
+3. **Act on the result.** If hidden-window search collapses, replace the timer yield
+   before going on. Child processes are the next option, not the first.
+
+**Exit check:** five agents search and read at once, nothing stays locked afterwards, and
+the editor stays responsive, window visible or hidden.
+
+**Already built, during Phase 1:**
 
 - Per-credential file-read budgets with a global circuit breaker
 - Global in-flight cap, per-request deadline, cooperative yielding
 - Fair per-credential scheduling
 - Shared result cache keyed on vault revision
-- Provenance and snapshot guarantees verified by test
+- Snapshot guarantees verified by test
+- The `vault.process` probe: a throwing callback aborts the write, so the optimistic
+  model is sound. Recorded in
+  [open-decisions.md](open-decisions.md#provisional-and-verified), with full results in
+  the [tracker](phase-1-tracker.md#the-probe-answers)
 
-The last of these — verifying empirically that a throwing `vault.process` callback
-aborts the write, which the whole optimistic model depends on — was **run during Phase 1**
-and the answer was that the model is sound. It was pulled forward because Phase 4's write
-path cannot be designed on an assumption, and the answer is recorded in
-[open-decisions.md](open-decisions.md#provisional-and-verified) with the full probe
-results in the [tracker](phase-1-tracker.md#the-probe-answers).
+## Phase 3 — Roles and sessions
 
-## Phase 3 — Credentials and the HTTP surface
+The design is [credentials.md](credentials.md).
 
-- Two credential tiers, `scoped` and `session`, hashed at rest and revocable
-- Settings-UI token creation, shown once, with `last_used_at` for cleanup
-- The four-step check order on every route
-- Hot-applied listener with visible bind failures
-- `GET /v1/capabilities` with `limits` and `caller`
-- Contention metadata: `meta.lock` on read, write, and failure paths
+1. **One journal per plugin**, so a listener restart no longer erases it.
+2. **Role store:** `reader` and `writer`, only the token hash saved, and saved in a way
+   that an unrelated settings change cannot erase.
+3. **Session store and `POST /v1/sessions`:** in memory, ends after an hour unused, at
+   most 10 live per role credential.
+4. **Login check:** a session is required on every vault route. `/v1/capabilities` stays
+   open without one.
+5. **Attribution:** `parent_id` and a session-opened event in the journal, plus read and
+   write counts and the last note for each live session.
+6. **Settings screen:** create and revoke roles, see and end live sessions.
+
+**Exit check:** two sessions from one role credential appear separately, each with its own
+limits. A `reader` is refused every write scope. Revoking the role ends both on their next
+request.
+
+**Already built:** the four-step check order, the scope check, the hot-applied listener
+with visible bind failures, and the `caller` block in `GET /v1/capabilities`.
 
 ## Phase 4 — Safe writes
 
-- `plan_changes` with dry-run and diff
-- `apply_changes` with expected revisions and idempotency keys
-- `verify` with per-file results and new revisions
-- `undo_changes` from the journal
-- Journal format frozen before the first write ships
+The design is [write-model.md](write-model.md).
+
+1. **Choose the journal's exact path and file format.** It lives outside the vault; see
+   [write-model.md](write-model.md#where-the-journal-lives).
+2. **Durable journal:** survives a restart, keeps previous content, retains writes
+   separately from reads. Its format is frozen here, before the first write ships.
+3. **One operation end to end:** `append_to_section` through plan, apply, verify, and
+   undo, with an expected revision and an idempotency key. Everything hard is proven on
+   the smallest case.
+4. **The other operations**, including create, which needs its own existence guard
+   because two concurrent creates both succeed in Obsidian. Delete ships last, behind its
+   own toggle.
+5. **Write load test** at 5 agents, with deliberate conflicts on one note.
+
+**Exit check:** no update is lost in the load test, a retry never applies twice, and undo
+works after Obsidian restarts.
 
 ## Phase 5 — MCP adapter
 
-- Semantic tools over the same services and the same schemas
+### 5a — Read-only, right after Phase 3
+
+- Read, search, and context tools over the same services and the same schemas
+- A session opened automatically when an MCP client connects
 - `/mcp` on the existing listener, behind its own enable switch
-- Copy-MCP-client-config action minting a scoped token
+- Copy-MCP-client-config action minting a role credential
 - Shared budget, limits, and error codes with HTTP
+
+**Exit check:** a team of MCP agents, lead included, completes a real research task on the
+test vault, and each one is visible as its own session.
+
+### 5b — Write tools, right after Phase 4
+
+- The plan, apply, verify, and undo tools, over the same write path as HTTP
+
+**Exit check:** the same team completes an editing task with no lost update, and its
+changes can be undone.
 
 ## Phase 6 — Retrieval index and integrations
 
 - In-plugin SQLite index: FTS5 plus vectors, validated on read against
   `mtime + size + hash`
-- Background, incremental, cancellable, resumable index build with job status
+- Background, incremental, cancellable, resumable index build with job status, in a child
+  process if the load tests show it is needed
 - First-party semantic search behind the `search` toggle, with a declared
   provider and honest index-freshness reporting
 - Template capability detection and `execute_template`
@@ -101,12 +175,16 @@ results in the [tracker](phase-1-tracker.md#the-probe-answers).
 - Optional legacy `/legacy` adapter, only if migration demand is real
 - Compatibility matrix against minimum and current Obsidian versions
 
+**Exit check:** a clean install works on the oldest and newest supported Obsidian.
+
 ## Explicitly deferred
 
+- Swarm operation: ten or more agents with no lead. Reopens on a passing load test
+- Custom roles and per-token scope selection
 - Remote or LAN access beyond loopback
 - A CLI or SDK adapter
 - Multi-tenant or shared-vault operation
 - Programmatic credential management; if it returns, it needs a local transport
   trust anchor or a pairing code, not a bearer token
-- File-lock acquisition, as distinct from lock metadata
+- File locks, both acquisition and `meta.lock`. The lead assigns notes instead
 - Streaming change events, beyond what MCP already needs

@@ -5,7 +5,7 @@
  *
  * `serve` from `@hono/node-server` is **injected**. That is not a testing convenience
  * dressed up as a port — it is the only way to satisfy two rules at once. The test suite
- * must never bind a socket (AGENTS.md, "Both, for swarms": the editor has one event
+ * must never bind a socket (AGENTS.md, "Both, for a team of agents": the editor has one event
  * loop, and a test that listens is a test that can hang the whole run), and a module that
  * cannot open a socket is a module whose "did the bind work?" questions can be answered by
  * reading it. So `src/main.ts` passes the real `serve`; nothing in this repository's
