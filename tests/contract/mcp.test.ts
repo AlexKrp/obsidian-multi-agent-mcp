@@ -10,12 +10,12 @@ import { describe, expect, it } from 'vitest';
 import { createMcpEndpoint } from '../../src/adapters/mcp/endpoint.js';
 import { createApp, type AppServices } from '../../src/adapters/http/app.js';
 import { CredentialStore, type RoleCredential } from '../../src/core/auth/credentials.js';
-import { ChangeJournal } from '../../src/core/journal.js';
 import { breakingToolChanges, renderMcpTools } from '../../src/contract/mcp-tools.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import type { FeatureId } from '../../src/toggles.js';
-import { MAX_REQUEST_BODY_BYTES } from '../../src/core/limits.js';
-import { mockVaultServices } from './fixtures.js';
+import { MAX_CHANGE_BODY_BYTES, MAX_REQUEST_BODY_BYTES } from '../../src/core/limits.js';
+import { openChanges } from '../support/changes-harness.js';
+import { mockVaultServices, portsOver } from './fixtures.js';
 
 const URL_ = 'http://127.0.0.1:27124/mcp';
 
@@ -26,9 +26,16 @@ interface Envelope {
 	readonly meta: Record<string, unknown>;
 }
 
-async function setUp(on: { rest: boolean; mcp: boolean } = { rest: true, mcp: true }, features: readonly FeatureId[] = ['context']) {
+const PLAN_A = '# Plan\n\nShip the release plan. [[Beta]]';
+
+async function setUp(
+	on: { rest: boolean; mcp: boolean } = { rest: true, mcp: true },
+	features: readonly FeatureId[] = ['context', 'changes', 'delete'],
+	as: RoleCredential['role'] = 'writer',
+) {
 	let saved: readonly RoleCredential[] = [];
-	const journal = new ChangeJournal();
+	const changes = await openChanges({ files: [{ path: 'Plan A.md', content: PLAN_A }, { path: 'Beta.md', content: '# Beta' }] });
+	const { journal } = changes;
 	const store = new CredentialStore(
 		{
 			read: () => saved,
@@ -40,7 +47,9 @@ async function setUp(on: { rest: boolean; mcp: boolean } = { rest: true, mcp: tr
 		() => Date.now(),
 	);
 	const services: AppServices = {
-		...mockVaultServices({ files: [{ path: 'Plan A.md', content: '# Plan\n\nShip the release plan. [[Beta]]' }, { path: 'Beta.md', content: '# Beta' }] }),
+		...mockVaultServices(),
+		vault: portsOver(changes.mock),
+		changes: changes.service,
 		journal,
 		transport: { enabled: (id) => on[id] },
 		auth: store,
@@ -49,7 +58,7 @@ async function setUp(on: { rest: boolean; mcp: boolean } = { rest: true, mcp: tr
 	};
 	const mcp = createMcpEndpoint(services, store);
 	const rest = createApp(services);
-	const role = await store.createRole({ label: 'team', role: 'reader', neverExpires: false });
+	const role = await store.createRole({ label: 'team', role: as, neverExpires: false });
 
 	const connect = async (mode: 'legacy' | 'auto' = 'auto', token = role.token) => {
 		const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode } });
@@ -81,7 +90,7 @@ async function setUp(on: { rest: boolean; mcp: boolean } = { rest: true, mcp: tr
 				body,
 			}),
 		);
-	return { store, journal, mcp, rest, role, connect, post };
+	return { store, journal, changes, mcp, rest, role, connect, post };
 }
 
 describe.each(['legacy', 'auto'] as const)('a client in %s mode', (mode) => {
@@ -152,7 +161,13 @@ describe('the tool list', () => {
 			['search_text', true],
 			['search_metadata', true],
 			['read_context', true],
+			['plan_changes', true],
+			['apply_changes', false],
+			['undo_changes', false],
 		]);
+		for (const name of ['apply_changes', 'undo_changes']) {
+			expect(tools.find((tool) => tool.name === name)?.annotations).toMatchObject({ destructiveHint: true, idempotentHint: true });
+		}
 	});
 
 	it('asks for a session exactly where one is needed, and drops URL wording', async () => {
@@ -161,7 +176,7 @@ describe('the tool list', () => {
 		expect(inputOf('open_session')?.properties).not.toHaveProperty('session');
 		expect(inputOf('read_capabilities')?.required ?? []).toEqual([]);
 		expect(inputOf('read_note')?.required).toEqual(['session', 'path']);
-		for (const name of ['read_note_links', 'search_text', 'search_metadata', 'read_context']) {
+		for (const name of ['read_note_links', 'search_text', 'search_metadata', 'read_context', 'plan_changes', 'apply_changes', 'undo_changes']) {
 			expect(inputOf(name)?.required).toContain('session');
 		}
 		expect(inputOf('read_note')?.properties).not.toHaveProperty('max_results');
@@ -177,6 +192,7 @@ describe('the tool list', () => {
 					expect(defs).toHaveProperty(String(name));
 				}
 				expect(JSON.stringify(schema)).not.toContain('#/components');
+				expect(JSON.stringify(schema)).not.toContain('discriminator');
 			}
 		}
 	});
@@ -208,6 +224,9 @@ describe('the same call over REST and MCP', () => {
 		['search_metadata', { tags: 'plan' }, '/v1/search/metadata', 'POST'],
 		['read_context', { path: 'Plan A.md', purpose: 'test', include: ['content', 'links'] }, '/v1/context', 'POST'],
 		['read_context', { path: 'Plan A.md' }, '/v1/context', 'POST'],
+		['plan_changes', { path: 'Beta.md', expected_revision: 'old', operation: { type: 'delete_file' } }, '/v1/changes/plan', 'POST'],
+		['apply_changes', { change_id: 'chg_none', idempotency_key: 'k' }, '/v1/changes/apply', 'POST'],
+		['undo_changes', { change_id: 'chg_none', idempotency_key: 'k' }, '/v1/changes/undo', 'POST'],
 	];
 
 	it.each(CALLS)('%s %j agrees', async (tool, args, path, method) => {
@@ -230,6 +249,111 @@ describe('the same call over REST and MCP', () => {
 		const { call, open } = await connect();
 		const refused = await call('read_context', { session: await open(), path: 'Beta.md', purpose: 'x', include: ['content'] });
 		expect(refused.error.code).toBe('FEATURE_DISABLED');
+	});
+});
+
+describe('changing a note', () => {
+	type Call = Awaited<ReturnType<Awaited<ReturnType<typeof setUp>>['connect']>>['call'];
+	const append = (content: string) => ({ type: 'append_to_section', content });
+
+	/** Read, then plan on what was read. */
+	const planned = async (call: Call, session: string, content: string): Promise<string> => {
+		const note = await call('read_note', { session, path: 'Plan A.md' });
+		const plan = await call('plan_changes', {
+			session, path: 'Plan A.md', expected_revision: note.data['revision'], operation: append(content),
+		});
+		expect(plan.ok).toBe(true);
+		return String(plan.data['change_id']);
+	};
+	const apply = (call: Call, session: string, change_id: string) =>
+		call('apply_changes', { session, change_id, idempotency_key: change_id });
+
+	it('reads, plans, applies, and undoes, as the session that asked', async () => {
+		const { store, changes, connect } = await setUp();
+		const { call, open } = await connect();
+		const session = await open('lead');
+
+		const change_id = await planned(call, session, 'Added.');
+		expect(changes.text('Plan A.md')).toBe(PLAN_A);
+
+		expect((await apply(call, session, change_id)).data).toMatchObject({ change_id, path: 'Plan A.md' });
+		expect(changes.text('Plan A.md')).toBe(`${PLAN_A}\nAdded.`);
+
+		const undone = await call('undo_changes', { session, change_id, idempotency_key: `undo ${change_id}` });
+		expect(undone.data).toMatchObject({ undoes: change_id });
+		expect(changes.text('Plan A.md')).toBe(PLAN_A);
+		expect(store.sessions()).toMatchObject([{ id: session, writes: 2, lastNote: 'Plan A.md' }]);
+	});
+
+	it('loses no update when two agents plan on one revision', async () => {
+		const { changes, connect } = await setUp();
+		const { call, open } = await connect();
+		const [one, two] = [await open('one'), await open('two')];
+		const [first, second] = [await planned(call, one, 'From one.'), await planned(call, two, 'From two.')];
+
+		const answers = await Promise.all([apply(call, one, first), apply(call, two, second)]);
+		const refused = answers.filter(({ ok }) => !ok);
+		expect(refused).toMatchObject([{ error: { code: 'REVISION_CONFLICT', recovery: { tool: 'read_note' } } }]);
+
+		const [session, line] = answers[0].ok ? [two, 'From two.'] : [one, 'From one.'];
+		expect((await apply(call, session, await planned(call, session, line))).ok).toBe(true);
+		expect(changes.text('Plan A.md')?.split('\n').slice(-2).sort()).toEqual(['From one.', 'From two.']);
+	});
+
+	it('gives the first answer again when an apply is repeated', async () => {
+		const { changes, connect } = await setUp();
+		const { call, open } = await connect();
+		const session = await open();
+		const change_id = await planned(call, session, 'Once.');
+		const [first, again] = [await apply(call, session, change_id), await apply(call, session, change_id)];
+		expect(again.data).toEqual(first.data);
+		expect([first.meta['warnings'], again.meta['warnings']]).toEqual([[], [expect.stringContaining('already used')]]);
+		expect(changes.text('Plan A.md')?.match(/Once\./g)).toHaveLength(1);
+	});
+
+	it('lets a reader plan, but not apply or undo', async () => {
+		const { changes, connect } = await setUp({ rest: true, mcp: true }, ['changes'], 'reader');
+		const { call, open } = await connect();
+		const session = await open();
+		const change_id = await planned(call, session, 'No.');
+		expect((await apply(call, session, change_id)).error.code).toBe('PERMISSION_DENIED');
+		expect((await call('undo_changes', { session, change_id, idempotency_key: 'k' })).error.code).toBe('PERMISSION_DENIED');
+		expect(changes.text('Plan A.md')).toBe(PLAN_A);
+	});
+
+	it('is refused by name while the feature is off', async () => {
+		const { connect } = await setUp({ rest: true, mcp: true }, []);
+		const { call, open } = await connect();
+		const session = await open();
+		const byId = { session, change_id: 'chg_1', idempotency_key: 'k' };
+		const refused = [
+			await call('plan_changes', { session, path: 'Beta.md', expected_revision: 'old', operation: append('x') }),
+			await call('apply_changes', byId),
+			await call('undo_changes', byId),
+		];
+		expect(refused.map(({ error }) => error.code)).toEqual(['FEATURE_DISABLED', 'FEATURE_DISABLED', 'FEATURE_DISABLED']);
+	});
+
+	it('points an undo of an unknown change at no tool an agent lacks', async () => {
+		const { connect } = await setUp();
+		const { tools, call, open } = await connect();
+		const { error } = await call('undo_changes', { session: await open(), change_id: 'chg_none', idempotency_key: 'k' });
+		expect(error).toMatchObject({
+			code: 'INVALID_ARGUMENT',
+			recovery: { action: 'correct_request_parameters', parameters: { field: 'change_id' } },
+		});
+		const listed = tools.map(({ name }) => name);
+		const named = JSON.stringify(error).match(/\b(?:open|read|search|query|plan|apply|undo)_[a-z_]+/g) ?? [];
+		expect(named.filter((name) => !listed.includes(name))).toEqual([]);
+	});
+
+	it('takes a long note text, but holds other tools to the smaller limit', async () => {
+		const { connect } = await setUp();
+		const { call, open } = await connect();
+		const session = await open();
+		await planned(call, session, 'x'.repeat(MAX_REQUEST_BODY_BYTES * 2));
+		const search = await call('search_text', { session, query: 'x'.repeat(MAX_REQUEST_BODY_BYTES) });
+		expect(search.error.code).toBe('FILE_TOO_LARGE');
 	});
 });
 
@@ -301,7 +425,7 @@ describe('the endpoint', () => {
 
 	it('caps the body before the SDK reads it', async () => {
 		const { post } = await setUp();
-		expect((await post({}, JSON.stringify('x'.repeat(MAX_REQUEST_BODY_BYTES)))).status).toBe(413);
+		expect((await post({}, JSON.stringify('x'.repeat(MAX_CHANGE_BODY_BYTES)))).status).toBe(413);
 	});
 
 	it.each(['GET', 'DELETE'])('answers %s with 405', async (method) => {

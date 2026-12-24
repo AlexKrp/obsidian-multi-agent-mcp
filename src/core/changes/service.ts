@@ -211,10 +211,11 @@ export class ChangeService {
 		this.requireHistory();
 		const done = this.appliedChange(change);
 		if (done === undefined) {
-			throw new ApiError('INVALID_ARGUMENT', 'No applied change with this id is kept, so there is nothing to undo.', {
-				retryable: false,
-				recovery: { action: 'query_audit', tool: 'query_audit', parameters: { operation: 'write_applied' } },
-			});
+			throw new ApiError(
+				'INVALID_ARGUMENT',
+				'No applied change with this id is kept, so there is nothing to undo. The id is the change_id in the answer to apply_changes.',
+				{ retryable: false, recovery: { action: 'correct_request_parameters', parameters: { field: 'change_id' } } },
+			);
 		}
 		if (agent !== undefined && done.to === null && done.before === null) {
 			// Undoing a create, or somebody's undo of a delete, is a delete.

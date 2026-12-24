@@ -2209,5 +2209,927 @@
     "_meta": {
       "anthropic/maxResultSizeChars": 100000
     }
+  },
+  {
+    "name": "plan_changes",
+    "description": "Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read the note first and pass its revision as expected_revision; null is only for create_file. Choose the smallest operation that does the job: replace_file needs the whole text and is rarely right. One plan is one operation on one note. For another change to the same note, apply the first, then plan with the new_revision it returned. A plan lasts ten minutes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Vault-relative path of the note, ending in .md."
+        },
+        "expected_revision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The revision from read_note, or new_revision from your last change to this note. Null means the note must not exist, which only create_file takes."
+        },
+        "operation": {
+          "$ref": "#/$defs/ChangeOperation"
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50000,
+          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+        }
+      },
+      "required": [
+        "session",
+        "path",
+        "expected_revision",
+        "operation"
+      ],
+      "$defs": {
+        "ChangeOperation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CreateFile"
+            },
+            {
+              "$ref": "#/$defs/ReplaceFile"
+            },
+            {
+              "$ref": "#/$defs/AppendToSection"
+            },
+            {
+              "$ref": "#/$defs/ReplaceSection"
+            },
+            {
+              "$ref": "#/$defs/InsertBefore"
+            },
+            {
+              "$ref": "#/$defs/InsertAfter"
+            },
+            {
+              "$ref": "#/$defs/ReplaceText"
+            },
+            {
+              "$ref": "#/$defs/SetProperties"
+            },
+            {
+              "$ref": "#/$defs/RemoveProperties"
+            },
+            {
+              "$ref": "#/$defs/MoveFile"
+            },
+            {
+              "$ref": "#/$defs/DeleteFile"
+            }
+          ]
+        },
+        "CreateFile": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "create_file"
+              ]
+            },
+            "content": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Create a note, and its folders. The path must be free."
+        },
+        "ReplaceFile": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "replace_file"
+              ]
+            },
+            "content": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Replace the whole note, properties included."
+        },
+        "AppendToSection": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "append_to_section"
+              ]
+            },
+            "heading": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+              "example": [
+                "Project A",
+                "Tasks"
+              ]
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            }
+          },
+          "required": [
+            "type",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Add lines after the last line of a heading's own text, before its first subheading. Without a heading, add them at the end of the note."
+        },
+        "ReplaceSection": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "replace_section"
+              ]
+            },
+            "heading": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+              "example": [
+                "Project A",
+                "Tasks"
+              ]
+            },
+            "content": {
+              "type": "string",
+              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            }
+          },
+          "required": [
+            "type",
+            "heading",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Replace everything under a heading, subheadings included. The heading stays."
+        },
+        "InsertBefore": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "insert_before"
+              ]
+            },
+            "heading": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+              "example": [
+                "Project A",
+                "Tasks"
+              ]
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            }
+          },
+          "required": [
+            "type",
+            "heading",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Add lines directly above a heading."
+        },
+        "InsertAfter": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "insert_after"
+              ]
+            },
+            "heading": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+              "example": [
+                "Project A",
+                "Tasks"
+              ]
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            }
+          },
+          "required": [
+            "type",
+            "heading",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Add lines after a whole section, subheadings included."
+        },
+        "ReplaceText": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "replace_text"
+              ]
+            },
+            "find": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Exact text, not a pattern. Letter case counts."
+            },
+            "replace": {
+              "type": "string"
+            },
+            "expected_count": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "How many times the text occurs in the note. Every one is replaced; any other count is refused."
+            }
+          },
+          "required": [
+            "type",
+            "find",
+            "replace",
+            "expected_count"
+          ],
+          "additionalProperties": false,
+          "description": "Replace exact text, anywhere in the note."
+        },
+        "SetProperties": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "set_properties"
+              ]
+            },
+            "properties": {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NoteProperty"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "type",
+            "properties"
+          ],
+          "additionalProperties": false,
+          "description": "Add or replace properties. The ones not named stay as they are."
+        },
+        "NoteProperty": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NoteProperty"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NoteProperty"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "RemoveProperties": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "remove_properties"
+              ]
+            },
+            "names": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "type",
+            "names"
+          ],
+          "additionalProperties": false,
+          "description": "Remove properties by name."
+        },
+        "MoveFile": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "move_file"
+              ]
+            },
+            "to_path": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "type",
+            "to_path"
+          ],
+          "additionalProperties": false,
+          "description": "Move or rename a note. Links to it in other notes are not rewritten."
+        },
+        "DeleteFile": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "delete_file"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "description": "Move a note to the trash. Needs the \"delete\" feature too."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/ChangePlan"
+        },
+        "meta": {
+          "$ref": "#/$defs/ContentMeta"
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "ChangePlan": {
+          "type": "object",
+          "properties": {
+            "change_id": {
+              "type": "string",
+              "description": "Names this change from now on: to apply it, and later to undo it."
+            },
+            "expires_at": {
+              "type": "string",
+              "description": "ISO 8601. After this, plan again."
+            },
+            "operation": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "to_path": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Where a move puts the note. Null for everything else."
+            },
+            "previous_revision": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Null when the note does not exist yet."
+            },
+            "new_revision": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Null when the change removes the note."
+            },
+            "diff": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "One unified diff hunk. Empty for a move. Null when it did not fit, and then meta.omitted says so."
+            },
+            "additions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "deletions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "required_scopes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "What apply_changes will need."
+            }
+          },
+          "required": [
+            "change_id",
+            "expires_at",
+            "operation",
+            "path",
+            "to_path",
+            "previous_revision",
+            "new_revision",
+            "diff",
+            "additions",
+            "deletions",
+            "required_scopes"
+          ]
+        },
+        "ContentMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "api_version": {
+              "type": "string"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "Whether this is a partial answer."
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. Same value as budget.returned_bytes."
+            },
+            "budget": {
+              "$ref": "#/$defs/BudgetReport"
+            },
+            "omitted": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OmittedItem"
+              }
+            },
+            "next_cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings",
+            "truncated",
+            "returned_bytes",
+            "budget",
+            "omitted"
+          ]
+        },
+        "BudgetReport": {
+          "type": "object",
+          "properties": {
+            "requested_bytes": {
+              "type": "integer"
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. May exceed requested_bytes, which bounds the payload alone."
+            },
+            "requested_items": {
+              "type": "integer"
+            },
+            "returned_items": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "requested_bytes",
+            "returned_bytes",
+            "requested_items",
+            "returned_items"
+          ]
+        },
+        "OmittedItem": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Where the omitted item can be found again."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "max_items",
+                "max_bytes",
+                "deadline",
+                "rate_limit",
+                "path_filter",
+                "depth_limit",
+                "cursor",
+                "not_cached",
+                "retention"
+              ]
+            },
+            "relation": {
+              "type": "string",
+              "description": "Why the item was a candidate at all."
+            }
+          },
+          "required": [
+            "path",
+            "reason"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
+    "name": "apply_changes",
+    "description": "Write a planned change to the vault. It is written only if the note is still as it was when you planned. On REVISION_CONFLICT nothing was written: read the note again, plan again on the new text, and after two more failures stop and report it. If an answer is lost, repeat the same call with the same key: it is never applied twice. Report the change_id with your result, because undoing needs it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        },
+        "change_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "From plan_changes."
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Unique text for this one change: use its change_id. Send the same key again after a lost answer."
+        }
+      },
+      "required": [
+        "session",
+        "change_id",
+        "idempotency_key"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/AppliedChange"
+        },
+        "meta": {
+          "$ref": "#/$defs/ResponseMeta"
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "AppliedChange": {
+          "type": "object",
+          "properties": {
+            "change_id": {
+              "type": "string",
+              "description": "Pass it to undo_changes to undo this."
+            },
+            "operation": {
+              "type": "string",
+              "description": "The operation, or \"undo\"."
+            },
+            "path": {
+              "type": "string"
+            },
+            "to_path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "previous_revision": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "new_revision": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The expected_revision for your next change to this note."
+            },
+            "applied_at": {
+              "type": "string"
+            },
+            "undoes": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The change this one undid, or null."
+            }
+          },
+          "required": [
+            "change_id",
+            "operation",
+            "path",
+            "to_path",
+            "previous_revision",
+            "new_revision",
+            "applied_at",
+            "undoes"
+          ]
+        },
+        "ResponseMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "description": "Server-generated correlation id for this request."
+            },
+            "api_version": {
+              "type": "string",
+              "description": "The API version this build speaks."
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Human-legible advisories. Empty, never absent."
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
+    "name": "undo_changes",
+    "description": "Put a note back as it was before an applied change, yours or another agent's. It is refused with REVISION_CONFLICT if the note changed since, so undo several changes to one note newest first. An undo is a change too, and its own change_id undoes it. Undoing create_file deletes the note, so it needs the \"delete\" feature.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        },
+        "change_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "The applied change to undo."
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Unique text for this one undo: use \"undo \" and the change_id. Send the same key again after a lost answer."
+        }
+      },
+      "required": [
+        "session",
+        "change_id",
+        "idempotency_key"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/AppliedChange"
+        },
+        "meta": {
+          "$ref": "#/$defs/ResponseMeta"
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "AppliedChange": {
+          "type": "object",
+          "properties": {
+            "change_id": {
+              "type": "string",
+              "description": "Pass it to undo_changes to undo this."
+            },
+            "operation": {
+              "type": "string",
+              "description": "The operation, or \"undo\"."
+            },
+            "path": {
+              "type": "string"
+            },
+            "to_path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "previous_revision": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "new_revision": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The expected_revision for your next change to this note."
+            },
+            "applied_at": {
+              "type": "string"
+            },
+            "undoes": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The change this one undid, or null."
+            }
+          },
+          "required": [
+            "change_id",
+            "operation",
+            "path",
+            "to_path",
+            "previous_revision",
+            "new_revision",
+            "applied_at",
+            "undoes"
+          ]
+        },
+        "ResponseMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "description": "Server-generated correlation id for this request."
+            },
+            "api_version": {
+              "type": "string",
+              "description": "The API version this build speaks."
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Human-legible advisories. Empty, never absent."
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
   }
 ]

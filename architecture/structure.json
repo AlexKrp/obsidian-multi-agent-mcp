@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 5
     },
-    "internal_edges": 329,
+    "internal_edges": 330,
     "known_cycles": 2,
     "over_size_threshold": 14
   },
@@ -683,8 +683,8 @@
     {
       "path": "src/adapters/mcp/endpoint.ts",
       "layer": "adapters",
-      "code_lines": 115,
-      "total_lines": 151,
+      "code_lines": 116,
+      "total_lines": 153,
       "external_imports": [
         "@modelcontextprotocol/server",
         "hono"
@@ -695,7 +695,8 @@
         "src/adapters/http/routes/mount.ts",
         "src/adapters/mcp/tools.ts",
         "src/contract/document.ts",
-        "src/core/auth/credentials.ts"
+        "src/core/auth/credentials.ts",
+        "src/core/limits.ts"
       ],
       "importers": [
         "src/main.ts"
@@ -704,8 +705,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 203,
-      "total_lines": 239,
+      "code_lines": 250,
+      "total_lines": 290,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],
@@ -933,8 +934,8 @@
     {
       "path": "src/core/changes/service.ts",
       "layer": "core",
-      "code_lines": 440,
-      "total_lines": 510,
+      "code_lines": 441,
+      "total_lines": 511,
       "external_imports": [],
       "internal_imports": [
         "src/core/auth/scopes.ts",
@@ -1108,6 +1109,7 @@
         "src/adapters/http/routes/capabilities.ts",
         "src/adapters/http/routes/changes.ts",
         "src/adapters/http/routes/note-read.ts",
+        "src/adapters/mcp/endpoint.ts",
         "src/adapters/mcp/tools.ts",
         "src/core/budget.ts",
         "src/core/context/service.ts",

@@ -1,5 +1,7 @@
 # Handoff — start Phase 5b, MCP write tools
 
+**The plan is written. Kept as history, see the newest file in this folder.**
+
 Written 2026-12-24. Branch `main`. Phase 4 is finished, in the commit that adds this file. No remote is
 configured and nothing is pushed.
 

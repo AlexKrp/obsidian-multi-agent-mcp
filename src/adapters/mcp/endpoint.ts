@@ -21,6 +21,7 @@ import { Hono } from 'hono';
 
 import { buildOpenApiDocument } from '../../contract/document.js';
 import type { CredentialStore } from '../../core/auth/credentials.js';
+import { MAX_CHANGE_BODY_BYTES } from '../../core/limits.js';
 import { createApp, resolveAppServices, type AppServices } from '../http/app.js';
 import { createCheckChain, type Authenticator, type ChainEnv } from '../http/middleware.js';
 import { guardFor } from '../http/routes/mount.js';
@@ -85,7 +86,8 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 		},
 		guardFor(
 			createCheckChain(resolved),
-			{ transport: 'mcp', feature: null, scopes: [], credential: 'role' },
+			// The tool is not known until the body is read. The inner app still holds other tools to the smaller cap.
+			{ transport: 'mcp', feature: null, scopes: [], credential: 'role', maxBodyBytes: MAX_CHANGE_BODY_BYTES },
 			resolved.journal,
 			resolved.environment,
 			'mcp',

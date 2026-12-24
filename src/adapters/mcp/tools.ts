@@ -21,6 +21,7 @@ interface ToolText {
 	readonly without?: readonly string[];
 	/** Input descriptions that replace the route's. */
 	readonly wording?: Readonly<Record<string, string>>;
+	readonly changesNotes?: true;
 }
 
 const NOTE_PATH =
@@ -105,6 +106,49 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		session: 'required',
 		wording: { path: NOTE_PATH },
 	},
+	{
+		name: 'plan_changes',
+		description:
+			'Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read ' +
+			'the note first and pass its revision as expected_revision; null is only for create_file. Choose the ' +
+			'smallest operation that does the job: replace_file needs the whole text and is rarely right. One ' +
+			'plan is one operation on one note. For another change to the same note, apply the first, then plan ' +
+			'with the new_revision it returned. A plan lasts ten minutes.',
+		session: 'required',
+		wording: {
+			expected_revision:
+				'The revision from read_note, or new_revision from your last change to this note. Null means the ' +
+				'note must not exist, which only create_file takes.',
+		},
+	},
+	{
+		name: 'apply_changes',
+		description:
+			'Write a planned change to the vault. It is written only if the note is still as it was when you ' +
+			'planned. On REVISION_CONFLICT nothing was written: read the note again, plan again on the new text, ' +
+			'and after two more failures stop and report it. If an answer is lost, repeat the same call with the ' +
+			'same key: it is never applied twice. Report the change_id with your result, because undoing needs it.',
+		session: 'required',
+		changesNotes: true,
+		wording: {
+			idempotency_key:
+				'Unique text for this one change: use its change_id. Send the same key again after a lost answer.',
+		},
+	},
+	{
+		name: 'undo_changes',
+		description:
+			"Put a note back as it was before an applied change, yours or another agent's. It is refused with " +
+			'REVISION_CONFLICT if the note changed since, so undo several changes to one note newest first. An ' +
+			'undo is a change too, and its own change_id undoes it. Undoing create_file deletes the note, so it ' +
+			'needs the "delete" feature.',
+		session: 'required',
+		changesNotes: true,
+		wording: {
+			idempotency_key:
+				'Unique text for this one undo: use "undo " and the change_id. Send the same key again after a lost answer.',
+		},
+	},
 ];
 
 /** Claude Code writes a result over 50,000 characters to a file unless the tool declares more. */
@@ -161,7 +205,10 @@ export function buildTools(document: ToolSource): readonly McpTool[] {
 				description: text.description,
 				inputSchema: { ...selfContained(inputOf(operation, text, components), components), type: 'object' },
 				outputSchema: selfContained(success?.content?.['application/json']?.schema ?? {}, components),
-				annotations: { readOnlyHint: text.name !== 'open_session' },
+				annotations:
+					text.changesNotes === true
+						? { readOnlyHint: false, destructiveHint: true, idempotentHint: true }
+						: { readOnlyHint: text.name !== 'open_session' },
 				_meta: { 'anthropic/maxResultSizeChars': MAX_RESULT_CHARS },
 			},
 		};
@@ -200,7 +247,11 @@ function resolve(schema: Json, components: Readonly<Record<string, Json>>): Json
 	return typeof ref === 'string' ? (components[ref.slice(COMPONENT.length)] ?? {}) : schema;
 }
 
-/** Copy a schema so that it stands alone: every component it reaches moves into its own `$defs`. */
+/**
+ * Copy a schema so that it stands alone: every component it reaches moves into its own `$defs`.
+ *
+ * `discriminator` is left out: it is an OpenAPI keyword, and its mapping points at components a tool lacks.
+ */
 function selfContained(schema: Json, components: Readonly<Record<string, Json>>): Json {
 	const defs: Record<string, unknown> = {};
 	const copy = (value: unknown): unknown => {
@@ -211,7 +262,7 @@ function selfContained(schema: Json, components: Readonly<Record<string, Json>>)
 			return value;
 		}
 		return Object.fromEntries(
-			Object.entries(value).map(([key, inner]) => {
+			Object.entries(value).filter(([key]) => key !== 'discriminator').map(([key, inner]) => {
 				if (key !== '$ref' || typeof inner !== 'string') {
 					return [key, copy(inner)];
 				}
