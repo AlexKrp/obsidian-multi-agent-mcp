@@ -321,6 +321,28 @@ describe('roles and sessions across the plugin lifecycle', () => {
 		expect(report.data.authentication_required).toBe(true);
 	});
 
+	it('uses timers only to wait for a search slot, because a minimized window slows them', async () => {
+		const files = Array.from({ length: 40 }, (_, index) => ({ path: `Note ${index}.md`, content: 'needle\n' }));
+		const plugin = await load(createMockApp({ files }));
+		await plugin.applyTransportSettings({ restEnabled: true });
+		const { token } = await plugin.credentials.createRole(role);
+		const opened = (await (await ask('/v1/sessions', token, {})).json()) as { data: { token: string } };
+		const timer = vi.fn((done: () => void) => setTimeout(done, 0));
+		vi.stubGlobal('window', { setTimeout: timer });
+		const search = (query: string): Promise<Response> => ask('/v1/search/text', opened.data.token, { query });
+		try {
+			expect((await search('alone')).status).toBe(200);
+			expect(timer).not.toHaveBeenCalled();
+
+			// One session may run one scan at a time, so the second has to wait.
+			const both = await Promise.all([search('first'), search('second')]);
+			expect(both.map((response) => response.status)).toEqual([200, 200]);
+			expect(timer).toHaveBeenCalled();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('keeps the journal and the live sessions when the listener restarts', async () => {
 		const plugin = await load(createMockApp());
 		await plugin.applyTransportSettings({ restEnabled: true });

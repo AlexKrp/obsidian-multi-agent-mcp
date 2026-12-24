@@ -146,14 +146,13 @@ The control for a frozen editor is **cooperative yielding**: the scan amortizes
 across event-loop ticks with a yield between batches, so a user keystroke gets a
 slot. A deadline (5s default, 30s ceiling) is checked before every read.
 
-**Minimizing the window slows a scan until the deadline cuts it off.** The yield is
-`window.setTimeout(0)`, which is slowed heavily while Obsidian 1.15.1 is minimized; see the
-[Phase 3 results](phase-3-tracker.md#load-test-results). Hiding it with Electron's `hide()`,
-as the [Phase 2 load test](phase-2-tracker.md#results) did, has no such effect. The fix is
-open in [open-decisions.md](open-decisions.md#open), item 9.
+**The yield is a `MessageChannel` message, not a timer.** Chromium slows timers to hundreds
+of milliseconds each while Obsidian is minimized, and a 2,000-note scan yields about 500
+times. Waiting for a free slot does use a timer, because it polls in a loop.
 
-A full 2,000-file scan takes about 2.7 seconds, longer than the 2-second wait below. So
-when five agents search at the same instant, two are refused once and succeed on retry.
+A full 2,000-file scan takes about 0.06 seconds visible and 0.5 to 0.7 minimized, once
+Obsidian has the notes in memory. Five agents at once stay under 3.2 seconds minimized; see
+the [Phase 3 results](phase-3-tracker.md#fixed-the-scan-pauses-by-message).
 
 When the in-flight cap is reached the request waits briefly (2s) and then fails
 with `RATE_LIMITED` and `retry_after`. **Queueing is not used as the default**,

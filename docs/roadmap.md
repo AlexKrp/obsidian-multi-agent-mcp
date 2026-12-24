@@ -77,7 +77,7 @@ The target is a team, not a swarm; see
    not a gate, does not.
 3. **Act on the result — nothing to change.** Hidden search is as fast as visible on
    Obsidian 1.15.1, so the timer yield stayed. Phase 3 later found that a *minimized* window
-   does slow it; see [open-decisions.md](open-decisions.md#open), item 9.
+   does slow it, and replaced the timer.
 
 **Exit check:** five agents search and read at once, nothing stays locked afterwards, and
 the editor stays responsive, window visible or hidden.

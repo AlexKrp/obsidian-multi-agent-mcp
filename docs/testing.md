@@ -227,7 +227,8 @@ recorded environment on every `task test` run.
 
 ```shell
 task e2e:load -- --agents 5 --window visible
-task e2e:load -- --agents 5 --window hidden --hidden-for 330
+task e2e:load -- --agents 5 --window minimized
+task e2e:load -- --agents 5 --window minimized --hidden-for 330
 ```
 
 It needs a running instance, fills the vault with 2,000 generated notes, creates one role

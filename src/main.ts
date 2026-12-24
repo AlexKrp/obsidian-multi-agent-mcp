@@ -331,7 +331,12 @@ export default class AgenticObsidianPlugin extends Plugin {
 					expectedCost: request.expectedCost,
 					...(request.deadlineAtMs === null ? {} : { deadlineAtMs: request.deadlineAtMs }),
 					now: request.now,
-					yieldToEventLoop: request.yieldToEventLoop,
+					// Waiting for a slot polls in a loop, so it pauses on a timer. The scan's own
+					// pause has no delay and would keep the CPU busy for the whole wait.
+					yieldToEventLoop: () =>
+						new Promise<void>((resolve) => {
+							window.setTimeout(resolve, 0);
+						}),
 				}),
 		};
 	}
@@ -397,20 +402,6 @@ export default class AgenticObsidianPlugin extends Plugin {
 			// and released first on refusal, and a composition site that could call the two
 			// halves separately would eventually get that order wrong on one path.
 			search: this.searchRuntime(),
-
-			// Yield to the event loop between candidate reads so a vault-wide scan cannot
-			// monopolise the single loop the user is typing in. `setTimeout(0)` is the yield;
-			// `requestAnimationFrame` is unavailable because Obsidian's renderer is not the
-			// desktop browser's.
-			//
-			// `window.setTimeout`, not the bare global: `docs/audit-obsidian-api.md`
-			// OBS-API-008. A bare `setTimeout` is resolved against whatever realm the module
-			// happens to be evaluated in, so in a popout window the yield can be scheduled on a
-			// window that has since closed. The qualifier says which one.
-			yieldToEventLoop: () =>
-				new Promise<void>((resolve) => {
-					window.setTimeout(resolve, 0);
-				}),
 
 			pluginVersion: this.manifest.version,
 			// Delegate to Obsidian's own `normalizePath` rather than our prediction of it. The

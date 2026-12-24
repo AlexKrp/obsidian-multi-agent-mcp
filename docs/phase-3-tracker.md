@@ -39,12 +39,27 @@ The session checks passed in all four. The first two rows are not a session prob
 **Minimizing Obsidian slows searches until they are cut off.** Switching one window back and
 forth three times, 50 timer pauses took 11 to 16 seconds minimized and 0.2 seconds restored.
 Plain computation was also two to six times slower. Fifty `MessageChannel` pauses took 2 ms
-either way. A search pauses about 250 times, so it runs out of time and says so with an
+either way. A search pauses about 500 times, so it ran out of time and said so with an
 `omitted` entry. Phase 2 missed this because it hid the window with Electron's `hide()`,
 which leaves `document.visibilityState` at `visible`; minimizing turns it to `hidden`.
 
-A single search also hit the deadline just after the window was restored, for a reason not
-established. What to do about it is in [open-decisions.md](open-decisions.md#open), item 9.
+### Fixed: the scan pauses by message
+
+The scan now yields with `MessageChannel`. Waiting for a free search slot keeps the timer.
+Same setup, five agents:
+
+| Window | Search p50 / max | Note p95 / max | Refused or cut off | Pass |
+| --- | --- | --- | --- | --- |
+| Visible | 206 / 1349 | 31 / 35 | 0 of 25 | yes |
+| Just minimized | 2033 / 3194 | 295 / 297 | 0 of 20 | yes |
+| Minimized over 5 minutes | 1545 / 3195 | 291 / 349 | 0 of 20 | yes |
+
+**The margin while minimized is limited.** Five agents need up to 3.2 of the 5 seconds at
+2,000 notes, so a clearly larger vault can still be cut off. The Phase 6 index is the answer
+to that, not a longer deadline.
+
+One search before the fix was also cut off just after the window was restored. It was not
+reproduced, and its cause is unproven.
 
 ## What was settled while building
 
@@ -68,7 +83,6 @@ established. What to do about it is in [open-decisions.md](open-decisions.md#ope
 
 ## Left for later
 
-- **Search while Obsidian is minimized.** See the results above.
 - **The write count.** Nothing can write yet, so it arrives with the first write in Phase 4.
 - **An agent cannot end its own session.** It times out, or the user ends it. Ten live
   sessions per role absorbs crashed agents. Add a route if real use hits the cap.

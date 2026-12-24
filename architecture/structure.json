@@ -62,8 +62,8 @@
     {
       "path": "src/adapters/http/app.ts",
       "layer": "adapters",
-      "code_lines": 173,
-      "total_lines": 567,
+      "code_lines": 181,
+      "total_lines": 576,
       "external_imports": [
         "@hono/zod-openapi",
         "hono",
@@ -1257,8 +1257,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 249,
-      "total_lines": 514,
+      "code_lines": 248,
+      "total_lines": 505,
       "external_imports": [
         "@hono/node-server",
         "obsidian"

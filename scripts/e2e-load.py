@@ -110,18 +110,22 @@ def prove_freezes_are_seen() -> None:
 
 def window_mode() -> str:
     # Not `document.visibilityState`: Obsidian 1.15.1 reports "visible" even when hidden.
-    return "visible" if evaluate("window.electronWindow.isVisible()") else "hidden"
+    return evaluate(
+        "((w)=>w.isMinimized()?'minimized':w.isVisible()?'visible':'hidden')(window.electronWindow)"
+    )
 
 
 def set_window(mode: str, hidden_for: float) -> None:
-    """Show or hide the window without taking focus, and wait until it has been hidden long enough.
+    """Put the window in the given state, and wait until it has been there long enough.
 
     The window is left as it is afterwards, so consecutive hidden runs share one hidden period.
     """
-    if window_mode() != mode:
-        call = "showInactive" if mode == "visible" else "hide"
+    current = window_mode()
+    if current != mode:
+        shown = "restore" if current == "minimized" else "showInactive"
+        call = {"visible": shown, "hidden": "hide", "minimized": "minimize"}[mode]
         evaluate(f"(window.electronWindow.{call}(),window.__load.changed=Date.now(),true)")
-        time.sleep(1)
+        time.sleep(2)
     since = evaluate("(Date.now()-(window.__load.changed??=Date.now()))/1000")
     time.sleep(max(0, hidden_for - since))
 
@@ -224,8 +228,8 @@ def percentile(values: list[float], share: float) -> float:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--agents", type=int, default=5)
-    parser.add_argument("--window", choices=("visible", "hidden"), default="visible")
-    parser.add_argument("--hidden-for", type=float, default=0, help="least seconds hidden before measuring")
+    parser.add_argument("--window", choices=("visible", "hidden", "minimized"), default="visible")
+    parser.add_argument("--hidden-for", type=float, default=0, help="least seconds hidden or minimized before measuring")
     parser.add_argument("--seconds", type=float, default=45, help="when to stop starting new rounds")
     options = parser.parse_args()
 

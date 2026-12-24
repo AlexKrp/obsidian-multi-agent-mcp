@@ -10,7 +10,7 @@ defined in [roadmap.md](roadmap.md) and the team model in
 | P2-2 | Check the two assumptions the load test rests on | done |
 | P2-3 | `task e2e:load`: seed a large vault, run agents, report | done |
 | P2-4 | Run the matrix and record the results here | done |
-| P2-5 | Replace the scan's timer pause, only if P2-4 fails when hidden | not needed |
+| P2-5 | Replace the scan's timer pause, only if P2-4 fails when hidden | done in Phase 3 |
 | P2-6 | Record the outcome, close the phase | done |
 
 ## P2-1 — the slot leak
@@ -108,9 +108,8 @@ Two things the numbers show that the checks do not:
 ## P2-5 — if hidden search collapses
 
 Not needed for a window hidden with `hide()`. **Phase 3 found that a minimized window does
-throttle on 1.15.1**, so this is now the recommended fix; see
-[open-decisions.md](open-decisions.md#open), item 9. The scan yields with `window.setTimeout(0)` after every eight files, about 250 times
-for a full 2,000-file search.
+throttle on 1.15.1 and made this change**; see the
+[results](phase-3-tracker.md#fixed-the-scan-pauses-by-message). The plan was:
 
 - Yield between batches with `MessageChannel` instead, in `src/main.ts` and in the default
   in `src/adapters/http/app.ts`.

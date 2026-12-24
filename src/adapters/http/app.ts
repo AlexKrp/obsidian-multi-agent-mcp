@@ -269,14 +269,23 @@ export function resolveAppServices(services: AppServices): ResolvedAppServices {
 		// macrotask boundary rather than a resolved promise, because a yield that does not actually
 		// yield would let a long scan run to its deadline without the deadline ever being observed
 		// — the cooperative checks between batches would all land in the same tick.
-		// `window.setTimeout`, same qualifier `src/main.ts` uses: `docs/audit-obsidian-api.md`
-		// OBS-API-008, where a bare `setTimeout` in a popout window can be scheduled against a
-		// window that has since closed. The repository forbids silencing the rule, and the
-		// fallback for a host that composes no yield is still this repository's host.
-		yieldToEventLoop:
-			services.yieldToEventLoop ??
-			(() => new Promise<void>((resolve) => window.setTimeout(resolve, 0))),
+		yieldToEventLoop: services.yieldToEventLoop ?? yieldByMessage,
 	};
+}
+
+/**
+ * One macrotask boundary, by message rather than by timer: Chromium slows timers to hundreds of
+ * milliseconds each while Obsidian is minimized, and a 2,000-note search pauses about 500 times.
+ */
+function yieldByMessage(): Promise<void> {
+	return new Promise((resolve) => {
+		const { port1, port2 } = new MessageChannel();
+		port1.onmessage = () => {
+			port1.close();
+			resolve();
+		};
+		port2.postMessage(null);
+	});
 }
 
 /**
