@@ -330,6 +330,9 @@
             "$ref": "#/components/schemas/CreateFile"
           },
           {
+            "$ref": "#/components/schemas/CreateFromTemplate"
+          },
+          {
             "$ref": "#/components/schemas/ReplaceFile"
           },
           {
@@ -364,6 +367,7 @@
           "propertyName": "type",
           "mapping": {
             "create_file": "#/components/schemas/CreateFile",
+            "create_from_template": "#/components/schemas/CreateFromTemplate",
             "replace_file": "#/components/schemas/ReplaceFile",
             "append_to_section": "#/components/schemas/AppendToSection",
             "replace_section": "#/components/schemas/ReplaceSection",
@@ -798,6 +802,29 @@
         ],
         "additionalProperties": false,
         "description": "Create a note, and its folders. The path must be free."
+      },
+      "CreateFromTemplate": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "create_from_template"
+            ]
+          },
+          "template": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Vault-relative path of a note in the user's templates folder.",
+            "example": "Templates/Meeting.md"
+          }
+        },
+        "required": [
+          "type",
+          "template"
+        ],
+        "additionalProperties": false,
+        "description": "Create a note from a Templater template. The template runs while planning, and the diff shows what it made. Needs the \"templates\" feature."
       },
       "DailyNote": {
         "type": "object",
@@ -2016,7 +2043,7 @@
               "null"
             ],
             "minLength": 1,
-            "description": "The revision you read, from read_note or read_revision. Null means the note must not exist, which only create_file takes."
+            "description": "The revision you read, from read_note or read_revision. Null means the note must not exist, which only create_file and create_from_template take."
           },
           "operation": {
             "$ref": "#/components/schemas/ChangeOperation"
@@ -2602,6 +2629,93 @@
           "result_cache"
         ]
       },
+      "SearchSemanticRequest": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "What to look for, as a question or a sentence. Send this or related_to.",
+            "example": "how we decide what goes into a release"
+          },
+          "related_to": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Path of a note, to find the notes closest to it in meaning, linked or not.",
+            "example": "Projects/Roadmap.md"
+          },
+          "path_prefix": {
+            "type": "string",
+            "description": "One folder to look in, subfolders included.",
+            "example": "Projects"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 10,
+            "description": "Most notes to return. There are no pages."
+          },
+          "max_response_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 50000,
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          }
+        }
+      },
+      "SearchSemanticResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SemanticSearchResult"
+                }
+              }
+            },
+            "required": [
+              "results"
+            ]
+          },
+          "meta": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentMeta"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "$ref": "#/components/schemas/SemanticProvenance"
+                  },
+                  "scan": {
+                    "$ref": "#/components/schemas/SearchScan"
+                  }
+                },
+                "required": [
+                  "search",
+                  "scan"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
       "SearchStatus": {
         "type": "object",
         "properties": {
@@ -2757,6 +2871,98 @@
           "ok",
           "data",
           "meta"
+        ]
+      },
+      "SemanticProvenance": {
+        "type": "object",
+        "properties": {
+          "requested_mode": {
+            "type": "string",
+            "enum": [
+              "semantic"
+            ]
+          },
+          "used_mode": {
+            "type": "string",
+            "enum": [
+              "semantic"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "smart-connections"
+            ]
+          },
+          "index_revision": {
+            "type": "null",
+            "description": "Always null: Smart Connections has no revision for its index."
+          },
+          "degraded": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          }
+        },
+        "required": [
+          "requested_mode",
+          "used_mode",
+          "provider",
+          "index_revision",
+          "degraded"
+        ]
+      },
+      "SemanticSearchResult": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "File name without the extension."
+          },
+          "score": {
+            "type": "number",
+            "description": "Closeness in meaning. Only the order matters: every search has a closest note, even when none fits."
+          },
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The heading above the closest section. Null when there is none, or no section is indexed."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Where that section starts. Pass it to read_note as content_from."
+          },
+          "snippet": {
+            "type": "string",
+            "description": "How the section starts. Absent when stale."
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "The note changed after it was indexed, so the score describes older text and there is no section."
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "score",
+          "heading",
+          "offset",
+          "stale",
+          "updated_at",
+          "revision"
         ]
       },
       "Session": {
@@ -4477,7 +4683,7 @@
           "search"
         ],
         "summary": "Report that this vault can be searched, and by which provider.",
-        "description": "Whether search is possible in this vault right now. Core, and deliberately not behind the `search` feature toggle: a caller must be able to ask whether search is possible before trying, and gating this behind the thing it would report would make it answer FEATURE_DISABLED when switched off — true, and useless, because the toggle is the one thing a caller cannot see from outside. Reports availability rather than results, which is why it needs `metadata:read` and not `vault:read`. This build has no semantic provider, so there is no semantic entry here at all: a status document listing a capability that cannot be enabled in this version invites a caller to plan around it, and what a build does not have is an absence rather than a status. The `search` feature still appears in GET /v1/capabilities with the reason it is unavailable.",
+        "description": "Whether search is possible in this vault right now. Core, and deliberately not behind the `search` feature toggle: a caller must be able to ask whether search is possible before trying, and gating this behind the thing it would report would make it answer FEATURE_DISABLED when switched off — true, and useless, because the toggle is the one thing a caller cannot see from outside. Reports availability rather than results, which is why it needs `metadata:read` and not `vault:read`. It covers word and property search, which are always there. Whether POST /v1/search/semantic can be used is in GET /v1/capabilities, under `search`.",
         "x-scopes": [
           "metadata:read"
         ],
@@ -4797,7 +5003,7 @@
             }
           },
           "503": {
-            "description": "The listener or the feature is switched off, or changes cannot be recorded, so none are made. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, JOURNAL_UNAVAILABLE.",
+            "description": "The listener, the feature, or the plugin it needs is off, or changes cannot be recorded, so none are made. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, JOURNAL_UNAVAILABLE, INTEGRATION_UNAVAILABLE.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4932,7 +5138,7 @@
             }
           },
           "503": {
-            "description": "The listener or the feature is switched off, or changes cannot be recorded, so none are made. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, JOURNAL_UNAVAILABLE.",
+            "description": "The listener, the feature, or the plugin it needs is off, or changes cannot be recorded, so none are made. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, JOURNAL_UNAVAILABLE, INTEGRATION_UNAVAILABLE.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5067,7 +5273,7 @@
             }
           },
           "503": {
-            "description": "The listener or the feature is switched off, or changes cannot be recorded, so none are made. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, JOURNAL_UNAVAILABLE.",
+            "description": "The listener, the feature, or the plugin it needs is off, or changes cannot be recorded, so none are made. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, JOURNAL_UNAVAILABLE, INTEGRATION_UNAVAILABLE.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5809,6 +6015,145 @@
           },
           "503": {
             "description": "The listener or the feature is switched off. One of: TRANSPORT_DISABLED, FEATURE_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search/semantic": {
+      "post": {
+        "operationId": "search_semantic",
+        "tags": [
+          "search"
+        ],
+        "summary": "Find notes by meaning, or notes related to one note.",
+        "description": "One result for each note, with its closest section. Served by the index of the Smart Connections plugin, so it needs that plugin and the \"search\" feature. Notes missing from the index are counted in meta.scan.unindexed. It never falls back to a word search.",
+        "x-scopes": [
+          "search:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+              "example": 5000
+            },
+            "required": false,
+            "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+            "name": "request_deadline_ms",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchSemanticRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The closest notes, closest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSemanticResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Both or neither of query and related_to, or a bad path. One of: INVALID_ARGUMENT, INVALID_PATH.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault holds no note at related_to. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget or a body over its published limit. One of: RESULT_LIMIT_EXCEEDED, FILE_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A Content-Type other than application/json. One of: UNSUPPORTED_MEDIA_TYPE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget or the concurrency cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener or the feature is off, or Smart Connections is missing or not ready. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, INTEGRATION_UNAVAILABLE.",
             "content": {
               "application/json": {
                 "schema": {

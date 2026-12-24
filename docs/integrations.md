@@ -33,9 +33,9 @@ than silently receiving degraded results.
 
 | Plugin | Gates | Role |
 | --- | --- | --- |
-| Smart Connections | `search` | Semantic and hybrid search |
-| Templater | `templates` | Template execution |
-| Dataview | `dataview` | Dataview queries |
+| Smart Connections | `search` | Semantic search and related notes. Built |
+| Templater | `templates` | `create_from_template`. Built, see [security.md](security.md#templates-are-programs) |
+| Dataview | `dataview` | Dataview queries. Not built |
 | periodic-notes | periodic note features | Weekly, monthly, and yearly notes |
 
 Daily notes need no third-party plugin: `GET /v1/daily-note` reads the settings of Obsidian's own Daily notes
@@ -100,14 +100,9 @@ all.
 
 ## Indexing
 
-Semantic index freshness is part of the contract, not an implementation detail.
-`GET /v1/search/status` reports status, vault revision, index revision, pending
-changes, and staleness. See [search.md](search.md).
-
-A plugin that is installed and enabled but still indexing reports
-`INTEGRATION_UNAVAILABLE` with the reason `not_ready`, and the caller decides
-whether to wait, continue with a warning, or report stale results. The API never
-substitutes lexical results for semantic ones.
+Smart Connections tells how fresh its index is per note, so semantic results say `stale` and count what is
+unindexed. See [search.md](search.md#semantic-search). While it loads, the answer is `INTEGRATION_UNAVAILABLE`,
+marked retryable. The API never substitutes lexical results for semantic ones.
 
 ## Templates
 
@@ -117,8 +112,7 @@ prepare → create**, where `prepare` validates with no side effects and returns
 structured error list.
 
 That is what an agent needs — a machine-readable contract it can satisfy *before*
-it writes. Executing Templater means handing caller text to a JS engine, which is
-why it is a dangerous gated feature here. A first-party declarative template
+it writes. Templater is a JS engine, so it only runs the user's own templates here, never caller text. A first-party declarative template
 contract is both safer and more agent-friendly, and it is cheap.
 
 **If we own one thing first-party, make it the template contract.** Embeddings are

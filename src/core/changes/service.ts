@@ -10,7 +10,8 @@ import { ApiError } from '../../errors.js';
 import type { Scope } from '../auth/scopes.js';
 import { requireFeature, type GateContext } from '../features/gate.js';
 import type { JournalActor } from '../journal.js';
-import type { VaultReader, VaultWriter } from '../vault/ports.js';
+import { isInside } from '../vault/paths.js';
+import type { TemplatePort, VaultReader, VaultWriter } from '../vault/ports.js';
 import { revisionOf } from '../vault/revision.js';
 import { settle, type ChangeHistory, type ChangeIntent, type ChangeRecord } from './history.js';
 import {
@@ -80,6 +81,8 @@ export interface ChangeDependencies {
 	readonly newId: () => string;
 	/** How many notes link to this path, from the link index. */
 	readonly linkedFrom: (path: string) => Promise<number>;
+	/** Absent means `create_from_template` cannot be served. */
+	readonly templates?: TemplatePort;
 }
 
 const ownerOf = (actor: JournalActor): string => actor.parentId ?? actor.actorId;
@@ -104,8 +107,13 @@ export class ChangeService {
 	async plan(request: PlanRequest, caller: ChangeCaller): Promise<ChangePlan> {
 		const { operation } = request;
 		this.requireAvailable(operation.type, caller.gate);
-		requireNotePath(request.path, operation.type === 'create_file');
+		requireNotePath(request.path, operation.type === 'create_file' || operation.type === 'create_from_template');
+		if (operation.type === 'create_from_template') {
+			// A template is a program, so even a plan needs the right to create.
+			requireScope(OPERATION_SCOPES.create_from_template, caller.scopes);
+		}
 		const { effect, diff } = await this.effectOf(request);
+		this.refuseTemplateChange(effect, caller.gate);
 
 		const now = this.deps.now();
 		const session = caller.actor.actorId;
@@ -146,6 +154,7 @@ export class ChangeService {
 			}
 			this.requireAvailable(plan.operation, caller.gate);
 			requireScope(plan.scope, caller.scopes);
+			this.refuseTemplateChange(plan, caller.gate);
 			const record = await this.commit(plan, {
 				change,
 				operation: plan.operation,
@@ -233,6 +242,9 @@ export class ChangeService {
 			after: done.before,
 			newText,
 		};
+		if (agent !== undefined) {
+			this.refuseTemplateChange(effect, agent.gate);
+		}
 		const id = this.deps.newId();
 		const record = await this.commit(effect, { change: id, operation: 'undo', actor, key, requestId, undoes: change });
 		return { record, replayed: false };
@@ -266,7 +278,29 @@ export class ChangeService {
 		if (operation === 'delete_file') {
 			requireFeature('delete', gate);
 		}
+		if (operation === 'create_from_template') {
+			requireFeature('templates', gate);
+		}
 		this.requireHistory();
+	}
+
+	/** Templates are programs, so while agents may use them, agents may not write them. */
+	private refuseTemplateChange({ path, to, after }: Effect, gate: GateContext): void {
+		const folder = this.deps.templates?.folder() ?? null;
+		if (folder !== null && after !== null && gate.enabled.includes('templates') && isInside(folder, to ?? path)) {
+			throw new ApiError(
+				'PERMISSION_DENIED',
+				`Agents cannot change notes in ${folder} while "Templates" is on, because templates can run code. Ask the user to do it.`,
+				{ retryable: false, recovery: { action: 'ask_user_to_change_template' }, details: { folder } },
+			);
+		}
+	}
+
+	private requireTemplates(): TemplatePort {
+		if (this.deps.templates === undefined) {
+			throw new ApiError('INTERNAL_ERROR', 'No template service is composed into this app.', { retryable: false });
+		}
+		return this.deps.templates;
 	}
 
 	private requireHistory(): void {
@@ -322,21 +356,23 @@ export class ChangeService {
 
 	private async effectOf(request: PlanRequest): Promise<{ readonly effect: Effect; readonly diff: NoteDiff }> {
 		const { path, expectedRevision, operation } = request;
-		if (operation.type === 'create_file') {
+		if (operation.type === 'create_file' || operation.type === 'create_from_template') {
 			if (expectedRevision !== null) {
-				throw invalidOperation('create_file needs expected_revision to be null: the note must not exist yet.', {
+				throw invalidOperation(`${operation.type} needs expected_revision to be null: the note must not exist yet.`, {
 					field: 'expected_revision',
 				});
 			}
 			await this.requireState(path, null);
-			const newText = withoutBom(operation.content);
+			const newText = withoutBom(
+				operation.type === 'create_file' ? operation.content : await this.requireTemplates().render(operation.template, path),
+			);
 			return {
 				effect: { path, to: null, before: null, after: revisionOf(newText), newText },
 				diff: diffOf('', newText),
 			};
 		}
 		if (expectedRevision === null) {
-			throw invalidOperation('Pass the revision you read as expected_revision. Only create_file takes null.', {
+			throw invalidOperation('Pass the revision you read as expected_revision. Only creating a note takes null.', {
 				field: 'expected_revision',
 			});
 		}

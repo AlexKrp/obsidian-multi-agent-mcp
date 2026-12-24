@@ -1094,7 +1094,7 @@
   },
   {
     "name": "search_text",
-    "description": "Find notes by the words in them. Every word must appear somewhere, in any order, and may be part of a longer word; there are no phrases and no search by meaning, so try other wordings before concluding that nothing exists. Filter by folder or tag when you can: each candidate costs a file read, and one search reads at most 2,000. Results are paths with short snippets: open the good ones with read_note. If meta.next_cursor is present, it gets the next page. If meta.scan.resume_at is present, not every note was read: wait meta.scan.retry_after_ms, then repeat the call with that value as resume_at. Only then can you say that nothing exists.",
+    "description": "Find notes by the words in them. Every word must appear somewhere, in any order, and may be part of a longer word; there are no phrases and no search by meaning, so try other wordings, or search_semantic, before concluding that nothing exists. Filter by folder or tag when you can: each candidate costs a file read, and one search reads at most 2,000. Results are paths with short snippets: open the good ones with read_note. If meta.next_cursor is present, it gets the next page. If meta.scan.resume_at is present, not every note was read: wait meta.scan.retry_after_ms, then repeat the call with that value as resume_at. Only then can you say that nothing exists.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2852,7 +2852,7 @@
   },
   {
     "name": "find_daily_note",
-    "description": "Say where the user's daily note is, for today or another day, and whether it exists. Use it whenever the user says \"today's note\", and never guess the path. It creates nothing: if exists is false and you should write to it, create it at that path with plan_changes and create_file, and start from the note at template_path if there is one.",
+    "description": "Say where the user's daily note is, for today or another day, and whether it exists. Use it whenever the user says \"today's note\", and never guess the path. It creates nothing: if exists is false and you should write to it, create it at that path with plan_changes: create_from_template with template_path if there is one, or else create_file. If the template cannot be used, read it and fill it in yourself.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3138,8 +3138,369 @@
     }
   },
   {
+    "name": "search_semantic",
+    "description": "Find notes by meaning when you do not know the words they use, or pass related_to to find notes close to one note, linked or not. Each result names its closest section: read just that with read_note and content_from set to offset. The closest notes come back even when none fits, so judge the text, not the score. For exact words, names, or codes use search_text. It needs a plugin the user may not have: on FEATURE_DISABLED or INTEGRATION_UNAVAILABLE, use search_text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        },
+        "query": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "What to look for, as a question or a sentence. Send this or related_to.",
+          "example": "how we decide what goes into a release"
+        },
+        "related_to": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path of a note, to find the notes closest to it in meaning, linked or not.",
+          "example": "Projects/Roadmap.md"
+        },
+        "path_prefix": {
+          "type": "string",
+          "description": "One folder to look in, subfolders included.",
+          "example": "Projects"
+        },
+        "max_results": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 10,
+          "description": "Most notes to return. There are no pages."
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50000,
+          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+        }
+      },
+      "required": [
+        "session"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "results": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SemanticSearchResult"
+              }
+            }
+          },
+          "required": [
+            "results"
+          ]
+        },
+        "meta": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ContentMeta"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "search": {
+                  "$ref": "#/$defs/SemanticProvenance"
+                },
+                "scan": {
+                  "$ref": "#/$defs/SearchScan"
+                }
+              },
+              "required": [
+                "search",
+                "scan"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "SemanticSearchResult": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string",
+              "description": "File name without the extension."
+            },
+            "score": {
+              "type": "number",
+              "description": "Closeness in meaning. Only the order matters: every search has a closest note, even when none fits."
+            },
+            "heading": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The heading above the closest section. Null when there is none, or no section is indexed."
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Where that section starts. Pass it to read_note as content_from."
+            },
+            "snippet": {
+              "type": "string",
+              "description": "How the section starts. Absent when stale."
+            },
+            "stale": {
+              "type": "boolean",
+              "description": "The note changed after it was indexed, so the score describes older text and there is no section."
+            },
+            "updated_at": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "title",
+            "score",
+            "heading",
+            "offset",
+            "stale",
+            "updated_at",
+            "revision"
+          ]
+        },
+        "ContentMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "api_version": {
+              "type": "string"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "Whether this is a partial answer."
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. Same value as budget.returned_bytes."
+            },
+            "budget": {
+              "$ref": "#/$defs/BudgetReport"
+            },
+            "omitted": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OmittedItem"
+              }
+            },
+            "next_cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings",
+            "truncated",
+            "returned_bytes",
+            "budget",
+            "omitted"
+          ]
+        },
+        "BudgetReport": {
+          "type": "object",
+          "properties": {
+            "requested_bytes": {
+              "type": "integer"
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. May exceed requested_bytes, which bounds the payload alone."
+            },
+            "requested_items": {
+              "type": "integer"
+            },
+            "returned_items": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "requested_bytes",
+            "returned_bytes",
+            "requested_items",
+            "returned_items"
+          ]
+        },
+        "OmittedItem": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Where the omitted item can be found again."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "max_items",
+                "max_bytes",
+                "deadline",
+                "rate_limit",
+                "path_filter",
+                "depth_limit",
+                "cursor",
+                "not_cached",
+                "retention"
+              ]
+            },
+            "relation": {
+              "type": "string",
+              "description": "Why the item was a candidate at all."
+            }
+          },
+          "required": [
+            "path",
+            "reason"
+          ]
+        },
+        "SemanticProvenance": {
+          "type": "object",
+          "properties": {
+            "requested_mode": {
+              "type": "string",
+              "enum": [
+                "semantic"
+              ]
+            },
+            "used_mode": {
+              "type": "string",
+              "enum": [
+                "semantic"
+              ]
+            },
+            "provider": {
+              "type": "string",
+              "enum": [
+                "smart-connections"
+              ]
+            },
+            "index_revision": {
+              "type": "null",
+              "description": "Always null: Smart Connections has no revision for its index."
+            },
+            "degraded": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            }
+          },
+          "required": [
+            "requested_mode",
+            "used_mode",
+            "provider",
+            "index_revision",
+            "degraded"
+          ]
+        },
+        "SearchScan": {
+          "type": "object",
+          "properties": {
+            "files_considered": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Candidates the pre-filter left, after the per-request file ceiling."
+            },
+            "files_read": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "File reads this request performed. 0 on a cache hit, and 0 for metadata search."
+            },
+            "files_matched": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Notes that matched, on every page together. When the search stopped early it counts only the notes judged so far."
+            },
+            "resume_at": {
+              "type": "string",
+              "description": "Present when a text search stopped before reading every candidate. Send the same request with this value as resume_at to search the rest. Absent when nothing is left to read."
+            },
+            "retry_after_ms": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "How long to wait before resuming, so that the reads still needed are affordable. Absent when there is no need to wait."
+            },
+            "pre_filter": {
+              "type": "string",
+              "description": "What narrowed the candidate set, readable without parsing prose: `properties.status=active`, `path_prefix=Projects/`. Absent when nothing narrowed, which is the \"drop the filters for exactness\" case."
+            },
+            "pre_filter_stale": {
+              "type": "boolean",
+              "description": "True when a cache-backed narrower ran, so the answer can miss a file whose properties changed since Obsidian indexed it. Absent otherwise."
+            },
+            "unindexed": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Candidates the metadata cache held no entry for, excluded by a filter because there was nothing to judge them against."
+            },
+            "elapsed_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Wall time this request spent. Zero on a cache hit, because no scan ran."
+            },
+            "result_cache": {
+              "type": "string",
+              "enum": [
+                "hit",
+                "miss"
+              ],
+              "description": "Whether the ranked set came from the shared cache."
+            }
+          },
+          "required": [
+            "files_considered",
+            "files_read",
+            "files_matched",
+            "elapsed_ms",
+            "result_cache"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
     "name": "plan_changes",
-    "description": "Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read the note first and pass its revision as expected_revision; null is only for create_file. Choose the smallest operation that does the job: replace_file needs the whole text and is rarely right. One plan is one operation on one note. For another change to the same note, apply the first, then plan with the new_revision it returned. A plan lasts ten minutes.",
+    "description": "Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read the note first and pass its revision as expected_revision; null is only for creating a note. Choose the smallest operation that does the job: replace_file needs the whole text and is rarely right. create_from_template runs one of the user's own templates; find them with list_folder. One plan is one operation on one note. For another change to the same note, apply the first, then plan with the new_revision it returned. A plan lasts ten minutes.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3158,7 +3519,7 @@
             "null"
           ],
           "minLength": 1,
-          "description": "The revision from read_note, or new_revision from your last change to this note. Null means the note must not exist, which only create_file takes."
+          "description": "The revision from read_note, or new_revision from your last change to this note. Null means the note must not exist, which only create_file and create_from_template take."
         },
         "operation": {
           "$ref": "#/$defs/ChangeOperation"
@@ -3181,6 +3542,9 @@
           "oneOf": [
             {
               "$ref": "#/$defs/CreateFile"
+            },
+            {
+              "$ref": "#/$defs/CreateFromTemplate"
             },
             {
               "$ref": "#/$defs/ReplaceFile"
@@ -3233,6 +3597,29 @@
           ],
           "additionalProperties": false,
           "description": "Create a note, and its folders. The path must be free."
+        },
+        "CreateFromTemplate": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "create_from_template"
+              ]
+            },
+            "template": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Vault-relative path of a note in the user's templates folder.",
+              "example": "Templates/Meeting.md"
+            }
+          },
+          "required": [
+            "type",
+            "template"
+          ],
+          "additionalProperties": false,
+          "description": "Create a note from a Templater template. The template runs while planning, and the diff shows what it made. Needs the \"templates\" feature."
         },
         "ReplaceFile": {
           "type": "object",

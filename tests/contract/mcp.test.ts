@@ -16,6 +16,7 @@ import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import type { FeatureId } from '../../src/toggles.js';
 import { MAX_CHANGE_BODY_BYTES, MAX_REQUEST_BODY_BYTES } from '../../src/core/limits.js';
 import { createObsidianAppPort } from '../../src/integrations/obsidian-app.js';
+import { createSmartConnectionsPort } from '../../src/integrations/obsidian-smart-connections.js';
 import { openChanges } from '../support/changes-harness.js';
 import { mockVaultServices, portsOver } from './fixtures.js';
 
@@ -51,6 +52,7 @@ async function setUp(
 	const services: AppServices = {
 		...mockVaultServices(),
 		vault: portsOver(changes.mock),
+		semantic: createSmartConnectionsPort(changes.mock as unknown as App),
 		obsidian: createObsidianAppPort(changes.mock as unknown as App, () => null),
 		changes: changes.service,
 		journal,
@@ -170,6 +172,7 @@ describe('the tool list', () => {
 			['find_daily_note', true],
 			['read_workspace', true],
 			['open_note', false],
+			['search_semantic', true],
 			['plan_changes', true],
 			['apply_changes', false],
 			['undo_changes', false],
@@ -241,6 +244,7 @@ describe('the same call over REST and MCP', () => {
 		['find_daily_note', {}, '/v1/daily-note', 'GET'],
 		['read_workspace', {}, '/v1/workspace', 'GET'],
 		['open_note', { path: 'Beta.md' }, '/v1/workspace/open', 'POST'],
+		['search_semantic', { query: 'x' }, '/v1/search/semantic', 'POST'],
 		['plan_changes', { path: 'Beta.md', expected_revision: 'old', operation: { type: 'delete_file' } }, '/v1/changes/plan', 'POST'],
 		['apply_changes', { change_id: 'chg_none', idempotency_key: 'k' }, '/v1/changes/apply', 'POST'],
 		['undo_changes', { change_id: 'chg_none', idempotency_key: 'k' }, '/v1/changes/undo', 'POST'],

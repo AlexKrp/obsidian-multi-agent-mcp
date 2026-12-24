@@ -56,6 +56,8 @@ import type { MetadataSearchItem } from './core/search/metadata.js';
 import type { DependencyStatus } from './core/dependencies.js';
 import { historyFolder, openChangeStore } from './integrations/change-store.js';
 import { createObsidianAppPort } from './integrations/obsidian-app.js';
+import { createSmartConnectionsPort } from './integrations/obsidian-smart-connections.js';
+import { createTemplaterPort } from './integrations/obsidian-templater.js';
 import { createObsidianDependencyProbe } from './integrations/dependencies-obsidian.js';
 import { obsidianNormalise } from './integrations/obsidian-path.js';
 import { createObsidianVaultPorts } from './integrations/obsidian-vault.js';
@@ -244,6 +246,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 		const now = (): number => Date.now();
 		return new ChangeService({
 			files: ports.files,
+			templates: createTemplaterPort(this.app),
 			writer,
 			history: await openChangeStore({
 				root: historyFolder(vaultPath),
@@ -465,6 +468,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			auth: this.credentials,
 			sessions: this.credentials,
 			...(this.changes === null ? {} : { changes: this.changes }),
+			semantic: createSmartConnectionsPort(this.app),
 			obsidian: createObsidianAppPort(this.app, (date, pattern) => {
 				const day = date === null ? moment() : moment(date, 'YYYY-MM-DD', true);
 				return day.isValid() ? day.format(pattern) : null;

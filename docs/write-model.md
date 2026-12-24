@@ -53,6 +53,7 @@ One operation in each plan:
 | Operation | What it does | Scope to apply |
 | --- | --- | --- |
 | `create_file` | Makes a note, and its folders. Never overwrites | `vault:create` |
+| `create_from_template` | Makes a note from one of the user's Templater templates | `vault:create`, also to plan |
 | `replace_file` | Replaces the whole note | `vault:update` |
 | `append_to_section` | Adds lines to a heading's own text, above its first subheading; without a heading, at the end of the note | `vault:update` |
 | `replace_section` | Replaces everything under a heading, subheadings included | `vault:update` |
@@ -66,6 +67,9 @@ A heading is a list, matched against the end of its path of headings: `["Project
 or more than one match is refused, with the headings the note has. So is a section whose end is not
 certain, because a missed heading would delete text: use `replace_text` there. Line endings and a byte order mark
 stay as the note has them.
+
+`create_from_template` runs the template while planning, so the diff shows its result and apply writes exactly that.
+It needs the "Templates" switch. What a template may do is in [security.md](security.md#templates-are-programs).
 
 Changing several notes takes several plans. Undoing `create_file` leaves the folders it made.
 

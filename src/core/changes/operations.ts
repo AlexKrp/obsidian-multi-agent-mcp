@@ -14,6 +14,7 @@ import { readHeadings, readProperties, sectionIsCertain, splitFrontMatter } from
 
 export type Operation =
 	| { readonly type: 'create_file'; readonly content: string }
+	| { readonly type: 'create_from_template'; readonly template: string }
 	| { readonly type: 'replace_file'; readonly content: string }
 	| { readonly type: 'append_to_section'; readonly heading?: readonly string[] | undefined; readonly content: string }
 	| { readonly type: 'replace_section'; readonly heading: readonly string[]; readonly content: string }
@@ -30,6 +31,7 @@ export type OperationType = Operation['type'];
 /** The scope each operation needs when it is applied. Planning needs only `vault:read`. */
 export const OPERATION_SCOPES: Readonly<Record<OperationType, Scope>> = Object.freeze({
 	create_file: 'vault:create',
+	create_from_template: 'vault:create',
 	replace_file: 'vault:update',
 	append_to_section: 'vault:update',
 	replace_section: 'vault:update',
@@ -43,7 +45,7 @@ export const OPERATION_SCOPES: Readonly<Record<OperationType, Scope>> = Object.f
 });
 
 /** The operations that change the text of an existing note. */
-export type EditOperation = Exclude<Operation, { readonly type: 'create_file' | 'move_file' | 'delete_file' }>;
+export type EditOperation = Exclude<Operation, { readonly type: 'create_file' | 'create_from_template' | 'move_file' | 'delete_file' }>;
 
 const MAX_HEADINGS_IN_ERROR = 50;
 

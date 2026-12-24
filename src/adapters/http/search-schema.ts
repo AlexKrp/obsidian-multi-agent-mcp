@@ -204,6 +204,20 @@ export const scanBlockSchema = z
  * ------------------------------------------------------------------------- */
 
 /** `ContentMeta` plus the two blocks above, as one `meta` object. */
+/** Its own block, so a word search can never be typed as a semantic one. */
+export const semanticMetaSchema = contentMetaSchema.extend({
+	search: z
+		.object({
+			requested_mode: z.literal('semantic'),
+			used_mode: z.literal('semantic'),
+			provider: z.literal('smart-connections'),
+			index_revision: z.null().openapi({ description: 'Always null: Smart Connections has no revision for its index.' }),
+			degraded: z.literal(false),
+		})
+		.openapi('SemanticProvenance'),
+	scan: scanBlockSchema,
+});
+
 export const searchMetaSchema = contentMetaSchema.extend({
 	search: searchBlockSchema,
 	scan: scanBlockSchema,
@@ -216,12 +230,16 @@ export const searchMetaSchema = contentMetaSchema.extend({
  * and a search response must not be *describable* without `search` and `scan` — otherwise the
  * contract would permit a response that omits the provenance the whole endpoint exists to publish.
  */
-export function searchEnvelope<T extends z.ZodType>(data: T, name: string) {
+export function searchEnvelope<T extends z.ZodType, M extends z.ZodType = typeof searchMetaSchema>(
+	data: T,
+	name: string,
+	meta: M = searchMetaSchema as unknown as M,
+) {
 	return z
 		.object({
 			ok: z.literal(true),
 			data,
-			meta: searchMetaSchema,
+			meta,
 		})
 		.openapi(name);
 }

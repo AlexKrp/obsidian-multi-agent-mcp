@@ -46,6 +46,19 @@ const operationSchema = z
 			.strictObject({ type: z.literal('create_file'), content: z.string() })
 			.openapi('CreateFile', { description: 'Create a note, and its folders. The path must be free.' }),
 		z
+			.strictObject({
+				type: z.literal('create_from_template'),
+				template: z.string().min(1).openapi({
+					description: "Vault-relative path of a note in the user's templates folder.",
+					example: 'Templates/Meeting.md',
+				}),
+			})
+			.openapi('CreateFromTemplate', {
+				description:
+					'Create a note from a Templater template. The template runs while planning, and the diff shows what it ' +
+					'made. Needs the "templates" feature.',
+			}),
+		z
 			.strictObject({ type: z.literal('replace_file'), content: z.string() })
 			.openapi('ReplaceFile', { description: 'Replace the whole note, properties included.' }),
 		z
@@ -102,7 +115,7 @@ const planRequestSchema = z
 			.openapi({
 				description:
 					'The revision you read, from read_note or read_revision. Null means the note must not exist, ' +
-					'which only create_file takes.',
+					'which only create_file and create_from_template take.',
 			}),
 		operation: operationSchema,
 		max_response_bytes: maxBytesField,
@@ -169,8 +182,8 @@ const REFUSALS = {
 	...SESSION_REFUSALS,
 	503: errorRefusal(
 		503,
-		['TRANSPORT_DISABLED', 'FEATURE_DISABLED', 'JOURNAL_UNAVAILABLE'],
-		'The listener or the feature is switched off, or changes cannot be recorded, so none are made.',
+		['TRANSPORT_DISABLED', 'FEATURE_DISABLED', 'JOURNAL_UNAVAILABLE', 'INTEGRATION_UNAVAILABLE'],
+		'The listener, the feature, or the plugin it needs is off, or changes cannot be recorded, so none are made.',
 	),
 	500: errorRefusal(500, ['INTERNAL_ERROR'], 'A fault on this side.'),
 };
@@ -304,7 +317,12 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 				{
 					path: at(body.path),
 					expectedRevision: body.expected_revision,
-					operation: operation.type === 'move_file' ? { ...operation, to_path: at(operation.to_path) } : operation,
+					operation:
+						operation.type === 'move_file'
+							? { ...operation, to_path: at(operation.to_path) }
+							: operation.type === 'create_from_template'
+								? { ...operation, template: at(operation.template) }
+								: operation,
 				},
 				caller,
 			),

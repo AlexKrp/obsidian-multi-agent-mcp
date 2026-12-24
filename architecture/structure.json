@@ -10,16 +10,16 @@
     "entry": "src root"
   },
   "counts": {
-    "modules": 74,
+    "modules": 78,
     "by_layer": {
-      "adapters": 30,
+      "adapters": 31,
       "contract": 5,
-      "core": 28,
+      "core": 29,
       "entry": 5,
       "features": 0,
-      "integrations": 6
+      "integrations": 8
     },
-    "internal_edges": 352,
+    "internal_edges": 386,
     "known_cycles": 2,
     "over_size_threshold": 16
   },
@@ -38,6 +38,7 @@
       "src/adapters/http/routes/revision.ts",
       "src/adapters/http/routes/search-status.ts",
       "src/adapters/http/routes/search.ts",
+      "src/adapters/http/routes/semantic.ts",
       "src/adapters/http/routes/sessions.ts",
       "src/adapters/http/routes/structure.ts"
     ],
@@ -64,8 +65,8 @@
     {
       "path": "src/adapters/http/app.ts",
       "layer": "adapters",
-      "code_lines": 195,
-      "total_lines": 581,
+      "code_lines": 200,
+      "total_lines": 587,
       "external_imports": [
         "@hono/zod-openapi",
         "hono",
@@ -87,6 +88,7 @@
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/routes/search-status.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/sessions.ts",
         "src/adapters/http/routes/structure.ts",
         "src/adapters/http/runtime.ts",
@@ -109,6 +111,7 @@
         "src/adapters/http/routes/revision.ts",
         "src/adapters/http/routes/search-status.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/sessions.ts",
         "src/adapters/http/routes/structure.ts",
         "src/adapters/mcp/endpoint.ts",
@@ -151,6 +154,7 @@
         "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/schema.ts"
       ]
     },
@@ -217,6 +221,7 @@
         "src/adapters/http/routes/context.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/mcp/endpoint.ts"
       ]
     },
@@ -296,8 +301,8 @@
     {
       "path": "src/adapters/http/routes/changes.ts",
       "layer": "adapters",
-      "code_lines": 325,
-      "total_lines": 357,
+      "code_lines": 343,
+      "total_lines": 375,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -421,6 +426,7 @@
         "src/adapters/http/routes/revision.ts",
         "src/adapters/http/routes/search-status.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/sessions.ts",
         "src/adapters/http/routes/structure.ts",
         "src/adapters/mcp/endpoint.ts"
@@ -456,6 +462,7 @@
         "src/adapters/http/routes/note.ts",
         "src/adapters/http/routes/properties.ts",
         "src/adapters/http/routes/revision.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/structure.ts"
       ]
     },
@@ -551,6 +558,7 @@
         "src/adapters/http/routes/properties.ts",
         "src/adapters/http/routes/revision.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/structure.ts",
         "src/main.ts"
       ]
@@ -558,8 +566,8 @@
     {
       "path": "src/adapters/http/routes/search-status.ts",
       "layer": "adapters",
-      "code_lines": 74,
-      "total_lines": 146,
+      "code_lines": 71,
+      "total_lines": 135,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -598,6 +606,34 @@
         "src/core/search/prefilter.ts",
         "src/core/search/scan.ts",
         "src/core/search/text.ts"
+      ],
+      "importers": [
+        "src/adapters/http/app.ts"
+      ]
+    },
+    {
+      "path": "src/adapters/http/routes/semantic.ts",
+      "layer": "adapters",
+      "code_lines": 166,
+      "total_lines": 175,
+      "external_imports": [
+        "@hono/zod-openapi"
+      ],
+      "internal_imports": [
+        "src/adapters/http/app.ts",
+        "src/adapters/http/budget.ts",
+        "src/adapters/http/middleware.ts",
+        "src/adapters/http/routes/mount.ts",
+        "src/adapters/http/routes/note-read.ts",
+        "src/adapters/http/routes/search-runtime.ts",
+        "src/adapters/http/schema.ts",
+        "src/adapters/http/search-schema.ts",
+        "src/core/auth/scopes.ts",
+        "src/core/budget.ts",
+        "src/core/envelope.ts",
+        "src/core/search/scan.ts",
+        "src/core/search/semantic.ts",
+        "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/app.ts"
@@ -685,6 +721,7 @@
         "src/adapters/http/routes/revision.ts",
         "src/adapters/http/routes/search-status.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/sessions.ts",
         "src/adapters/http/routes/structure.ts",
         "src/adapters/http/search-schema.ts"
@@ -693,8 +730,8 @@
     {
       "path": "src/adapters/http/search-schema.ts",
       "layer": "adapters",
-      "code_lines": 102,
-      "total_lines": 230,
+      "code_lines": 118,
+      "total_lines": 248,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -704,7 +741,8 @@
       "importers": [
         "src/adapters/http/routes/browse.ts",
         "src/adapters/http/routes/search-status.ts",
-        "src/adapters/http/routes/search.ts"
+        "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts"
       ]
     },
     {
@@ -745,8 +783,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 301,
-      "total_lines": 342,
+      "code_lines": 312,
+      "total_lines": 353,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],
@@ -883,6 +921,7 @@
         "src/adapters/http/routes/revision.ts",
         "src/adapters/http/routes/search-status.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/structure.ts",
         "src/contract/cli.ts",
         "src/core/auth/credentials.ts",
@@ -911,6 +950,7 @@
         "src/adapters/http/routes/note.ts",
         "src/adapters/http/routes/properties.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/structure.ts",
         "src/core/context/service.ts",
         "src/core/envelope.ts",
@@ -956,8 +996,8 @@
     {
       "path": "src/core/changes/operations.ts",
       "layer": "core",
-      "code_lines": 242,
-      "total_lines": 295,
+      "code_lines": 244,
+      "total_lines": 297,
       "external_imports": [
         "js-yaml",
         "node:util"
@@ -976,8 +1016,8 @@
     {
       "path": "src/core/changes/service.ts",
       "layer": "core",
-      "code_lines": 441,
-      "total_lines": 511,
+      "code_lines": 472,
+      "total_lines": 547,
       "external_imports": [],
       "internal_imports": [
         "src/core/auth/scopes.ts",
@@ -985,6 +1025,7 @@
         "src/core/changes/operations.ts",
         "src/core/features/gate.ts",
         "src/core/journal.ts",
+        "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
         "src/core/vault/revision.ts",
         "src/errors.ts"
@@ -1095,6 +1136,7 @@
         "src/adapters/http/routes/revision.ts",
         "src/adapters/http/routes/search-status.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/sessions.ts",
         "src/adapters/http/routes/structure.ts"
       ]
@@ -1114,6 +1156,7 @@
         "src/adapters/http/middleware.ts",
         "src/core/changes/service.ts",
         "src/core/context/service.ts",
+        "src/core/search/semantic.ts",
         "src/core/vault/browse.ts"
       ]
     },
@@ -1220,6 +1263,7 @@
       "internal_imports": [],
       "importers": [
         "src/adapters/http/routes/search-runtime.ts",
+        "src/core/search/semantic.ts",
         "src/core/search/text.ts",
         "src/main.ts"
       ]
@@ -1282,6 +1326,7 @@
         "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/core/context/service.ts",
         "src/core/envelope.ts",
         "src/core/search/cache.ts",
@@ -1289,6 +1334,26 @@
         "src/core/search/prefilter.ts",
         "src/core/search/text.ts",
         "src/main.ts"
+      ]
+    },
+    {
+      "path": "src/core/search/semantic.ts",
+      "layer": "core",
+      "code_lines": 112,
+      "total_lines": 127,
+      "external_imports": [],
+      "internal_imports": [
+        "src/core/features/gate.ts",
+        "src/core/search/matcher.ts",
+        "src/core/search/text.ts",
+        "src/core/vault/markdown.ts",
+        "src/core/vault/paths.ts",
+        "src/core/vault/ports.ts",
+        "src/core/vault/revision.ts",
+        "src/errors.ts"
+      ],
+      "importers": [
+        "src/adapters/http/routes/semantic.ts"
       ]
     },
     {
@@ -1317,6 +1382,7 @@
         "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/routes/search.ts",
+        "src/core/search/semantic.ts",
         "src/main.ts"
       ]
     },
@@ -1350,14 +1416,15 @@
         "src/adapters/http/routes/note-read.ts",
         "src/core/changes/operations.ts",
         "src/core/context/service.ts",
+        "src/core/search/semantic.ts",
         "src/core/search/text.ts"
       ]
     },
     {
       "path": "src/core/vault/paths.ts",
       "layer": "core",
-      "code_lines": 175,
-      "total_lines": 542,
+      "code_lines": 179,
+      "total_lines": 551,
       "external_imports": [],
       "internal_imports": [
         "src/errors.ts",
@@ -1367,17 +1434,20 @@
         "src/adapters/http/app.ts",
         "src/adapters/http/routes/context.ts",
         "src/adapters/http/routes/note-read.ts",
+        "src/core/changes/service.ts",
         "src/core/search/metadata.ts",
         "src/core/search/prefilter.ts",
+        "src/core/search/semantic.ts",
         "src/core/search/text.ts",
-        "src/integrations/obsidian-path.ts"
+        "src/integrations/obsidian-path.ts",
+        "src/integrations/obsidian-templater.ts"
       ]
     },
     {
       "path": "src/core/vault/ports.ts",
       "layer": "core",
-      "code_lines": 156,
-      "total_lines": 561,
+      "code_lines": 172,
+      "total_lines": 586,
       "external_imports": [
         "count zero"
       ],
@@ -1391,9 +1461,12 @@
         "src/core/context/service.ts",
         "src/core/search/metadata.ts",
         "src/core/search/prefilter.ts",
+        "src/core/search/semantic.ts",
         "src/core/search/text.ts",
         "src/core/vault/browse.ts",
         "src/integrations/obsidian-app.ts",
+        "src/integrations/obsidian-smart-connections.ts",
+        "src/integrations/obsidian-templater.ts",
         "src/integrations/obsidian-vault.ts",
         "src/integrations/obsidian-writer.ts"
       ]
@@ -1411,6 +1484,7 @@
         "src/adapters/http/routes/note-read.ts",
         "src/core/changes/service.ts",
         "src/core/context/service.ts",
+        "src/core/search/semantic.ts",
         "src/core/search/text.ts",
         "src/integrations/change-store.ts",
         "src/integrations/obsidian-writer.ts"
@@ -1435,6 +1509,7 @@
         "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/note.ts",
         "src/adapters/http/routes/search-runtime.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/sessions.ts",
         "src/adapters/http/schema.ts",
         "src/contract/cli.ts",
@@ -1450,9 +1525,12 @@
         "src/core/ratelimit.ts",
         "src/core/search/metadata.ts",
         "src/core/search/scan.ts",
+        "src/core/search/semantic.ts",
         "src/core/search/text.ts",
         "src/core/vault/browse.ts",
         "src/core/vault/paths.ts",
+        "src/integrations/obsidian-smart-connections.ts",
+        "src/integrations/obsidian-templater.ts",
         "src/integrations/obsidian-vault.ts",
         "src/settings.ts",
         "src/types.ts"
@@ -1483,8 +1561,8 @@
     {
       "path": "src/integrations/dependencies-obsidian.ts",
       "layer": "integrations",
-      "code_lines": 61,
-      "total_lines": 157,
+      "code_lines": 65,
+      "total_lines": 168,
       "external_imports": [
         "obsidian"
       ],
@@ -1493,6 +1571,8 @@
         "src/toggles.ts"
       ],
       "importers": [
+        "src/integrations/obsidian-smart-connections.ts",
+        "src/integrations/obsidian-templater.ts",
         "src/main.ts"
       ]
     },
@@ -1527,6 +1607,42 @@
       ]
     },
     {
+      "path": "src/integrations/obsidian-smart-connections.ts",
+      "layer": "integrations",
+      "code_lines": 84,
+      "total_lines": 94,
+      "external_imports": [
+        "obsidian"
+      ],
+      "internal_imports": [
+        "src/core/vault/ports.ts",
+        "src/errors.ts",
+        "src/integrations/dependencies-obsidian.ts"
+      ],
+      "importers": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "path": "src/integrations/obsidian-templater.ts",
+      "layer": "integrations",
+      "code_lines": 178,
+      "total_lines": 206,
+      "external_imports": [
+        "obsidian"
+      ],
+      "internal_imports": [
+        "src/core/vault/paths.ts",
+        "src/core/vault/ports.ts",
+        "src/errors.ts",
+        "src/integrations/dependencies-obsidian.ts"
+      ],
+      "importers": [
+        "src/integrations/obsidian-writer.ts",
+        "src/main.ts"
+      ]
+    },
+    {
       "path": "src/integrations/obsidian-vault.ts",
       "layer": "integrations",
       "code_lines": 159,
@@ -1545,8 +1661,8 @@
     {
       "path": "src/integrations/obsidian-writer.ts",
       "layer": "integrations",
-      "code_lines": 54,
-      "total_lines": 72,
+      "code_lines": 55,
+      "total_lines": 73,
       "external_imports": [
         "obsidian"
       ],
@@ -1554,7 +1670,8 @@
         "src/core/changes/operations.ts",
         "src/core/changes/service.ts",
         "src/core/vault/ports.ts",
-        "src/core/vault/revision.ts"
+        "src/core/vault/revision.ts",
+        "src/integrations/obsidian-templater.ts"
       ],
       "importers": [
         "src/main.ts"
@@ -1563,8 +1680,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 328,
-      "total_lines": 597,
+      "code_lines": 332,
+      "total_lines": 601,
       "external_imports": [
         "@hono/node-server",
         "obsidian"
@@ -1590,6 +1707,8 @@
         "src/integrations/dependencies-obsidian.ts",
         "src/integrations/obsidian-app.ts",
         "src/integrations/obsidian-path.ts",
+        "src/integrations/obsidian-smart-connections.ts",
+        "src/integrations/obsidian-templater.ts",
         "src/integrations/obsidian-vault.ts",
         "src/integrations/obsidian-writer.ts",
         "src/settings.ts",
@@ -1623,7 +1742,7 @@
       "path": "src/toggles.ts",
       "layer": "entry",
       "code_lines": 153,
-      "total_lines": 277,
+      "total_lines": 265,
       "external_imports": [],
       "internal_imports": [
         "src/core/auth/scopes.ts"

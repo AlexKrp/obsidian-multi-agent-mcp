@@ -44,10 +44,11 @@ def evaluate(expression: str) -> object:
         ["sh", str(HERE / "e2e-cli.sh"), "eval", f"code={code}"],
         capture_output=True, text=True, timeout=120,
     )
-    start = done.stdout.find("{")
+    # Plugins print to the console too, before the answer and after it.
+    start = done.stdout.find("=> {")
     if done.returncode != 0 or start < 0:
         sys.exit(f"e2e: eval failed: {(done.stdout + done.stderr).strip()[:500]}")
-    return json.loads(done.stdout[start:]).get("v")
+    return json.JSONDecoder().raw_decode(done.stdout, start + 3)[0].get("v")
 
 
 def note_path(index: int) -> str:

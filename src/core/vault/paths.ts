@@ -410,6 +410,15 @@ export function isWithinPrefix(
 	return prefixSegments.every((segment, index) => candidateSegments[index] === segment);
 }
 
+/**
+ * Whether a path is in a folder, `''` being the vault. Letter case is ignored, because on most
+ * computers `templates/A.md` and `Templates/A.md` are one file.
+ */
+export function isInside(folder: string, path: string): boolean {
+	const plain = (text: string): string => text.normalize('NFC').toLowerCase();
+	return folder === '' || plain(path).startsWith(`${plain(folder)}/`);
+}
+
 const MESSAGES: Readonly<Record<PathRejectionReason, string>> = {
 	not_a_string: 'The path must be a string.',
 	absolute:

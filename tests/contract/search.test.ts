@@ -21,7 +21,6 @@
  * | Metadata search costs nothing | "metadata search reads no files at all" |
  * | A partial scan is named | "names a mid-scan budget stop instead of claiming completeness" |
  * | The contract cannot describe a response without provenance | "the schema rejects a body with no search block" |
- * | Semantic search is not in v1 | "`/v1/search/semantic` is not served" |
  *
  * ## The ports are hand-assembled here rather than taken from the shared fixture
  *
@@ -514,36 +513,9 @@ describe('GET /v1/search/status', () => {
 		expect(body.data.providers).toEqual(['obsidian-core']);
 		expect(body.data.rest_enabled).toBe(true);
 
-		// The point of removing the semantic block: a status document must not describe a
-		// capability this version cannot enable, or a caller plans around it and then gets
-		// OPERATION_NOT_FOUND at call time.
+		// Semantic search is a feature, so its state is in the capability report, not here.
 		expect(JSON.stringify(body)).not.toContain('semantic');
 		expect(JSON.stringify(body)).not.toContain('smart-connections');
-	});
-});
-
-describe('semantic search is not in v1', () => {
-	it('is refused as an operation this build does not serve', async () => {
-		const app = appOver(VAULT);
-		const response = await app.request(postJson('/v1/search/semantic', { query: 'anything' }));
-
-		// Not a 404-shaped absence in the document: the route is simply not registered, so the
-		// router refuses it and the recovery hint points at the endpoint that says what exists.
-		expect(response.status).toBe(404);
-		const body = (await response.json()) as { error: { code: string; recovery: { action: string } } };
-		expect(body.error.code).toBe('OPERATION_NOT_FOUND');
-		expect(body.error.recovery.action).toBe('read_capabilities');
-	});
-
-	it('is absent from the generated contract, not declared and gated', async () => {
-		// The decision, asserted where it is made. `docs/search.md` records the reasoning; this is
-		// what stops a later draft quietly reintroducing a declared-but-unreachable endpoint.
-		const { buildContract } = await import('../../src/contract/document.js');
-		const paths = Object.keys(buildContract().document.paths ?? {});
-
-		expect(paths).toContain('/v1/search/text');
-		expect(paths).toContain('/v1/search/metadata');
-		expect(paths).not.toContain('/v1/search/semantic');
 	});
 });
 

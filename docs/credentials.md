@@ -79,8 +79,9 @@ belong to no session.
   that only assigns work is a `reader`.
 - **A `writer` can delete only while the "Delete notes" switch is on**, and it is off by default. A
   deleted note goes to the trash and can be undone.
-- **No role can run commands or execute templates.** Those features have not
-  shipped. Each one decides which role, if any, gains its scope when it does.
+- **A `writer` can use templates only while the "Templates" switch is on**, and it is off by default. See
+  [security.md](security.md#templates-are-programs). `templates:execute` is reserved and used by nothing.
+- **No role can run commands.** That feature has not shipped.
 - **Scopes are copied into the role credential when it is created.** A later change to a
   role never widens a token that already exists. A `writer` created before Phase 4 cannot delete.
 

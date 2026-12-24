@@ -18,7 +18,9 @@ vault safely, with every agent session visible.
 | 5a Read-only MCP | Complete | Agents connect with no code, get a session automatically, and read as a team |
 | 4 Safe writes | Complete | Agents edit notes without losing work, and you can undo |
 | 5b MCP write tools | Complete | The same MCP agents can edit |
-| 6 Search index and integrations | **Next** | Fast search on large vaults, semantic search |
+| 5c The rest of the basics | Complete | Agents can look around, find today's note, and read long notes |
+| 5d Semantic search and templates | Complete | Agents search by meaning and use your templates |
+| 6 Search index and integrations | **Next** | Fast search on large vaults |
 | 7 Release hardening | Planned | Safe to publish |
 
 **The table is the build order.** Read-only MCP comes before writes, because sessions only
@@ -54,14 +56,7 @@ blocked on Phase 7.
 - Contract generation from schemas, plus `task contract:check`
 - Route contract tests and the generated OpenAPI document
 
-The semantic endpoint is **not part of v1**. It was previously specified as a
-declared, gated surface — present in the contract, answering `FEATURE_DISABLED` —
-on the reasoning that a declared endpoint beats a 404. It is dropped: a
-declared-but-unreachable endpoint is a promise the version cannot keep, and it
-costs a round trip to learn what `GET /v1/capabilities` could have said outright.
-Both shipped searches are core, needing no plugin, no toggle, and no index. The
-`search` feature stays in the registry for Phase 6 and says so in its own
-description. See [search.md](search.md).
+The semantic endpoint was left out here and came in 5d. See [search.md](search.md).
 
 ## Phase 2 — Team reads (complete)
 
@@ -171,15 +166,22 @@ Tasks and results are in the [basic API plan](plans/2026-12-24-2353-basic-api.md
 **Exit check:** an agent finishes a task that needs all of them without being told which tools to use.
 Passed 2026-12-24.
 
+### 5d — Semantic search and templates (complete)
+
+Tasks and results are in the [plan](plans/2026-12-25-0011-semantic-search-and-templates.md).
+
+- Search by meaning and related notes, with the index of Smart Connections
+- Notes from the user's own Templater templates, planned and undone like any other change
+
+**Exit check:** an agent finds a note that shares no word with the question, and fills in a template, without being
+told which tools to use. Passed 2026-12-25.
+
 ## Phase 6 — Retrieval index and integrations
 
-- In-plugin SQLite index: FTS5 plus vectors, validated on read against
+- In-plugin SQLite index with FTS5, validated on read against
   `mtime + size + hash`
 - Background, incremental, cancellable, resumable index build with job status, in a child
   process if the load tests show it is needed
-- First-party semantic search behind the `search` toggle, with a declared
-  provider and honest index-freshness reporting
-- Template capability detection and `execute_template`
 - Dataview behind its toggle
 - The `prepare` seam, so an external rules layer can be applied under a
   precondition and journalled

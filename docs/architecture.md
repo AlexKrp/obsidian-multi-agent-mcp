@@ -34,8 +34,8 @@ what would reopen the swarm question are in
 
 ### What is not built yet
 
-The target above is the design. Agents read and change notes over both HTTP and MCP today. The search
-index, semantic search, and the integrations are Phase 6.
+The target above is the design. Agents read and change notes over both HTTP and MCP today. Semantic
+search and templates use the user's own plugins. A search index of our own is Phase 6.
 
 ## One core, two adapters
 

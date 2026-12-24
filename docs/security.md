@@ -75,14 +75,33 @@ assumed one becomes data loss the day it stops being true.
 
 ## Privileged operations
 
-Arbitrary command execution, template execution, and extension management are
-each behind their own feature toggle, each with a dedicated scope, and each off
-by default. They require explicit opt-in in the settings, not just a wide token.
+Command execution and extension management are not built. Template use is behind its own feature toggle, off by
+default, and uses `vault:create`, because a new scope would lock out every existing credential. It requires explicit opt-in in the settings, not just a wide token.
 
 A credential that can list tags must not be able to invoke arbitrary Obsidian
 commands or submit caller-controlled text to a template engine. This is the
 single worst defect in the reference project, where one shared bearer token could
 do all three.
+
+## Templates are programs
+
+A Templater template can run any code on the user's computer, so whoever writes one has that power. The rules:
+
+- **Agents choose a template, they never supply one.** Only notes in the folder set in Templater run. When no
+  folder is set, none do.
+- **Agents cannot write in that folder** while the "Templates" switch is on: not by creating, editing, moving, or
+  undoing. Letter case does not matter. Before the switch is on they can, so the settings text tells the user to
+  look through the folder first.
+- **An include** may only name a note in that folder, because an included note runs too.
+- **Functions that act outside the text, or wait for a person, are refused** by name: moving, renaming, and creating
+  files, prompts, the clipboard, and hooks. This keeps honest templates previewable. It does not contain a hostile
+  one, and the first two rules are what prevents that.
+- **An unknown version of Templater is refused**, rather than run with a guard missing.
+
+**Notes agents create never run as templates.** With "Trigger Templater on new file creation" on, Templater runs
+every new note, so an agent could run code by creating one. Before this plugin creates a note, it puts the path on
+Templater's own list of files to leave alone. That holds with the "Templates" switch off too. `task e2e:check`
+tests it with the real Templater.
 
 ## Path policy
 

@@ -133,6 +133,7 @@ KNOWN_CYCLES: tuple[tuple[str, ...], ...] = (
         "src/adapters/http/routes/revision.ts",
         "src/adapters/http/routes/search-status.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/sessions.ts",
         "src/adapters/http/routes/structure.ts",
     ),

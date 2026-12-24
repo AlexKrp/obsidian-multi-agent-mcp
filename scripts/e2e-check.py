@@ -47,6 +47,7 @@ def main() -> int:
         failed = ask(load.Client("mcp", status["port"], status["token"], "check"))
         failed += look(load.Client("mcp", status["port"], status["token"], "check"))
         failed += change(status["port"])
+        failed += borrow(status["port"])
     finally:
         load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(status['role'])}).then(()=>true)")
         load.evaluate(f"{load.PLUGIN}.applyTransportSettings({json.dumps(before)}).then(()=>true)")
@@ -258,6 +259,106 @@ def change(port: int) -> list[str]:
             "if(f)await app.vault.delete(f,true)}return true})()"
         )
         for feature in ("changes", "delete"):
+            if feature not in features:
+                load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',false).then(()=>true)")
+        load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(writer['role'])}).then(()=>true)")
+    return failed
+
+
+def borrow(port: int) -> list[str]:
+    """Semantic search and templates, with the real Smart Connections and Templater."""
+    failed: list[str] = []
+    ids = ["templater-obsidian", "smart-connections"]
+    if not load.evaluate(f"{json.dumps(ids)}.every((id)=>id in app.plugins.manifests)"):
+        print("skip semantic search and templates: install both plugins in the test vault, see docs/testing.md")
+        return failed
+    features = load.evaluate(f"{load.PLUGIN}.settings.features")
+    on = load.evaluate("[...app.plugins.enabledPlugins]")
+    templater = "app.plugins.plugins['templater-obsidian']"
+    local = "'templater-local-settings'"
+    was = load.evaluate(f"app.loadLocalStorage({local})")
+    writer = load.prepare("writer")
+    client = load.Client("mcp", port, writer["token"], "check plugins")
+
+    def expect(question: str, actual: object, wanted: object) -> None:
+        good = actual == wanted
+        print(f"{'ok  ' if good else 'FAIL'} {question}" + ("" if good else f": wanted {wanted!r}, got {actual!r}"))
+        if not good:
+            failed.append(question)
+
+    def data(tool: str, **arguments: object) -> dict:
+        payload = client.call(tool, arguments)[1]
+        return payload.get("data") or payload["error"]
+
+    def plan(path: str, **operation: object) -> dict:
+        return data("plan_changes", path=path, expected_revision=None, operation=operation)
+
+    def write(path: str, text: str) -> None:
+        load.evaluate(f"app.vault.create({json.dumps(path)},{json.dumps(text)}).then(()=>true)")
+
+    try:
+        load.evaluate(f"(()=>{{app.saveLocalStorage({local},{{trigger_on_file_creation:true}});return true}})()")
+        load.evaluate("app.plugins.disablePlugin('templater-obsidian').then(()=>app.plugins.enablePlugin('templater-obsidian')).then(()=>true)")
+        # Never switched off again: Smart Connections 4.7.2 cannot start twice in one session.
+        if "smart-connections" not in on:
+            load.evaluate("app.plugins.enablePlugin('smart-connections').then(()=>true)")
+        for feature in ("changes", "templates", "search"):
+            load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',true).then(()=>true)")
+
+        # Templater runs now without being listed as enabled, and this has to hold then too.
+        made = plan("Ran.md", type="create_file", content="<%* tR+=6*7 %>")
+        data("apply_changes", change_id=made["change_id"], idempotency_key="ran")
+        # Templater looks at a new file after 300 ms.
+        text = "new Promise((r)=>window.setTimeout(r,1500)).then(()=>app.vault.read(app.vault.getFileByPath('Ran.md')))"
+        expect("a note an agent creates is never run as a template", load.evaluate(text), "<%* tR+=6*7 %>")
+        load.evaluate(f"(()=>{{app.saveLocalStorage({local},null);return true}})()")
+        for each in ids:
+            load.evaluate(f"app.plugins.enablePluginAndSave('{each}').then(()=>true)")
+
+        load.evaluate("app.vault.createFolder('Templates').then(()=>true)")
+        write("Templates/Day.md", "# <% tp.file.title %> (<% tp.file.folder(true) %>)\n<% tp.date.now('YYYY-MM-DD', 0, '2026-12-24', 'YYYY-MM-DD') %>"
+              "<% tp.file.cursor() %><% tp.file.content %>\n<% await tp.file.include('[[Templates/Part]]') %>\n")
+        write("Templates/Part.md", "<%* tR += 1 + 1 %>")
+        write("Templates/Out.md", "<% await tp.file.include('[[Ran]]') %>")
+        expect("a template, with no folder set", plan("Kim.md", type="create_from_template", template="Templates/Day.md")["code"],
+               "INTEGRATION_UNAVAILABLE")
+        load.evaluate(f"(()=>{{{templater}.settings.templates_folder='Templates';return true}})()")
+        wanted = "# Kim (People/New)\n2026-12-24\n2\n"
+        made = plan("People/New/Kim.md", type="create_from_template", template="Templates/Day.md")
+        expect("a template, planned", made.get("new_revision", made), "sha256:" + hashlib.sha256(wanted.encode()).hexdigest())
+        data("apply_changes", change_id=made.get("change_id", "none"), idempotency_key="kim")
+        expect("a template, applied", load.evaluate("app.vault.adapter.read('People/New/Kim.md').catch(String)"), wanted)
+        expect("an include from outside the folder", plan("Kim.md", type="create_from_template", template="Templates/Out.md")["code"],
+               "INVALID_ARGUMENT")
+        for name in ("file.move", "file.rename", "file.create_new", "file.cursor_append", "system.prompt", "system.suggester",
+                     "system.multi_suggester", "system.clipboard", "hooks.on_all_templates_executed"):
+            path = f"Templates/{name}.md"
+            write(path, f"<%* await tp.{name}('Oops') %>")
+            answer = plan("Kim.md", type="create_from_template", template=path)
+            expect(f"a template with tp.{name}", (answer.get("code"), f"tp.{name}," in answer.get("message", "")), ("INVALID_ARGUMENT", True))
+        expect("an agent cannot write a template", plan("Templates/Mine.md", type="create_file", content="x").get("code"), "PERMISSION_DENIED")
+        expect("the user's own Templater is untouched", load.evaluate(
+            f"{templater}.templater.functions_generator.internal_functions.modules_array.some((m)=>Object.keys(m).some((k)=>k.startsWith('generate_')))"), False)
+
+        ready = ("(async()=>{for(let n=0;n<240;n++){const e=app.plugins.plugins['smart-connections'].env;"
+                 f"if(e?.state==='loaded'&&{json.dumps(NOTES)}.every((p)=>e.smart_sources.items[p]?.vec))return true;"
+                 "await new Promise((r)=>window.setTimeout(r,250))}return false})()")
+        expect("Smart Connections has indexed the notes", load.evaluate(ready), True)
+        found = data("search_semantic", query="accents and unicode letters in file names")
+        expect("a search by meaning", [note.get("path", note) for note in found.get("results", [found])][:1], ["Café.md"])
+        related = data("search_semantic", related_to="Alpha Note.md", path_prefix="Notes")
+        expect("related notes in one folder", [note.get("path", note) for note in related.get("results", [related])], ["Notes/Nested.md"])
+        best = related.get("results", [{"path": "", "offset": 0, "snippet": "?", "heading": None, "stale": None}])[0]
+        part = data("read_note", path=best["path"], content_from=best["offset"])
+        expect("the section it points at", part.get("content", "").startswith(best["snippet"].rstrip("…")), True)
+        expect("and its heading", (best["heading"], best["stale"]), ("Nested", False))
+    finally:
+        load.evaluate(f"(()=>{{app.saveLocalStorage({local},{json.dumps(was)});return true}})()")
+        load.evaluate("(async()=>{for(const p of ['Ran.md','Kim.md','Oops.md','People','Templates']){const f=app.vault.getAbstractFileByPath(p);"
+                      "if(f)await app.vault.delete(f,true)}return true})()")
+        if "templater-obsidian" not in on:
+            load.evaluate("app.plugins.disablePluginAndSave('templater-obsidian').then(()=>true)")
+        for feature in ("changes", "templates", "search"):
             if feature not in features:
                 load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',false).then(()=>true)")
         load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(writer['role'])}).then(()=>true)")

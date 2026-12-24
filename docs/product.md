@@ -112,9 +112,8 @@ The test: remove any rules layer and the API should still be complete and useful
 
 ## What this is not
 
-- Not a general-purpose Obsidian automation API. Command execution and template
-  execution are gated behind their own toggles and scopes precisely because they
-  are dangerous.
+- Not a general-purpose Obsidian automation API. Commands are not built, and templates are behind their own
+  toggle, precisely because they are dangerous.
 - Not a governance engine, and not a reimplementation of one. See "What this is"
   above.
 - Not a replacement for Obsidian's UI. Every operation is expressible without

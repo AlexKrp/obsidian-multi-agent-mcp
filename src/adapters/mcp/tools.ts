@@ -78,8 +78,8 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		name: 'search_text',
 		description:
 			'Find notes by the words in them. Every word must appear somewhere, in any order, and may be part ' +
-			'of a longer word; there are no phrases and no search by meaning, so try other wordings before ' +
-			'concluding that nothing exists. Filter by folder or tag when you can: each candidate costs a file ' +
+			'of a longer word; there are no phrases and no search by meaning, so try other wordings, or ' +
+			'search_semantic, before concluding that nothing exists. Filter by folder or tag when you can: each candidate costs a file ' +
 			'read, and one search reads at most 2,000. Results are paths with short ' +
 			'snippets: open the good ones with read_note. If meta.next_cursor is present, it gets the next page. ' +
 			'If meta.scan.resume_at is present, not every note was read: wait meta.scan.retry_after_ms, then ' +
@@ -139,8 +139,8 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		description:
 			"Say where the user's daily note is, for today or another day, and whether it exists. Use it whenever " +
 			'the user says "today\'s note", and never guess the path. It creates nothing: if exists is false and ' +
-			'you should write to it, create it at that path with plan_changes and create_file, and start from the ' +
-			'note at template_path if there is one.',
+			'you should write to it, create it at that path with plan_changes: create_from_template with template_path if ' +
+			'there is one, or else create_file. If the template cannot be used, read it and fill it in yourself.',
 		session: 'required',
 	},
 	{
@@ -159,18 +159,29 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		acts: true,
 	},
 	{
+		name: 'search_semantic',
+		description:
+			'Find notes by meaning when you do not know the words they use, or pass related_to to find notes close to ' +
+			'one note, linked or not. Each result names its closest section: read just that with read_note and ' +
+			'content_from set to offset. The closest notes come back even when none fits, so judge the text, not the ' +
+			'score. For exact words, names, or codes use search_text. It needs a plugin the user may not have: on ' +
+			'FEATURE_DISABLED or INTEGRATION_UNAVAILABLE, use search_text.',
+		session: 'required',
+	},
+	{
 		name: 'plan_changes',
 		description:
 			'Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read ' +
-			'the note first and pass its revision as expected_revision; null is only for create_file. Choose the ' +
-			'smallest operation that does the job: replace_file needs the whole text and is rarely right. One ' +
+			'the note first and pass its revision as expected_revision; null is only for creating a note. Choose the ' +
+			'smallest operation that does the job: replace_file needs the whole text and is rarely right. ' +
+			'create_from_template runs one of the user\'s own templates; find them with list_folder. One ' +
 			'plan is one operation on one note. For another change to the same note, apply the first, then plan ' +
 			'with the new_revision it returned. A plan lasts ten minutes.',
 		session: 'required',
 		wording: {
 			expected_revision:
 				'The revision from read_note, or new_revision from your last change to this note. Null means the ' +
-				'note must not exist, which only create_file takes.',
+				'note must not exist, which only create_file and create_from_template take.',
 		},
 	},
 	{

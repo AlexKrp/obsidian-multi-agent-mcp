@@ -43,15 +43,19 @@ All are off until you switch them on, under **Features** in the settings.
 | Context assembly | Get a note and its links in one answer |
 | Change notes | Create, edit, and move notes, with a `writer` credential |
 | Delete notes | Move notes to the trash, together with "Change notes" |
+| Semantic search | Search by meaning and find related notes. Needs the Smart Connections plugin |
+| Templates | Create notes from your Templater templates, together with "Change notes" |
 | Open notes | See which notes you have open, and open one for you |
+
+Templates can run code. Agents can only use the ones in your templates folder, and cannot change that folder while
+the switch is on. Look through it before you switch it on.
 
 **Recent changes** in the settings lists what agents changed, each with an Undo button. The history is kept
 outside the vault, so it is not synced.
 
 ## What it does not do
 
-- Semantic search. Search finds words, tags, and properties.
-- Run Obsidian commands, Templater templates, or Dataview queries.
+- Run Obsidian commands or Dataview queries.
 - Read or change files that are not notes. They are only listed.
 - Work on mobile, or for other computers on your network.
 

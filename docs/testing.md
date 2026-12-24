@@ -226,10 +226,16 @@ recorded environment on every `task test` run.
 task e2e:check
 ```
 
-It asks about twenty questions with known answers about the seed notes, over MCP, in a few
-seconds. Run it before closing a phase and after an Obsidian update. The unit tests cannot
+It asks about ninety questions with known answers, over MCP, in about a minute. Run it before closing a phase and after an Obsidian update. The unit tests cannot
 replace it: they run against a stand-in, so a wrong belief about Obsidian is wrong in both. That
 is how tag filters missed every tag set in the properties. It needs the seed vault without `Load/`.
+
+Semantic search and templates are asked about only when the real plugins are in the test vault. To install them,
+put `main.js`, `manifest.json`, and `styles.css` from the latest GitHub release of each into
+`../test-vault/.obsidian/plugins/<id>/`: `templater-obsidian` from `silentvoid13/Templater`, and
+`smart-connections` from `brianpetro/obsidian-smart-connections`. `task e2e:reset` keeps them. `task e2e:up` starts
+with both off, so they do not disturb other tests, and the check switches them on. Smart Connections downloads its
+model the first time.
 
 #### The load test
 

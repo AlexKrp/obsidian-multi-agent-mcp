@@ -1,40 +1,37 @@
 # Search
 
-Search is split across three endpoints, all defined in
+Search is split across four endpoints, all defined in
 [api-contract.md](api-contract.md).
 
 | Endpoint | Availability | Provider |
 | --- | --- | --- |
 | `POST /v1/search/text` | Core | `obsidian-core` |
 | `POST /v1/search/metadata` | Core | `obsidian-core` |
-| `GET  /v1/search/status` | Core | reports the two above |
+| `POST /v1/search/semantic` | `search` feature | `smart-connections` |
+| `GET  /v1/search/status` | Core | reports the first two |
 
-Both search endpoints need no plugin, no toggle, and no index. Searching this
-vault is core.
+The first two need no plugin, no toggle, and no index. Searching this vault is core.
 
-## There is no semantic search in v1
+## Semantic search
 
-This is a scope decision, not an unfinished feature, and it is recorded here
-because an earlier draft of this document promised otherwise.
+```json
+{ "query": "what to do when the website is unreachable", "path_prefix": "Ops", "max_results": 10 }
+```
 
-v1 ships lexical and metadata search only. An earlier draft also specified
-`POST /v1/search/semantic`, declared and gated behind the `search` feature toggle,
-on the reasoning that an agent asking for semantic search should be told it was
-unavailable rather than infer it from a 404. That route is not in v1.
+Send `query`, or `related_to` with the path of a note to find the notes closest to it, linked or not.
 
-The reasoning for dropping it: **a declared-but-unreachable endpoint is a promise
-this version cannot keep, and it costs a round trip to learn what
-`GET /v1/capabilities` could have said outright.** An agent reading the capability
-report sees no `search` feature worth enabling and never tries the endpoint.
-Listing the capability instead invites a caller to plan around it, and
-`OPERATION_NOT_FOUND` at call time is a worse experience than the endpoint not
-existing.
-
-The `search` feature toggle remains in the registry so the id and the stored
-settings stay stable when the feature arrives, and its description says plainly
-that it has no effect in this version. Adding semantic search later is additive: a
-new path, a new value in `meta.search`'s closed sets, and the rule below becomes
-enforceable rather than aspirational.
+- **The index is the Smart Connections plugin's.** This plugin only asks it. Its default model runs on the
+  computer. If the user set an online model there, the query goes to that service.
+- **One result for each note**, with its closest section: `heading`, `snippet`, and `offset`, which `read_note`
+  takes as `content_from`.
+- **There is always a closest note**, even when none fits. `score` gives an order, not a yes or no.
+- **`stale: true`** means the note changed after it was indexed. The score is for the older text, so no section
+  is shown.
+- **`meta.scan.unindexed`** counts the notes the index does not have: new, very short, or excluded in Smart
+  Connections. A warning says so too.
+- **It never falls back to words.** Without the plugin, or while its index loads, it answers
+  `INTEGRATION_UNAVAILABLE`.
+- There are no pages. `max_results` is at most 50.
 
 ## Why separate endpoints
 
@@ -54,10 +51,8 @@ whereas adding a `mode` member would change what an existing URL means.
 **Lexical results are never presented as semantic results.** Every search
 response states which mode was requested, which was used, which provider produced
 it, whether results were truncated, and whether a fallback occurred. Both sets are
-closed enums, so a caller switches on them rather than parsing prose. In v1 the
-only provider is `obsidian-core` and the only modes are `text` and `metadata`,
-which makes the rule structural rather than merely stated — there is no code path
-that can return a lexical result labelled as anything else.
+closed enums, so a caller switches on them rather than parsing prose. The semantic endpoint has a schema of its
+own for this, so a word search cannot be labelled as semantic, nor the other way round.
 
 ## Text search
 
@@ -239,32 +234,12 @@ query and filters rather than note content. Only `/v1/changes` takes more.
 
 ## Index freshness
 
-There is no semantic index in v1, so there is no index state to report.
-`GET /v1/search/status` publishes the paths and the provider and nothing else:
+Word and property search use no semantic index, so their `index_revision` is null. What can be stale there is
+Obsidian's metadata cache behind the filters, reported in `meta.scan` as `pre_filter_stale`.
 
-```json
-{
-  "ok": true,
-  "data": {
-    "routes": { "text": "/v1/search/text", "metadata": "/v1/search/metadata" },
-    "providers": ["obsidian-core"],
-    "rest_enabled": true
-  },
-  "meta": { "request_id": "req_5", "api_version": "v1", "warnings": [] }
-}
-```
-
-**An earlier draft published a `semantic_index` block reporting `indexing`, and a
-`smart-connections` provider reporting itself unavailable.** Both were removed, and
-the reason is worth keeping: they were honest and useless. A status document
-listing a capability this version cannot enable invites a caller to plan around
-it, and "what a build does not have is not a status, it is an absence." A caller
-reading `/v1/capabilities` sees no such feature and never asks.
-
-The two stale fields that *do* remain are the ones that can honestly be stale in
-v1: the metadata cache behind the pre-filter, and the filters built on it. Both are
-reported per response in `meta.scan` as `pre_filter_stale`, and `meta.search`'s
-`index_revision` is `null` on every v1 response because no index was consulted.
+Smart Connections has no revision for its index either, so freshness is told per result with `stale`, and for the
+vault with `meta.scan.unindexed`. `GET /v1/search/status` covers only the two core searches; whether semantic
+search can be used is in `GET /v1/capabilities`, under `search`.
 
 ## Result caching
 

@@ -6,10 +6,11 @@ import { withoutBom } from '../core/changes/operations.js';
 import { conflict } from '../core/changes/service.js';
 import type { VaultWriter } from '../core/vault/ports.js';
 import { revisionOf } from '../core/vault/revision.js';
+import { withoutTemplater } from './obsidian-templater.js';
 
 const BOM = '\ufeff';
 
-export function createObsidianVaultWriter(app: Pick<App, 'vault' | 'fileManager'>): VaultWriter {
+export function createObsidianVaultWriter(app: App): VaultWriter {
 	const { vault, fileManager } = app;
 
 	function fileAt(path: string): TFile {
@@ -43,7 +44,7 @@ export function createObsidianVaultWriter(app: Pick<App, 'vault' | 'fileManager'
 		async create(path, text) {
 			// Two creates at once both succeed in Obsidian. The service's queue is what keeps ours apart.
 			await claim(path);
-			await vault.create(path, text);
+			await withoutTemplater(app, path, () => vault.create(path, text));
 		},
 
 		async move(path, to) {

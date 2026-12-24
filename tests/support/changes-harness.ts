@@ -13,7 +13,7 @@ import type { Scope } from '../../src/core/auth/scopes.js';
 import { ROLE_SCOPES } from '../../src/core/auth/credentials.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { ChangeJournal } from '../../src/core/journal.js';
-import type { VaultWriter } from '../../src/core/vault/ports.js';
+import type { TemplatePort, VaultWriter } from '../../src/core/vault/ports.js';
 import { openChangeStore, type RetentionLimits } from '../../src/integrations/change-store.js';
 import { createObsidianVaultWriter } from '../../src/integrations/obsidian-writer.js';
 import type { FeatureId } from '../../src/toggles.js';
@@ -60,6 +60,7 @@ export async function openChanges(options: {
 	readonly root?: string;
 	readonly clock?: { now: number };
 	readonly limits?: RetentionLimits;
+	readonly templates?: TemplatePort;
 	readonly wrapWriter?: (writer: VaultWriter) => VaultWriter;
 } = {}): Promise<Changes> {
 	const mock = options.mock ?? createMockApp({ files: options.files ?? [] });
@@ -81,6 +82,7 @@ export async function openChanges(options: {
 	const service = new ChangeService({
 		files: ports.files,
 		writer,
+		...(options.templates === undefined ? {} : { templates: options.templates }),
 		history,
 		now,
 		newId: () => `chg_${String((ids += 1))}`,

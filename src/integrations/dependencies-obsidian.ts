@@ -118,6 +118,17 @@ function isAvailable(plugins: unknown, dependency: PluginDependency): boolean {
 	return AVAILABILITY[dependency]((loaded as Readonly<Record<string, unknown>>)[PLUGIN_IDS[dependency]]);
 }
 
+/**
+ * The running plugin behind a dependency, or null. Its shape is the caller's to check.
+ *
+ * It does not ask `enabledPlugins`: a plugin can run without being listed there, as when another plugin
+ * starts it later, and a guard against what a plugin does must hold then too.
+ */
+export function pluginOf(app: App, dependency: PluginDependency): object | null {
+	const { plugins } = app as unknown as { readonly plugins?: { readonly plugins?: Readonly<Record<string, object>> } };
+	return plugins?.plugins?.[PLUGIN_IDS[dependency]] ?? null;
+}
+
 /** A probe over a live `App`, reporting every dependency this project knows about. */
 export function createObsidianDependencyProbe(app: App): DependencyProbe {
 	// `App` does not declare `plugins` in `obsidian.d.ts` — it is an internal, and the whole

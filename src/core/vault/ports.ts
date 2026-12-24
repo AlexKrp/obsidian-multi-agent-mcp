@@ -453,6 +453,31 @@ export interface AppPort {
 	show(path: string): Promise<boolean>;
 }
 
+/** The user's template plugin. */
+export interface TemplatePort {
+	/** Where templates are kept. Null when none is set. */
+	folder(): string | null;
+	/** The text a template gives for a note at `path`. Writes nothing. */
+	render(template: string, path: string): Promise<string>;
+}
+
+/** One note or one section of it, as the semantic index knows it. */
+export interface SemanticHit {
+	readonly path: string;
+	/** First line of the section, counted from 1. Null for the whole note. */
+	readonly line: number | null;
+	readonly score: number;
+	/** When the version that was indexed was written. Null when it is known to be out of date. */
+	readonly indexedMtime: number | null;
+}
+
+export interface SemanticPort {
+	nearest(
+		to: { readonly query: string } | { readonly path: string },
+		options: { readonly prefix: string; readonly limit: number },
+	): Promise<{ readonly hits: readonly SemanticHit[]; readonly indexed: (path: string) => boolean }>;
+}
+
 export interface VaultPorts {
 	readonly files: VaultReader;
 	readonly structure: StructureReader;

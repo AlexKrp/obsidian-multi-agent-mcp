@@ -11,16 +11,8 @@
  *
  * ## What it does not report, and why that is the interesting part
  *
- * There is no `semantic_index` block, no provider list beyond the one that exists, and no
- * `unavailable_reason`. An earlier draft reported `smart-connections` as unavailable and the index
- * as `unavailable`, which was technically honest and practically useless: it described a feature
- * this build does not have, in a vocabulary that implies it might be switched on.
- *
- * A status document is read to decide what to call. Listing a capability that cannot be enabled in
- * this version invites a caller to plan around it, and `OPERATION_NOT_FOUND` at call time is a worse
- * experience than a status document that simply does not mention it. **What a build does not have is
- * not a status; it is an absence.** The `search` feature still appears in
- * `GET /v1/capabilities`, where feature availability belongs, with the reason it is unavailable.
+ * It covers the two searches that are always there. Semantic search is a feature that needs another
+ * plugin, so whether it can be used is in `GET /v1/capabilities`, where feature availability belongs.
  *
  * ## It reports availability, not results
  *
@@ -85,11 +77,8 @@ const route = createRoute({
 		'trying, and gating this behind the thing it would report would make it answer ' +
 		'FEATURE_DISABLED when switched off — true, and useless, because the toggle is the one thing ' +
 		'a caller cannot see from outside. Reports availability rather than results, which is why it ' +
-		'needs `metadata:read` and not `vault:read`. This build has no semantic provider, so there is ' +
-		'no semantic entry here at all: a status document listing a capability that cannot be enabled ' +
-		'in this version invites a caller to plan around it, and what a build does not have is an ' +
-		'absence rather than a status. The `search` feature still appears in GET /v1/capabilities with ' +
-		'the reason it is unavailable.',
+		'needs `metadata:read` and not `vault:read`. It covers word and property search, which are always ' +
+		'there. Whether POST /v1/search/semantic can be used is in GET /v1/capabilities, under `search`.',
 	...scopeExtension('metadata:read'),
 	responses: {
 		200: {
