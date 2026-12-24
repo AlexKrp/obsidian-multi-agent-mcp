@@ -26,6 +26,7 @@ Two priorities, in order: **durable contracts first**, then **token safety**.
 - [Tooling](docs/tooling.md)
 - [Roadmap](docs/roadmap.md)
 - [Phase 1 tracker](docs/phase-1-tracker.md)
+- [Phase 3 tracker](docs/phase-3-tracker.md)
 - [Phase 2 tracker](docs/phase-2-tracker.md)
 - [Phase 1 findings](docs/phase-1-issues.md)
 - [Budget knob rename map](docs/budget-knob-names-mapping.md)

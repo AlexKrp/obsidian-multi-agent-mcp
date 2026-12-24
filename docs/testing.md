@@ -98,7 +98,7 @@ none, because it reads as coverage.
 - A disabled feature with a valid token returning `FEATURE_DISABLED`
 - A disabled transport returning `TRANSPORT_DISABLED` **before** authentication
 - Revocation taking effect on the next request
-- `last_used_at` stamped on an authenticated request and absent otherwise
+- `last_used_at` stamped on a role credential when it opens a session
 - No credential value appearing in any log, at any severity
 - Authentication failures journalled as counts
 
@@ -230,7 +230,8 @@ task e2e:load -- --agents 5 --window visible
 task e2e:load -- --agents 5 --window hidden --hidden-for 330
 ```
 
-It needs a running instance, fills the vault with 2,000 generated notes, and prints
+It needs a running instance, fills the vault with 2,000 generated notes, creates one role
+credential, gives each agent its own session, revokes the credential at the end, and prints
 latencies, refusals, omissions, and a pass or fail per check. Run one at a time on an
 otherwise idle machine, then `task e2e:reset`. Results so far are in the
 [phase 2 tracker](phase-2-tracker.md#results).

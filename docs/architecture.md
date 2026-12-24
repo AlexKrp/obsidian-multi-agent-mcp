@@ -36,10 +36,8 @@ what would reopen the swarm question are in
 
 The target above is the design. In the code today:
 
-- Every caller is the one `anonymous` identity, so a team shares a single budget and
-  the journal cannot tell its members apart. Credentials are Phase 3.
-- The journal is held in memory and is recreated with the listener, so a restart
-  erases it. Durable storage is a Phase 4 prerequisite.
+- The journal is held in memory, so reloading the plugin erases it. Durable storage is a
+  Phase 4 prerequisite.
 - There is no write route.
 
 ## One core, two adapters

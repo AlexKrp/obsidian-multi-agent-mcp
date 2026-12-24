@@ -52,6 +52,7 @@ import type { Context, Next } from 'hono';
 import type { Env } from 'hono';
 
 import { ApiError } from '../../errors.js';
+import type { CredentialStore } from '../../core/auth/credentials.js';
 import { ChangeJournal } from '../../core/journal.js';
 import { nfcNormalise, type PathNormaliser } from '../../core/vault/paths.js';
 import type { VaultPorts } from '../../core/vault/ports.js';
@@ -63,6 +64,7 @@ import { registerHealth } from './routes/health.js';
 import { registerNoteLinks } from './routes/links.js';
 import { registerSearchRoutes } from './routes/search.js';
 import { registerSearchStatus } from './routes/search-status.js';
+import { registerSessions } from './routes/sessions.js';
 import { registerContext } from './routes/context.js';
 import type { SearchRuntime } from './routes/search-runtime.js';
 import { registerNote } from './routes/note.js';
@@ -95,6 +97,12 @@ import {
  */
 export const UNKNOWN_PLUGIN_VERSION = 'unknown';
 
+/** The part of the credential store the routes use. */
+export type SessionService = Pick<CredentialStore, 'open' | 'recordRead'>;
+
+/** The security scheme every operation but discovery uses. */
+export const BEARER_SCHEME = 'bearerAuth';
+
 /**
  * The core services the HTTP adapter is assembled from.
  *
@@ -126,8 +134,10 @@ export interface AppServices {
 	readonly vault?: VaultPorts;
 	/** Which surfaces are listening. Read per request so settings hot-apply. */
 	readonly transport?: TransportState;
-	/** The credential seam. Phase 1's default authenticates nobody. */
+	/** Who a token belongs to. The default lets everyone in, for the document generator and tests. */
 	readonly auth?: Authenticator;
+	/** Where sessions are opened and their reads counted. The same object as `auth` in a real install. */
+	readonly sessions?: SessionService;
 	/** Toggle state and third-party plugin availability. */
 	readonly features?: FeatureState;
 	/** The clock and the correlation-id source. */
@@ -209,6 +219,7 @@ export interface AppServices {
  * dependencies cannot be forgotten here.
  */
 export interface ResolvedAppServices extends CheckServices {
+	readonly sessions: SessionService | null;
 	readonly vault: VaultPorts | null;
 	readonly journal: ChangeJournal;
 	readonly runtime: RuntimeStatus;
@@ -236,6 +247,7 @@ export function resolveAppServices(services: AppServices): ResolvedAppServices {
 		vault: services.vault ?? null,
 		transport: services.transport ?? NO_TRANSPORTS,
 		auth: services.auth ?? anonymousAuthenticator,
+		sessions: services.sessions ?? null,
 		features: services.features ?? NO_FEATURES,
 		environment,
 		// Per app, not module state: two apps in one process must not share a
@@ -535,8 +547,11 @@ export function createApp(services: AppServices): OpenAPIHono {
 	// not-founds alike without each of them having to remember it.
 	app.use('*', vaultResponseHeaders);
 
+	app.openAPIRegistry.registerComponent('securitySchemes', BEARER_SCHEME, { type: 'http', scheme: 'bearer' });
+
 	const mount = { app, chain, journal: resolved.journal, environment: resolved.environment };
 	registerCapabilities(mount, resolved);
+	registerSessions(mount, resolved);
 	registerHealth(mount, resolved);
 	registerAudit(mount);
 	registerNote(mount, resolved);

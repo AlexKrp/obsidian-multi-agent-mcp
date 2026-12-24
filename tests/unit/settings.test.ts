@@ -17,6 +17,7 @@ import type { App } from 'obsidian';
 import { DEFAULT_SETTINGS, type PluginSettings } from '../../src/types.js';
 import { FEATURE_TOGGLES, type FeatureId } from '../../src/toggles.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
+import { CredentialStore } from '../../src/core/auth/credentials.js';
 import { createMockApp } from '../mocks/obsidian.js';
 
 vi.mock('obsidian', () => ({
@@ -85,6 +86,16 @@ function pluginOver(initial: Partial<PluginSettings> = {}) {
 				await this.saveSettings();
 				return { state: 'stopped' as const, host: settings.restHost, port: settings.restPort };
 			},
+			credentials: new CredentialStore(
+				{
+					read: () => settings.credentials,
+					write: async (credentials) => {
+						settings = { ...settings, credentials };
+						saved.push(settings);
+					},
+				},
+				() => Date.now(),
+			),
 			listenerHandle: () => null,
 			dependencyStatus: () => NO_DEPENDENCIES,
 			capabilities: () => ({
@@ -109,7 +120,13 @@ function tabOver(plugin: ReturnType<typeof pluginOver>) {
 	return tab as unknown as {
 		getControlValue(key: string): unknown;
 		setControlValue(key: string, value: unknown): Promise<void>;
-		getSettingDefinitions(): { type?: string; items?: { name?: string }[] }[];
+		getSettingDefinitions(): {
+			type?: string;
+			heading?: string;
+			items?: { name?: string; desc?: string; action?: () => void }[];
+			onDelete?: (index: number) => void;
+		}[];
+		hide(): void;
 		update(): void;
 	};
 }
@@ -206,10 +223,69 @@ describe('the tab it renders', () => {
 			'group',
 			'group',
 			'group',
+			'list',
+			'list',
+			'group',
 			'group',
 		]);
 		// The state row is the fix for the reference project's "plugin loaded, no server, no
 		// explanation" failure, so its presence is asserted rather than assumed.
 		expect(groups[1]?.items?.map((item) => item.name)).toContain('Server status');
+	});
+});
+
+describe('credentials', () => {
+	function groupOf(tab: ReturnType<typeof tabOver>, heading: string) {
+		const group = tab.getSettingDefinitions().find((each) => each.heading === heading);
+		if (group === undefined) {
+			throw new Error(`no ${heading} group`);
+		}
+		return group;
+	}
+	const rowOf = (tab: ReturnType<typeof tabOver>, name: string) =>
+		groupOf(tab, 'New credential').items?.find((item) => item.name?.startsWith(name));
+
+	it('creates a role, shows its token until the tab closes, and saves only the hash', async () => {
+		const plugin = pluginOver();
+		const tab = tabOver(plugin);
+		await tab.setControlValue('credentialLabel', ' editor ');
+		await tab.setControlValue('credentialRole', 'writer');
+		rowOf(tab, 'Create credential')?.action?.();
+		await vi.waitFor(() => expect(rowOf(tab, 'Copy the token for editor')).toBeDefined());
+
+		const token = rowOf(tab, 'Copy the token')?.desc?.split(' ')[0] ?? '';
+		expect((await plugin.plugin.credentials.identify(token))?.scopes).toContain('vault:update');
+		expect(JSON.stringify(plugin.saved)).not.toContain(token);
+
+		tab.hide();
+		expect(rowOf(tab, 'Copy the token')).toBeUndefined();
+	});
+
+	it('refuses a blank label rather than creating a credential nobody can recognise', async () => {
+		const plugin = pluginOver();
+		rowOf(tabOver(plugin), 'Create credential')?.action?.();
+		await Promise.resolve();
+		expect(plugin.plugin.settings.credentials).toEqual([]);
+	});
+
+	it('lists live sessions, ends the chosen one, and revokes a role with the rest', async () => {
+		const plugin = pluginOver();
+		const tab = tabOver(plugin);
+		const store = plugin.plugin.credentials;
+		const { credential } = await store.createRole({ label: 'team', role: 'reader', neverExpires: true });
+		store.open(credential.id, 'lead');
+		const { session } = store.open(credential.id, 'research-2');
+		store.recordRead(session.id, 'Alpha.md');
+
+		const drawn = groupOf(tab, 'Live sessions');
+		expect(drawn.items?.map((item) => item.name)).toEqual(['team: lead', 'team: research-2']);
+		expect(drawn.items?.[1]?.desc).toContain('1 reads · last note Alpha.md');
+
+		drawn.onDelete?.(0);
+		expect(store.sessions().map((each) => each.name)).toEqual(['research-2']);
+
+		groupOf(tab, 'Credentials').onDelete?.(0);
+		await vi.waitFor(() => expect(plugin.plugin.settings.credentials).toEqual([]));
+		expect(store.sessions()).toEqual([]);
 	});
 });

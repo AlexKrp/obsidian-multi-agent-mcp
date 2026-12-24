@@ -23,7 +23,7 @@
 
 import type { OpenAPIHono } from '@hono/zod-openapi';
 
-import { createApp, type AppServices } from '../adapters/http/app.js';
+import { BEARER_SCHEME, createApp, type AppServices } from '../adapters/http/app.js';
 import { API_VERSION } from '../types.js';
 
 /**
@@ -111,6 +111,7 @@ export function buildContract(services: AppServices = {}): Contract {
 		{
 			openapi: OPENAPI_VERSION,
 			info: { title: OPENAPI_TITLE, version: API_VERSION },
+			security: [{ [BEARER_SCHEME]: [] }],
 		},
 		{
 			unionPreferredType: 'oneOf',

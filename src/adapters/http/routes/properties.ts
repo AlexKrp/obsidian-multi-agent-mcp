@@ -56,7 +56,7 @@ import { budgetReport, createBudget, omitted, requireAcceptableByteBudget } from
 import { scopeExtension } from '../../../core/auth/scopes.js';
 import { successContent } from '../../../core/envelope.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
-import { contentEnvelope, errorRefusal, jsonBody } from '../schema.js';
+import { contentEnvelope, errorRefusal, jsonBody, SESSION_REFUSALS } from '../schema.js';
 import { admitVaultRead } from './search-runtime.js';
 import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 import {
@@ -134,6 +134,7 @@ export const route = createRoute({
 		404: errorRefusal(404, ['NOTE_NOT_FOUND'], 'The vault holds no note at that path.'),
 		413: errorRefusal(413, ['RESULT_LIMIT_EXCEEDED'], 'A budget above the published ceiling.'),
 		429: errorRefusal(429, ['RATE_LIMITED'], 'The read budget or the in-flight cap refused on arrival.'),
+		...SESSION_REFUSALS,
 		503: errorRefusal(503, ['TRANSPORT_DISABLED'], 'The REST listener is switched off.'),
 		500: errorRefusal(500, ['INTERNAL_ERROR'], 'A fault on this side.'),
 	},
@@ -189,6 +190,7 @@ export function registerNoteProperties(mount: RouteMount, services: ResolvedAppS
 					frontmatterWarnings: snapshot.parsed.warnings,
 				});
 
+				services.sessions?.recordRead(caller.identity.credentialId, path);
 				return c.json(
 					successContent(
 						{

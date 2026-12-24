@@ -256,3 +256,9 @@ export function errorRefusal(
 		...jsonBody(errorEnvelopeSchema),
 	};
 }
+
+/** The two login refusals every route that needs a session can answer with. */
+export const SESSION_REFUSALS = {
+	401: errorRefusal(401, ['AUTH_REQUIRED'], 'No live session. Open one with POST /v1/sessions.'),
+	403: errorRefusal(403, ['PERMISSION_DENIED'], "The session's role does not hold a scope this route needs."),
+};

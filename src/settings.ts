@@ -21,6 +21,7 @@ import {
 	type SettingDefinitionItem,
 } from 'obsidian';
 
+import type { Role } from './core/auth/credentials.js';
 import type AgenticObsidianPlugin from './main.js';
 import { FEATURE_TOGGLES, type FeatureId } from './toggles.js';
 
@@ -39,12 +40,29 @@ function featureIdFromKey(key: string): FeatureId | null {
 	return FEATURE_TOGGLES.some((toggle) => toggle.id === id) ? (id as FeatureId) : null;
 }
 
+function when(epochMs: number): string {
+	return new Date(epochMs).toLocaleString();
+}
+
+const EMPTY_DRAFT = { label: '', role: 'reader', neverExpires: false } as const;
+
 export class AgenticObsidianSettingTab extends PluginSettingTab {
 	private readonly plugin: AgenticObsidianPlugin;
+
+	/** The credential being filled in. Never saved. */
+	private draft: { label: string; role: Role; neverExpires: boolean } = EMPTY_DRAFT;
+
+	/** The token just created, shown until the tab closes or another replaces it. Never saved. */
+	private revealed: { readonly label: string; readonly token: string } | null = null;
 
 	constructor(app: App, plugin: AgenticObsidianPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
+	}
+
+	override hide(): void {
+		this.revealed = null;
+		super.hide();
 	}
 
 	/**
@@ -67,6 +85,15 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		}
 		if (key === 'restPort') {
 			return this.plugin.settings.restPort;
+		}
+		if (key === 'credentialLabel') {
+			return this.draft.label;
+		}
+		if (key === 'credentialRole') {
+			return this.draft.role;
+		}
+		if (key === 'credentialNeverExpires') {
+			return this.draft.neverExpires;
 		}
 		return undefined;
 	}
@@ -97,16 +124,21 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		if (key === 'restEnabled') {
 			await this.plugin.applyTransportSettings({ restEnabled: value === true });
 			this.update();
-			// Said once, at the moment it becomes true, because that is the only moment the
-			// user can act on it. `docs/audit-repository.md` R-004: the transport defaults to
-			// off, and no credential is composed yet, so enabling this makes every note in the
-			// vault readable by any process that can reach the loopback port. The capability
-			// report says so too; a Notice says it to the person holding the vault.
-			if (value === true) {
-				new Notice(
-					'The API is now serving your vault to any local process: no credential is required yet.',
-				);
+			if (value === true && this.plugin.settings.credentials.length === 0) {
+				new Notice('The server is on, but no agent can read anything until you create a credential.');
 			}
+			return;
+		}
+		if (key === 'credentialLabel' && typeof value === 'string') {
+			this.draft = { ...this.draft, label: value };
+			return;
+		}
+		if (key === 'credentialRole' && (value === 'reader' || value === 'writer')) {
+			this.draft = { ...this.draft, role: value };
+			return;
+		}
+		if (key === 'credentialNeverExpires') {
+			this.draft = { ...this.draft, neverExpires: value === true };
 			return;
 		}
 		if (key === 'restHost' && typeof value === 'string' && value.trim().length > 0) {
@@ -121,7 +153,15 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 	}
 
 	override getSettingDefinitions(): SettingDefinitionItem[] {
-		return [this.statusGroup(), this.serverGroup(), this.featuresGroup(), this.diagnosticsGroup()];
+		return [
+			this.statusGroup(),
+			this.serverGroup(),
+			this.newCredentialGroup(),
+			this.credentialsList(),
+			this.sessionsList(),
+			this.featuresGroup(),
+			this.diagnosticsGroup(),
+		];
 	}
 
 	/**
@@ -200,6 +240,138 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		return this.plugin.settings.restEnabled
 			? 'Not running. The server is enabled but no listener is bound.'
 			: 'Off. Enable the server above to let agents reach this vault.';
+	}
+
+	private newCredentialGroup(): SettingDefinitionItem {
+		const revealed = this.revealed;
+		return {
+			type: 'group',
+			heading: 'New credential',
+			items: [
+				{
+					name: 'Label',
+					desc: 'A name for you to recognise it by, such as the agent or client that will use it.',
+					control: { type: 'text' as const, key: 'credentialLabel', defaultValue: '' },
+				},
+				{
+					name: 'Role',
+					desc: 'A reader can read and search notes. A writer can also create and edit them.',
+					control: {
+						type: 'dropdown' as const,
+						key: 'credentialRole',
+						defaultValue: 'reader',
+						options: { reader: 'Reader', writer: 'Writer' },
+					},
+				},
+				{
+					name: 'Never expires',
+					desc:
+						'Off: the credential stops working after 30 days. Warning: a token that leaks and ' +
+						'never expires works until you notice and revoke it.',
+					control: { type: 'toggle' as const, key: 'credentialNeverExpires', defaultValue: false },
+				},
+				{
+					name: 'Create credential',
+					desc: 'Shows the token once. Only its hash is saved.',
+					action: () => {
+						this.run(() => this.createCredential());
+					},
+				},
+				...(revealed === null
+					? []
+					: [
+							{
+								name: `Copy the token for ${revealed.label}`,
+								desc: `${revealed.token} — copy it now. It is gone when you close this tab.`,
+								searchable: false,
+								action: () => {
+									this.run(async () => {
+										await navigator.clipboard.writeText(revealed.token);
+										new Notice('Token copied.');
+									});
+								},
+							},
+						]),
+			],
+		};
+	}
+
+	private credentialsList(): SettingDefinitionItem {
+		// Read once, so an index always names the row that was drawn.
+		const roles = this.plugin.settings.credentials;
+		return {
+			type: 'list',
+			heading: 'Credentials',
+			emptyState: 'None. No agent can connect.',
+			items: roles.map((role) => ({
+				name: role.label,
+				desc: [
+					role.role,
+					`${role.prefix}…`,
+					role.expires_at === null
+						? 'never expires'
+						: `${Date.now() >= role.expires_at ? 'expired' : 'expires'} ${when(role.expires_at)}`,
+					role.last_used_at === null ? 'never used' : `last opened a session ${when(role.last_used_at)}`,
+				].join(' · '),
+			})),
+			onDelete: (index) => {
+				const role = roles[index];
+				if (role !== undefined) {
+					this.run(async () => {
+						await this.plugin.credentials.revokeRole(role.id);
+						new Notice(`Revoked ${role.label} and ended its sessions.`);
+					});
+				}
+			},
+		};
+	}
+
+	private sessionsList(): SettingDefinitionItem {
+		const sessions = this.plugin.credentials.sessions();
+		return {
+			type: 'list',
+			heading: 'Live sessions',
+			emptyState: 'No agent is connected.',
+			items: sessions.map((session) => ({
+				name: session.name === null ? session.label : `${session.label}: ${session.name}`,
+				desc: [
+					session.id,
+					`started ${when(session.openedAt)}`,
+					`last used ${when(session.lastUsedAt)}`,
+					`${String(session.reads)} reads`,
+					...(session.lastNote === null ? [] : [`last note ${session.lastNote}`]),
+				].join(' · '),
+			})),
+			onDelete: (index) => {
+				const session = sessions[index];
+				if (session !== undefined) {
+					this.plugin.credentials.end(session.id);
+					this.update();
+				}
+			},
+		};
+	}
+
+	private async createCredential(): Promise<void> {
+		const label = this.draft.label.trim();
+		if (label === '') {
+			new Notice('Enter a label first.');
+			return;
+		}
+		const { token } = await this.plugin.credentials.createRole({ ...this.draft, label });
+		this.revealed = { label, token };
+		this.draft = EMPTY_DRAFT;
+	}
+
+	/** Run a button's work, redraw, and say so if the change could not be saved. */
+	private run(work: () => Promise<void>): void {
+		work()
+			.catch(() => {
+				new Notice('That could not be completed, so it may be undone when Obsidian restarts. Try again.', 0);
+			})
+			.finally(() => {
+				this.update();
+			});
 	}
 
 	/** Read-only rows describing what is live right now. */

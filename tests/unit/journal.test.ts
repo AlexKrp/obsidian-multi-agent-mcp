@@ -10,13 +10,14 @@ import {
 
 const ANON: JournalActor = {
 	actorId: 'anonymous',
+	parentId: null,
 	tier: 'anonymous',
 	clientId: null,
 	sessionId: null,
 };
 
 function agent(actorId: string): JournalActor {
-	return { actorId, tier: 'scoped', clientId: 'probe/1.0', sessionId: `s-${actorId}` };
+	return { actorId, parentId: 'cred_parent', tier: 'session', clientId: 'probe/1.0', sessionId: `s-${actorId}` };
 }
 
 function record(
@@ -241,7 +242,7 @@ describe('attribution', () => {
 		const entry = journal.append(record('request_rejected', agent('cred_7f3a')), 1);
 
 		expect(entry.actor.actorId).toBe('cred_7f3a');
-		expect(entry.actor.tier).toBe('scoped');
+		expect(entry.actor.tier).toBe('session');
 		// Hints are recorded because they are useful for debugging, and named untrusted
 		// because an agent supplied them and must not be able to set actorId.
 		expect(entry.actor.clientId).toBe('probe/1.0');

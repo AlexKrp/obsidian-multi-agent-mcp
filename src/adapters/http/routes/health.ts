@@ -49,7 +49,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { success } from '../../../core/envelope.js';
 import { scopeExtension } from '../../../core/auth/scopes.js';
 import type { ResolvedAppServices } from '../app.js';
-import { errorRefusal, jsonBody, readonlyArray, successEnvelope } from '../schema.js';
+import { errorRefusal, jsonBody, readonlyArray, successEnvelope, SESSION_REFUSALS } from '../schema.js';
 import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 
 /* ------------------------------------------------------------------------- *
@@ -114,9 +114,8 @@ const healthSchema = z
  *
  * ## Declared error responses
  *
- * 503 for a switched-off listener, as everywhere. 500 for a fault on this side. No
- * 401/403 in Phase 1 for the same reason the capabilities route declares none: the
- * chain cannot refuse, so declaring it would be a claim the build cannot honour.
+ * 503 for a switched-off listener, as everywhere. 500 for a fault on this side. 401 and 403
+ * as on every route that needs a session.
  */
 export const route = createRoute({
 	method: 'get',
@@ -134,6 +133,7 @@ export const route = createRoute({
 			description: 'The API is answering.',
 			...jsonBody(successEnvelope(healthSchema, 'HealthResponse')),
 		},
+		...SESSION_REFUSALS,
 		503: errorRefusal(503, ['TRANSPORT_DISABLED'], 'The REST listener is switched off.'),
 		500: errorRefusal(500, ['INTERNAL_ERROR'], 'A fault on this side.'),
 	},

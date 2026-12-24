@@ -65,7 +65,7 @@ import { searchText } from '../../../core/search/text.js';
 import type { SearchFilterInput } from '../../../core/search/prefilter.js';
 import type { ScanReport } from '../../../core/search/scan.js';
 import type { BudgetReport } from '../../../core/budget.js';
-import { errorRefusal, jsonBody } from '../schema.js';
+import { errorRefusal, jsonBody, SESSION_REFUSALS } from '../schema.js';
 import { deadlineRequirement, guardFor, type RouteMount, type RouteContext } from './mount.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
 import { cursorField, resultList, searchEnvelope } from '../search-schema.js';
@@ -306,6 +306,7 @@ export const textRoute = createRoute({
 		413: errorRefusal(413, ['RESULT_LIMIT_EXCEEDED', 'FILE_TOO_LARGE'], 'A budget above the published ceiling, or a body over the body limit.'),
 		415: errorRefusal(415, ['UNSUPPORTED_MEDIA_TYPE'], 'A Content-Type other than application/json.'),
 		429: errorRefusal(429, ['RATE_LIMITED'], 'The read budget or the concurrency cap refused on arrival.'),
+		...SESSION_REFUSALS,
 		503: errorRefusal(503, ['TRANSPORT_DISABLED'], 'The REST listener is switched off.'),
 		500: errorRefusal(500, ['INTERNAL_ERROR'], 'A fault on this side.'),
 	},
@@ -338,6 +339,7 @@ export const metadataRoute = createRoute({
 		413: errorRefusal(413, ['RESULT_LIMIT_EXCEEDED', 'FILE_TOO_LARGE'], 'A budget above the published ceiling, or a body over the body limit.'),
 		415: errorRefusal(415, ['UNSUPPORTED_MEDIA_TYPE'], 'A Content-Type other than application/json.'),
 		429: errorRefusal(429, ['RATE_LIMITED'], 'The read budget or the concurrency cap refused on arrival.'),
+		...SESSION_REFUSALS,
 		503: errorRefusal(503, ['TRANSPORT_DISABLED'], 'The REST listener is switched off.'),
 		500: errorRefusal(500, ['INTERNAL_ERROR'], 'A fault on this side.'),
 	},
@@ -576,6 +578,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 					},
 				);
 
+				services.sessions?.recordRead(scope.credentialId, null);
 				return c.json(
 					searchBody({
 						requestId: scope.requestId,
@@ -629,6 +632,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 					},
 				);
 
+				services.sessions?.recordRead(scope.credentialId, null);
 				return c.json(
 					searchBody({
 						requestId: scope.requestId,

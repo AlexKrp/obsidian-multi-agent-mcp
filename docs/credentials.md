@@ -21,28 +21,29 @@ should be physically incapable of deleting anything.
 
 ## The credential record
 
-A credential is a record, not a string.
+A credential is a record, not a string. This is a role credential as saved, from
+`src/core/auth/credentials.ts`. A session is a smaller in-memory record that points at it.
 
 ```ts
-interface Credential {
-  id: string;            // "cred_7f3a" or "sess_91be", never the token
-  parent_id: string | null;     // a session's role credential; null on a role
+interface RoleCredential {
+  id: string;            // "cred_7f3a…", never the token
   token_hash: string;    // sha256 of the secret. The secret is shown once
-  prefix: string;        // "aic_7f3a" — display only, cannot authenticate
+  prefix: string;        // "aic_7f3a", display only, cannot authenticate
   label: string;         // "research agent", "claude code"
   role: 'reader' | 'writer';
-  tier: 'scoped' | 'session';   // role credential | session
   scopes: Scope[];       // copied from the role when created, see "Roles"
   issued_at: number;
-  last_used_at: number | null;  // drives the "unused credential" cleanup view
+  last_used_at: number | null;  // when it last opened a session
   expires_at: number | null;
-  revoked_at: number | null;
 }
 ```
 
-`last_used_at` is stamped on every authenticated request. It is cheap, and it
-makes the settings list actionable: a credential unused for forty days is a
-credential to revoke. It also gives the "expiring this week" view teeth.
+A role credential's `last_used_at` is stamped when it opens a session, which is its only
+use. It makes the settings list actionable: a credential unused for forty days is a
+credential to revoke. A session's is stamped on every authenticated request.
+
+Revoking deletes the record. The journal keeps the id. A saved record that is malformed is
+ignored, never repaired, so a damaged expiry cannot become "never expires".
 
 For a role credential only `token_hash` is persisted; a session is never
 written to disk at all. A plaintext token exists once, when it is created. `prefix` exists so a human can tell two tokens
@@ -88,8 +89,9 @@ belong to no session.
   Later requests need both the role credential and the MCP session id, because the id
   alone proves nothing.
 - **HTTP:** the client calls `POST /v1/sessions` once with the role credential and uses
-  the returned token from then on. A role credential on any other authenticated route is
-  refused with `AUTH_REQUIRED` and an `open_session` recovery hint.
+  the returned token from then on. A missing token, a wrong one, an ended session, and a
+  role credential on any other authenticated route are all refused identically: with
+  `AUTH_REQUIRED` and an `open_session` recovery hint.
 
 A client may send a name for the session, such as `lead` or `research-2`. It is shown
 and journalled as an untrusted hint, never used to decide anything.
@@ -117,8 +119,9 @@ and look like one agent. Each needs its own connection to be seen separately.
 
 ### What the user sees
 
-The settings tab lists live sessions: role label, session name, started, last used, and
-the count of reads and writes, and the last note opened, with a button to end each one. Ended sessions leave the
+The settings tab lists live sessions: role label, session name, started, last used,
+the count of reads, and the last note opened, with a button to end each one. The count of
+writes joins them with the first write, in Phase 4. Ended sessions leave the
 list; their history stays in the journal, whose entries carry both the session id and
 the id of the role credential behind it.
 
@@ -313,8 +316,7 @@ freely, "which agent changed this" would be unanswerable and revocation would
 mean nothing. The agent's self-declared identity is recorded alongside, clearly
 marked as a hint.
 
-A journal entry, in the shape `src/core/journal.ts` actually produces, plus
-`parent_id`, which is an additive field that arrives with credentials. The
+A journal entry, in the shape `src/core/journal.ts` actually produces. The
 route publishes core's field names unchanged: a route that reshaped the entry
 would create a second vocabulary for the same fact.
 
@@ -367,10 +369,12 @@ request is authenticated it additionally reports a `caller` block:
   "label": "research agent",
   "tier": "session",
   "scopes": ["vault:read", "metadata:read", "search:read", "links:read"],
-  "last_used_at": "2026-09-26T14:02:58Z",
-  "expires_at": "2026-09-26T15:02:58Z"
+  "expires_at": "2026-09-26T15:02:58.000Z"
 }
 ```
+
+A token this build does not recognise gets no `caller` block rather than a refusal, because
+discovery must always answer. `authentication_required` says whether that matters.
 
 An agent therefore learns what it may do and what things cost in **one round
 trip**, instead of discovering its own permissions by trial and error.

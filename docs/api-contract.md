@@ -41,6 +41,7 @@ source of unexplained 404s.
 
 ```text
 GET  /v1/capabilities
+POST /v1/sessions
 GET  /v1/health
 GET  /v1/audit
 
@@ -90,7 +91,8 @@ OpenAPI extension:
 It is in the generated document rather than in a side table because the document
 is what an agent imports: a scope declared somewhere else is a scope an agent
 cannot read. A route that requires no credential declares nothing — `x-scopes` is
-absent from `GET /v1/capabilities`, which is reachable unauthenticated.
+absent from `GET /v1/capabilities`, which is reachable unauthenticated, and from
+`POST /v1/sessions`, which takes a role credential whatever its scopes.
 
 Every value must exist in `src/core/auth/scopes.ts`, which mirrors the scope list
 in [credentials.md](credentials.md). `task contract:check` fails the gate for one
@@ -105,6 +107,7 @@ Declared, rather than inferred per route:
 | Operation | Scopes | Why |
 | --- | --- | --- |
 | `/v1/capabilities` | none | Reachable without a credential, by design — discovery must not require one |
+| `/v1/sessions` | none | Takes a role credential instead of a session, and grants only what the role already holds |
 | `/v1/health` | `metadata:read` | Reports vault-derived state, so it is not free to anyone |
 | `/v1/audit` | `metadata:read` | Reads the change journal, which attributes operations to credentials |
 | `/v1/note`, `/v1/note/structure` | `vault:read`, `links:read` | Returns link counts, which is the whole-vault graph |
@@ -440,31 +443,49 @@ agent what exists, what it may do, and what things cost:
       "in_flight_wait_ms": 2000
     },
     "caller": {
-      "credential_id": "cred_7f3a",
-      "tier": "scoped",
-      "scopes": ["vault:read", "search:read"]
+      "credential_id": "sess_91be",
+      "label": "research agent",
+      "tier": "session",
+      "scopes": ["vault:read", "metadata:read", "search:read", "links:read"],
+      "expires_at": "2026-09-26T15:02:58.000Z"
     }
   },
   "meta": { "request_id": "req_1", "api_version": "v1", "warnings": [] }
 }
 ```
 
-`caller` is **absent** when the request is unauthenticated, not null. Phase 1
-has no credentials at all, so there is no caller to describe; a `null` block
-would suggest a caller that exists but declined to identify itself.
-
-`label`, `expires_at` and `last_used_at` are deliberately absent from this
-document. A label is a human-facing name for the settings UI, `expires_at`
-belongs to a credential that does not exist yet, and `last_used_at` is
-maintenance state rather than something an agent needs to make a decision. They
-return in Phase 3 with the credential that justifies them, rather than appearing
-now as fields nothing populates.
+`caller` is **absent** when the request carries no usable token, not null: a `null` block
+would suggest a caller that exists but declined to identify itself. `last_used_at` is left
+out because, for a session, it is always the time of this very request.
 
 The transport ids are `rest` and `mcp`. `rest` rather than `http` so that one
 name covers the surface regardless of the scheme it eventually serves over: TLS
 arrives in Phase 7 as an addition to the `servers` block, not as a renamed
 transport, and the same id appears in the `enable_transport` recovery hint that
 refuses a disabled one.
+
+## Sessions
+
+`POST /v1/sessions` exchanges a role credential, created by the user in settings, for a
+session. Every other route except `GET /v1/capabilities` needs one, sent as
+`Authorization: Bearer <token>`. The body is `{}` or `{ "name": "research-2" }`, and the
+answer is `201`:
+
+```json
+{
+  "credential_id": "sess_91be",
+  "parent_id": "cred_7f3a",
+  "label": "research agent",
+  "name": "research-2",
+  "scopes": ["vault:read", "metadata:read", "search:read", "links:read"],
+  "expires_at": "2026-09-26T15:02:58.000Z",
+  "token": "aic_…"
+}
+```
+
+Open one per agent: limits and the journal are kept per session. On `AUTH_REQUIRED` with an
+`open_session` recovery hint, open a new one. An eleventh live session on one role
+credential is refused with `RATE_LIMITED`. See [credentials.md](credentials.md).
 
 ## Note reads
 

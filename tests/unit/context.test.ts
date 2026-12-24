@@ -164,6 +164,7 @@ function gateWith(features: readonly FeatureId[] = ['context']): GateContext {
  */
 const ANONYMOUS_ACTOR: JournalActor = Object.freeze({
 	actorId: ANONYMOUS_CREDENTIAL_ID,
+	parentId: null,
 	tier: 'anonymous' as const,
 	clientId: null,
 	sessionId: null,

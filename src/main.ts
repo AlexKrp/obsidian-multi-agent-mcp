@@ -29,8 +29,8 @@
  *
  * - Two runtimes would be two vault revisions, so `in_flight_scans` would report half the
  *   truth and a cursor minted under one revision would be validated against another.
- * - The journal is core's, keyed on `credential_id`, so a client cannot escape its budget
- *   by switching transports.
+ * - One journal and one credential store outlive every rebind, so changing the port neither
+ *   erases the history nor logs every agent out.
  *
  * ## Teardown
  *
@@ -44,6 +44,8 @@ import { Notice, Plugin } from 'obsidian';
 import { serve } from '@hono/node-server';
 
 import { buildCapabilityReport, type CapabilityReport } from './core/capabilities/service.js';
+import { CredentialStore, parseRoleCredentials } from './core/auth/credentials.js';
+import { ChangeJournal } from './core/journal.js';
 import { createRuntime, type Runtime } from './core/runtime.js';
 import { LruResultCache } from './core/search/cache.js';
 import { createFallbackMatcher } from './core/search/matcher.js';
@@ -91,6 +93,24 @@ export default class AgenticObsidianPlugin extends Plugin {
 	 * at load with a stack trace instead of as a `500` on somebody's first call.
 	 */
 	private readonly runtime: Runtime = createRuntime();
+
+	/** Held here, not per listener, so a rebind does not erase the history. */
+	private readonly journal = new ChangeJournal();
+
+	/** Roles are saved with the settings; sessions live and die with this object. */
+	readonly credentials = new CredentialStore(
+		{
+			read: () => this.settings.credentials,
+			write: async (credentials) => {
+				this.settings = { ...this.settings, credentials };
+				await this.saveSettings();
+			},
+		},
+		() => Date.now(),
+	);
+
+	/** Advanced by every bind and by unload, so a bind that finishes late knows it was replaced. */
+	private bindGeneration = 0;
 
 	override async onload(): Promise<void> {
 		await this.loadSettings();
@@ -162,9 +182,11 @@ export default class AgenticObsidianPlugin extends Plugin {
 		 * user toggling the transport twenty times in the settings tab left twenty closures.
 		 *
 		 * The callback reads `this.listener` lazily, so one registration is sufficient however
-		 * many times the listener is replaced.
+		 * many times the listener is replaced. A bind still in flight has no listener to read yet,
+		 * so the generation tells it to stop itself when it arrives.
 		 */
 		this.register(() => {
+			this.bindGeneration += 1;
 			this.listener?.stop();
 		});
 
@@ -187,6 +209,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			restEnabled?: unknown;
 			restHost?: unknown;
 			restPort?: unknown;
+			credentials?: unknown;
 		} | null;
 		const requested = Array.isArray(stored?.features)
 			? stored.features.filter((value): value is string => typeof value === 'string')
@@ -211,6 +234,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 		// "that is not a port".
 		restHost: typeof stored?.restHost === 'string' ? stored.restHost : DEFAULT_SETTINGS.restHost,
 		restPort: typeof stored?.restPort === 'number' && Number.isInteger(stored.restPort) ? stored.restPort : DEFAULT_SETTINGS.restPort,
+			credentials: parseRoleCredentials(stored?.credentials),
 		};
 	}
 
@@ -324,6 +348,9 @@ export default class AgenticObsidianPlugin extends Plugin {
 	 * reason: a teardown that could not complete would leave the port held across a reload.
 	 */
 	private async startListener(): Promise<ListenerStatus> {
+		// Before the early return, so switching off also replaces a bind still in flight.
+		this.bindGeneration += 1;
+		const generation = this.bindGeneration;
 		if (!this.settings.restEnabled) {
 			return {
 				state: 'stopped',
@@ -357,6 +384,9 @@ export default class AgenticObsidianPlugin extends Plugin {
 				newRequestId: () => `req_${Math.random().toString(36).slice(2, 10)}`,
 			},
 			runtime: this.runtime,
+			journal: this.journal,
+			auth: this.credentials,
+			sessions: this.credentials,
 
 			// The search services. Built per listener rather than held on the plugin, so a
 			// settings change that restarts the transport does not silently swap the caches out
@@ -408,6 +438,9 @@ export default class AgenticObsidianPlugin extends Plugin {
 			},
 		);
 
+		if (generation !== this.bindGeneration) {
+			return handle.stop();
+		}
 		this.listener = handle;
 
 		// One subscription, doing both jobs. Two would be two places a bind failure could be

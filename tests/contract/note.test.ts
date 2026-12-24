@@ -422,7 +422,7 @@ describe('GET /v1/note', () => {
 		// must name the scope that was missing rather than "authorisation failed".
 		const withScopes = (scopes: readonly (typeof SCOPES)[number][]) => ({
 			identify: (): Promise<CallerIdentity | null> =>
-				Promise.resolve({ credentialId: 'cred_narrow', label: 'narrow', tier: 'scoped' as const, scopes }),
+				Promise.resolve({ credentialId: 'cred_narrow', label: 'narrow', tier: 'session' as const, parentId: 'cred_parent', expiresAt: null, scopes }),
 		});
 
 		// Enough to reach the vault but not the link graph, and `links:read` on its own — neither is
@@ -448,7 +448,7 @@ describe('GET /v1/note', () => {
 		const identity: CallerIdentity = {
 			credentialId: 'cred_reader',
 			label: 'reader',
-			tier: 'scoped',
+			tier: 'session', parentId: 'cred_parent', expiresAt: null,
 			scopes: ['vault:read', 'links:read'],
 		};
 		const { app, journal } = appWithMockVault(vault(), {

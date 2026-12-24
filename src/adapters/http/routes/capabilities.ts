@@ -191,9 +191,8 @@ const featureCapabilitySchema = z
  *
  * Optional, and absent rather than null when the request carried no credential:
  * `CallerIdentity.tier === null` **is** the unauthenticated marker, and a
- * `"caller": null` would be a third answer to a question with two. Phase 1 never
- * populates it, and the shape is declared from the first release so it is settled
- * before anything depends on it.
+ * `"caller": null` would be a third answer to a question with two. An unusable token gets no
+ * block either: discovery must answer, and `authentication_required` says whether it matters.
  */
 const callerSchema = z
 	.object({
@@ -201,6 +200,9 @@ const callerSchema = z
 		label: z.string(),
 		tier: z.enum(['scoped', 'session']),
 		scopes: readonlyArray(z.string()),
+		expires_at: z.string().nullable().openapi({
+			description: 'ISO 8601, or null when it does not expire. A session\'s moves forward with each request.',
+		}),
 	})
 	.openapi('Caller');
 
@@ -222,9 +224,8 @@ const capabilitiesSchema = z
 		 */
 		authentication_required: z.boolean().openapi({
 			description:
-				'False while no credential is composed, which means every caller is the anonymous ' +
-				'caller holding every scope and any local process can read the vault. True once the ' +
-				'credential store lands.',
+				'True when every route but this one needs a session, opened with POST /v1/sessions. ' +
+				'False when no credential store is composed, which means any local process can read the vault.',
 		}),
 		caller: callerSchema.optional(),
 	})
@@ -243,9 +244,7 @@ const capabilitiesSchema = z
  * 503 covers `TRANSPORT_DISABLED`: the route is registered but the listener serving
  * it is switched off, and docs/transport.md fixes that at 503 rather than a 404.
  * 500 covers a fault on this side. 401 and 403 are **not** declared: this route is
- * public in Phase 1 and its check chain asks for no scope, so declaring them would
- * tell an agent it may be refused here when it cannot. Phase 3 adds them back when
- * the credential store exists and the chain can actually refuse.
+ * public and asks for no scope, so it never refuses a caller, whatever token it sent.
  */
 export const route = createRoute({
 	method: 'get',
@@ -264,6 +263,7 @@ export const route = createRoute({
 	// `task contract:check` reads the extension and records in its own header that
 	// absence is not a finding, because nothing in a document distinguishes a public
 	// route from a forgotten one. Every other route in this adapter does declare.
+	security: [],
 	responses: {
 		200: {
 			description: 'The capability report.',
@@ -332,6 +332,7 @@ function capabilityData(services: ResolvedAppServices, caller: CallerState) {
 			label: caller.identity.label,
 			tier: caller.identity.tier,
 			scopes: caller.identity.scopes,
+			expires_at: caller.identity.expiresAt === null ? null : new Date(caller.identity.expiresAt).toISOString(),
 		},
 	};
 }
@@ -352,7 +353,7 @@ export function registerCapabilities(mount: RouteMount, services: ResolvedAppSer
 			...route,
 			middleware: guardFor(
 				mount.chain,
-				coreRouteRequirement(),
+				{ ...coreRouteRequirement(), credential: 'optional' },
 				mount.journal,
 				mount.environment,
 				'read_capabilities',

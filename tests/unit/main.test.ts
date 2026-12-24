@@ -32,6 +32,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { App } from 'obsidian';
 
+import type { CredentialStore } from '../../src/core/auth/credentials.js';
+
 import {
 	createMockApp,
 	emitVaultEvent,
@@ -47,6 +49,9 @@ const registrations = {
 	commands: [] as unknown[],
 	settingTabs: [] as unknown[],
 };
+
+/** The plugin's data file, so a second load reads what the first one saved. */
+const disk: { data: unknown } = { data: null };
 
 vi.mock('obsidian', () => ({
 	Notice: class {
@@ -72,9 +77,10 @@ vi.mock('obsidian', () => ({
 			registrations.commands.push(command);
 		}
 		loadData(): Promise<unknown> {
-			return Promise.resolve(null);
+			return Promise.resolve(disk.data);
 		}
-		saveData(): Promise<void> {
+		saveData(data: unknown): Promise<void> {
+			disk.data = JSON.parse(JSON.stringify(data));
 			return Promise.resolve();
 		}
 	},
@@ -98,18 +104,23 @@ vi.mock('obsidian', () => ({
 }));
 
 /** Every handle the fake bind returned, so a rebind can be counted without opening a socket. */
-const handles: Array<{ readonly stop: ReturnType<typeof vi.fn> }> = [];
+type Handler = (request: Request) => Promise<Response>;
+const handles: Array<{ readonly stop: ReturnType<typeof vi.fn>; readonly handler: Handler }> = [];
+
+/** What a bind waits for, so a test can act while one is in flight. */
+let portCheck: Promise<void> = Promise.resolve();
 
 vi.mock('../../src/adapters/http/listener.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../../src/adapters/http/listener.js')>()),
-	startListener: () => {
+	startListener: (_binding: unknown, options: { handler: Handler }) => {
 		const handle = {
 			stop: vi.fn(),
 			status: () => ({ state: 'listening', host: '127.0.0.1', port: 27131 }),
 			subscribe: () => () => {},
+			handler: options.handler,
 		};
 		handles.push(handle);
-		return Promise.resolve(handle);
+		return portCheck.then(() => handle);
 	},
 }));
 
@@ -133,6 +144,8 @@ const ALPHA = { path: 'Alpha.md', content: '# Alpha\n' };
 interface LoadedPlugin {
 	onload(): Promise<void>;
 	applyTransportSettings(changes: { readonly restEnabled?: boolean }): Promise<unknown>;
+	setFeatureEnabled(id: string, enabled: boolean): Promise<void>;
+	readonly credentials: CredentialStore;
 	/** `listener` is private on the class; this is the lifecycle fact under test. */
 	listener: unknown;
 }
@@ -157,6 +170,8 @@ beforeEach(() => {
 	registrations.commands.length = 0;
 	registrations.settingTabs.length = 0;
 	handles.length = 0;
+	disk.data = null;
+	portCheck = Promise.resolve();
 });
 
 describe('the composition root', () => {
@@ -233,5 +248,89 @@ describe('the composition root', () => {
 		// anonymous read surface is not open by default. A load must not bind a socket on
 		// its own; if it tried, `startListener` would run against the real `serve` here.
 		expect(plugin.listener).toBeNull();
+	});
+
+	it('stops a listener whose bind finishes after the plugin unloaded', async () => {
+		const plugin = await load(createMockApp());
+
+		const bind = plugin.applyTransportSettings({ restEnabled: true });
+		// Up to the bind itself, which is where a real one waits for the port check.
+		while (handles.length === 0) {
+			await Promise.resolve();
+		}
+		registrations.cleanups[0]?.();
+		await bind;
+
+		expect(handles[0]?.stop).toHaveBeenCalledTimes(1);
+		expect(plugin.listener).toBeNull();
+	});
+});
+
+describe('switching the server off while it is still starting', () => {
+	it('stops the listener that arrives late', async () => {
+		let finish = (): void => {};
+		portCheck = new Promise((resolve) => {
+			finish = resolve;
+		});
+		const plugin = await load(createMockApp());
+		const on = plugin.applyTransportSettings({ restEnabled: true });
+		await vi.waitFor(() => expect(handles).toHaveLength(1));
+		await plugin.applyTransportSettings({ restEnabled: false });
+		finish();
+		await on;
+
+		expect(handles).toHaveLength(1);
+		expect(handles[0]?.stop).toHaveBeenCalled();
+		expect(plugin.listener).toBeNull();
+	});
+});
+
+describe('roles and sessions across the plugin lifecycle', () => {
+	const role = { label: 'research agent', role: 'reader', neverExpires: false } as const;
+	const ask = (path: string, token: string, body?: object): Promise<Response> => {
+		const handler = handles.at(-1)?.handler;
+		if (handler === undefined) {
+			throw new Error('no listener was started');
+		}
+		return handler(
+			new Request(`http://127.0.0.1:27131${path}`, {
+				headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+				...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+			}),
+		);
+	};
+
+	it('keeps a role through an unrelated settings change and a restart, and never saves its token', async () => {
+		const plugin = await load(createMockApp());
+		const { credential, token } = await plugin.credentials.createRole(role);
+		await plugin.setFeatureEnabled('context', true);
+
+		expect(JSON.stringify(disk.data)).not.toContain(token);
+		const restarted = await load(createMockApp());
+		expect((await restarted.credentials.identify(token))?.credentialId).toBe(credential.id);
+	});
+
+	it('requires a session on the shipped composition', async () => {
+		const plugin = await load(createMockApp({ files: [ALPHA] }));
+		await plugin.applyTransportSettings({ restEnabled: true });
+
+		expect((await ask('/v1/note?path=Alpha.md', 'nonsense')).status).toBe(401);
+		const report = (await (await ask('/v1/capabilities', 'nonsense')).json()) as {
+			data: { authentication_required: boolean };
+		};
+		expect(report.data.authentication_required).toBe(true);
+	});
+
+	it('keeps the journal and the live sessions when the listener restarts', async () => {
+		const plugin = await load(createMockApp());
+		await plugin.applyTransportSettings({ restEnabled: true });
+		const { token } = await plugin.credentials.createRole(role);
+		const opened = (await (await ask('/v1/sessions', token, {})).json()) as { data: { token: string } };
+
+		await plugin.applyTransportSettings({ restEnabled: true });
+
+		const audit = await ask('/v1/audit?operation=session_opened', opened.data.token);
+		expect(audit.status).toBe(200);
+		expect(((await audit.json()) as { data: { entries: unknown[] } }).data.entries).toHaveLength(1);
 	});
 });

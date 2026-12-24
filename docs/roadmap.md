@@ -14,7 +14,7 @@ vault safely, with every agent session visible.
 | 0 Foundation | Complete | — |
 | 1 Core read path | Complete | One agent can read and search |
 | 2 Team reads | Complete | Five agents can read at once, proven in real Obsidian |
-| 3 Roles and sessions | **Next** | You decide what agents may do, and see who is connected |
+| 3 Roles and sessions | **Built**, load test in real Obsidian still to run | You decide what agents may do, and see who is connected |
 | 5a Read-only MCP | Planned | Agents connect with no code, get a session automatically, and read as a team |
 | 4 Safe writes | Planned | Agents edit notes without losing work, and you can undo |
 | 5b MCP write tools | Planned | The same MCP agents can edit |
@@ -95,7 +95,8 @@ the editor stays responsive, window visible or hidden.
 
 ## Phase 3 — Roles and sessions
 
-The design is [credentials.md](credentials.md).
+The design is [credentials.md](credentials.md). Task by task in
+[phase-3-tracker.md](phase-3-tracker.md).
 
 1. **One journal per plugin**, so a listener restart no longer erases it.
 2. **Role store:** `reader` and `writer`, only the token hash saved, and saved in a way
@@ -104,8 +105,8 @@ The design is [credentials.md](credentials.md).
    most 10 live per role credential.
 4. **Login check:** a session is required on every vault route. `/v1/capabilities` stays
    open without one.
-5. **Attribution:** `parent_id` and a session-opened event in the journal, plus read and
-   write counts and the last note for each live session.
+5. **Attribution:** `parent_id` and a session-opened event in the journal, plus a read
+   count and the last note for each live session. The write count comes with Phase 4.
 6. **Settings screen:** create and revoke roles, see and end live sessions.
 
 **Exit check:** two sessions from one role credential appear separately, each with its own

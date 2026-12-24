@@ -34,16 +34,13 @@
  * 5 requires enforcement to live in the core service layer so HTTP and MCP cannot
  * disagree, and a second implementation here is exactly how they would.
  *
- * ## Phase 1 is unauthenticated, and the seam is marked
+ * ## Who may call what
  *
- * Step 2 yields the anonymous caller, `ANONYMOUS_CREDENTIAL_ID` from
- * `src/core/ratelimit.ts` — the same sentinel the limiter buckets by, so an
- * unauthenticated request lands in one honest budget rather than in a fresh one
- * per call. The anonymous caller holds **every** canonical scope, which is
- * deliberate and temporary: there is no credential to restrict it with, and
- * Phase 1 has no write surface. `Authenticator.identify` is where Phase 3's
- * credential store slots in, and it is the only thing between step 2 and a real
- * identity — no other line of this file needs to change when it arrives.
+ * A route needs a session unless it says otherwise (`CheckRequirement.credential`):
+ * `POST /v1/sessions` needs a role credential, and `GET /v1/capabilities` answers anyone.
+ * `src/main.ts` composes the real `CredentialStore`. The default, `anonymousAuthenticator`,
+ * is for building the contract document and for tests: it lets everyone in with every scope,
+ * and an app built with it serves nothing until a transport is composed too.
  *
  * ## The clock is injected, so every time-dependent rule is testable
  *
@@ -126,14 +123,18 @@ export type CredentialTier = 'scoped' | 'session';
  */
 export interface CallerIdentity {
 	readonly credentialId: string;
+	/** The role credential behind a session; null for any other caller. */
+	readonly parentId: string | null;
 	readonly label: string;
 	/** Which tier minted this identity, or `null` for the unauthenticated caller. */
 	readonly tier: CredentialTier | null;
 	readonly scopes: readonly Scope[];
+	/** Epoch milliseconds, or null when it does not expire. */
+	readonly expiresAt: number | null;
 }
 
 /**
- * The credential seam, and the single line Phase 3 replaces.
+ * The credential seam. `CredentialStore` in `src/core/auth/credentials.ts` implements it.
  *
  * `identify` receives the presented bearer token, or `null` when the request
  * carried no `Authorization` header, and returns an identity or `null` when the
@@ -203,26 +204,27 @@ export const NO_TRANSPORTS: TransportState = Object.freeze({
 });
 
 /**
- * The anonymous caller: no credential, every scope, memory-only by construction.
+ * The anonymous caller: no credential, every scope.
  *
- * Holding every canonical scope is the Phase 1 situation stated plainly rather
- * than faked: there is no credential store, so there is nothing to authorise
- * against, and the surface is loopback-only with no write route registered. When
- * Phase 3's store arrives, `Authenticator.identify` returns a real identity with
- * the scopes the user selected and this constant becomes unreachable.
+ * Reachable only through `anonymousAuthenticator`, which no shipped composition uses.
  *
  * It is exported so a test can assert against the same object the chain uses,
  * rather than a copy that could drift from it.
  */
 export const ANONYMOUS_CALLER: CallerIdentity = Object.freeze({
 	credentialId: ANONYMOUS_CREDENTIAL_ID,
+	parentId: null,
 	label: 'anonymous',
 	tier: null,
 	scopes: Object.freeze([...SCOPES]),
+	expiresAt: null,
 });
 
+/** Who a public route sees when the token is missing or unusable: nobody, holding nothing. */
+const UNIDENTIFIED_CALLER: CallerIdentity = Object.freeze({ ...ANONYMOUS_CALLER, scopes: Object.freeze([]) });
+
 /**
- * The Phase 1 authenticator: every caller is the anonymous caller.
+ * The authenticator for an app with no credential store: every caller is the anonymous caller.
  *
  * A presented token is ignored rather than compared, because there is nothing to
  * compare it against. It is also never echoed, never logged, and never recorded —
@@ -289,6 +291,11 @@ export interface CheckRequirement {
 	 * branch, and A16's pre-filter stop could never see a deadline.
 	 */
 	readonly deadlineMs?: number | RequestDeadlineResolver;
+	/**
+	 * Which kind of credential the route takes. Absent means `session`, so a route that says
+	 * nothing is protected.
+	 */
+	readonly credential?: 'session' | 'role' | 'optional';
 }
 
 /**
@@ -487,33 +494,49 @@ function transportStep(services: CheckServices): CheckStep {
 }
 
 /**
- * Step 2: who is this?
+ * Step 2: who is this, and is it the kind of credential this route takes?
  *
- * Always yields an identity in Phase 1, because `anonymousAuthenticator` is the
- * default and cannot refuse. The `null` branch exists for Phase 3 and is exercised
- * by a stub in the test, so the code path is not shipped untested.
- *
- * The refusal says no more than it must: not whether the header was absent or
- * the token was wrong, and never anything about the token. docs/security.md
- * forbids credential values in any field, and "was it even present" is the kind of
- * detail that helps an attacker more than an operator.
+ * The refusal is the same whether the token was missing, wrong, expired, or the wrong kind:
+ * nothing can be probed, and the remedy is the same too. The identity is published before the
+ * kind is judged, so a known credential refused here is journalled by name.
  */
 function authenticateStep(services: CheckServices): CheckStep {
 	return {
 		name: 'authenticate',
 		async run(run) {
-			const presented = bearerTokenOf(run.request);
-			const identity = await services.auth.identify(presented);
-			if (identity === null) {
-				throw new ApiError(
-					'AUTH_REQUIRED',
-					'This request needs a credential. Send it as "Authorization: Bearer <token>".',
-					{ retryable: false },
-				);
+			const needs = run.requirement.credential ?? 'session';
+			run.identity = await services.auth.identify(bearerTokenOf(run.request));
+			if (needs === 'optional') {
+				run.identity ??= UNIDENTIFIED_CALLER;
+				return;
 			}
-			run.identity = identity;
+			if (run.identity !== null && (run.identity.tier === 'scoped') === (needs === 'role')) {
+				return;
+			}
+			throw needs === 'role' ? roleRequired() : sessionRequired();
 		},
 	};
+}
+
+function sessionRequired(): ApiError {
+	return new ApiError(
+		'AUTH_REQUIRED',
+		'This request needs a live session. Open one with POST /v1/sessions, using a role credential, ' +
+			'and send its token as "Authorization: Bearer <token>".',
+		{
+			retryable: false,
+			recovery: { action: 'open_session', parameters: { method: 'POST', path: '/v1/sessions' } },
+		},
+	);
+}
+
+function roleRequired(): ApiError {
+	return new ApiError(
+		'AUTH_REQUIRED',
+		'Opening a session needs a role credential, sent as "Authorization: Bearer <token>". ' +
+			'The user creates one in Obsidian settings → Agentic Obsidian → Credentials.',
+		{ retryable: false, recovery: { action: 'mint_credential' } },
+	);
 }
 
 /**

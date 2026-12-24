@@ -131,6 +131,7 @@ KNOWN_CYCLES: tuple[tuple[str, ...], ...] = (
         "src/adapters/http/routes/revision.ts",
         "src/adapters/http/routes/search-status.ts",
         "src/adapters/http/routes/search.ts",
+        "src/adapters/http/routes/sessions.ts",
         "src/adapters/http/routes/structure.ts",
     ),
     # The plugin lifecycle and the settings tab, which reads the shape `main.ts`

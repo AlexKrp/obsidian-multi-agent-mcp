@@ -102,7 +102,7 @@ src/
     ratelimit.ts, runtime.ts   per-credential and global concurrency
     journal.ts           the change journal
     cursor.ts            opaque pagination
-    auth/scopes.ts       scopes and tiers
+    auth/                scopes; role credentials and sessions
     dependencies.ts      the DependencyProbe port
     capabilities/, features/   the capability report; toggle enforcement
     vault/, search/, context/  paths, revisions, markdown, scanning

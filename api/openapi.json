@@ -4,7 +4,18 @@
     "title": "Agentic Obsidian API",
     "version": "v1"
   },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
   "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
     "schemas": {
       "AuditPage": {
         "type": "object",
@@ -92,13 +103,21 @@
             "items": {
               "type": "string"
             }
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, or null when it does not expire. A session's moves forward with each request."
           }
         },
         "required": [
           "credential_id",
           "label",
           "tier",
-          "scopes"
+          "scopes",
+          "expires_at"
         ]
       },
       "CapabilityReport": {
@@ -133,7 +152,7 @@
           },
           "authentication_required": {
             "type": "boolean",
-            "description": "False while no credential is composed, which means every caller is the anonymous caller holding every scope and any local process can read the vault. True once the credential store lands."
+            "description": "True when every route but this one needs a session, opened with POST /v1/sessions. False when no credential store is composed, which means any local process can read the vault."
           },
           "caller": {
             "$ref": "#/components/schemas/Caller"
@@ -704,6 +723,13 @@
           "actor_id": {
             "type": "string"
           },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The role credential that opened the session. Null for any other actor."
+          },
           "tier": {
             "type": "string",
             "enum": [
@@ -729,6 +755,7 @@
         },
         "required": [
           "actor_id",
+          "parent_id",
           "tier",
           "client_id",
           "session_id"
@@ -754,7 +781,8 @@
               "write_applied",
               "write_rejected",
               "undo_applied",
-              "context_served"
+              "context_served",
+              "session_opened"
             ],
             "example": "request_rejected"
           },
@@ -1330,6 +1358,17 @@
           "reason"
         ]
       },
+      "OpenSessionRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "What to call this session, such as \"lead\" or \"research-2\". Shown to the user and journalled as an untrusted hint; it decides nothing."
+          }
+        }
+      },
       "OutboundLink": {
         "type": "object",
         "properties": {
@@ -1882,6 +1921,74 @@
           "meta"
         ]
       },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "credential_id": {
+            "type": "string",
+            "example": "sess_91be2c04d7a3f581"
+          },
+          "parent_id": {
+            "type": "string",
+            "description": "The role credential that opened it."
+          },
+          "label": {
+            "type": "string",
+            "description": "The role credential's label."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "ISO 8601. Moves forward with each request, up to the expiry of the role credential."
+          },
+          "token": {
+            "type": "string",
+            "description": "Send as \"Authorization: Bearer <token>\" on every later request. Returned only here."
+          }
+        },
+        "required": [
+          "credential_id",
+          "parent_id",
+          "label",
+          "name",
+          "scopes",
+          "expires_at",
+          "token"
+        ]
+      },
+      "SessionResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/Session"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
       "TextSearchFilters": {
         "type": "object",
         "properties": {
@@ -2013,6 +2120,7 @@
         ],
         "summary": "Report what this API offers, what is enabled, and what it costs.",
         "description": "Reachable without a credential. Reports core capabilities, every feature with its state and the reason it is unavailable, the transports actually listening, and the published limits. Leaks nothing sensitive: no credential, no vault content, no path.",
+        "security": [],
         "responses": {
           "200": {
             "description": "The capability report.",
@@ -2020,6 +2128,108 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CapabilityResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions": {
+      "post": {
+        "operationId": "open_session",
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Open a session with a role credential.",
+        "description": "Send the role credential the user created in settings, once, and use the returned token from then on. Every other route except GET /v1/capabilities needs a session. One session per agent: limits and the audit journal are kept per session. A session has the scopes of its role, ends after one hour unused or when the plugin reloads, and dies with its role credential.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new session and its token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not valid JSON, or a name that is too long. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is not a live role credential. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A body over the body limit. One of: FILE_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A Content-Type other than application/json. One of: UNSUPPORTED_MEDIA_TYPE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The role credential has too many live sessions. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -2065,6 +2275,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -2135,7 +2365,8 @@
                 "write_applied",
                 "write_rejected",
                 "undo_applied",
-                "context_served"
+                "context_served",
+                "session_opened"
               ],
               "description": "Only entries for this operation."
             },
@@ -2193,6 +2424,26 @@
           },
           "400": {
             "description": "A query value or a cursor this API did not issue. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2315,6 +2566,26 @@
               }
             }
           },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The vault holds no note at that path. One of: NOTE_NOT_FOUND.",
             "content": {
@@ -2405,6 +2676,26 @@
           },
           "400": {
             "description": "A path that failed the path policy, or a missing one. One of: INVALID_PATH, INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2538,6 +2829,26 @@
               }
             }
           },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The vault holds no note at that path. One of: NOTE_NOT_FOUND.",
             "content": {
@@ -2652,6 +2963,26 @@
           },
           "400": {
             "description": "A path that failed the path policy, or a missing one. One of: INVALID_PATH, INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2806,6 +3137,26 @@
               }
             }
           },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The vault holds no note at that path. One of: NOTE_NOT_FOUND.",
             "content": {
@@ -2906,6 +3257,26 @@
           },
           "400": {
             "description": "A body that is not valid JSON, or a field this API does not accept. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3022,6 +3393,26 @@
               }
             }
           },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "413": {
             "description": "A budget above the published ceiling, or a body over the body limit. One of: RESULT_LIMIT_EXCEEDED, FILE_TOO_LARGE.",
             "content": {
@@ -3093,6 +3484,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -3176,8 +3587,18 @@
               }
             }
           },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "A credential too narrow for this route. One of: PERMISSION_DENIED.",
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
             "content": {
               "application/json": {
                 "schema": {

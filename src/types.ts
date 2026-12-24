@@ -25,6 +25,7 @@
  * invariants".
  */
 import type { BudgetReport, OmittedItem } from './core/budget.js';
+import type { RoleCredential } from './core/auth/credentials.js';
 import type { FeatureId } from './toggles.js';
 // The bind defaults are one fact, so they are imported rather than restated. A literal
 // copied here would be a second published block for the same value, which is exactly
@@ -209,9 +210,9 @@ export const API_VERSION = 'v1';
 /**
  * Persisted plugin settings.
  *
- * Secrets are deliberately absent. Nothing in this interface may hold an API
- * key, a TLS private key, or any other credential: those are stored outside
- * synced plugin data. See AGENTS.md, "Security defaults".
+ * Secrets are deliberately absent, because this file may sync. Nothing here may hold a
+ * token, a TLS private key, or any other secret; a role credential is saved as a hash.
+ * See AGENTS.md, "Security defaults".
  */
 export interface PluginSettings {
 	/** Ids of the features the user has explicitly enabled. Everything else is off. */
@@ -231,6 +232,8 @@ export interface PluginSettings {
 	readonly restHost: string;
 	/** Port to bind. `DEFAULT_PORT` rather than an ephemeral port, so the address is stable. */
 	readonly restPort: number;
+	/** Role credentials, hashed. Here so that every settings save carries them. */
+	readonly credentials: readonly RoleCredential[];
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -239,4 +242,5 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	restEnabled: false,
 	restHost: DEFAULT_BINDING_HOST,
 	restPort: DEFAULT_PORT,
+	credentials: [],
 };

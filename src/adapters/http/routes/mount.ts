@@ -92,9 +92,7 @@ function readHeader(request: Request, header: string): string | null {
  *
  * ## Why the anonymous sentinel rather than "no actor"
  *
- * `JournalActor.actorId` is a non-nullable string, and `src/core/journal.ts` states why:
- * "the anonymous caller is a real identity in Phase 1, and pretending otherwise would put
- * a placeholder in the field that undo depends on". A refusal at step 2 leaves the chain
+ * `JournalActor.actorId` is a non-nullable string. A refusal at step 2 usually leaves the chain
  * with no `CallerState` at all, so there is no identity to read — and
  * `ANONYMOUS_CREDENTIAL_ID` is the same value `ANONYMOUS_CALLER` carries and the same one
  * the rate limiter buckets by, so an unauthenticated refusal lands in one honest place.
@@ -120,6 +118,7 @@ export function actorOf(identity: CallerIdentity | null, request: Request): Jour
 	if (identity === null || identity.tier === null) {
 		return {
 			actorId: ANONYMOUS_CREDENTIAL_ID,
+			parentId: null,
 			tier: 'anonymous',
 			clientId,
 			sessionId,
@@ -127,6 +126,7 @@ export function actorOf(identity: CallerIdentity | null, request: Request): Jour
 	}
 	return {
 		actorId: identity.credentialId,
+		parentId: identity.parentId,
 		tier: identity.tier,
 		clientId,
 		sessionId,

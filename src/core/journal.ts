@@ -123,6 +123,7 @@ export const JOURNAL_OPERATIONS = [
 	'write_rejected',
 	'undo_applied',
 	'context_served',
+	'session_opened',
 ] as const;
 
 export type JournalOperation = (typeof JOURNAL_OPERATIONS)[number];
@@ -130,13 +131,14 @@ export type JournalOperation = (typeof JOURNAL_OPERATIONS)[number];
 /**
  * Who did it.
  *
- * `actorId` is null only while no credential system exists. It is never filled from a
- * request: the anonymous caller is a real identity in Phase 1, and pretending otherwise
- * would put a placeholder in the field that undo depends on.
+ * `actorId` is never null and never filled from a request. A refused login has no session to
+ * name, so it is recorded under the anonymous sentinel with `tier: 'anonymous'`.
  */
 export interface JournalActor {
-	/** Server-side identity. `ANONYMOUS_CREDENTIAL_ID` until credentials ship. */
+	/** Server-side identity: the session's id, or `ANONYMOUS_CREDENTIAL_ID` when nobody was identified. */
 	readonly actorId: string;
+	/** Server-side: the role credential that opened the session. Null for any other actor. */
+	readonly parentId: string | null;
 	readonly tier: 'scoped' | 'session' | 'anonymous';
 	/** Untrusted agent hint. Never used for attribution. */
 	readonly clientId: string | null;

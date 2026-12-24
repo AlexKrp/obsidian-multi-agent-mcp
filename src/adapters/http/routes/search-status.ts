@@ -36,7 +36,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 
 import { scopeExtension } from '../../../core/auth/scopes.js';
 import { success } from '../../../core/envelope.js';
-import { successEnvelope, errorRefusal, jsonBody, readonlyArray } from '../schema.js';
+import { successEnvelope, errorRefusal, jsonBody, readonlyArray, SESSION_REFUSALS } from '../schema.js';
 import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 import { SEARCH_PROVIDERS } from '../search-schema.js';
 import type { ResolvedAppServices } from '../app.js';
@@ -96,6 +96,7 @@ const route = createRoute({
 			description: 'Search availability. Nothing here is content, so nothing here can be truncated.',
 			...jsonBody(successEnvelope(searchStatusSchema, 'SearchStatusResponse')),
 		},
+		...SESSION_REFUSALS,
 		503: errorRefusal(503, ['TRANSPORT_DISABLED'], 'The REST listener is switched off.'),
 		500: errorRefusal(500, ['INTERNAL_ERROR'], 'A fault on this side.'),
 	},

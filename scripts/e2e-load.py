@@ -80,30 +80,11 @@ def seed(vault: pathlib.Path) -> None:
     sys.exit("e2e: Obsidian did not index the generated notes in time")
 
 
-def prepare(agents: int) -> dict:
-    """Start the listener, give each request its own identity, and watch long tasks.
-
-    Every real caller is `anonymous` until sessions exist, so all agents would share
-    one slot. The wrapper lends each admitted request a free identity. It lives only in
-    this renderer: the shipped plugin has no switch for it, and a reload removes it.
-    """
+def prepare() -> dict:
+    """Start the listener, create one role credential for the team, and watch long tasks."""
     return evaluate(
         """(async()=>{
-        const p=%s, load=(window.__load??={real:p.runtime});
-        const real=load.real, pool=Array.from({length:%d},(_,i)=>`agent-${i+1}`);
-        load.used=new Set();
-        p.runtime={...real,admit:async(o)=>{
-            const id=pool.shift();
-            if(id===undefined) throw new Error('no free identity');
-            load.used.add(id);
-            let admission;
-            try { admission=await real.admit({...o,credentialId:id}); }
-            catch(error) { pool.push(id); throw error; }
-            const release=admission.release.bind(admission);
-            let returned=false;
-            admission.release=()=>{ release(); if(!returned){ returned=true; pool.push(id); } };
-            return admission;
-        }};
+        const p=%s, load=(window.__load??={});
         load.long=[];
         load.observer?.disconnect();
         load.observer=new PerformanceObserver((l)=>load.long.push(...l.getEntries().map((e)=>e.duration)));
@@ -113,8 +94,9 @@ def prepare(agents: int) -> dict:
             await new Promise((r)=>window.setTimeout(r,100));
             status=p.listenerHandle().status();
         }
-        return {...status,failure:status.failure?.message};
-        })()""" % (PLUGIN, agents)
+        const role=await p.credentials.createRole({label:'load test',role:'reader',neverExpires:false});
+        return {...status,failure:status.failure?.message,role:role.credential.id,token:role.token};
+        })()""" % PLUGIN
     )
 
 
@@ -144,10 +126,24 @@ def set_window(mode: str, hidden_for: float) -> None:
     time.sleep(max(0, hidden_for - since))
 
 
+def open_session(port: int, role_token: str, name: str) -> str:
+    """Exchange the role credential for one agent's own session, as a real client does."""
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=90)
+    connection.request("POST", "/v1/sessions", json.dumps({"name": name}), {
+        "authorization": f"Bearer {role_token}", "content-type": "application/json",
+    })
+    response = connection.getresponse()
+    payload = json.loads(response.read())
+    connection.close()
+    if response.status != 201:
+        sys.exit(f"e2e: no session was opened: {payload.get('error')}")
+    return payload["data"]["token"]
+
+
 class Agent(threading.Thread):
-    def __init__(self, index: int, port: int, clock: "Clock") -> None:
+    def __init__(self, index: int, port: int, token: str, clock: "Clock") -> None:
         super().__init__(daemon=True)
-        self.index, self.port, self.clock = index, port, clock
+        self.index, self.port, self.token, self.clock = index, port, token, clock
         self.records: list[dict] = []
         self.error: str | None = None
 
@@ -157,7 +153,9 @@ class Agent(threading.Thread):
         refused = 0
         for _ in range(2):
             connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=90)
-            headers = {"content-type": "application/json"} if body else {}
+            headers = {"authorization": f"Bearer {self.token}"}
+            if body:
+                headers["content-type"] = "application/json"
             connection.request(method, path, json.dumps(body) if body else None, headers)
             response = connection.getresponse()
             payload = json.loads(response.read())
@@ -232,7 +230,7 @@ def main() -> int:
     options = parser.parse_args()
 
     seed(pathlib.Path(os.environ["E2E_VAULT"]))
-    status = prepare(options.agents)
+    status = prepare()
     if status["state"] != "listening":
         sys.exit(f"e2e: the listener did not start: {status}")
     set_window(options.window, options.hidden_for)
@@ -241,14 +239,18 @@ def main() -> int:
     evaluate("(window.__load.long.length=0,true)")
 
     clock = Clock(options.agents, options.seconds)
-    team = [Agent(index, status["port"], clock) for index in range(options.agents)]
+    team = [
+        Agent(index, status["port"], open_session(status["port"], status["token"], f"agent-{index}"), clock)
+        for index in range(options.agents)
+    ]
     for agent in team:
         agent.start()
     for agent in team:
         agent.join()
     time.sleep(0.5)
     after = evaluate(
-        f"({{held:{PLUGIN}.runtime.inFlightScans(),used:window.__load.used.size,"
+        f"({{held:{PLUGIN}.runtime.inFlightScans(),reads:{PLUGIN}.credentials.sessions()"
+        f".filter((s)=>s.parentId==={json.dumps(status['role'])}).map((s)=>s.reads),"
         "long:window.__load.long})"
     )
     # Ten chained zero-delay timers: about 13 ms normally, ten seconds or more if throttled.
@@ -257,9 +259,14 @@ def main() -> int:
         "await new Promise((r)=>window.setTimeout(r,0));return performance.now()-t})()"
     )
     windows = {before, window_mode()}
+    # Leaves nothing behind in plugin data, and is the last third of the Phase 3 exit check.
+    evaluate(f"{PLUGIN}.credentials.revokeRole({json.dumps(status['role'])}).then(()=>true)")
+    for agent in team:
+        agent.call("revoked", "GET", "/v1/health")
 
     errors = [agent.error for agent in team if agent.error]
-    records = [record for agent in team for record in agent.records]
+    everything = [record for agent in team for record in agent.records]
+    records = [r for r in everything if r["kind"] != "revoked"]
     took = {
         kind: [r["ms"] for r in records if r["kind"] == kind] for kind in ("search", "note", "links")
     }
@@ -273,8 +280,11 @@ def main() -> int:
         f"95% of note reads within {READ_P95_MS} ms": percentile(took["note"], 95) <= READ_P95_MS,
         "every refusal succeeded after its wait": all(r["status"] == 200 for r in records),
         "no slot held at the end": after["held"] == 0,
+        "revoking the role ended every session":
+            [r["status"] for r in everything if r["kind"] == "revoked"] == [401] * options.agents,
         # A failure of either of these two means the run measured something else.
-        "one identity per agent": after["used"] == options.agents,
+        "every agent seen as its own session, with its own reads":
+            after["reads"] == [sum(r["status"] == 200 for r in agent.records) for agent in team],
         "no cached search, window state unchanged":
             all(r["cache"] != "hit" for r in records) and windows == {options.window},
     }

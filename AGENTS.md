@@ -260,11 +260,12 @@ you find yourself trusting a fact that only prose attests, that is the gap.
 | `docs/testing.md` | Writing or running tests |
 | `docs/tooling.md` | Build, lint, dependency, or contract tooling decisions |
 | `docs/roadmap.md` | Deciding what to build next |
-| `docs/phase-2-tracker.md` | Picking up the next atomic task, or checking what is in flight |
+| `docs/phase-3-tracker.md` | Picking up the next atomic task, or checking what is in flight |
+| `docs/phase-2-tracker.md` | The team load test and its results |
 | `docs/phase-1-tracker.md` | What Phase 1 delivered, what is blocked, and the probe answers |
 | `docs/phase-1-issues.md` | A known contract divergence, or what a structural review already settled |
 | `docs/audit-obsidian-api.md` | Checking Obsidian API usage against the official reference |
-| `docs/audit-hono-http.md` | Changing `src/adapters/http/`, or before Phase 3 replaces the anonymous authenticator |
+| `docs/audit-hono-http.md` | Changing `src/adapters/http/` |
 | `docs/audit-repository.md` | Whole-codebase bugs, risk, scale, and leanness; the newest audit, so it cites the other two |
 | `docs/budget-knob-names-mapping.md` | Renaming a request knob, or before touching `OMISSION_REASONS` |
 | `docs/compatibility.md` | Anything involving `../obsidian-api` |

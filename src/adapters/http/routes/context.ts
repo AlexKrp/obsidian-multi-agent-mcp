@@ -74,7 +74,7 @@ import { maxBytesField, maxItemsField, omittedItemSchema, requestDeadlineMsHeade
 import { REQUEST_DEADLINE_MS_HEADER } from '../middleware.js';
 import { frontMatterWarnings } from '../advisories.js';
 import { narrowProperties } from './note-read.js';
-import { contentEnvelope, errorRefusal, jsonBody } from '../schema.js';
+import { contentEnvelope, errorRefusal, jsonBody, SESSION_REFUSALS } from '../schema.js';
 import {
 	actorOf,
 	guardFor,
@@ -317,7 +317,6 @@ const route = createRoute({
 			...jsonBody(contentEnvelope(dataSchema, 'ContextResponse')),
 		},
 		400: errorRefusal(400, ['INVALID_ARGUMENT', 'INVALID_PATH'], 'A malformed request, or a path the vault does not hold.'),
-		403: errorRefusal(403, ['PERMISSION_DENIED'], 'A credential too narrow for this route.'),
 		// 503, not 409: `errors.ts` shares it with `TRANSPORT_DISABLED` because the shape is the
 		// same and only the remedy differs — the user flips a toggle. Inventing a fourth status for
 		// "a feature is off" would have split a closed mapping on one route.
@@ -328,6 +327,7 @@ const route = createRoute({
 		413: errorRefusal(413, ['RESULT_LIMIT_EXCEEDED'], 'A budget above the published ceiling.'),
 		415: errorRefusal(415, ['UNSUPPORTED_MEDIA_TYPE'], 'A Content-Type other than application/json.'),
 		429: errorRefusal(429, ['RATE_LIMITED'], 'The read budget or the in-flight cap is exhausted.'),
+		...SESSION_REFUSALS,
 		503: errorRefusal(503, ['TRANSPORT_DISABLED'], 'The REST listener is switched off.'),
 		500: errorRefusal(500, ['INTERNAL_ERROR'], 'A fault on this side.'),
 	},
@@ -418,6 +418,7 @@ export function registerContext(mount: RouteMount, services: ResolvedAppServices
 					},
 				);
 
+				services.sessions?.recordRead(caller.identity.credentialId, request.path);
 				return c.json(contextBody({ requestId: caller.requestId, assembly }), 200);
 			} finally {
 				// Released on every path, including the refusals. A leaked slot is global

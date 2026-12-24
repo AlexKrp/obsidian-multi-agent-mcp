@@ -101,7 +101,7 @@ import {
 	type JournalPage,
 	type JournalQuery,
 } from '../../../core/journal.js';
-import { contentEnvelope, errorRefusal, jsonBody, readonlyArray } from '../schema.js';
+import { contentEnvelope, errorRefusal, jsonBody, readonlyArray, SESSION_REFUSALS } from '../schema.js';
 import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 
 /* ------------------------------------------------------------------------- *
@@ -143,6 +143,10 @@ const journalEntrySchema = z
 		actor: z
 			.object({
 				actor_id: z.string(),
+				parent_id: z
+					.string()
+					.nullable()
+					.openapi({ description: 'The role credential that opened the session. Null for any other actor.' }),
 				tier: z.enum(['scoped', 'session', 'anonymous']),
 				client_id: z.string().nullable().openapi({ description: 'Untrusted X-Client-Id hint.' }),
 				session_id: z.string().nullable().openapi({ description: 'Untrusted X-Session-Id hint.' }),
@@ -245,6 +249,7 @@ type WireEntry = {
 	readonly operation: (typeof JOURNAL_OPERATIONS)[number];
 	readonly actor: {
 		readonly actor_id: string;
+		readonly parent_id: string | null;
 		readonly tier: 'scoped' | 'session' | 'anonymous';
 		readonly client_id: string | null;
 		readonly session_id: string | null;
@@ -283,6 +288,7 @@ function toWire(entry: JournalEntry): WireEntry {
 		operation: entry.operation,
 		actor: {
 			actor_id: entry.actor.actorId,
+			parent_id: entry.actor.parentId,
 			tier: entry.actor.tier,
 			client_id: entry.actor.clientId,
 			session_id: entry.actor.sessionId,
@@ -345,6 +351,7 @@ export const route = createRoute({
 		},
 		400: errorRefusal(400, ['INVALID_ARGUMENT'], 'A query value or a cursor this API did not issue.'),
 		413: errorRefusal(413, ['RESULT_LIMIT_EXCEEDED'], 'A budget above the published ceiling.'),
+		...SESSION_REFUSALS,
 		503: errorRefusal(503, ['TRANSPORT_DISABLED'], 'The REST listener is switched off.'),
 		500: errorRefusal(500, ['INTERNAL_ERROR'], 'A fault on this side.'),
 	},
