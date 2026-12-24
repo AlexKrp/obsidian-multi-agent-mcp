@@ -10,7 +10,7 @@ the primary agent interface.
 ## Tools
 
 A tool's name **is** its route's `operationId`, so there is one vocabulary for both adapters.
-Phase 5a ships seven, all read-only:
+There are ten. Seven read, and three change notes:
 
 | Tool | `session` argument | Scope | Core or feature |
 | --- | --- | --- | --- |
@@ -21,14 +21,20 @@ Phase 5a ships seven, all read-only:
 | `search_text` | yes | `search:read` | Core |
 | `search_metadata` | yes | `search:read` | Core |
 | `read_context` | yes | `vault:read`, `search:read` | `context` feature |
+| `plan_changes` | yes | `vault:read` | `changes` feature |
+| `apply_changes` | yes | `vault:update`, and what the plan lists in `required_scopes` | `changes` feature, and `delete` to delete |
+| `undo_changes` | yes | `vault:update`, and `vault:delete` to undo a create | `changes` feature, and `delete` to undo a create |
 
 Left out, because every tool costs context in every agent: `read_note_structure` and
 `read_note_properties` (`read_note` with `include=metadata` covers them), `read_revision`
-(decided with the write tools in Phase 5b), and `read_health`, `read_search_status`, and
-`query_audit`, which are for people and scripts over REST.
+(`read_note` returns the revision, and `apply_changes` the next one), and `read_health`,
+`read_search_status`, and `query_audit`, which are for people and scripts over REST. An agent gets the
+`change_id` from its own `apply_changes` and reports it, so it needs no search of the history.
 
-The write tools are designed in Phase 5b, over the routes in [write-model.md](write-model.md). Planning a change will need only read scope: it
-reads and computes, and requiring write authority to *propose* a change would be wrong.
+The write tools follow the rules in [write-model.md](write-model.md). Planning a change needs only read
+scope: it reads and computes, and requiring write authority to *propose* a change would be wrong. There is
+one tool for each step, not one for each kind of edit, because eleven tools would cost every agent more
+context. Applying and undoing are marked destructive and idempotent, so a client can ask the user first.
 
 **A tool call is a request to the same app, in process.** The MCP adapter holds a second
 instance of the HTTP app that listens on nothing, so validation, scopes, features, rate
@@ -100,4 +106,6 @@ point of one core behind two adapters.
 
 Tools that mutate accept an `idempotency_key` argument, recorded in the change
 journal. A retried `apply_changes` never double-applies, which is what makes a
-retry after an ambiguous failure safe.
+retry after an ambiguous failure safe. Keys are shared by the whole role, so the tool descriptions tell
+agents to use the `change_id`, and `undo ` plus the `change_id` for an undo: two subagents that both chose
+`1` would refuse each other.

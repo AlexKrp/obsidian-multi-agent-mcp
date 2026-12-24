@@ -34,8 +34,8 @@ what would reopen the swarm question are in
 
 ### What is not built yet
 
-The target above is the design. In the code today, agents change notes over HTTP only. The MCP write
-tools are Phase 5b.
+The target above is the design. Agents read and change notes over both HTTP and MCP today. The search
+index, semantic search, and the integrations are Phase 6.
 
 ## One core, two adapters
 

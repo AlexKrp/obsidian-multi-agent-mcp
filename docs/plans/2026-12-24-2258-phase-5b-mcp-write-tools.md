@@ -4,8 +4,7 @@ Goal: the MCP agents that read the vault can also edit it. The phase is defined 
 [roadmap.md](../roadmap.md), the write rules in [write-model.md](../write-model.md), and the tool rules
 in [agent-tools.md](../agent-tools.md).
 
-**Status: approved 2026-12-24. P5b-1 to P5b-4 are done, P5b-5 is next.** Opening Obsidian (P5b-3 to P5b-5) and each commit still
-need a yes from the user.
+**Status: complete, 2026-12-24.** The exit check passed.
 
 **Exit check:** the same team as in Phase 5a, a lead and four subagents, completes an editing task with
 no lost update, and its changes can be undone.
@@ -40,8 +39,8 @@ No new switch, scope, error code, dependency, or route.
 | P5b-2 | A hint that works over MCP | Contract test | done |
 | P5b-3 | One Claude Code agent edits in real Obsidian | Manual run, recorded here | done |
 | P5b-4 | The write load test over MCP | `task e2e:load -- --writes --transport mcp` | done |
-| P5b-5 | The team run | Exit check | open |
-| P5b-6 | Update the docs, close the phase | `task verify` and `task check` | open |
+| P5b-5 | The team run | Exit check | done |
+| P5b-6 | Update the docs, close the phase | `task verify` and `task check` | done |
 
 P5b-1 and P5b-2 are one commit. P5b-3 comes before the load test because it is the only step that can
 change the design: it shows whether Claude Code can fill in `operation`.
@@ -212,6 +211,23 @@ Checked from the disk and the history, never from what the agents say:
 Recorded here: conflicts, refused calls, wrong tool or operation choices, and lost change ids.
 Descriptions are then corrected from that evidence, as in Phase 5a. If the agents never collide, the
 result says so, and the proof for conflicts is P5b-4 alone.
+
+**Result, 2026-12-24, Obsidian 1.15.1, Claude Code 2.1.358 with Opus 5.6: exit check passed.** One run,
+three minutes for the edits and one for the undo. Checked from the files and the history.
+
+- All 20 notes had the right `status` and one "Next step", with no other text changed. `Index.md` had each
+  line once. Nothing outside the folder changed.
+- 55 changes, each in the history once, under five sessions: 11, 11, 14, and 15 by the subagents, 4 by the lead.
+- **23 calls answered `REVISION_CONFLICT`, and no update was lost.** No other call was refused.
+- **Three of the 20 index lines were given up** by a subagent after three conflicts, as the description
+  says. Each one reported it, and the lead added the lines at the end.
+- No `change_id` was lost, so decision 3 stands. No wrong tool, and never `replace_file`. For `status`, agents
+  used `replace_text` instead of `set_properties`, which does the same here.
+- **After the undo, all 20 notes had the same hash as before.** The lead made 34 undos and deleted `Index.md`
+  in one step, with no refusal. A script then undid that delete and all 21 changes to `Index.md`, newest
+  first, and the note was gone again.
+
+No description was changed. Conflicts on one shared note are now in [known issues](../known-issues.md).
 
 ### P5b-6 — Docs and closing
 

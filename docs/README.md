@@ -70,8 +70,8 @@ audit is the record that was taken at commit `1f15b88`.
 
 ## Status
 
-These documents describe the agreed design. Phases 0 to 4 and read-only
-MCP, phase 5a, are complete. The MCP write tools, phase 5b, are next. The [roadmap](roadmap.md) says what the phases are, and the
+These documents describe the agreed design. Phases 0 to 5 are complete. The search index and the
+integrations, phase 6, are next. The [roadmap](roadmap.md) says what the phases are, and the
 [phase 1 tracker](phase-1-tracker.md) records what was delivered and what is still
 blocked. API details become executable contract tests as they are implemented, and
 an endpoint is not complete until its contract test passes.

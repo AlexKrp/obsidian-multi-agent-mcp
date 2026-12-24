@@ -618,7 +618,8 @@ feature; deleting also needs `delete`. Defined in [write-model.md](write-model.m
 | `JOURNAL_UNAVAILABLE` | The change cannot be recorded, so it is not made | The user looks in settings |
 
 A body here may hold `max_change_body_bytes`, because it carries note text. Other routes keep the much
-smaller `max_request_body_bytes`.
+smaller `max_request_body_bytes`. `/mcp` takes the larger size, because the tool is not known until the body
+is read, and then holds every other tool to the smaller one.
 
 ## Trust boundary
 

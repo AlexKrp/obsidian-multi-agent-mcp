@@ -1,5 +1,7 @@
 # Handoff — implement Phase 5b, MCP write tools
 
+**Phase 5b is done. Kept as history, see the newest file in this folder.**
+
 Written 2026-12-24. Branch `main`, HEAD `cf36d60`. No remote is configured and nothing is pushed.
 
 ## Start here

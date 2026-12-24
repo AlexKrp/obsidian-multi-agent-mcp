@@ -171,7 +171,7 @@ A request to `/mcp` is checked in this order before the MCP SDK sees it:
 | A `Host` or `Origin` that is not loopback | `403` |
 | MCP off, port open for REST | `503 TRANSPORT_DISABLED` |
 | No role credential, a wrong one, or a session token | `401 AUTH_REQUIRED` with `WWW-Authenticate: Bearer`, journalled |
-| A body over the published cap | `413 FILE_TOO_LARGE` |
+| A body over `max_change_body_bytes` | `413 FILE_TOO_LARGE`. Tools that do not carry note text are then held to `max_request_body_bytes`, as a tool error |
 | `GET` or `DELETE` | `405`, from the SDK |
 
 The origin check is required by the MCP transport specification. It stops a web page from

@@ -28,12 +28,11 @@ general Obsidian development patterns.
 - **Identity**: product `Agentic Obsidian API`, plugin display name
   `Agentic Obsidian`, plugin ID `agentic-obsidian-api`, MCP server
   `agentic-obsidian`, API version `v1`. Never reuse the reference's `rest-api` ID.
-- **Status**: The read path, sessions, and changes to notes over HTTP are built and contract-tested. The HTTP
+- **Status**: The read path, sessions, and changes to notes are built and contract-tested. The HTTP
   adapter, `src/integrations/`, the vault and search services, the budget and
   rate-limit machinery, the change journal, the OpenAPI generator, and the
-  contract auditor all exist. `src/adapters/mcp/` serves the read-only MCP tools
-  by calling the same app in process; MCP write tools are Phase 5b, and
-  `src/features/` is still empty. See `docs/roadmap.md` and
+  contract auditor all exist. `src/adapters/mcp/` serves the MCP tools,
+  reading and writing, by calling the same app in process. `src/features/` is still empty. See `docs/roadmap.md` and
   `docs/phase-1-tracker.md` for what is in flight; `docs/phase-1-issues.md`
   records known divergences and what a structural review already settled.
 - **Stack**: TypeScript `strict` with `noUncheckedIndexedAccess` and

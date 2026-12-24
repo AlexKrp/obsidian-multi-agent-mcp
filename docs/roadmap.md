@@ -17,8 +17,8 @@ vault safely, with every agent session visible.
 | 3 Roles and sessions | Complete | You decide what agents may do, and see who is connected |
 | 5a Read-only MCP | Complete | Agents connect with no code, get a session automatically, and read as a team |
 | 4 Safe writes | Complete | Agents edit notes without losing work, and you can undo |
-| 5b MCP write tools | **Next** | The same MCP agents can edit |
-| 6 Search index and integrations | Planned | Fast search on large vaults, semantic search |
+| 5b MCP write tools | Complete | The same MCP agents can edit |
+| 6 Search index and integrations | **Next** | Fast search on large vaults, semantic search |
 | 7 Release hardening | Planned | Safe to publish |
 
 **The table is the build order.** Read-only MCP comes before writes, because sessions only
@@ -152,12 +152,14 @@ Tasks and results are in [phase-5a-tracker.md](phase-5a-tracker.md).
 **Exit check:** a team of MCP agents, lead included, completes a real research task on the
 test vault, and each one is visible as its own session. Passed 2026-12-24.
 
-### 5b — Write tools, right after Phase 4
+### 5b — Write tools, right after Phase 4 (complete)
+
+Tasks and results are in the [Phase 5b plan](plans/2026-12-24-2258-phase-5b-mcp-write-tools.md).
 
 - The plan, apply, verify, and undo tools, over the same write path as HTTP
 
 **Exit check:** the same team completes an editing task with no lost update, and its
-changes can be undone.
+changes can be undone. Passed 2026-12-24.
 
 ## Phase 6 — Retrieval index and integrations
 

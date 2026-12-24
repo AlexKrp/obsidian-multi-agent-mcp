@@ -133,6 +133,9 @@ Status values:
 | MCP server SDK | `@modelcontextprotocol/server` 2.x | Built for 2026-07-28 and serves older clients by default. Adds 233 KB to a 734 KB bundle. The 1.x package `@modelcontextprotocol/sdk` is smaller but stops at 2025-11-25, and hand-written protocol code would make header checks, version negotiation, and older clients ours to maintain |
 | MCP test client | `@modelcontextprotocol/client`, development only | Tests run through a real client with no socket |
 | MCP tool calls | A request to a second in-process instance of the HTTP app | Validation, scopes, features, limits, the journal, and read counts are the same code, not a copy |
+| MCP write tools | `plan_changes`, `apply_changes`, `undo_changes` | One for each route. One for each of the 11 operations would cost every agent more context, and split one workflow |
+| `read_revision` and `query_audit` as MCP tools | No | `read_note` and `apply_changes` return the revision, and an agent has the `change_id` from its own apply. Reopen the second if agents lose ids |
+| Body limit on `/mcp` | `max_change_body_bytes`, 256 KiB | The tool is not known until the body is read. A caller needs a valid role credential first, and the app behind it holds other tools to 16 KiB |
 | First MCP client | Claude Code | The only one tested. "Copy MCP client config" writes its JSON `mcpServers` format. Other clients are unchecked |
 | stdio MCP | Not supported | A plugin cannot be spawned as a process. Only a sidecar could offer it, and that would reintroduce the version skew we rejected. Recorded as a consequence, not a preference |
 | Transports vs capabilities | Two independent axes | A transport is a surface choice, a capability is what the surface can do. Conflating them is the most common mistake in this kind of API |
@@ -255,7 +258,8 @@ Each with the trigger that closes it.
    first consumer is identified.
 6. **Whether file locks ship at all.** Deferred for a team, metadata included,
    because the lead already assigns notes. Closes on observed contention in real
-   use.
+   use. First evidence: in the Phase 5b team run, agents adding to one shared note met 23 conflicts and
+   lost nothing. See [known issues](known-issues.md).
 7. **In-app scope escalation.** Whether an agent hitting `PERMISSION_DENIED`
    can raise a modal, or the user mints a wider role by hand. Closes when the
    team's size makes the manual step a bottleneck.
