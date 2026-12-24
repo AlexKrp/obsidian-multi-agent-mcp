@@ -135,8 +135,8 @@ export interface Runtime {
 		charge(cost?: number): boolean;
 		shouldContinue(): boolean;
 		stopReason(): 'deadline' | 'rate_limit' | null;
-		rateLimitOmission(): { readonly reason: 'rate_limit'; readonly retry_after_ms: number };
-		retryAfterMs(): number;
+		rateLimitOmission(reads?: number): { readonly reason: 'rate_limit'; readonly retry_after_ms: number };
+		retryAfterMs(reads?: number): number;
 		release(): void;
 	}>;
 }

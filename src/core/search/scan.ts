@@ -90,6 +90,15 @@ export interface ScanReport {
 	readonly files_considered: number;
 	/** Reads this request performed. `0` on a cache hit, and `0` for metadata search. */
 	readonly files_read: number;
+	/** Notes that matched, on every page together. A lower bound when the search stopped early. */
+	readonly files_matched: number;
+	/**
+	 * Where a text search that stopped early goes on: the same request with this as `resume_at`.
+	 * Absent when every candidate was read.
+	 */
+	readonly resume_at?: string;
+	/** How long until the reads that are left are affordable. Absent when they are now. */
+	readonly retry_after_ms?: number;
 	/**
 	 * What the pre-filter narrowed on, in a form an agent can read without parsing
 	 * prose: `properties.status=active`, `path_prefix=Projects/`, comma-separated.
@@ -151,11 +160,9 @@ export interface ScannedResult<T> {
 	 */
 	readonly omitted: readonly OmittedItem[];
 	readonly warnings: readonly string[];
-	/**
-	 * Milliseconds until one more read is affordable, when a mid-scan stop was a
-	 * budget exhaustion. Absent otherwise — including for a deadline stop, which has no
-	 * retry hint because waiting does not make the work smaller.
-	 */
+	/** The first path this scan did not judge, when it stopped early. Everything before it was judged. */
+	readonly resume_at?: string;
+	/** How long until the reads that are left are affordable, when they are not now. */
 	readonly retry_after_ms?: number;
 	/**
 	 * Whether the scan saw every candidate.
@@ -202,7 +209,8 @@ export interface ScannedResult<T> {
 export interface ScanReadBudget {
 	charge(): boolean;
 	stopReason(): AbortReason | null;
-	rateLimitOmission(): RateLimitOmission;
+	/** With the wait until `reads` more are affordable, 0 when they are now. */
+	rateLimitOmission(reads?: number): RateLimitOmission;
 }
 
 /* ------------------------------------------------------------------------- *
@@ -386,6 +394,9 @@ export function takePage<T extends { readonly path: string }>(
 export function scanReport(scan: {
 	readonly files_considered: number;
 	readonly files_read: number;
+	readonly files_matched: number;
+	readonly resume_at?: string | undefined;
+	readonly retry_after_ms?: number | undefined;
 	readonly unindexed: number;
 	readonly elapsed_ms: number;
 	readonly result_cache: ResultCacheOutcome;
@@ -399,6 +410,9 @@ export function scanReport(scan: {
 	return {
 		files_considered: scan.files_considered,
 		files_read: scan.files_read,
+		files_matched: scan.files_matched,
+		...(scan.resume_at === undefined ? {} : { resume_at: scan.resume_at }),
+		...(scan.retry_after_ms === undefined ? {} : { retry_after_ms: scan.retry_after_ms }),
 		...(preFilter === undefined || preFilter === null ? {} : { pre_filter: preFilter }),
 		...(stale === true ? { pre_filter_stale: true } : {}),
 		...(scan.unindexed > 0 ? { unindexed: scan.unindexed } : {}),

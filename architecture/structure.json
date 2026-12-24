@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 3
     },
-    "internal_edges": 286,
+    "internal_edges": 287,
     "known_cycles": 2,
     "over_size_threshold": 10
   },
@@ -503,8 +503,8 @@
     {
       "path": "src/adapters/http/routes/search.ts",
       "layer": "adapters",
-      "code_lines": 424,
-      "total_lines": 656,
+      "code_lines": 418,
+      "total_lines": 634,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -616,8 +616,8 @@
     {
       "path": "src/adapters/http/search-schema.ts",
       "layer": "adapters",
-      "code_lines": 87,
-      "total_lines": 215,
+      "code_lines": 102,
+      "total_lines": 230,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -666,8 +666,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 202,
-      "total_lines": 238,
+      "code_lines": 203,
+      "total_lines": 239,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],
@@ -682,8 +682,8 @@
     {
       "path": "src/contract/audit.ts",
       "layer": "contract",
-      "code_lines": 713,
-      "total_lines": 1231,
+      "code_lines": 714,
+      "total_lines": 1239,
       "external_imports": [
         "${baselineVersion}"
       ],
@@ -869,8 +869,8 @@
     {
       "path": "src/core/context/service.ts",
       "layer": "core",
-      "code_lines": 470,
-      "total_lines": 1097,
+      "code_lines": 468,
+      "total_lines": 1093,
       "external_imports": [
         "asked for and got nothing"
       ],
@@ -1011,7 +1011,7 @@
       "path": "src/core/ratelimit.ts",
       "layer": "core",
       "code_lines": 611,
-      "total_lines": 1051,
+      "total_lines": 1052,
       "external_imports": [],
       "internal_imports": [
         "src/errors.ts"
@@ -1072,8 +1072,8 @@
     {
       "path": "src/core/search/metadata.ts",
       "layer": "core",
-      "code_lines": 256,
-      "total_lines": 498,
+      "code_lines": 266,
+      "total_lines": 511,
       "external_imports": [
         "no such note *in the index*"
       ],
@@ -1082,6 +1082,7 @@
         "src/core/search/cache.ts",
         "src/core/search/prefilter.ts",
         "src/core/search/scan.ts",
+        "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
         "src/errors.ts"
       ],
@@ -1094,8 +1095,8 @@
     {
       "path": "src/core/search/prefilter.ts",
       "layer": "core",
-      "code_lines": 245,
-      "total_lines": 587,
+      "code_lines": 246,
+      "total_lines": 589,
       "external_imports": [],
       "internal_imports": [
         "src/core/search/scan.ts",
@@ -1111,8 +1112,8 @@
     {
       "path": "src/core/search/scan.ts",
       "layer": "core",
-      "code_lines": 118,
-      "total_lines": 408,
+      "code_lines": 128,
+      "total_lines": 422,
       "external_imports": [],
       "internal_imports": [
         "src/core/budget.ts",
@@ -1137,10 +1138,10 @@
     {
       "path": "src/core/search/text.ts",
       "layer": "core",
-      "code_lines": 390,
-      "total_lines": 785,
+      "code_lines": 389,
+      "total_lines": 781,
       "external_imports": [
-        " +\n\t\t\t\t`${outcome.stoppedAt} onward were never narrowed and could match. The first is named in ` +\n\t\t\t\t"
+        " +\n\t\t\t\t`${outcome.stoppedAt} onward were never narrowed and could match.`,\n\t\t);\n\t}\n\n\tif (outcome.unindexed > 0) {\n\t\twarnings.push(\n\t\t\t`${String(outcome.unindexed)} file(s) had no metadata-cache entry, so a tag or property ` +\n\t\t\t\t"
       ],
       "internal_imports": [
         "src/core/budget.ts",
@@ -1194,6 +1195,7 @@
         "src/adapters/http/app.ts",
         "src/adapters/http/routes/context.ts",
         "src/adapters/http/routes/note-read.ts",
+        "src/core/search/metadata.ts",
         "src/core/search/prefilter.ts",
         "src/core/search/text.ts",
         "src/integrations/obsidian-path.ts"

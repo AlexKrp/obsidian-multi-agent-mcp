@@ -229,7 +229,7 @@ recorded environment on every `task test` run.
 task e2e:check
 ```
 
-It asks about fifteen questions with known answers about the seed notes, over MCP, in a few
+It asks about twenty questions with known answers about the seed notes, over MCP, in a few
 seconds. Run it before closing a phase and after an Obsidian update. The unit tests cannot
 replace it: they run against a stand-in, so a wrong belief about Obsidian is wrong in both. That
 is how tag filters missed every tag set in the properties. It needs the seed vault without `Load/`.

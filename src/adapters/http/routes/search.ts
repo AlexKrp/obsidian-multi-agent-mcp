@@ -58,7 +58,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { REQUEST_DEADLINE_MS_HEADER } from '../middleware.js';
 
 import { scopeExtension } from '../../../core/auth/scopes.js';
-import { omitted, type OmittedItem } from '../../../core/budget.js';
+import type { OmittedItem } from '../../../core/budget.js';
 import { buildContentMeta, chargeEnvelope } from '../../../core/envelope.js';
 import { searchMetadata } from '../../../core/search/metadata.js';
 import { searchText } from '../../../core/search/text.js';
@@ -166,6 +166,11 @@ const searchTextRequestSchema = z
 			example: 'release plan',
 		}),
 		filters: textFiltersSchema.optional(),
+		resume_at: z.string().optional().openapi({
+			description:
+				'Goes on with a search that stopped early: the meta.scan.resume_at of its answer, with the ' +
+				'rest of the request unchanged. Notes before this path are skipped. Each part is ranked on its own.',
+		}),
 		max_response_bytes: maxBytesField,
 		max_results: maxItemsField,
 		cursor: cursorField,
@@ -180,12 +185,12 @@ const metadataPropertySchema = z
 		}),
 		equals: z.unknown().openapi({
 			description:
-				'The value to match. Always needed, though the schema cannot say so without breaking v1: a ' +
-				'condition without it is refused. Compared against a third-party index whose value type is unknown, so ' +
+				'The value to match. Compared against a third-party index whose value type is unknown, so ' +
 				'it is narrowed by core rather than typed by this contract.',
 		}),
 	})
-	.openapi('MetadataPropertyCondition');
+	// Stated because the generator reads `unknown()` as optional, while parsing refuses its absence.
+	.openapi('MetadataPropertyCondition', { required: ['name', 'equals'] });
 
 const searchMetadataRequestSchema = z
 	.object({
@@ -194,6 +199,10 @@ const searchMetadataRequestSchema = z
 			description:
 				'Tags that must all be present, matched on a segment boundary as in text search. ' +
 				`At most ${String(MAX_TAG_FILTER_VALUES)} values.`,
+		}),
+		path_prefix: z.string().optional().openapi({
+			description: 'One folder to look in, subfolders included. Compared as in text search.',
+			example: 'Projects/',
 		}),
 		max_response_bytes: maxBytesField,
 		max_results: maxItemsField,
@@ -405,40 +414,6 @@ async function openScope(c: RouteContext, services: ResolvedAppServices): Promis
 }
 
 /**
- * Name a mid-scan stop, so `meta.truncated` cannot be false while the answer is partial.
- *
- * **Warnings only — no omission.** The scan service already emits the omission, and a *better* one:
- * its own `meta.omitted` names the first candidate it could not read, with that note's real path
- * (`Alpha.md`), so a caller can go and look at it. An earlier draft here added a second omission
- * with a `*` sentinel for "the rest of the vault", which was vaguer than what the service had
- * already said and duplicated it. Two omissions for one stop, one of them less precise, is noise an
- * agent has to disambiguate.
- *
- * What this adds is the *prose*: `meta.omitted` says what was dropped, and `meta.warnings` is the
- * channel for the fact a caller cannot derive from the payload — that the results are a partial view
- * of the vault and roughly how long until more budget exists. `buildContentMeta` derives
- * `truncated` from the service's omission, so the honesty property holds without this function; what
- * this function buys is the caller being told what to do about it.
- */
-function stopWarnings(admission: SearchAdmission): readonly string[] {
-	const reason = admission.stopReason();
-	if (reason === null) {
-		return [];
-	}
-	if (reason === 'deadline') {
-		return [
-			'This search stopped at the request deadline, so the results are a partial view of the ' +
-				'vault. Narrow the query with filters, or ask for a smaller page.',
-		];
-	}
-	return [
-		`This search stopped when the read budget ran out, and it is worth waiting about ` +
-			`${String(admission.rateLimitOmission().retry_after_ms)}ms for more budget. The results are ` +
-			'a partial view of the vault; narrow the query with filters, or retry once the budget refills.',
-	];
-}
-
-/**
  * The provenance block for a core search route.
  *
  * `obsidian-core` and a null index revision, by definition: neither core route consults an index,
@@ -563,6 +538,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 						// `filters?: SearchFilterInput` and `exactOptionalPropertyTypes` treats an
 						// explicit `undefined` as different from an absent key.
 						...(filters === undefined ? {} : { filters }),
+						...(request.resume_at === undefined ? {} : { resume_at: request.resume_at }),
 						max_response_bytes: request.max_response_bytes,
 						max_results: request.max_results,
 						...(request.cursor === undefined ? {} : { cursor: request.cursor }),
@@ -584,7 +560,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 					searchBody({
 						requestId: scope.requestId,
 						results: assembly.results,
-						warnings: [...assembly.warnings, ...stopWarnings(scope.admission)],
+						warnings: assembly.warnings,
 						report: assembly.report,
 						omitted: assembly.omitted,
 						...(assembly.next_cursor === undefined ? {} : { nextCursor: assembly.next_cursor }),
@@ -619,6 +595,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 					{
 						...(request.property === undefined ? {} : { property: request.property }),
 						...(request.tags === undefined ? {} : { tags: request.tags }),
+						...(request.path_prefix === undefined ? {} : { path_prefix: request.path_prefix }),
 						max_response_bytes: request.max_response_bytes,
 						max_results: request.max_results,
 						...(request.cursor === undefined ? {} : { cursor: request.cursor }),
@@ -628,6 +605,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 						vault: requireVault(services),
 						reads: scanBudgetFrom(scope.admission),
 						cache: scope.runtime.metadataCache,
+						normalise: services.pathNormaliser,
 						now: scope.now,
 						yieldToEventLoop: scope.yieldToEventLoop,
 					},
@@ -638,7 +616,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 					searchBody({
 						requestId: scope.requestId,
 						results: assembly.results,
-						warnings: [...assembly.warnings, ...stopWarnings(scope.admission)],
+						warnings: assembly.warnings,
 						report: assembly.report,
 						omitted: assembly.omitted,
 						...(assembly.next_cursor === undefined ? {} : { nextCursor: assembly.next_cursor }),

@@ -40,7 +40,7 @@ import type { MetadataSearchItem } from '../../../core/search/metadata.js';
 export interface SearchAdmission {
 	charge(cost?: number): boolean;
 	stopReason(): 'deadline' | 'rate_limit' | null;
-	rateLimitOmission(): RateLimitOmission;
+	rateLimitOmission(reads?: number): RateLimitOmission;
 	release(): void;
 }
 
@@ -183,11 +183,11 @@ export async function admitVaultRead(
 export function scanBudgetFrom(admission: SearchAdmission): {
 	charge(): boolean;
 	stopReason(): 'deadline' | 'rate_limit' | null;
-	rateLimitOmission(): RateLimitOmission;
+	rateLimitOmission(reads?: number): RateLimitOmission;
 } {
 	return {
 		charge: () => admission.charge(),
 		stopReason: () => admission.stopReason(),
-		rateLimitOmission: () => admission.rateLimitOmission(),
+		rateLimitOmission: (reads) => admission.rateLimitOmission(reads),
 	};
 }

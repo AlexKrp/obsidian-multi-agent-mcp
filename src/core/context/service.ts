@@ -186,7 +186,7 @@ import {
 	type ContextInclude,
 } from './includes.js';
 import type { ContextJournal, ContextReadRecord, JournalActor } from '../journal.js';
-import { MAX_BYTES_PER_RESPONSE } from '../limits.js';
+import { MAX_BYTES_PER_RESPONSE, MAX_LINK_ROWS_WALKED } from '../limits.js';
 import type { AbortReason } from '../ratelimit.js';
 import { parseNote, type FrontMatterWarning, type ParsedNote } from '../vault/markdown.js';
 import {
@@ -521,7 +521,7 @@ export async function assembleContext(
 	let candidates: readonly Candidate[] = [];
 	if (include.includes('links') || include.includes('neighbours')) {
 		const tables = await services.vault.structure.linkSnapshot();
-		const scan = scanGraph(request.path, tables, MAX_NEIGHBOUR_CANDIDATES);
+		const scan = scanGraph(request.path, tables, MAX_LINK_ROWS_WALKED);
 		graph = { outbound: scan.outbound, inbound: scan.inbound, source: 'metadata_cache' };
 		candidates = await takeCandidates(services.vault, scan.candidates);
 		if (scan.inboundIncomplete) {
@@ -529,14 +529,16 @@ export async function assembleContext(
 			warnings.push(
 				`The inbound side of ${request.path} is incomplete: Obsidian indexes links in one direction, ` +
 					`so listing backlinks means walking every source row in the index, and the walk stopped at ` +
-					`${String(MAX_NEIGHBOUR_CANDIDATES)} rows. Read this note's links with direction "in" for ` +
+					`${String(MAX_LINK_ROWS_WALKED)} rows. Read this note's links with direction "in" for ` +
 					'the whole inbound list.',
 			);
 		}
-		if (scan.candidatesOutbound > MAX_NEIGHBOUR_CANDIDATES) {
-			omissions.push(omitted(request.path, 'max_items', 'outbound'));
+		if (include.includes('neighbours') && scan.candidates.length > MAX_NEIGHBOUR_CANDIDATES) {
+			omissions.push(
+				omitted(request.path, 'max_items', scan.outbound.length >= scan.inbound.length ? 'outbound' : 'inbound'),
+			);
 			warnings.push(
-				`This note links to more than ${String(MAX_NEIGHBOUR_CANDIDATES)} notes, so only the ` +
+				`This note is linked with more than ${String(MAX_NEIGHBOUR_CANDIDATES)} notes, so only the ` +
 					`strongest ${String(MAX_NEIGHBOUR_CANDIDATES)} were considered as neighbours.`,
 			);
 		}
@@ -688,8 +690,6 @@ interface GraphScan {
 	readonly outbound: readonly ContextOutboundEdge[];
 	readonly inbound: readonly ContextInboundEdge[];
 	readonly candidates: readonly Candidate[];
-	readonly candidatesOutbound: number;
-	readonly candidatesInbound: number;
 	readonly inboundIncomplete: boolean;
 }
 
@@ -701,14 +701,12 @@ interface GraphScan {
  * counting or listing inbound links means visiting every source row, which is why this walk
  * carries the only ceiling in the method and why its incompleteness is declared.
  *
- * ## The row ceiling is `max_results`, and it is not charged to the response budget
+ * ## The row ceiling is `MAX_LINK_ROWS_WALKED`, and it is not charged to the response budget
  *
- * The rows visited are *considered*, not returned, so charging them one item each — which is
- * what `linkCountsFor` does on the note routes, where `max_results` bounds nothing else — would
- * spend this endpoint's item ceiling on an answer the caller never receives and leave nothing
- * for the neighbours. So `max_results` caps the walk at `max_results` rows and the response
- * budget is left to describe what was returned. The declared reason is still literally true:
- * `max_results` is the number that stopped it.
+ * The rows visited are *considered*, not returned, so charging them one item each would spend
+ * this endpoint's item ceiling on an answer the caller never receives. It is not
+ * `MAX_NEIGHBOUR_CANDIDATES` either: a row costs one map lookup and a neighbour costs a stat, and
+ * sharing the smaller cap left the backlinks partial in every vault of more than 200 notes.
  *
  * Rows are visited in sorted order (`linkedSources` sorts), so the edges found before the
  * ceiling are the same on every run rather than whatever the key iteration reached first.
@@ -752,8 +750,8 @@ function scanGraph(path: string, tables: LinkSnapshot, rowLimit: number): GraphS
 	// One pass over a map rather than a pass over an array of candidates per edge.
 	// `docs/audit-repository.md` R-013: this was `candidates.find(...)` and then
 	// `candidates.indexOf(existing)` — two linear scans per inbound edge, over a candidate list
-	// whose size is the outbound degree. The inbound walk is capped at 200 sources but the
-	// **outbound** side is not, so a hub note with 5,000 outbound links was ~10^6 comparisons
+	// whose size is the outbound degree. Neither side is
+	// capped tightly, so a hub note with 5,000 outbound links was ~10^6 comparisons
 	// before a byte was spent.
 	//
 	// `outboundStrength` and `inboundStrength` above are already maps keyed on path; the merge
@@ -783,8 +781,6 @@ function scanGraph(path: string, tables: LinkSnapshot, rowLimit: number): GraphS
 		outbound,
 		inbound,
 		candidates,
-		candidatesOutbound: outboundStrength.size,
-		candidatesInbound: inboundStrength.size,
 		inboundIncomplete,
 	};
 }

@@ -64,6 +64,9 @@ def ask(client: load.Client) -> list[str]:
     expect("a property", paths("search_metadata", property={"name": "type", "equals": "note"}), NOTES)
     expect("text within a tag",
            paths("search_text", query="fixture", filters={"tags": ["beta"]}), ["Beta Note.md"])
+    expect("a folder, by properties", paths("search_metadata", path_prefix="Notes"), ["Notes/Nested.md"])
+    counted = client.call("search_metadata", {"max_results": 1})[1]
+    expect("how many notes there are", counted["meta"]["scan"]["files_matched"], len(SEED))
     # Both spellings, and none: the heading in Café.md is composed, its file name is not.
     for query in ("Caf\u00e9 heading", "Cafe\u0301 heading", "cafe heading"):
         expect(f"text with an accent, {ascii(query)}", paths("search_text", query=query), ["Café.md"])

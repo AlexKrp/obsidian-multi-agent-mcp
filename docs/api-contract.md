@@ -302,8 +302,8 @@ it, which is why the walk's own limit is published separately as `max_link_rows_
 than reusing that number under a second name. What actually bounds the walk is
 `request_deadline_ms` and `concurrent_scans`, both of which it is subject to.
 
-`/v1/context` caps its inbound walk at 200 for a different reason: its walk costs an `mtime` stat
-per candidate — real I/O — so its cap is a guard on I/O and does not transfer to the note routes.
+`/v1/context` walks the same number of rows for its links. Separately, it considers only the 200
+strongest candidates as neighbours, because each one costs an `mtime` stat, which is real I/O.
 See [phase-1-issues.md](phase-1-issues.md), F13.
 
 `max_inbound_rows` appears on **`GET /v1/note/structure` and `GET /v1/note/links` only** —

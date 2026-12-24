@@ -521,11 +521,12 @@ export class RateLimiter {
 	/** Milliseconds until one more read is affordable by this credential. */
 	retryAfterMs(credentialId: string, cost: number, nowMs: number): number {
 		const bucket = this.bucketFor(credentialId, nowMs);
-		const credentialWait = bucket.retryAfterMs(cost, nowMs);
+		// A bucket never holds more than its burst, so a longer wait buys nothing.
+		const credentialWait = bucket.retryAfterMs(Math.min(cost, bucket.burst), nowMs);
 		if (credentialWait > 0) {
 			return credentialWait;
 		}
-		return this.globalBucket.retryAfterMs(cost, nowMs);
+		return this.globalBucket.retryAfterMs(Math.min(cost, this.globalBucket.burst), nowMs);
 	}
 
 	/** Bound on per-credential state, observable so the bound can be tested. */
@@ -871,9 +872,9 @@ export interface AdmissionHandle {
 	stopReason(): AbortReason | null;
 	/** Deduct one more read. False when the budget or the deadline forbids it. */
 	charge(cost?: number): boolean;
-	/** Truncation metadata for a `rate_limit` stop. */
-	rateLimitOmission(): RateLimitOmission;
-	retryAfterMs(): number;
+	/** Truncation metadata for a `rate_limit` stop, with the wait until `reads` more are affordable. */
+	rateLimitOmission(reads?: number): RateLimitOmission;
+	retryAfterMs(reads?: number): number;
 	release(): void;
 }
 
@@ -928,15 +929,15 @@ class GuardedAdmission implements AdmissionHandle {
 		return this.limiter.charge(this.credentialId, this.clock(), cost);
 	}
 
-	rateLimitOmission(): RateLimitOmission {
+	rateLimitOmission(reads = 1): RateLimitOmission {
 		return {
 			reason: RATE_LIMIT_OMISSION_REASON,
-			retry_after_ms: this.retryAfterMs(),
+			retry_after_ms: this.retryAfterMs(reads),
 		};
 	}
 
-	retryAfterMs(): number {
-		return this.limiter.retryAfterMs(this.credentialId, 1, this.clock());
+	retryAfterMs(reads = 1): number {
+		return this.limiter.retryAfterMs(this.credentialId, reads, this.clock());
 	}
 
 	release(): void {

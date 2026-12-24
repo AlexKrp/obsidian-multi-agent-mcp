@@ -75,8 +75,9 @@ const TOOL_TEXTS: readonly ToolText[] = [
 			'of a longer word; there are no phrases and no search by meaning, so try other wordings before ' +
 			'concluding that nothing exists. Filter by folder or tag when you can: each candidate costs a file ' +
 			'read, and one search reads at most 2,000. Results are paths with short ' +
-			'snippets: open the good ones with read_note. If meta.truncated is true there is more, and ' +
-			'meta.next_cursor, when present, gets the next page.',
+			'snippets: open the good ones with read_note. If meta.next_cursor is present, it gets the next page. ' +
+			'If meta.scan.resume_at is present, not every note was read: wait meta.scan.retry_after_ms, then ' +
+			'repeat the call with that value as resume_at. Only then can you say that nothing exists.',
 		session: 'required',
 		wording: {
 			query:
@@ -88,7 +89,8 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		name: 'search_metadata',
 		description:
 			'Find notes by tags or by one property, such as {"name": "status", "equals": "draft"}, without ' +
-			'reading any note text. A property needs both name and equals. ' +
+			'reading any note text. Neither is needed: a folder in path_prefix, or nothing at all, lists notes. ' +
+			'meta.scan.files_matched counts every match, so ask with max_results 1 when you only need the number. ' +
 			'It is the cheap search: prefer it when the question is about how notes are labelled. It cannot ' +
 			'match words inside a note: use search_text. Results are paths, paged with meta.next_cursor.',
 		session: 'required',
@@ -99,8 +101,7 @@ const TOOL_TEXTS: readonly ToolText[] = [
 			'Read one note together with what surrounds it, in one call: choose any of content, properties, ' +
 			'headings, links, and neighbours. Use it instead of several read_note and read_note_links calls ' +
 			'when you need a note and its place in the vault. State your purpose: it is logged for the user. ' +
-			'Parts that do not fit are named in meta.omitted. For all incoming links of a note use ' +
-			'read_note_links. "similar" is not available yet.',
+			'Parts that do not fit are named in meta.omitted. "similar" is not available yet.',
 		session: 'required',
 		wording: { path: NOTE_PATH },
 	},

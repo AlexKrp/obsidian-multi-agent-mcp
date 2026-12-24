@@ -601,7 +601,10 @@ describe('the provenance schema', () => {
 			[
 				'elapsed_ms',
 				'files_considered',
+				'files_matched',
 				'files_read',
+				'resume_at',
+				'retry_after_ms',
 				'pre_filter',
 				'pre_filter_stale',
 				'result_cache',

@@ -79,6 +79,17 @@ POST /v1/search/text
 }
 ```
 
+### A search that stopped early
+
+A search stops at the read budget, at the deadline, or after 2,000 files. It then sets
+`meta.scan.resume_at`, the first path it did not judge. Notes are read in path order, so nothing
+before that path is missing. To search the rest, wait `meta.scan.retry_after_ms` if it is there and send
+the same request with that path as `resume_at`, until `resume_at` is absent. Each part is ranked on
+its own. `next_cursor` is something else: it pages through the matches of one part.
+
+`meta.scan.files_matched` counts the matches on every page together, and is a lower bound while
+`resume_at` is present.
+
 ### This is the expensive path
 
 Obsidian has **no `Vault.search()` method**. `prepareSimpleSearch` is a pure
@@ -107,6 +118,7 @@ POST /v1/search/metadata
 {
   "property": { "name": "status", "equals": "active" },
   "tags": ["project/obsidian"],
+  "path_prefix": "Projects/",
   "max_results": 50
 }
 ```
@@ -160,6 +172,7 @@ can page a large result set cheaply and then read only what it needs.
     "scan": {
       "files_considered": 5000,
       "files_read": 187,
+      "files_matched": 1,
       "pre_filter": "properties.status=active",
       "elapsed_ms": 143,
       "result_cache": "miss"

@@ -175,6 +175,8 @@ export interface TextSearchRequest {
 	 * to be talking about the same question.
 	 */
 	readonly filters?: SearchFilterInput;
+	/** Path to go on from: the `scan.resume_at` of a search that stopped early. */
+	readonly resume_at?: string;
 	readonly max_response_bytes: number;
 	readonly max_results: number;
 	/** Opaque cursor from a previous page. Echoed verbatim; never parsed by a caller. */
@@ -236,11 +238,6 @@ export interface TextSearchAssembly {
 	readonly scan: ScanReport;
 	/** Where the rest of the ranked set starts. Absent on the last page. */
 	readonly next_cursor?: string;
-	/**
-	 * Milliseconds until one more read is affordable, when a mid-scan stop was a budget
-	 * exhaustion. Absent otherwise, including for a deadline stop.
-	 */
-	readonly retry_after_ms?: number;
 }
 
 /* ------------------------------------------------------------------------- *
@@ -396,6 +393,7 @@ export function textSearchQuestion(
 		tags: filters.tags,
 		properties,
 		modified_after: filters.modifiedAfter,
+		resume_at: request.resume_at ?? null,
 	};
 }
 
@@ -438,7 +436,7 @@ export async function searchText(
 	if (cached !== undefined) {
 		scan = cached;
 	} else {
-		scan = await scanVault(query, filters, services);
+		scan = await scanVault(query, filters, request.resume_at ?? '', services);
 		if (scan.complete) {
 			// Only a complete scan is cached, and the cache itself refuses the rest: an
 			// incomplete scan describes a moment, not the vault.
@@ -464,6 +462,9 @@ export async function searchText(
 			// A hit read nothing. Reporting the count the original scan made would tell an
 			// agent it was throttled when it was not.
 			files_read: cached === undefined ? scan.files_read : 0,
+			files_matched: scan.items.length,
+			resume_at: scan.resume_at,
+			retry_after_ms: scan.retry_after_ms,
 			pre_filter: described,
 			pre_filter_stale: filtersAreCacheBacked(filters),
 			unindexed: scan.unindexed,
@@ -471,7 +472,6 @@ export async function searchText(
 			result_cache: cached === undefined ? 'miss' : 'hit',
 		}),
 		...(page.next_cursor === undefined ? {} : { next_cursor: page.next_cursor }),
-		...(scan.retry_after_ms === undefined ? {} : { retry_after_ms: scan.retry_after_ms }),
 	});
 }
 
@@ -488,6 +488,7 @@ export async function searchText(
 async function scanVault(
 	query: string,
 	filters: SearchFilters,
+	resumeAt: string,
 	services: TextSearchServices,
 ): Promise<ScannedResult<TextSearchItem>> {
 	const warnings: string[] = [];
@@ -495,7 +496,7 @@ async function scanVault(
 
 	// A listing is an in-memory operation — the port documents it as reading no bytes, which
 	// is what makes the pre-filter free and this the cheapest possible look at the vault.
-	const files = await services.vault.files.listMarkdownFiles();
+	const files = (await services.vault.files.listMarkdownFiles()).filter(({ path }) => path >= resumeAt);
 	const outcome = await preFilter({
 		files,
 		structure: services.vault.structure,
@@ -510,11 +511,10 @@ async function scanVault(
 	// omission carries the first file this request never judged: candidates are path-ordered,
 	// so everything from it onward is missing. `docs/audit-repository.md` R-002.
 	if (outcome.stoppedAt !== null) {
-		omissions.push(omitted(outcome.stoppedAt, 'rate_limit'));
+		omissions.push(omitted(outcome.stoppedAt, services.reads.stopReason() ?? 'rate_limit'));
 		warnings.push(
 			'The read budget or the deadline stopped the pre-filter, so files from ' +
-				`${outcome.stoppedAt} onward were never narrowed and could match. The first is named in ` +
-				'meta.omitted. Search again with a path_prefix, which is one folder, to reach them.',
+				`${outcome.stoppedAt} onward were never narrowed and could match.`,
 		);
 	}
 
@@ -532,22 +532,13 @@ async function scanVault(
 	const ceiling = MAX_FILES_PER_REQUEST;
 	const all = outcome.candidates;
 	const candidates = all.length <= ceiling ? all : all.slice(0, ceiling);
-	let capped = false;
-	if (candidates.length < all.length) {
-		const firstUnconsidered = all[candidates.length];
-		if (firstUnconsidered !== undefined) {
-			capped = true;
-			// The first candidate this request did not look at: candidates are path-ordered, so
-			// everything from it onward is missing. There is no way to resume from a path.
-			omissions.push(omitted(firstUnconsidered.path, 'max_items'));
-			warnings.push(
-				`This request may read at most ${String(ceiling)} files (max_files_per_request), so the ` +
-					`scan stopped at ${firstUnconsidered.path} without reading ${String(all.length - ceiling)} ` +
-					'candidate(s) the pre-filter had left. The first unconsidered candidate is named in ' +
-					'meta.omitted with reason "max_items". Search again with a path_prefix, which is one ' +
-					'folder, or with tags, so that fewer files are left to read.',
-			);
-		}
+	const firstUnconsidered = all[ceiling];
+	if (firstUnconsidered !== undefined) {
+		omissions.push(omitted(firstUnconsidered.path, 'max_items'));
+		warnings.push(
+			`This request may read at most ${String(ceiling)} files (max_files_per_request), so it leaves ` +
+				`${String(all.length - ceiling)} candidate(s) unread, from ${firstUnconsidered.path} onward.`,
+		);
 	}
 
 	// Compiled once per scan, not once per candidate: `prepareSimpleSearch` is a factory
@@ -610,23 +601,29 @@ async function scanVault(
 
 	if (stopped !== null) {
 		const path = stoppedAt ?? '';
-		if (stopped === 'rate_limit') {
-			omissions.push(omitted(path, 'rate_limit'));
-			warnings.push(
-				`The scan stopped after ${String(filesRead)} candidate read(s) because this credential's ` +
-					'file-read budget ran out. The answer is partial: the first unread candidate is named ' +
-					'in meta.omitted with reason "rate_limit", and meta.retry_after_ms publishes the ' +
-					'interval.',
-			);
-		} else {
-			omissions.push(omitted(path, 'deadline'));
-			warnings.push(
-				`The scan stopped after ${String(filesRead)} candidate read(s) at the request deadline. ` +
-					'The answer is partial: the first unread candidate is named in meta.omitted with reason ' +
-					'"deadline". Narrow the filter, raise the deadline within its published ceiling, or ask ' +
-					'for the rest with a path_prefix.',
-			);
-		}
+		omissions.push(omitted(path, stopped));
+		warnings.push(
+			`The scan stopped after ${String(filesRead)} candidate read(s) ` +
+				(stopped === 'rate_limit'
+					? "because this credential's file-read budget ran out."
+					: 'at the request deadline.'),
+		);
+	}
+
+	// Everything before the earliest stop was judged, so that is where the rest starts.
+	const resume = [stoppedAt, firstUnconsidered?.path ?? null, outcome.stoppedAt]
+		.filter((path) => path !== null)
+		.sort()[0];
+	const wait =
+		resume === undefined
+			? 0
+			: services.reads.rateLimitOmission(Math.max(1, Math.min(all.length - filesRead, ceiling))).retry_after_ms;
+	if (resume !== undefined) {
+		warnings.push(
+			'These results are a partial view of the vault. To search the rest, send the same request with ' +
+				'resume_at set to meta.scan.resume_at' +
+				(wait > 0 ? `, after waiting ${String(wait)} ms (meta.scan.retry_after_ms).` : '.'),
+		);
 	}
 
 	if (unreadable > 0) {
@@ -647,10 +644,9 @@ async function scanVault(
 		// A stop, a lost candidate, or the file ceiling means this scan saw less than the
 		// vault holds, so it describes a moment rather than the vault — and must not be
 		// cached as if it described the latter.
-		complete: stopped === null && unreadable === 0 && !capped,
-		...(stopped === 'rate_limit'
-			? { retry_after_ms: services.reads.rateLimitOmission().retry_after_ms }
-			: {}),
+		complete: resume === undefined && unreadable === 0,
+		...(resume === undefined ? {} : { resume_at: resume }),
+		...(wait > 0 ? { retry_after_ms: wait } : {}),
 	});
 }
 

@@ -8,6 +8,7 @@ import type { GateContext } from '../../src/core/features/gate.js';
 import type { JournalActor } from '../../src/core/journal.js';
 import { ANONYMOUS_CREDENTIAL_ID } from '../../src/core/ratelimit.js';
 import { OMISSION_REASONS } from '../../src/core/budget.js';
+import { MAX_LINK_ROWS_WALKED } from '../../src/core/limits.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
 import { fileOf, structureOf } from '../../src/integrations/obsidian-vault.js';
 import type { VaultFile, VaultPorts } from '../../src/core/vault/ports.js';
@@ -874,27 +875,42 @@ describe('bounded candidate selection', () => {
 		);
 	});
 
-	it('declares an inbound walk that did not finish rather than publishing a partial list', async () => {
-		// More indexed source rows than the server will walk. Obsidian keys links by source
-		// and exposes no backlink helper, so listing inbound links means visiting every row
-		// in the index — which is why the walk carries the ceiling and why stopping is
-		// declared rather than passed off as the whole list.
+	it('finds every backlink in a vault with more notes than it considers as neighbours', async () => {
 		const files: MockFileFixture[] = [{ path: 'Alpha.md', content: 'note\n' }];
 		for (let index = 0; index <= MAX_NEIGHBOUR_CANDIDATES; index += 1) {
 			files.push({ path: `Source${String(index)}.md`, content: '[[Alpha]]\n', links: ['Alpha'] });
 		}
 		const { services } = harness(createMockApp({ files }));
 
-		const result = await assembleContext(request('Alpha.md', ['neighbours', 'links'], { max_results: 1 }), services);
+		// Asking for the links alone gets all of them, and nothing says otherwise.
+		const links = await assembleContext(request('Alpha.md', ['links']), services);
+		expect(links.bundle.graph?.inbound).toHaveLength(MAX_NEIGHBOUR_CANDIDATES + 1);
+		expect(links.omitted).toEqual([]);
+		expect(links.warnings).toEqual([]);
 
-		// The same declaration the note routes use for an inbound walk that did not finish:
-		// named against the note, with the direction in `relation`, so one entry covers both
-		// the graph and the candidate set it feeds.
+		// Neighbours cost a read each, so only the strongest are considered, and that is declared.
+		const near = await assembleContext(request('Alpha.md', ['neighbours'], { max_results: 1 }), services);
+		expect(near.omitted).toContainEqual({ path: 'Alpha.md', reason: 'max_items', relation: 'inbound' });
+		expect(near.warnings.join(' ')).toContain('strongest');
+	});
+
+	it('declares an inbound walk that did not finish rather than publishing a partial list', async () => {
+		const resolved: Record<string, Record<string, number>> = {};
+		for (let index = 0; index <= MAX_LINK_ROWS_WALKED; index += 1) {
+			resolved[`Source${String(index).padStart(6, '0')}.md`] = index === 0 ? { 'Alpha.md': 1 } : {};
+		}
+		const { services } = harness(createMockApp({ files: [{ path: 'Alpha.md', content: 'note\n' }] }));
+		const structure = { ...services.vault.structure, linkSnapshot: async () => ({ resolved, unresolved: {} }) };
+
+		const result = await assembleContext(request('Alpha.md', ['links']), {
+			...services,
+			vault: { ...services.vault, structure },
+		});
+
+		// Named against the note, with the direction in `relation`, as the note routes do.
 		expect(result.omitted).toContainEqual({ path: 'Alpha.md', reason: 'max_items', relation: 'inbound' });
 		expect(result.warnings.join(' ')).toContain('inbound');
-		// `inbound` is reported as a list, never as a count, and the walk stopped at the cap.
-		expect(result.bundle.graph?.inbound).toHaveLength(MAX_NEIGHBOUR_CANDIDATES);
-		expect(result.bundle.neighbours).toHaveLength(1);
+		expect(result.bundle.graph?.inbound).toHaveLength(1);
 	});
 
 	it('returns the whole inbound list when the index is small enough', async () => {

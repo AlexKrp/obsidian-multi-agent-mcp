@@ -38,6 +38,7 @@ import {
 	manualClock,
 	portsOver,
 	structureReaderOver,
+	NORMALISE,
 	withOverrides,
 	type Overrides,
 } from '../support/search-harness.js';
@@ -53,6 +54,7 @@ function harness(mock: MockApp, reads: MetadataSearchServices['reads'], clock = 
 		vault: portsOver(mock),
 		reads,
 		cache,
+		normalise: NORMALISE,
 		now: clock.now,
 		yieldToEventLoop: yields.yield,
 	};
@@ -289,12 +291,12 @@ describe('conditions', () => {
 	});
 
 	it('describes itself for meta.scan in the same vocabulary as text search', () => {
-		expect(describeConditions(normaliseConditions(request()))).toBe('properties.status=active');
+		expect(describeConditions(normaliseConditions(request(), NORMALISE))).toBe('properties.status=active');
 		expect(
-			describeConditions(normaliseConditions(tagRequest(['project']))),
+			describeConditions(normaliseConditions(tagRequest(['project']), NORMALISE)),
 		).toBe('tags=#project');
 		expect(
-			describeConditions(normaliseConditions(listing())),
+			describeConditions(normaliseConditions(listing(), NORMALISE)),
 		).toBeNull();
 	});
 });
@@ -493,7 +495,7 @@ describe('the shared cache', () => {
 	});
 
 	it('builds one key for one question', () => {
-		const conditions = normaliseConditions(request());
+		const conditions = normaliseConditions(request(), NORMALISE);
 		expect(metadataSearchCacheKey(request(), conditions, 2)).toBe(
 			metadataSearchCacheKey(tagRequest(['project']), conditions, 2),
 		);
@@ -517,4 +519,31 @@ describe('cooperative yielding', () => {
 		// Twenty candidates in batches of eight: two boundary hand-backs.
 		expect(yields.calls).toBe(2);
 	});
+});
+
+describe('a folder', () => {
+	it('narrows a listing and a condition, on a segment boundary', async () => {
+		const { services } = harness(mixedVault(), alwaysPermit());
+		const all = await searchMetadata(listing({ path_prefix: 'Projects/' }), services);
+		expect(all.results.map(({ path }) => path)).toEqual(['Projects/Alpha.md', 'Projects/Beta.md']);
+		expect(all.scan).toMatchObject({ files_considered: 2, files_matched: 2, pre_filter: 'path_prefix=Projects/' });
+		expect((await searchMetadata(listing({ path_prefix: 'Proj' }), services)).results).toEqual([]);
+		const active = await searchMetadata(request({ path_prefix: 'Projects' }), services);
+		expect(active.results.map(({ path }) => path)).toEqual(['Projects/Alpha.md']);
+	});
+
+	it('is part of the question a cursor belongs to', async () => {
+		const { services } = harness(mixedVault(), alwaysPermit());
+		const page = await searchMetadata(listing({ max_results: 1 }), services);
+		await expect(
+			searchMetadata(listing({ max_results: 1, cursor: cursorOf(page), path_prefix: 'Projects' }), services),
+		).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+	});
+});
+
+it('counts every match, not only the page', async () => {
+	const { services } = harness(mixedVault(), alwaysPermit());
+	const page = await searchMetadata(listing({ max_results: 1 }), services);
+	expect(page.results).toHaveLength(1);
+	expect(page.scan.files_matched).toBe(4);
 });

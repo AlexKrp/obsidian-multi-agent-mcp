@@ -873,11 +873,12 @@
             "description": "Property name. An empty name is refused rather than matching every note."
           },
           "equals": {
-            "description": "The value to match. Always needed, though the schema cannot say so without breaking v1: a condition without it is refused. Compared against a third-party index whose value type is unknown, so it is narrowed by core rather than typed by this contract."
+            "description": "The value to match. Compared against a third-party index whose value type is unknown, so it is narrowed by core rather than typed by this contract."
           }
         },
         "required": [
-          "name"
+          "name",
+          "equals"
         ]
       },
       "MetadataSearchResult": {
@@ -1601,6 +1602,11 @@
             "maxItems": 32,
             "description": "Tags that must all be present, matched on a segment boundary as in text search. At most 32 values."
           },
+          "path_prefix": {
+            "type": "string",
+            "description": "One folder to look in, subfolders included. Compared as in text search.",
+            "example": "Projects/"
+          },
           "max_response_bytes": {
             "type": "integer",
             "minimum": 1,
@@ -1734,6 +1740,20 @@
             "minimum": 0,
             "description": "File reads this request performed. 0 on a cache hit, and 0 for metadata search."
           },
+          "files_matched": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Notes that matched, on every page together. When the search stopped early it counts only the notes judged so far."
+          },
+          "resume_at": {
+            "type": "string",
+            "description": "Present when a text search stopped before reading every candidate. Send the same request with this value as resume_at to search the rest. Absent when nothing is left to read."
+          },
+          "retry_after_ms": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "How long to wait before resuming, so that the reads still needed are affordable. Absent when there is no need to wait."
+          },
           "pre_filter": {
             "type": "string",
             "description": "What narrowed the candidate set, readable without parsing prose: `properties.status=active`, `path_prefix=Projects/`. Absent when nothing narrowed, which is the \"drop the filters for exactness\" case."
@@ -1764,6 +1784,7 @@
         "required": [
           "files_considered",
           "files_read",
+          "files_matched",
           "elapsed_ms",
           "result_cache"
         ]
@@ -1846,6 +1867,10 @@
           },
           "filters": {
             "$ref": "#/components/schemas/TextSearchFilters"
+          },
+          "resume_at": {
+            "type": "string",
+            "description": "Goes on with a search that stopped early: the meta.scan.resume_at of its answer, with the rest of the request unchanged. Notes before this path are skipped. Each part is ranked on its own."
           },
           "max_response_bytes": {
             "type": "integer",

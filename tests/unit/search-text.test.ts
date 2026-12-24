@@ -458,7 +458,8 @@ describe('budget exhausted mid-scan', () => {
 		expect(assembly.omitted).toEqual([
 			{ path: 'Projects/Release Plan.md', reason: 'rate_limit' },
 		]);
-		expect(assembly.retry_after_ms).toBeGreaterThan(0);
+		expect(assembly.scan.retry_after_ms).toBeGreaterThan(0);
+		expect(assembly.scan.resume_at).toBe('Projects/Release Plan.md');
 		expect(assembly.warnings.join(' ')).toContain('file-read budget ran out');
 		handle.release();
 	});
@@ -493,6 +494,91 @@ describe('budget exhausted mid-scan', () => {
 	});
 });
 
+describe('resuming a search that stopped', () => {
+	const found = (assembly: { readonly results: readonly { readonly path: string }[] }) =>
+		assembly.results.map(({ path }) => path).sort();
+
+	it('reads every note exactly once, whatever order the vault lists them in', async () => {
+		const paths = Array.from({ length: 25 }, (_, index) => `Notes/${String((index * 7) % 25).padStart(2, '0')}.md`);
+		const mock = createMockApp({ files: paths.map((path) => ({ path, content: 'release plan' })) });
+		const seen: string[] = [];
+		let resume_at: string | undefined;
+		let searches = 0;
+		do {
+			const handle = await guardFor(11).admit(1);
+			const { services } = harness(mock, handle);
+			const assembly = await searchText(request(resume_at === undefined ? {} : { resume_at }), services);
+			seen.push(...found(assembly));
+			resume_at = assembly.scan.resume_at;
+			searches += 1;
+			handle.release();
+		} while (resume_at !== undefined && searches < 10);
+
+		expect(searches).toBe(3);
+		expect(seen).toEqual([...paths].sort());
+	});
+
+	it('gets past the 2,000-file ceiling in one folder', async () => {
+		const files = Array.from({ length: MAX_FILES_PER_REQUEST + 5 }, (_, index) => ({
+			path: `Notes/${String(index).padStart(4, '0')}.md`,
+			content: index < MAX_FILES_PER_REQUEST ? 'nothing' : 'release plan',
+		}));
+		const { services } = harness(createMockApp({ files }), await guardFor(10_000).admit(1));
+
+		const first = await searchText(request(), services);
+		expect(first.results).toEqual([]);
+		expect(first.scan.resume_at).toBe('Notes/2000.md');
+
+		const second = await searchText(request({ resume_at: 'Notes/2000.md' }), services);
+		expect(second.results).toHaveLength(5);
+		expect(second.scan).toMatchObject({ files_matched: 5, files_considered: 5 });
+		expect(second.scan.resume_at).toBeUndefined();
+	});
+
+	it('resumes where the pre-filter stopped, not at a note listed after unread ones', async () => {
+		// The listing is not in path order, so stopping by position alone would lose Notes/A.md.
+		const mock = createMockApp({
+			files: ['Notes/B.md', 'Notes/A.md'].map((path) => ({ path, content: 'release plan', tags: ['#x'] })),
+		});
+		const { services } = harness(mock, {
+			charge: () => false,
+			stopReason: () => 'deadline',
+			rateLimitOmission: () => ({ reason: 'rate_limit' as const, retry_after_ms: 1 }),
+		});
+		const assembly = await searchText(request({ filters: { tags: ['x'] } }), services);
+		expect(assembly.scan.resume_at).toBe('Notes/A.md');
+	});
+
+	it('refuses a cursor from another part of the search', async () => {
+		const { services } = harness(threeNotes(), await guardFor(100).admit(1));
+		const page = await searchText(request({ max_results: 1 }), services);
+		await expect(
+			searchText(request({ max_results: 1, cursor: cursorOf(page), resume_at: 'Notes/' }), services),
+		).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+	});
+
+	it('asks to wait for all the reads still needed, not for one', async () => {
+		const files = Array.from({ length: 500 }, (_, index) => ({ path: `${String(index)}.md`, content: 'x' }));
+		const limiter = new RateLimiter({
+			perCredential: { burst: 101, refillPerSecond: 100 },
+			global: { burst: 10_000, refillPerSecond: 100 },
+		});
+		const guard = new RequestGuard({
+			limiter,
+			inFlight: new InFlightLimiter({ globalCap: 3, perCredentialCap: 1, maxWaitMs: 2_000 }),
+		});
+		const handle = await guard.admit({
+			credentialId: 'cred_test',
+			expectedCost: 1,
+			now: () => 1_000,
+			yieldToEventLoop: async () => undefined,
+		});
+		const { services } = harness(createMockApp({ files }), handle);
+		// 100 notes read, 400 to go. The bucket holds 101, so more than 1,010 ms buys nothing.
+		expect((await searchText(request(), services)).scan).toMatchObject({ files_read: 100, retry_after_ms: 1_010 });
+	});
+});
+
 describe('the deadline reached mid-scan', () => {
 	it('returns a partial result with a deadline omission and no retry hint', async () => {
 		const clock = manualClock(1_000);
@@ -519,7 +605,8 @@ describe('the deadline reached mid-scan', () => {
 
 		expect(assembly.scan.files_read).toBe(2);
 		expect(assembly.omitted).toEqual([{ path: 'Projects/Release Plan.md', reason: 'deadline' }]);
-		expect(assembly.retry_after_ms).toBeUndefined();
+		expect(assembly.scan.retry_after_ms).toBeUndefined();
+		expect(assembly.scan.resume_at).toBe('Projects/Release Plan.md');
 		expect(assembly.warnings.join(' ')).toContain('request deadline');
 		handle.release();
 	});

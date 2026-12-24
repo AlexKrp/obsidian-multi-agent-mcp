@@ -159,6 +159,21 @@ export const scanBlockSchema = z
 		files_read: z.number().int().nonnegative().openapi({
 			description: 'File reads this request performed. 0 on a cache hit, and 0 for metadata search.',
 		}),
+		files_matched: z.number().int().nonnegative().openapi({
+			description:
+				'Notes that matched, on every page together. When the search stopped early it counts only ' +
+				'the notes judged so far.',
+		}),
+		resume_at: z.string().optional().openapi({
+			description:
+				'Present when a text search stopped before reading every candidate. Send the same request ' +
+				'with this value as resume_at to search the rest. Absent when nothing is left to read.',
+		}),
+		retry_after_ms: z.number().int().positive().optional().openapi({
+			description:
+				'How long to wait before resuming, so that the reads still needed are affordable. Absent ' +
+				'when there is no need to wait.',
+		}),
 		pre_filter: z.string().optional().openapi({
 			description:
 				'What narrowed the candidate set, readable without parsing prose: ' +

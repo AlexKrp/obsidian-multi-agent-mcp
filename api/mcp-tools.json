@@ -1056,7 +1056,7 @@
   },
   {
     "name": "search_text",
-    "description": "Find notes by the words in them. Every word must appear somewhere, in any order, and may be part of a longer word; there are no phrases and no search by meaning, so try other wordings before concluding that nothing exists. Filter by folder or tag when you can: each candidate costs a file read, and one search reads at most 2,000. Results are paths with short snippets: open the good ones with read_note. If meta.truncated is true there is more, and meta.next_cursor, when present, gets the next page.",
+    "description": "Find notes by the words in them. Every word must appear somewhere, in any order, and may be part of a longer word; there are no phrases and no search by meaning, so try other wordings before concluding that nothing exists. Filter by folder or tag when you can: each candidate costs a file read, and one search reads at most 2,000. Results are paths with short snippets: open the good ones with read_note. If meta.next_cursor is present, it gets the next page. If meta.scan.resume_at is present, not every note was read: wait meta.scan.retry_after_ms, then repeat the call with that value as resume_at. Only then can you say that nothing exists.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1071,6 +1071,10 @@
         },
         "filters": {
           "$ref": "#/$defs/TextSearchFilters"
+        },
+        "resume_at": {
+          "type": "string",
+          "description": "Goes on with a search that stopped early: the meta.scan.resume_at of its answer, with the rest of the request unchanged. Notes before this path are skipped. Each part is ranked on its own."
         },
         "max_response_bytes": {
           "type": "integer",
@@ -1393,6 +1397,20 @@
               "minimum": 0,
               "description": "File reads this request performed. 0 on a cache hit, and 0 for metadata search."
             },
+            "files_matched": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Notes that matched, on every page together. When the search stopped early it counts only the notes judged so far."
+            },
+            "resume_at": {
+              "type": "string",
+              "description": "Present when a text search stopped before reading every candidate. Send the same request with this value as resume_at to search the rest. Absent when nothing is left to read."
+            },
+            "retry_after_ms": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "How long to wait before resuming, so that the reads still needed are affordable. Absent when there is no need to wait."
+            },
             "pre_filter": {
               "type": "string",
               "description": "What narrowed the candidate set, readable without parsing prose: `properties.status=active`, `path_prefix=Projects/`. Absent when nothing narrowed, which is the \"drop the filters for exactness\" case."
@@ -1423,6 +1441,7 @@
           "required": [
             "files_considered",
             "files_read",
+            "files_matched",
             "elapsed_ms",
             "result_cache"
           ]
@@ -1438,7 +1457,7 @@
   },
   {
     "name": "search_metadata",
-    "description": "Find notes by tags or by one property, such as {\"name\": \"status\", \"equals\": \"draft\"}, without reading any note text. A property needs both name and equals. It is the cheap search: prefer it when the question is about how notes are labelled. It cannot match words inside a note: use search_text. Results are paths, paged with meta.next_cursor.",
+    "description": "Find notes by tags or by one property, such as {\"name\": \"status\", \"equals\": \"draft\"}, without reading any note text. Neither is needed: a folder in path_prefix, or nothing at all, lists notes. meta.scan.files_matched counts every match, so ask with max_results 1 when you only need the number. It is the cheap search: prefer it when the question is about how notes are labelled. It cannot match words inside a note: use search_text. Results are paths, paged with meta.next_cursor.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1456,6 +1475,11 @@
           },
           "maxItems": 32,
           "description": "Tags that must all be present, matched on a segment boundary as in text search. At most 32 values."
+        },
+        "path_prefix": {
+          "type": "string",
+          "description": "One folder to look in, subfolders included. Compared as in text search.",
+          "example": "Projects/"
         },
         "max_response_bytes": {
           "type": "integer",
@@ -1488,11 +1512,12 @@
               "description": "Property name. An empty name is refused rather than matching every note."
             },
             "equals": {
-              "description": "The value to match. Always needed, though the schema cannot say so without breaking v1: a condition without it is refused. Compared against a third-party index whose value type is unknown, so it is narrowed by core rather than typed by this contract."
+              "description": "The value to match. Compared against a third-party index whose value type is unknown, so it is narrowed by core rather than typed by this contract."
             }
           },
           "required": [
-            "name"
+            "name",
+            "equals"
           ]
         }
       }
@@ -1747,6 +1772,20 @@
               "minimum": 0,
               "description": "File reads this request performed. 0 on a cache hit, and 0 for metadata search."
             },
+            "files_matched": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Notes that matched, on every page together. When the search stopped early it counts only the notes judged so far."
+            },
+            "resume_at": {
+              "type": "string",
+              "description": "Present when a text search stopped before reading every candidate. Send the same request with this value as resume_at to search the rest. Absent when nothing is left to read."
+            },
+            "retry_after_ms": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "How long to wait before resuming, so that the reads still needed are affordable. Absent when there is no need to wait."
+            },
             "pre_filter": {
               "type": "string",
               "description": "What narrowed the candidate set, readable without parsing prose: `properties.status=active`, `path_prefix=Projects/`. Absent when nothing narrowed, which is the \"drop the filters for exactness\" case."
@@ -1777,6 +1816,7 @@
           "required": [
             "files_considered",
             "files_read",
+            "files_matched",
             "elapsed_ms",
             "result_cache"
           ]
@@ -1792,7 +1832,7 @@
   },
   {
     "name": "read_context",
-    "description": "Read one note together with what surrounds it, in one call: choose any of content, properties, headings, links, and neighbours. Use it instead of several read_note and read_note_links calls when you need a note and its place in the vault. State your purpose: it is logged for the user. Parts that do not fit are named in meta.omitted. For all incoming links of a note use read_note_links. \"similar\" is not available yet.",
+    "description": "Read one note together with what surrounds it, in one call: choose any of content, properties, headings, links, and neighbours. Use it instead of several read_note and read_note_links calls when you need a note and its place in the vault. State your purpose: it is logged for the user. Parts that do not fit are named in meta.omitted. \"similar\" is not available yet.",
     "inputSchema": {
       "type": "object",
       "properties": {

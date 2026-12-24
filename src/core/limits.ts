@@ -122,8 +122,8 @@ export interface PublishedLimits {
 	 * under two names that describe different operations, and could not tell whether raising one
 	 * raised the other.
 	 *
-	 * **Not the same bound as `/v1/context`'s neighbour cap.** That walk costs an `mtime` stat per
-	 * candidate — real I/O — and is capped at 200 for that reason. This one costs a map lookup, so
+	 * **Not the same bound as `/v1/context`'s neighbour cap.** A neighbour costs an `mtime` stat —
+	 * real I/O — so only 200 are considered. This one costs a map lookup, so
 	 * its cap is a guard on the request's own event loop rather than on I/O, and it is already
 	 * bounded twice over by `request_deadline_ms` and `concurrent_scans`. That is why this is a
 	 * published default and **not** a ceiling: no request is refused for exceeding it, and none

@@ -468,15 +468,17 @@ export const PREFILTER_BATCH_SIZE = 8;
  * candidate both would have rejected is counted against tags, because tags were asked
  * first. Neither number claims which filter "would have" matched it.
  *
- * Sorting the survivors by path is not cosmetic. `listMarkdownFiles()` returns the
- * vault's own order, which is filesystem order, so without it the same request could
+ * Walking in path order is not cosmetic: a search that stops here resumes at a path, so
+ * everything before that path must have been judged. `listMarkdownFiles()` returns the
+ * vault's own order, which is filesystem order, so without it the same request could also
  * consider a different subset of candidates on two machines — and once
  * `MAX_FILES_PER_REQUEST` cuts that list, a different subset of the vault is a
  * **different answer**, not the same answer in a different order. `tests/unit/search-text.test.ts`
  * asserts the ranking is reproducible, and this is where reproducibility starts.
  */
 export async function preFilter(input: PreFilterInput): Promise<PreFilterOutcome> {
-	const { files, structure, filters, normalise, reads, yieldToEventLoop } = input;
+	const { structure, filters, normalise, reads, yieldToEventLoop } = input;
+	const files = [...input.files].sort(byPath);
 	const byPrefix = filters.pathPrefix.length > 0;
 	const byMtime = filters.modifiedAfter !== null;
 	const byTag = filters.tags.length > 0;
@@ -544,7 +546,7 @@ export async function preFilter(input: PreFilterInput): Promise<PreFilterOutcome
 	}
 
 	return Object.freeze({
-		candidates: survivors.length === 0 ? NO_CANDIDATES : Object.freeze(survivors.sort(byPath)),
+		candidates: survivors.length === 0 ? NO_CANDIDATES : Object.freeze(survivors),
 		considered: files.length,
 		droppedByPath,
 		droppedByTag,

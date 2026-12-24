@@ -59,12 +59,36 @@ under two minutes, as five sessions with their own read counts. What they ran in
 | `tags` on a note read looks empty when the tags are in its properties | Kept, it is by design. The description now says where they are |
 | Search was described as word matching, but matches parts of words | Description corrected |
 | `search_metadata` needs `equals`, but its schema marks only `name` as required | Descriptions corrected. The schema waits for v2, because marking it is a breaking change |
-| `read_context` stops incoming links at 200 rows and points to a REST path | Fixed: the description and the warning point to the links tool |
+| `read_context` stops incoming links at 200 rows and points to a REST path | Fixed: the warning points to the links tool. The limit itself is P5a-14 |
 | `NOTE_NOT_FOUND` suggests a `path_filter` parameter that no tool has | Fixed: it suggests a search by the note's name that works as it is |
 | A search that stopped early says to resume from a path, which is not possible | Fixed: it suggests a folder or tags |
 | A query for `Café` misses text that stores the accent as a separate character | Fixed: search ignores accents, as Obsidian does since 1.15.0 |
 
 What is still open is in [known-issues.md](known-issues.md).
+
+## Contract update after the exit check
+
+The changes the run asked for, made before Phase 4 builds on this contract. MCP tools are generated
+from the API, so each one is made once, in the API, and reaches both.
+
+| Task | What | Check | State |
+| --- | --- | --- | --- |
+| P5a-9 | `resume_at`: a text search that stopped early can go on, past 2,000 notes too | Every note read exactly once, in any listing order | done |
+| P5a-10 | `retry_after_ms` in `meta.scan`: the wait for the reads still needed, not for one | Real limiter, 400 reads left | done |
+| P5a-11 | `path_prefix` on metadata search | Folder boundary, and part of the cursor's question | done |
+| P5a-12 | `files_matched` in `meta.scan` on both searches | More matches than one page | done |
+| P5a-13 | `equals` marked as required | `task contract:check` | done |
+| P5a-14 | `read_context` looks for incoming links in 50,000 notes, as `read_note_links` does, not in 200 | More backlinks than neighbour candidates | done |
+| P5a-15 | Repeat the checks and the team task in real Obsidian | Below | done |
+
+**Results, 2026-12-24, Obsidian 1.15.1.** `task e2e:check` passes. One text search reaches all 2,005
+notes in two parts and 1.1 s. The five-agent load test over MCP passes, with 95% of searches within
+271 ms and no freeze. The same team got the same question, with no tool error and no refused call.
+Agents used `path_prefix`, `files_matched`, and `resume_at` with no prompting beyond the tool
+descriptions. That run is where P5a-14 came from: every `read_context` with links was partial.
+
+Three bugs went with them: a warning named a `meta.retry_after_ms` that was never sent, a search that
+finished on its last read was reported as partial, and the pre-filter did not walk in path order.
 
 ## What the protocol changed
 

@@ -69,6 +69,7 @@ import {
 	tagSatisfies,
 	type PropertyFilter,
 } from './prefilter.js';
+import { isWithinPrefix, type PathNormaliser } from '../vault/paths.js';
 import {
 	scanReport,
 	takePage,
@@ -115,6 +116,8 @@ export interface MetadataSearchRequest {
 	 * matches `#project` and `#project/obsidian`, never `#projectile`.
 	 */
 	readonly tags?: readonly string[];
+	/** One folder, compared as text search compares it. Raw: it is normalised here. */
+	readonly path_prefix?: string;
 	readonly max_response_bytes: number;
 	readonly max_results: number;
 	/** Opaque cursor from a previous page. */
@@ -178,6 +181,8 @@ export interface MetadataSearchServices {
 	readonly reads: ScanReadBudget;
 	/** The shared result cache. Required: an absent one would make `result_cache` a lie. */
 	readonly cache: ResultCache<ScannedResult<MetadataSearchItem>>;
+	/** The delegated path normal form the folder is compared in. */
+	readonly normalise: PathNormaliser;
 	/** Injected clock. This module reads no clock of its own. */
 	readonly now: () => number;
 	/** Injected event-loop yield. The caller owns its timers; this module owns none. */
@@ -192,6 +197,8 @@ export interface MetadataSearchServices {
 export interface MetadataConditions {
 	readonly property: PropertyFilter | null;
 	readonly tags: readonly string[];
+	/** Empty when no folder was asked for. */
+	readonly pathPrefix: string;
 }
 
 /**
@@ -203,7 +210,10 @@ export interface MetadataConditions {
  *
  * @throws ApiError `INVALID_ARGUMENT`.
  */
-export function normaliseConditions(request: MetadataSearchRequest): MetadataConditions {
+export function normaliseConditions(
+	request: MetadataSearchRequest,
+	normalise: PathNormaliser,
+): MetadataConditions {
 	const requested = request.property;
 	if (
 		requested !== undefined &&
@@ -225,6 +235,7 @@ export function normaliseConditions(request: MetadataSearchRequest): MetadataCon
 				? null
 				: Object.freeze({ name: requested.name.trim(), equals: requested.equals }),
 		tags: Object.freeze((request.tags ?? []).map(normaliseTag).filter((tag) => tag.length > 0)),
+		pathPrefix: normalise(request.path_prefix ?? ''),
 	});
 }
 
@@ -242,10 +253,8 @@ export function describeConditions(conditions: MetadataConditions): string | nul
 			: describeClause(`properties.${conditions.property.name}`, conditions.property.equals);
 	const tags =
 		conditions.tags.length === 0 ? null : describeClause('tags', conditions.tags.join(','));
-	if (property === null && tags === null) {
-		return null;
-	}
-	return [property, tags].filter((part): part is string => part !== null).join(', ');
+	const parts = [describeClause('path_prefix', conditions.pathPrefix), property, tags].filter((part) => part !== null);
+	return parts.length === 0 ? null : parts.join(', ');
 }
 
 function describeClause(label: string, value: unknown): string | null {
@@ -269,6 +278,7 @@ export function metadataSearchQuestion(
 		property_name: conditions.property?.name ?? null,
 		property_equals: conditions.property?.equals ?? null,
 		tags: conditions.tags,
+		path_prefix: conditions.pathPrefix,
 	};
 }
 
@@ -310,7 +320,7 @@ export async function searchMetadata(
 	services: MetadataSearchServices,
 ): Promise<MetadataSearchAssembly> {
 	requireAcceptableByteBudget(request.max_response_bytes);
-	const conditions = normaliseConditions(request);
+	const conditions = normaliseConditions(request, services.normalise);
 	const described = describeConditions(conditions);
 	const startedAt = services.now();
 
@@ -344,6 +354,7 @@ export async function searchMetadata(
 			// Always zero, and present rather than absent: this endpoint reads nothing, and a
 			// caller should not need a second field name to learn that.
 			files_read: 0,
+			files_matched: scan.items.length,
 			pre_filter: described,
 			// Always true here, and the reason is the module header: every tag published came
 			// from an index that is eventually consistent.
@@ -383,7 +394,9 @@ async function walkIndex(
 
 	// A listing is an in-memory operation: the port documents it as reading no bytes.
 	const files = await services.vault.files.listMarkdownFiles();
-	const candidates = [...files].sort(byPath);
+	const candidates = files
+		.filter(({ path }) => isWithinPrefix(path, conditions.pathPrefix, services.normalise))
+		.sort(byPath);
 
 	const items: MetadataSearchItem[] = [];
 	let unindexed = 0;
