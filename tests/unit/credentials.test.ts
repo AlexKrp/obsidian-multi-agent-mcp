@@ -125,9 +125,9 @@ describe('sessions', () => {
 });
 
 describe('roles', () => {
-	it('gives a reader no scope that changes the vault, and nobody delete, commands, or templates', () => {
+	it('gives a reader no scope that changes the vault, and nobody commands or templates', () => {
 		expect(ROLE_SCOPES.reader.every((scope) => scope.endsWith(':read'))).toBe(true);
-		for (const scope of ['vault:delete', 'commands:execute', 'templates:execute'] as const) {
+		for (const scope of ['commands:execute', 'templates:execute'] as const) {
 			expect(ROLE_SCOPES.writer).not.toContain(scope);
 		}
 	});

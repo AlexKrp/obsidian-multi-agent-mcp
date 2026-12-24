@@ -31,6 +31,7 @@
  * | `REVISION_CONFLICT` | 409 | The caller's expected revision is stale: current state conflicts with the request. |
  * | `PLAN_EXPIRED` | 409 | The plan no longer describes the vault. Re-planning is a conflict with current state, not a `410 Gone` — the note it referred to is usually still there. |
  * | `WRITE_CONFLICT` | 409 | A concurrent write won. Retry with a fresh read. |
+ * | `JOURNAL_UNAVAILABLE` | 503 | Changes cannot be recorded. Like a disabled feature, it works again once the user acts. |
  * | `RATE_LIMITED` | 429 | docs/concurrency.md fixes this at 429 with `retry_after`. |
  * | `RESULT_LIMIT_EXCEEDED` | 413 | The **request** asked for more than a published ceiling (`max_response_bytes`, `max_results`), so the entity the caller sent is too large. Not 507 and not 400: the ceiling is published in `GET /v1/capabilities`, and exceeding a published ceiling is a size problem. |
  * | `INTEGRATION_UNAVAILABLE` | 503 | A required third-party plugin is not installed. AGENTS.md rule 8 forbids a generic 500 here; 503 says "install it and it works". |
@@ -125,6 +126,7 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = Object.f
 	REVISION_CONFLICT: 409,
 	PLAN_EXPIRED: 409,
 	WRITE_CONFLICT: 409,
+	JOURNAL_UNAVAILABLE: 503,
 	RATE_LIMITED: 429,
 	// 413: the request exceeds a ceiling the contract publishes.
 	RESULT_LIMIT_EXCEEDED: 413,

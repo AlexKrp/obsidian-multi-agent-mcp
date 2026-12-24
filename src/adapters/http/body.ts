@@ -105,10 +105,14 @@ function tooLarge(limit: number): ApiError {
 		`The request body is larger than the ${String(limit)}-byte limit this API publishes.`,
 		{
 			retryable: false,
-			recovery: { action: 'reduce_request_budget', parameters: { max_request_body_bytes: limit } },
-			details: { max_request_body_bytes: limit },
+			recovery: { action: 'reduce_request_budget', parameters: { [limitName(limit)]: limit } },
+			details: { [limitName(limit)]: limit },
 		},
 	);
+}
+
+function limitName(limit: number): string {
+	return limit === MAX_REQUEST_BODY_BYTES ? 'max_request_body_bytes' : 'max_change_body_bytes';
 }
 
 /**
@@ -158,7 +162,7 @@ function acceptsJson(contentType: string | null): boolean {
  *
  * @throws ApiError `UNSUPPORTED_MEDIA_TYPE`, `FILE_TOO_LARGE`, or `INVALID_ARGUMENT`.
  */
-export async function guardRequestBody(c: Context, next: Next): Promise<void> {
+export async function guardRequestBody(c: Context, next: Next, limit: number = MAX_REQUEST_BODY_BYTES): Promise<void> {
 	const request = c.req.raw;
 	if (request.body === null) {
 		await next();
@@ -169,7 +173,7 @@ export async function guardRequestBody(c: Context, next: Next): Promise<void> {
 		throw unsupportedMediaType();
 	}
 
-	const bytes = await readBounded(request, MAX_REQUEST_BODY_BYTES);
+	const bytes = await readBounded(request, limit);
 
 	// **Decoded once, here, and fatally.** `docs/audit-hono-http.md` HTTP-007: this used to
 	// decode each chunk into a string and re-encode on the way out, which made three things

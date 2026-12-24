@@ -106,21 +106,17 @@ export interface ContextJournal {
  * previously-valid response changes. Every member is still a noun phrase in the same
  * `<subject>_<past-participle>` shape, which is what keeps the list readable as a set.
  *
- * ## The retention question this member creates, recorded not hidden
+ * ## Reads never push out writes
  *
- * The journal is bounded (5000 entries) and drops the oldest first, and undo is only well
- * defined over the entries that survive. Reads vastly outnumber writes in normal use, so a
- * read-heavy workload can push the write entries that undo needs out of the window. That is
- * a real concern and it is **not** solved here: it belongs to Phase 4, where separate
- * retention for reads and writes can be settled with evidence about real usage rather than
- * a guess made before any write exists. Until then the bound and its `truncated` flag are the
- * honest statement of what is retained.
+ * The window here is bounded and in memory. Changes are kept apart from it, on disk and with their
+ * own retention, and joined in when the journal is read. See `DurableChanges`.
  */
 export const JOURNAL_OPERATIONS = [
 	'request_rejected',
 	'write_planned',
 	'write_applied',
 	'write_rejected',
+	'write_unknown',
 	'undo_applied',
 	'context_served',
 	'session_opened',
@@ -139,7 +135,8 @@ export interface JournalActor {
 	readonly actorId: string;
 	/** Server-side: the role credential that opened the session. Null for any other actor. */
 	readonly parentId: string | null;
-	readonly tier: 'scoped' | 'session' | 'anonymous';
+	/** `user` is the person, acting in the settings tab. */
+	readonly tier: 'scoped' | 'session' | 'anonymous' | 'user';
 	/** Untrusted agent hint. Never used for attribution. */
 	readonly clientId: string | null;
 	/** Untrusted agent hint. Never used for attribution. */
@@ -148,7 +145,7 @@ export interface JournalActor {
 
 /** One immutable entry. Nothing is ever mutated after `append` returns it. */
 export interface JournalEntry {
-	/** Monotonic, gapless, assigned under the caller's synchronous block. */
+	/** Monotonic, assigned under the caller's synchronous block. A gap is normal after a restart; a repeat is a bug. */
 	readonly sequence: number;
 	/** Epoch milliseconds, supplied by the caller: this module has no clock. */
 	readonly at: number;
@@ -212,6 +209,19 @@ export interface JournalRecord {
 	readonly detail?: Readonly<Record<string, string | number | boolean | null>>;
 }
 
+/** Numbers set aside at a time, so a restart never hands one out twice. */
+const SEQUENCE_BLOCK = 1_000;
+
+/** The changes kept on disk. They share this journal's sequence, and not its bound. */
+export interface DurableChanges {
+	/** The highest number an earlier run may have used. */
+	readonly usedThrough: number;
+	/** Oldest first. */
+	entries(): readonly JournalEntry[];
+	/** Record, before returning, that numbers up to this one may be used. */
+	reserve(through: number): void;
+}
+
 /**
  * An append-only journal with a bounded tail.
  *
@@ -243,6 +253,8 @@ export class ChangeJournal implements ContextJournal {
 	 * what lets `query` ask the question that matters: could *this* page have seen one?
 	 */
 	private discardedThrough = 0;
+	private durable: DurableChanges | null = null;
+	private reserved = 0;
 
 	constructor(options: JournalOptions = { capacity: DEFAULT_JOURNAL_CAPACITY }) {
 		if (!Number.isInteger(options.capacity) || options.capacity < 1) {
@@ -253,6 +265,34 @@ export class ChangeJournal implements ContextJournal {
 		this.capacity = options.capacity;
 	}
 
+	/** Continue after an earlier run. Called once, before the first append. */
+	attach(durable: DurableChanges): void {
+		this.durable = durable;
+		this.nextSequence = Math.max(this.nextSequence, durable.usedThrough + 1);
+		// What an earlier run held only in memory is gone, and a reader has to be told.
+		this.discardedThrough = durable.usedThrough;
+	}
+
+	/** The next number, for an entry kept somewhere else. */
+	takeSequence(): number {
+		const sequence = this.nextSequence;
+		this.nextSequence += 1;
+		if (sequence > this.reserved) {
+			const through = sequence + SEQUENCE_BLOCK - 1;
+			try {
+				this.durable?.reserve(through);
+				this.reserved = through;
+			} catch {
+				// A refusal still has to be recorded on a full disk. The next number tries again.
+			}
+		}
+		return sequence;
+	}
+
+	reservedThrough(): number {
+		return Math.max(this.reserved, this.nextSequence - 1);
+	}
+
 	/**
 	 * Append one entry and return it frozen.
 	 *
@@ -261,7 +301,7 @@ export class ChangeJournal implements ContextJournal {
 	 */
 	append(record: JournalRecord, nowMs: number): JournalEntry {
 		const entry: JournalEntry = Object.freeze({
-			sequence: this.nextSequence,
+			sequence: this.takeSequence(),
 			at: nowMs,
 			operation: record.operation,
 			actor: Object.freeze({ ...record.actor }),
@@ -271,7 +311,6 @@ export class ChangeJournal implements ContextJournal {
 			detail: Object.freeze({ ...(record.detail ?? {}) }),
 		});
 
-		this.nextSequence += 1;
 		this.entries.set(entry.sequence, entry);
 
 		// Bounded by dropping the oldest. A gap in what a reader can see is announced by
@@ -313,7 +352,9 @@ export class ChangeJournal implements ContextJournal {
 		// A loop over `.values()` rather than `.filter()` on an array: no intermediate array,
 		// which is the whole reason the store is a `Map` and not an array with a head offset.
 		const matched: JournalEntry[] = [];
-		for (const entry of this.entries.values()) {
+		const changes = this.durable?.entries() ?? [];
+		const all = [...this.entries.values(), ...changes].sort((left, right) => left.sequence - right.sequence);
+		for (const entry of all) {
 			if (before !== undefined && entry.sequence >= before) {
 				continue;
 			}
@@ -353,7 +394,7 @@ export class ChangeJournal implements ContextJournal {
 			// incomplete.
 			truncated: this.discardedThrough > 0,
 			discardedBefore: this.discardedThrough > 0 ? this.discardedThrough : null,
-			retained: this.entries.size,
+			retained: all.length,
 		});
 	}
 

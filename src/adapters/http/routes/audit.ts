@@ -137,7 +137,7 @@ import { guardFor, routeRequirement, type RouteMount } from './mount.js';
  */
 const journalEntrySchema = z
 	.object({
-		sequence: z.number().int().positive().openapi({ description: 'Monotonic and gapless.' }),
+		sequence: z.number().int().positive().openapi({ description: 'Monotonic. A gap is normal after a restart.' }),
 		at: z.number().int().openapi({ description: 'Epoch milliseconds the entry was recorded.' }),
 		operation: z.enum(JOURNAL_OPERATIONS).openapi({ example: 'request_rejected' }),
 		actor: z
@@ -147,7 +147,7 @@ const journalEntrySchema = z
 					.string()
 					.nullable()
 					.openapi({ description: 'The role credential that opened the session. Null for any other actor.' }),
-				tier: z.enum(['scoped', 'session', 'anonymous']),
+				tier: z.enum(['scoped', 'session', 'anonymous', 'user']).openapi({ description: '`user` is the person, in settings.' }),
 				client_id: z.string().nullable().openapi({ description: 'Untrusted X-Client-Id hint.' }),
 				session_id: z.string().nullable().openapi({ description: 'Untrusted X-Session-Id hint.' }),
 			})
@@ -250,7 +250,7 @@ type WireEntry = {
 	readonly actor: {
 		readonly actor_id: string;
 		readonly parent_id: string | null;
-		readonly tier: 'scoped' | 'session' | 'anonymous';
+		readonly tier: JournalEntry['actor']['tier'];
 		readonly client_id: string | null;
 		readonly session_id: string | null;
 	};
@@ -564,7 +564,6 @@ export function registerAudit(mount: RouteMount): void {
 			// page contains, so it is reported through `omitted` — which is what makes the
 			// envelope's `truncated` true — and repeated in `warnings`, which is the
 			// human-legible channel for a fact the caller cannot act on but must know.
-			const discarded = mount.journal.discardedCount();
 			const stoppedAt = assembled.stoppedAtSequence;
 			const omissions = [
 				...(stoppedAt === null
@@ -582,12 +581,12 @@ export function registerAudit(mount: RouteMount): void {
 					{ entries: assembled.page.entries.map(toWire), retained: assembled.page.retained },
 					{
 						requestId: caller.requestId,
-						...(discarded > 0
+						...(assembled.page.truncated
 							? {
 									warnings: [
-										`The change journal has discarded ${String(discarded)} older entries to stay within its ` +
-											`retention bound, so this history is incomplete. Entries at or below sequence ` +
-											`${String(assembled.page.discardedBefore)} no longer exist; everything above it is complete.`,
+										'This history is incomplete. Session starts, context reads, and refusals at or below sequence ' +
+											`${String(assembled.page.discardedBefore)} are gone: they are kept in memory, up to a bound, ` +
+											'and end with Obsidian. Changes to notes are kept for up to 90 days.',
 									],
 								}
 							: {}),

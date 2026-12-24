@@ -195,7 +195,7 @@ tasks:
       - sh scripts/e2e-check.sh
 
   e2e:load:
-    desc: Load-test reads in the isolated Obsidian; options after --, such as --agents 5 --transport mcp --window hidden
+    desc: Load-test the isolated Obsidian; options after --, such as --agents 5 --transport mcp --window hidden, or --writes
     cmds:
       - sh scripts/e2e-load.sh {{.CLI_ARGS}}
 

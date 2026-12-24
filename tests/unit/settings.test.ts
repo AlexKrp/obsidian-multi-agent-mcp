@@ -18,11 +18,19 @@ import { DEFAULT_SETTINGS, type PluginSettings } from '../../src/types.js';
 import { FEATURE_TOGGLES, type FeatureId } from '../../src/toggles.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { CredentialStore } from '../../src/core/auth/credentials.js';
+import type { ChangeService } from '../../src/core/changes/service.js';
+import { revisionOf } from '../../src/core/vault/revision.js';
 import { createMockApp } from '../mocks/obsidian.js';
+import { caller, openChanges } from '../support/changes-harness.js';
+
+const notices: string[] = [];
 
 vi.mock('obsidian', () => ({
+	FileSystemAdapter: class {},
 	Notice: class {
-		constructor(readonly message: string) {}
+		constructor(readonly message: string) {
+			notices.push(message);
+		}
 	},
 	PluginSettingTab: class {
 		constructor(
@@ -100,6 +108,7 @@ function pluginOver(initial: Partial<PluginSettings> = {}) {
 				},
 				() => Date.now(),
 			),
+			changes: null as ChangeService | null,
 			listenerHandle: () => null,
 			serverEnabled: () => settings.restEnabled || settings.mcpEnabled,
 			dependencyStatus: () => NO_DEPENDENCIES,
@@ -243,6 +252,7 @@ describe('the tab it renders', () => {
 			'list',
 			'group',
 			'group',
+			'group',
 		]);
 		// The state row is the fix for the reference project's "plugin loaded, no server, no
 		// explanation" failure, so its presence is asserted rather than assumed.
@@ -323,7 +333,7 @@ describe('credentials', () => {
 
 		const drawn = groupOf(tab, 'Live sessions');
 		expect(drawn.items?.map((item) => item.name)).toEqual(['team: lead', 'team: research-2']);
-		expect(drawn.items?.[1]?.desc).toContain('1 reads · last note Alpha.md');
+		expect(drawn.items?.[1]?.desc).toContain('1 reads · 0 changes · last note Alpha.md');
 
 		drawn.onDelete?.(0);
 		expect(store.sessions().map((each) => each.name)).toEqual(['research-2']);
@@ -331,5 +341,61 @@ describe('credentials', () => {
 		groupOf(tab, 'Credentials').onDelete?.(0);
 		await vi.waitFor(() => expect(plugin.plugin.settings.credentials).toEqual([]));
 		expect(store.sessions()).toEqual([]);
+	});
+});
+
+describe('recent changes', () => {
+	const rows = (tab: ReturnType<typeof tabOver>) =>
+		tab.getSettingDefinitions().find(({ heading }) => heading === 'Recent changes')?.items ?? [];
+
+	async function changed() {
+		const changes = await openChanges({ files: [{ path: 'Alpha.md', content: 'one' }] });
+		const plugin = pluginOver();
+		plugin.plugin.changes = changes.service;
+		const { credential } = await plugin.plugin.credentials.createRole({ label: 'team', role: 'writer', neverExpires: true });
+		const who = caller({ role: credential.id });
+		const append = async (text: string, key: string): Promise<void> => {
+			const { change } = await changes.service.plan(
+				{ path: 'Alpha.md', expectedRevision: revisionOf(changes.text('Alpha.md') ?? ''), operation: { type: 'append_to_section', content: text } },
+				who,
+			);
+			await changes.service.apply(change, key, who);
+		};
+		await append('two', 'k1');
+		return { changes, append, tab: tabOver(plugin) };
+	}
+
+	it('undoes one with a press, and marks it', async () => {
+		const { changes, tab } = await changed();
+		expect(rows(tab)[0]).toMatchObject({ name: 'Undo: edited Alpha.md', desc: expect.stringContaining('by team') as unknown });
+		rows(tab)[0]?.action?.();
+		await vi.waitFor(() => expect(changes.text('Alpha.md')).toBe('one'));
+		await vi.waitFor(() => expect(rows(tab)[0]?.desc).toContain('by you'));
+		expect(rows(tab)[1]).toMatchObject({ name: 'Edited Alpha.md', desc: expect.stringContaining('undone') as unknown });
+		expect(rows(tab)[1]?.action).toBeUndefined();
+	});
+
+	it('says why an undo was refused, and leaves the later edit', async () => {
+		const { changes, append, tab } = await changed();
+		await append('three', 'k2');
+		notices.length = 0;
+		rows(tab)[1]?.action?.();
+		await vi.waitFor(() => expect(notices.join()).toContain('Not undone: the note was changed'));
+		expect(changes.text('Alpha.md')).toBe('one\ntwo\nthree');
+	});
+
+	it('clears the history only on the second press', async () => {
+		const { changes, tab } = await changed();
+		rows(tab).at(-1)?.action?.();
+		await Promise.resolve();
+		expect(changes.history.changes()).toHaveLength(1);
+		expect(rows(tab).at(-1)?.name).toContain('Press again');
+		rows(tab).at(-1)?.action?.();
+		await vi.waitFor(() => expect(changes.history.changes()).toHaveLength(0));
+		expect(changes.text('Alpha.md')).toBe('one\ntwo');
+	});
+
+	it('shows why agents cannot change notes', () => {
+		expect(rows(tabOver(pluginOver()))[0]?.name).toBe('Agents cannot change notes');
 	});
 });

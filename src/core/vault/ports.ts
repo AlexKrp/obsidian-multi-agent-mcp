@@ -413,6 +413,23 @@ export interface StructureReader {
  * Writing is a separate port that does not exist yet, so nothing here can be
  * mistaken for a write capability.
  */
+/**
+ * Changing notes. Separate from `VaultPorts`, so a read path cannot reach it.
+ *
+ * Each call either changes one note or throws. `REVISION_CONFLICT` means nothing was touched; after any
+ * other error the caller must look at the note with `revisionAt` to learn what happened.
+ */
+export interface VaultWriter {
+	/** Replace the text of a note in one step. `change` must be synchronous, and throwing from it writes nothing. */
+	edit(path: string, change: (current: string) => string): Promise<void>;
+	create(path: string, text: string): Promise<void>;
+	move(path: string, to: string): Promise<void>;
+	/** Move a note to the trash the user chose in Obsidian. */
+	trash(path: string): Promise<void>;
+	/** The revision on disk now, not from any cache. Null when there is no such note. */
+	revisionAt(path: string): Promise<string | null>;
+}
+
 export interface VaultPorts {
 	readonly files: VaultReader;
 	readonly structure: StructureReader;

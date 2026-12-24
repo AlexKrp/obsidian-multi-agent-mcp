@@ -118,17 +118,14 @@ There is no admin-credential scenario, because there is no admin credential.
 - The precondition evaluated **inside** the `vault.process` callback, with no
   await between check and mutation
 - **Verified empirically**: a throwing callback aborts the write, leaving content
-  and `mtime` untouched. This underpins the whole optimistic model and is
-  currently unverified against the supported Obsidian range.
+  and `mtime` untouched, on 1.13.7, 1.15.1, and 1.16.2
 - Two concurrent writes to the same file, one rejected
 - Idempotency key replay returning the original result
 - Concurrent requests with the **same** idempotency key serialised, not both applied
-- A single-file failure leaving the key reusable, and a multi-file partial
-  failure consuming it
-- Re-runnable operations tolerated under contention; position-dependent ones
-  rejected
-- Multi-file partial failure reported per file, never as unqualified success
-- Undo from the journal restoring the recorded revision
+- A refusal or a failure leaving the key reusable
+- Undo from the journal restoring the recorded revision, also after a restart
+- A crash after every step of a change, and a journal cut off in the middle of a line
+- All of it for every operation, with Windows line endings and a byte order mark
 - Journal ordering preserved under concurrent writers
 
 ## Contention scenarios
@@ -240,6 +237,7 @@ is how tag filters missed every tag set in the properties. It needs the seed vau
 task e2e:load -- --agents 5 --window visible
 task e2e:load -- --agents 5 --window minimized
 task e2e:load -- --agents 5 --window minimized --hidden-for 330
+task e2e:load -- --writes
 ```
 
 It needs a running instance, fills the vault with 2,000 generated notes, creates one role

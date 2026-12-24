@@ -56,6 +56,10 @@ POST /v1/search/metadata
 GET  /v1/search/status
 
 POST /v1/context
+
+POST /v1/changes/plan
+POST /v1/changes/apply
+POST /v1/changes/undo
 ```
 
 Search is split by path rather than by a `mode` parameter, so the URL itself
@@ -112,6 +116,9 @@ Declared, rather than inferred per route:
 | `/v1/audit` | `metadata:read` | Reads the change journal, which attributes operations to credentials |
 | `/v1/note`, `/v1/note/structure` | `vault:read`, `links:read` | Returns link counts, which is the whole-vault graph |
 | `/v1/revision`, `/v1/note/properties` | `vault:read` | Reads one file and returns nothing about the graph |
+| `/v1/changes/plan` | `vault:read` | Works out a change and makes none |
+| `/v1/changes/apply` | `vault:update`, and the scope of the operation | See [write-model.md](write-model.md#structured-operations) |
+| `/v1/changes/undo` | `vault:update` | Puts back what a change replaced |
 
 `/v1/revision` deserves the note. It returns a hash and a stat and no content, so it
 looks cheaper than `/v1/note` — but a revision is a hash *of content*, so an unscoped
@@ -175,6 +182,7 @@ INVALID_ARGUMENT
 REVISION_CONFLICT
 PLAN_EXPIRED
 WRITE_CONFLICT
+JOURNAL_UNAVAILABLE
 RATE_LIMITED
 RESULT_LIMIT_EXCEEDED
 INTEGRATION_UNAVAILABLE
@@ -594,12 +602,23 @@ under the same path. Defined in [context-retrieval.md](context-retrieval.md).
 `GET /v1/audit` returns the change journal, cursor-paginated and filterable by
 `credential_id`, `path`, and `operation`. It is core and is populated from the
 first release — at minimum with authentication failures and denied operations, so
-it is never an empty endpoint. See [concurrency.md](concurrency.md).
+it is never an empty endpoint. Changes to notes are kept on disk and outlive a restart; everything
+else is in memory, and `omitted` says when some of it is gone. See [concurrency.md](concurrency.md).
 
 ## Changes
 
-Writes use plan, apply, verify, undo with revision preconditions, idempotency
-keys, and an audit journal. Defined in [write-model.md](write-model.md).
+`POST /v1/changes/plan`, `/v1/changes/apply`, and `/v1/changes/undo` change one note at a time, with
+an expected revision, an idempotency key, and a history on disk. They are behind the `changes`
+feature; deleting also needs `delete`. Defined in [write-model.md](write-model.md).
+
+| Code | When | What to do |
+| --- | --- | --- |
+| `REVISION_CONFLICT` | The note is not as the agent read it, or the new path is taken | Read, plan again, retry at most twice |
+| `PLAN_EXPIRED` | The plan is older than ten minutes, or Obsidian restarted | Plan again, with the same key |
+| `JOURNAL_UNAVAILABLE` | The change cannot be recorded, so it is not made | The user looks in settings |
+
+A body here may hold `max_change_body_bytes`, because it carries note text. Other routes keep the much
+smaller `max_request_body_bytes`.
 
 ## Trust boundary
 

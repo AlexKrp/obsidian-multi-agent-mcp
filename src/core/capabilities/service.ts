@@ -19,7 +19,7 @@ import {
 import { missingDependencies, type DependencyStatus } from '../dependencies.js';
 
 /** Why a feature cannot be used right now. Null when it can. */
-export type UnavailableReason = 'FEATURE_DISABLED' | 'INTEGRATION_UNAVAILABLE';
+export type UnavailableReason = 'FEATURE_DISABLED' | 'INTEGRATION_UNAVAILABLE' | 'JOURNAL_UNAVAILABLE';
 
 export interface FeatureCapability {
 	readonly id: FeatureId;
@@ -44,6 +44,8 @@ export interface CapabilityInput {
 	readonly enabled: readonly FeatureId[];
 	readonly dependencies: DependencyStatus;
 	readonly pluginVersion: string;
+	/** True when changes cannot be recorded, so the features that make them do not work. */
+	readonly journalUnavailable?: boolean;
 }
 
 export function buildCapabilityReport(input: CapabilityInput): CapabilityReport {
@@ -54,7 +56,9 @@ export function buildCapabilityReport(input: CapabilityInput): CapabilityReport 
 			? 'FEATURE_DISABLED'
 			: missing.length > 0
 				? 'INTEGRATION_UNAVAILABLE'
-				: null;
+				: input.journalUnavailable === true && (toggle.id === 'changes' || toggle.id === 'delete')
+					? 'JOURNAL_UNAVAILABLE'
+					: null;
 
 		return {
 			id: toggle.id,

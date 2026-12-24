@@ -17,6 +17,140 @@
       }
     },
     "schemas": {
+      "AppendToSection": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "append_to_section"
+            ]
+          },
+          "heading": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+            "example": [
+              "Project A",
+              "Tasks"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+          }
+        },
+        "required": [
+          "type",
+          "content"
+        ],
+        "additionalProperties": false,
+        "description": "Add lines after the last line of a heading's own text, before its first subheading. Without a heading, add them at the end of the note."
+      },
+      "AppliedChange": {
+        "type": "object",
+        "properties": {
+          "change_id": {
+            "type": "string",
+            "description": "Pass it to undo_changes to undo this."
+          },
+          "operation": {
+            "type": "string",
+            "description": "The operation, or \"undo\"."
+          },
+          "path": {
+            "type": "string"
+          },
+          "to_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previous_revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The expected_revision for your next change to this note."
+          },
+          "applied_at": {
+            "type": "string"
+          },
+          "undoes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The change this one undid, or null."
+          }
+        },
+        "required": [
+          "change_id",
+          "operation",
+          "path",
+          "to_path",
+          "previous_revision",
+          "new_revision",
+          "applied_at",
+          "undoes"
+        ]
+      },
+      "ApplyChangesRequest": {
+        "type": "object",
+        "properties": {
+          "change_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "From plan_changes."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Any unique text you choose for this one change. Send the same key again after a lost answer: you get the first answer, and nothing is changed twice."
+          }
+        },
+        "required": [
+          "change_id",
+          "idempotency_key"
+        ]
+      },
+      "ApplyChangesResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/AppliedChange"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
       "AuditPage": {
         "type": "object",
         "properties": {
@@ -188,6 +322,134 @@
           "ok",
           "data",
           "meta"
+        ]
+      },
+      "ChangeOperation": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CreateFile"
+          },
+          {
+            "$ref": "#/components/schemas/ReplaceFile"
+          },
+          {
+            "$ref": "#/components/schemas/AppendToSection"
+          },
+          {
+            "$ref": "#/components/schemas/ReplaceSection"
+          },
+          {
+            "$ref": "#/components/schemas/InsertBefore"
+          },
+          {
+            "$ref": "#/components/schemas/InsertAfter"
+          },
+          {
+            "$ref": "#/components/schemas/ReplaceText"
+          },
+          {
+            "$ref": "#/components/schemas/SetProperties"
+          },
+          {
+            "$ref": "#/components/schemas/RemoveProperties"
+          },
+          {
+            "$ref": "#/components/schemas/MoveFile"
+          },
+          {
+            "$ref": "#/components/schemas/DeleteFile"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "create_file": "#/components/schemas/CreateFile",
+            "replace_file": "#/components/schemas/ReplaceFile",
+            "append_to_section": "#/components/schemas/AppendToSection",
+            "replace_section": "#/components/schemas/ReplaceSection",
+            "insert_before": "#/components/schemas/InsertBefore",
+            "insert_after": "#/components/schemas/InsertAfter",
+            "replace_text": "#/components/schemas/ReplaceText",
+            "set_properties": "#/components/schemas/SetProperties",
+            "remove_properties": "#/components/schemas/RemoveProperties",
+            "move_file": "#/components/schemas/MoveFile",
+            "delete_file": "#/components/schemas/DeleteFile"
+          }
+        }
+      },
+      "ChangePlan": {
+        "type": "object",
+        "properties": {
+          "change_id": {
+            "type": "string",
+            "description": "Names this change from now on: to apply it, and later to undo it."
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "ISO 8601. After this, plan again."
+          },
+          "operation": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "to_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where a move puts the note. Null for everything else."
+          },
+          "previous_revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when the note does not exist yet."
+          },
+          "new_revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when the change removes the note."
+          },
+          "diff": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One unified diff hunk. Empty for a move. Null when it did not fit, and then meta.omitted says so."
+          },
+          "additions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deletions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "required_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What apply_changes will need."
+          }
+        },
+        "required": [
+          "change_id",
+          "expires_at",
+          "operation",
+          "path",
+          "to_path",
+          "previous_revision",
+          "new_revision",
+          "diff",
+          "additions",
+          "deletions",
+          "required_scopes"
         ]
       },
       "ContentMeta": {
@@ -494,6 +756,42 @@
           "meta"
         ]
       },
+      "CreateFile": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "create_file"
+            ]
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "content"
+        ],
+        "additionalProperties": false,
+        "description": "Create a note, and its folders. The path must be free."
+      },
+      "DeleteFile": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "delete_file"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false,
+        "description": "Move a note to the trash. Needs the \"delete\" feature too."
+      },
       "ErrorEnvelope": {
         "type": "object",
         "properties": {
@@ -521,6 +819,7 @@
                   "REVISION_CONFLICT",
                   "PLAN_EXPIRED",
                   "WRITE_CONFLICT",
+                  "JOURNAL_UNAVAILABLE",
                   "RATE_LIMITED",
                   "RESULT_LIMIT_EXCEEDED",
                   "INTEGRATION_UNAVAILABLE",
@@ -717,6 +1016,80 @@
           "link_count"
         ]
       },
+      "InsertAfter": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "insert_after"
+            ]
+          },
+          "heading": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+            "example": [
+              "Project A",
+              "Tasks"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+          }
+        },
+        "required": [
+          "type",
+          "heading",
+          "content"
+        ],
+        "additionalProperties": false,
+        "description": "Add lines after a whole section, subheadings included."
+      },
+      "InsertBefore": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "insert_before"
+            ]
+          },
+          "heading": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+            "example": [
+              "Project A",
+              "Tasks"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+          }
+        },
+        "required": [
+          "type",
+          "heading",
+          "content"
+        ],
+        "additionalProperties": false,
+        "description": "Add lines directly above a heading."
+      },
       "JournalActor": {
         "type": "object",
         "properties": {
@@ -735,8 +1108,10 @@
             "enum": [
               "scoped",
               "session",
-              "anonymous"
-            ]
+              "anonymous",
+              "user"
+            ],
+            "description": "`user` is the person, in settings."
           },
           "client_id": {
             "type": [
@@ -767,7 +1142,7 @@
           "sequence": {
             "type": "integer",
             "exclusiveMinimum": 0,
-            "description": "Monotonic and gapless."
+            "description": "Monotonic. A gap is normal after a restart."
           },
           "at": {
             "type": "integer",
@@ -780,6 +1155,7 @@
               "write_planned",
               "write_applied",
               "write_rejected",
+              "write_unknown",
               "undo_applied",
               "context_served",
               "session_opened"
@@ -821,6 +1197,7 @@
               "REVISION_CONFLICT",
               "PLAN_EXPIRED",
               "WRITE_CONFLICT",
+              "JOURNAL_UNAVAILABLE",
               "RATE_LIMITED",
               "RESULT_LIMIT_EXCEEDED",
               "INTEGRATION_UNAVAILABLE",
@@ -915,6 +1292,27 @@
           "updated_at",
           "tags"
         ]
+      },
+      "MoveFile": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "move_file"
+            ]
+          },
+          "to_path": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "type",
+          "to_path"
+        ],
+        "additionalProperties": false,
+        "description": "Move or rename a note. Links to it in other notes are not rewritten."
       },
       "NoteHeading": {
         "type": "object",
@@ -1393,6 +1791,60 @@
           "resolved"
         ]
       },
+      "PlanChangesRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Vault-relative path of the note, ending in .md."
+          },
+          "expected_revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "description": "The revision you read, from read_note or read_revision. Null means the note must not exist, which only create_file takes."
+          },
+          "operation": {
+            "$ref": "#/components/schemas/ChangeOperation"
+          },
+          "max_response_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 50000,
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          }
+        },
+        "required": [
+          "path",
+          "expected_revision",
+          "operation"
+        ]
+      },
+      "PlanChangesResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/ChangePlan"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ContentMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
+        ]
+      },
       "PublishedLimits": {
         "type": "object",
         "properties": {
@@ -1406,6 +1858,9 @@
             "type": "integer"
           },
           "max_request_body_bytes": {
+            "type": "integer"
+          },
+          "max_change_body_bytes": {
             "type": "integer"
           },
           "file_reads": {
@@ -1486,6 +1941,7 @@
           "max_bytes_per_response",
           "max_link_rows_walked",
           "max_request_body_bytes",
+          "max_change_body_bytes",
           "file_reads",
           "concurrent_scans",
           "request_deadline_ms",
@@ -1512,6 +1968,119 @@
         "required": [
           "action"
         ]
+      },
+      "RemoveProperties": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "remove_properties"
+            ]
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "type",
+          "names"
+        ],
+        "additionalProperties": false,
+        "description": "Remove properties by name."
+      },
+      "ReplaceFile": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "replace_file"
+            ]
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "content"
+        ],
+        "additionalProperties": false,
+        "description": "Replace the whole note, properties included."
+      },
+      "ReplaceSection": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "replace_section"
+            ]
+          },
+          "heading": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+            "example": [
+              "Project A",
+              "Tasks"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+          }
+        },
+        "required": [
+          "type",
+          "heading",
+          "content"
+        ],
+        "additionalProperties": false,
+        "description": "Replace everything under a heading, subheadings included. The heading stays."
+      },
+      "ReplaceText": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "replace_text"
+            ]
+          },
+          "find": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact text, not a pattern. Letter case counts."
+          },
+          "replace": {
+            "type": "string"
+          },
+          "expected_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many times the text occurs in the note. Every one is replaced; any other count is refused."
+          }
+        },
+        "required": [
+          "type",
+          "find",
+          "replace",
+          "expected_count"
+        ],
+        "additionalProperties": false,
+        "description": "Replace exact text, anywhere in the note."
       },
       "ResponseMeta": {
         "type": "object",
@@ -2014,6 +2583,36 @@
           "meta"
         ]
       },
+      "SetProperties": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "set_properties"
+            ]
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NoteProperty"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "type",
+          "properties"
+        ],
+        "additionalProperties": false,
+        "description": "Add or replace properties. The ones not named stay as they are."
+      },
       "TextSearchFilters": {
         "type": "object",
         "properties": {
@@ -2114,6 +2713,49 @@
           "id",
           "enabled",
           "base_path"
+        ]
+      },
+      "UndoChangesRequest": {
+        "type": "object",
+        "properties": {
+          "change_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The applied change to undo."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Any unique text you choose for this one change. Send the same key again after a lost answer: you get the first answer, and nothing is changed twice."
+          }
+        },
+        "required": [
+          "change_id",
+          "idempotency_key"
+        ]
+      },
+      "UndoChangesResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/AppliedChange"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
         ]
       },
       "UnresolvedLink": {
@@ -2389,6 +3031,7 @@
                 "write_planned",
                 "write_applied",
                 "write_rejected",
+                "write_unknown",
                 "undo_applied",
                 "context_served",
                 "session_opened"
@@ -3684,6 +4327,411 @@
           },
           "503": {
             "description": "The REST listener is switched off. One of: TRANSPORT_DISABLED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changes/plan": {
+      "post": {
+        "operationId": "plan_changes",
+        "tags": [
+          "changes"
+        ],
+        "summary": "Work out one change to one note, and show it as a diff.",
+        "description": "Changes nothing, so it needs only read scope. The answer names the change, shows what it would do, and gives the revision the note would have. Plans last ten minutes, and a session keeps at most 20.",
+        "x-scopes": [
+          "vault:read"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanChangesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanChangesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The operation does not fit this note, or a bad path. One of: INVALID_ARGUMENT, INVALID_PATH.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault holds no note at that path. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note is not at the revision you read, or the new path is taken. One of: REVISION_CONFLICT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A body or a response budget over its published limit. One of: FILE_TOO_LARGE, RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A Content-Type other than application/json. One of: UNSUPPORTED_MEDIA_TYPE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget, the in-flight cap, or other changes still being written. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener or the feature is switched off, or changes cannot be recorded, so none are made. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, JOURNAL_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changes/apply": {
+      "post": {
+        "operationId": "apply_changes",
+        "tags": [
+          "changes"
+        ],
+        "summary": "Apply a planned change.",
+        "description": "Applied only if the note is still at the revision it was planned on. After REVISION_CONFLICT, read the note, plan again, and retry at most twice. A refused attempt does not use up the idempotency key.",
+        "x-scopes": [
+          "vault:update"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyChangesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change, as recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyChangesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed request, or a key already used for another change. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The note is gone. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note changed since the plan, or the plan is gone. One of: REVISION_CONFLICT, PLAN_EXPIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A body or a response budget over its published limit. One of: FILE_TOO_LARGE, RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A Content-Type other than application/json. One of: UNSUPPORTED_MEDIA_TYPE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget, the in-flight cap, or other changes still being written. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener or the feature is switched off, or changes cannot be recorded, so none are made. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, JOURNAL_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changes/undo": {
+      "post": {
+        "operationId": "undo_changes",
+        "tags": [
+          "changes"
+        ],
+        "summary": "Undo an applied change.",
+        "description": "Puts the note back as it was before that change, also after a restart. It is refused with REVISION_CONFLICT if anything changed the note since. An undo is a change itself, so it can be undone. Undoing create_file removes the note, so it needs the \"delete\" feature and vault:delete.",
+        "x-scopes": [
+          "vault:update"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoChangesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The undo, as recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoChangesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No such applied change, or a key already used for another change. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The note is gone. One of: NOTE_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note changed since. One of: REVISION_CONFLICT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A body or a response budget over its published limit. One of: FILE_TOO_LARGE, RESULT_LIMIT_EXCEEDED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A Content-Type other than application/json. One of: UNSUPPORTED_MEDIA_TYPE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget, the in-flight cap, or other changes still being written. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener or the feature is switched off, or changes cannot be recorded, so none are made. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, JOURNAL_UNAVAILABLE.",
             "content": {
               "application/json": {
                 "schema": {

@@ -273,6 +273,12 @@ export interface MockFolder extends MockAbstractFile {
  * — which `AppSurfaceIsReal` below enforces at compile time, and which a harness
  * verb added to this interface would break.
  */
+/** The two adapter calls the writer uses. `exists` ignores letter case unless asked not to, as on macOS. */
+export interface MockAdapter {
+	exists(path: string, sensitive?: boolean): Promise<boolean>;
+	read(path: string): Promise<string>;
+}
+
 export interface MockVault {
 	readonly configDir: string;
 	getName(): string;
@@ -285,6 +291,12 @@ export interface MockVault {
 	getAllLoadedFiles(): readonly MockAbstractFile[];
 	read(file: MockFile): Promise<string>;
 	cachedRead(file: MockFile): Promise<string>;
+	/** Unlike the reads, `fn` sees a byte order mark, as it does in Obsidian 1.16.2. */
+	process(file: MockFile, fn: (data: string) => string): Promise<string>;
+	create(path: string, data: string): Promise<MockFile>;
+	createFolder(path: string): Promise<MockFolder>;
+	rename(file: MockAbstractFile, newPath: string): Promise<void>;
+	readonly adapter: MockAdapter;
 	/**
 	 * Subscribe to a change event.
 	 *
@@ -397,6 +409,7 @@ export interface MockFileManager {
 		fn: (frontmatter: Record<string, unknown>) => void,
 		options?: DataWriteOptions,
 	): Promise<void>;
+	trashFile(file: MockAbstractFile): Promise<void>;
 }
 
 /** Everything `createMockApp` returns: the four members plus the read ledger. */
@@ -692,7 +705,38 @@ export function createMockApp(fixture: MockVaultFixture = {}): MockApp {
 		}
 
 		const content = entry.reads === 1 ? entry.content : (entry.contentAfterFirstRead ?? entry.content);
-		return Promise.resolve(content);
+		return Promise.resolve(content.replace(/^\ufeff/, ''));
+	}
+
+	function requireEntry(path: string): FileEntry {
+		const entry = entries.get(path);
+		if (entry === undefined) {
+			throw new Error(`ENOENT: no such file, ${JSON.stringify(path)}`);
+		}
+		return entry;
+	}
+
+	/** The path taken by this one, ignoring letter case, as on macOS and Windows. */
+	function takenBy(path: string): string | undefined {
+		return [...entries.keys(), ...foldersByPath.keys()].find((each) => each.toLowerCase() === path.toLowerCase());
+	}
+
+	function parentOf(path: string): MockFolder {
+		const parent = foldersByPath.get(path.split('/').slice(0, -1).join('/') || ROOT_PATH);
+		if (parent === undefined) {
+			throw new Error(`ENOENT: no such folder for ${JSON.stringify(path)}`);
+		}
+		return parent;
+	}
+
+	function removeFile(file: MockAbstractFile): FileEntry {
+		const entry = requireEntry(file.path);
+		entries.delete(file.path);
+		orderedFiles.splice(orderedFiles.indexOf(entry.file), 1);
+		if (entry.file.parent !== null) {
+			entry.file.parent.children = entry.file.parent.children.filter((child) => child !== entry.file);
+		}
+		return entry;
 	}
 
 	/** Bump `mtime` and `size` in place, the way a real write does. */
@@ -713,6 +757,39 @@ export function createMockApp(fixture: MockVaultFixture = {}): MockApp {
 		getAllLoadedFiles: () => [...orderedFolders, ...orderedFiles],
 		read: (file) => readContent(file, 'read'),
 		cachedRead: (file) => readContent(file, 'cachedRead'),
+		async process(file, fn) {
+			const entry = requireEntry(file.path);
+			entry.content = fn(entry.content);
+			touch(entry);
+			return entry.content;
+		},
+		async create(path, data) {
+			if (takenBy(path) !== undefined) {
+				throw new Error('File already exists.');
+			}
+			parentOf(path);
+			return addFile({ path, content: data }, BASE_MTIME_MS + entries.size * MTIME_STEP_MS);
+		},
+		async createFolder(path) {
+			if (takenBy(path) !== undefined) {
+				throw new Error('Folder already exists.');
+			}
+			return folderFor(path.split('/'));
+		},
+		async rename(file, newPath) {
+			const taken = takenBy(newPath);
+			if (taken !== undefined && taken !== file.path) {
+				throw new Error('Destination file already exists!');
+			}
+			parentOf(newPath);
+			const { content } = removeFile(file);
+			addFile({ path: newPath, content }, BASE_MTIME_MS);
+		},
+		adapter: {
+			exists: async (path, sensitive) =>
+				sensitive === true ? entries.has(path) || foldersByPath.has(path) : takenBy(path) !== undefined,
+			read: async (path) => requireEntry(path).content,
+		},
 		on: (name, callback) => {
 			const byName: ListenersByName = eventListeners.get(vault) ?? new Map<string, VaultListener[]>();
 			const registered = byName.get(name) ?? [];
@@ -740,16 +817,11 @@ export function createMockApp(fixture: MockVaultFixture = {}): MockApp {
 	foldersByPath.set(ROOT_PATH, rootFolder);
 	orderedFolders.push(rootFolder);
 
-	declared.forEach((declaredFile, index) => {
-		const segments = declaredFile.path.split('/');
-		const basename = segments[segments.length - 1] ?? declaredFile.path;
-		const dot = basename.lastIndexOf('.');
-
-		// Every segment but the last names a folder, so `Projects/Alpha.md`
-		// implies a `Projects` folder that `getFolderByPath` can find.
+	/** Every folder on the way down, made where it is missing. */
+	function folderFor(segments: readonly string[]): MockFolder {
 		let parent = rootFolder;
 		let walked = '';
-		for (const segment of segments.slice(0, -1)) {
+		for (const segment of segments) {
 			walked = walked === '' ? segment : `${walked}/${segment}`;
 			const existing = foldersByPath.get(walked);
 			if (existing !== undefined) {
@@ -762,8 +834,16 @@ export function createMockApp(fixture: MockVaultFixture = {}): MockApp {
 			orderedFolders.push(created);
 			parent = created;
 		}
+		return parent;
+	}
 
-		const mtime = declaredFile.mtime ?? BASE_MTIME_MS + index * MTIME_STEP_MS;
+	function addFile(declaredFile: MockFileFixture, mtime: number): MockFile {
+		const segments = declaredFile.path.split('/');
+		const basename = segments[segments.length - 1] ?? declaredFile.path;
+		const dot = basename.lastIndexOf('.');
+		// Every segment but the last names a folder, so `Projects/Alpha.md`
+		// implies a `Projects` folder that `getFolderByPath` can find.
+		const parent = folderFor(segments.slice(0, -1));
 		const content = declaredFile.content ?? '';
 		const file: MockFile = {
 			vault,
@@ -786,6 +866,10 @@ export function createMockApp(fixture: MockVaultFixture = {}): MockApp {
 		});
 		parent.children.push(file);
 		orderedFiles.push(file);
+		return file;
+	}
+	declared.forEach((declaredFile, index) => {
+		addFile(declaredFile, declaredFile.mtime ?? BASE_MTIME_MS + index * MTIME_STEP_MS);
 	});
 
 	const links = buildLinkTables(declared, paths);
@@ -809,6 +893,9 @@ export function createMockApp(fixture: MockVaultFixture = {}): MockApp {
 	};
 
 	const fileManager: MockFileManager = {
+		async trashFile(file) {
+			removeFile(file);
+		},
 		async processFrontMatter(file, fn) {
 			const entry = entries.get(file.path);
 			if (entry === undefined) {

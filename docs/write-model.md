@@ -17,44 +17,57 @@ failure is a correctness bug, not a caching nuance.
 
 ### 2. Plan
 
-`plan_changes` accepts explicit operations and supports dry-run behaviour. It
-requires only read scope: planning reads and computes, it does not mutate.
+`POST /v1/changes/plan` takes one operation on one note, with the `expected_revision` the agent
+read, or null when the note must not exist yet. It changes nothing, so it needs only read scope. The
+answer names the change (`change_id`), shows a diff, counts added and removed lines, gives the
+revision the note would have, and lists the scopes applying it needs. A plan that would change
+nothing is refused.
+
+A plan lives in memory for ten minutes, and a session keeps at most 20. A restart ends them all:
+`PLAN_EXPIRED`, plan again. It belongs to the role credential, so another session of that role can
+apply it.
 
 ### 3. Inspect
 
-The response includes files affected, a proposed diff, additions and deletions,
-warnings, permission requirements, and whether approval is required.
+The agent, or its lead, reads the diff. No person has to approve a change: the `writer` role and the
+"Change notes" switch are the permission, and the history with undo is the safety net.
 
 ### 4. Apply
 
-`apply_changes` receives a plan id, an `idempotency_key`, `expected_revisions`
-per file, and agent/session identity.
+`POST /v1/changes/apply` takes the `change_id` and an `idempotency_key`. The revision is checked
+again inside the write itself. The answer is the change as recorded, with its new revision, which is
+the `expected_revision` for the next one.
 
-### 5. Verify
+### 5. Undo
 
-The response includes status, new revisions, applied changes, warnings, and an
-undo reference.
-
-### 6. Undo
-
-`undo_changes` uses the change journal rather than trying to infer the previous
-state from the current note.
+`POST /v1/changes/undo` takes the `change_id` and a key of its own. It puts back the stored text, also
+after a restart. An undo is a new change: it is refused with `REVISION_CONFLICT` if the note was
+changed since, and it can be undone. It needs `vault:update`. An undo that removes a note, such as
+undoing `create_file`, needs what deleting needs: the "Delete notes" switch and `vault:delete`. The
+user can undo anything from the settings tab, whatever the switches say.
 
 ## Structured operations
 
-Explicit operations only:
+One operation in each plan:
 
-```text
-create_file          update_file          replace_file
-replace_section      append_to_section    insert_before
-insert_after         set_properties       remove_properties
-replace_text         move_file            rename_file
-delete_file
-```
+| Operation | What it does | Scope to apply |
+| --- | --- | --- |
+| `create_file` | Makes a note, and its folders. Never overwrites | `vault:create` |
+| `replace_file` | Replaces the whole note | `vault:update` |
+| `append_to_section` | Adds lines to a heading's own text, above its first subheading; without a heading, at the end of the note | `vault:update` |
+| `replace_section` | Replaces everything under a heading, subheadings included | `vault:update` |
+| `insert_before`, `insert_after` | Adds lines around a whole section | `vault:update` |
+| `replace_text` | Replaces exact text, in every place it occurs | `vault:update` |
+| `set_properties`, `remove_properties` | Changes the named properties and no other byte. Properties too unusual for that are refused | `metadata:write` |
+| `move_file` | Moves or renames. Links in other notes are not rewritten, and the plan says how many there are | `vault:update` |
+| `delete_file` | Moves the note to the trash the user chose. Behind the "Delete notes" switch as well | `vault:delete` |
 
-Each operation defines its required fields, permission scope, idempotency
-behaviour, dry-run behaviour, conflict behaviour, whether missing targets are
-created, and resulting revision behaviour.
+A heading is a list, matched against the end of its path of headings: `["Project A", "Tasks"]`. None
+or more than one match is refused, with the headings the note has. So is a section whose end is not
+certain, because a missed heading would delete text: use `replace_text` there. Line endings and a byte order mark
+stay as the note has them.
+
+Changing several notes takes several plans. Undoing `create_file` leaves the folders it made.
 
 `replace_text` is the highest-risk operation and is deliberately narrow. It
 requires an explicit occurrence count and refuses to operate on an ambiguous
@@ -84,10 +97,10 @@ contradicts the edit, stop and report to the lead. The API never merges.
 
 ### Atomicity
 
-`Vault.process()` is atomic for a single file and **not** across several. An
-operation spanning multiple files therefore reports a per-file result, and
-partial failure is stated explicitly: what succeeded, what did not, and the undo
-reference for each. It is never reported as an unqualified success.
+`Vault.process()` checks and changes one note in a single step. Moving and deleting have no such
+call in Obsidian, so the revision is read once more right before, and an edit made outside this API
+in that instant could be missed. Creating has none either, so changes run one at a time inside the
+plugin.
 
 ## Idempotency
 
@@ -98,7 +111,9 @@ practical — without it, a retried apply is indistinguishable from a double-app
 Keys are scoped to the role credential, so a retry from a new session of the same agent
 is still recognised.
 
-A repeated key returns the original result rather than performing the work again.
+A repeated key returns the original result, with a warning, rather than performing the work again. This
+holds after a restart, for as long as the change is kept. A refused or failed attempt does not use the
+key up. The same key with another change is refused.
 
 ## The change journal
 
@@ -106,69 +121,50 @@ The journal is the coordination substrate for concurrent writers, not a log.
 With overlapping writers, undo is only well defined if the journal is ordered and
 complete.
 
-Each entry records:
+### Where it is, and for how long
+
+One folder for each vault, outside the vault, in the user's application data folder. On a Mac:
 
 ```text
-seq              monotonically increasing
-ts               timestamp
-actor_id         from the credential, never from the request
-client_id        agent-supplied hint
-session_id       agent-supplied hint
-idempotency_key
-request_id
-operation
-path
-previous_revision
-new_revision
-result
-undo_ref
+~/Library/Application Support/agentic-obsidian-api/<hash of the vault path>/
+  vault.json                 the vault path, the format version, the reserved sequence numbers
+  journal-000001.jsonl       one JSON entry per line; a new file every 5 MB, 50 MB of text, or 7 days
+  content/<sha256>           the text of a note before a change
 ```
 
-Read through `GET /v1/audit`, cursor-paginated and filterable by credential, path,
-and operation.
+Only the user can read it (`0700`, files `0600`). It is kept for up to 90 days or 500 MB, and the
+oldest files go first. **Text deleted from a note stays there until then.** "Clear change history" in
+settings removes it at once.
 
-**The format is settled before the first write ships.** Retrofitting ordering and
-actor identity after writes exist is expensive, because existing entries cannot
-be backfilled with the data that make undo sound.
-
-### Durability
-
-A journal that a restart erases cannot back `undo`, so these hold before the first
-write ships:
-
-- Write entries survive a plugin reload, a listener restart, and an Obsidian restart,
-  and `seq` continues rather than starting again at 1.
-- The intent is stored **before** the file is touched, and the result after. An intent
-  with no result means the outcome is unknown, and is reported that way.
-- Undo has the previous content, not only its revision. A hash cannot be reversed.
-- Reads never evict writes. Write history has its own retention.
-- Idempotency results survive a restart too, or a retry across one double-applies.
-
-**None of this is built.** `src/core/journal.ts` is one in-memory window of 5,000
-entries shared by reads and refusals.
-
-### Where the journal lives
-
-In a local file **outside the vault**, in the user's application data folder, one per
-vault, readable only by that user.
-
-Undo needs previous note content, so the journal holds vault text. Plugin data sits in the
-sync path, which would copy that text, including text since deleted, to every synced
+Undo needs that text, and plugin data sits in the sync path, which would copy it to every synced
 device. What this costs, stated:
 
-- The journal is lost with the machine, and it is not in a vault backup.
-- Each device has its own history. A change made on one cannot be undone from another.
+- The history is lost with the machine, and it is not in a vault backup.
+- Each device has its own. A change made on one cannot be undone from another.
+- Moving or renaming the vault folder starts a new one.
 
-The exact path and file format are chosen at the start of Phase 4.
+### What is written
 
-## Verification
+Two lines for each change. The intent is forced to disk, together with the old text, **before** the
+note is touched:
 
-`apply_changes` reports what happened, not merely that it happened:
+```json
+{"v":1,"seq":4182,"at":1798140000000,"kind":"intent","change":"chg_7f3a","operation":"append_to_section","path":"Projects/Plan.md","to":null,"before":"sha256:ab…","after":"sha256:cd…","actor":{"actor_id":"sess_…","parent_id":"cred_…","tier":"session","client_id":null,"session_id":null},"key":"018f…","request_id":"req_…","undoes":null}
+{"v":1,"seq":4183,"at":1798140000012,"kind":"result","change":"chg_7f3a","outcome":"applied"}
+```
 
-- Per-file success or failure
-- The new revision of every file it touched
-- Warnings, including anything it had to adjust
-- An undo reference for every change made
+`outcome` is `applied`, `conflict`, `failed`, or `unknown`. **The format is frozen at version 1**,
+because undo depends on entries written by earlier versions of this plugin.
 
-An agent that is told "applied" without revisions cannot verify anything, and
-cannot construct the next precondition.
+- **After a crash**, an intent with no result is settled at the next start by reading the note. Its
+  hash equals `after`: applied. It equals `before`: not applied. Neither: `unknown`, and never applied
+  again.
+- **A broken last line** is dropped. A broken line anywhere else stops all changes with
+  `JOURNAL_UNAVAILABLE` until the user clears the history, rather than guessing.
+- **No journal, no write.** If the intent cannot be stored, the note is not touched.
+- **`seq` never goes back.** Numbers are reserved a thousand at a time, so a gap is normal after a
+  restart and a repeat is a bug.
+
+Session starts, context reads, and refusals share the sequence but stay in memory, in a window of
+5,000. Reads can therefore never push out a change. `GET /v1/audit` shows both, one entry for each
+change.

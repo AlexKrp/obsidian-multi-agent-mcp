@@ -16,8 +16,8 @@ vault safely, with every agent session visible.
 | 2 Team reads | Complete | Five agents can read at once, proven in real Obsidian |
 | 3 Roles and sessions | Complete | You decide what agents may do, and see who is connected |
 | 5a Read-only MCP | Complete | Agents connect with no code, get a session automatically, and read as a team |
-| 4 Safe writes | **Next** | Agents edit notes without losing work, and you can undo |
-| 5b MCP write tools | Planned | The same MCP agents can edit |
+| 4 Safe writes | Complete | Agents edit notes without losing work, and you can undo |
+| 5b MCP write tools | **Next** | The same MCP agents can edit |
 | 6 Search index and integrations | Planned | Fast search on large vaults, semantic search |
 | 7 Release hardening | Planned | Safe to publish |
 
@@ -107,7 +107,7 @@ The design is [credentials.md](credentials.md). Task by task in
 4. **Login check:** a session is required on every vault route. `/v1/capabilities` stays
    open without one.
 5. **Attribution:** `parent_id` and a session-opened event in the journal, plus a read
-   count and the last note for each live session. The write count comes with Phase 4.
+   count and the last note for each live session. The write count came with Phase 4.
 6. **Settings screen:** create and revoke roles, see and end live sessions.
 
 **Exit check:** two sessions from one role credential appear separately, each with its own
@@ -117,12 +117,13 @@ request.
 **Already built:** the four-step check order, the scope check, the hot-applied listener
 with visible bind failures, and the `caller` block in `GET /v1/capabilities`.
 
-## Phase 4 — Safe writes
+## Phase 4 — Safe writes (complete)
 
-The design is [write-model.md](write-model.md).
+The design is [write-model.md](write-model.md). Tasks and results are in the
+[Phase 4 plan](plans/2026-12-24-2140-phase-4-safe-writes.md).
 
 1. **Choose the journal's exact path and file format.** It lives outside the vault; see
-   [write-model.md](write-model.md#where-the-journal-lives).
+   [write-model.md](write-model.md#where-it-is-and-for-how-long).
 2. **Durable journal:** survives a restart, keeps previous content, retains writes
    separately from reads. Its format is frozen here, before the first write ships.
 3. **One operation end to end:** `append_to_section` through plan, apply, verify, and
@@ -134,7 +135,7 @@ The design is [write-model.md](write-model.md).
 5. **Write load test** at 5 agents, with deliberate conflicts on one note.
 
 **Exit check:** no update is lost in the load test, a retry never applies twice, and undo
-works after Obsidian restarts.
+works after Obsidian restarts. Passed 2026-12-24.
 
 ## Phase 5 — MCP adapter
 

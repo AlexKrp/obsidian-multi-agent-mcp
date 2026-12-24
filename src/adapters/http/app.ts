@@ -53,6 +53,7 @@ import type { Env } from 'hono';
 
 import { ApiError } from '../../errors.js';
 import type { CredentialStore } from '../../core/auth/credentials.js';
+import type { ChangeService } from '../../core/changes/service.js';
 import { ChangeJournal } from '../../core/journal.js';
 import { nfcNormalise, type PathNormaliser } from '../../core/vault/paths.js';
 import type { VaultPorts } from '../../core/vault/ports.js';
@@ -60,6 +61,7 @@ import { errorResponse, invalidArgumentFromValidation } from './errors.js';
 import { NO_RUNTIME, type RuntimeStatus } from './runtime.js';
 import { registerCapabilities } from './routes/capabilities.js';
 import { registerAudit } from './routes/audit.js';
+import { registerChanges } from './routes/changes.js';
 import { registerHealth } from './routes/health.js';
 import { registerNoteLinks } from './routes/links.js';
 import { registerSearchRoutes } from './routes/search.js';
@@ -99,7 +101,7 @@ import {
 export const UNKNOWN_PLUGIN_VERSION = 'unknown';
 
 /** The part of the credential store the routes use. */
-export type SessionService = Pick<CredentialStore, 'open' | 'recordRead'>;
+export type SessionService = Pick<CredentialStore, 'open' | 'recordRead' | 'recordWrite'>;
 
 /** The security scheme every operation but discovery uses. */
 export const BEARER_SCHEME = 'bearerAuth';
@@ -141,6 +143,8 @@ export interface AppServices {
 	readonly auth?: Authenticator;
 	/** Where sessions are opened and their reads counted. The same object as `auth` in a real install. */
 	readonly sessions?: SessionService;
+	/** Changing notes. Absent only where nothing may be changed, such as when the document is generated. */
+	readonly changes?: ChangeService;
 	/** Toggle state and third-party plugin availability. */
 	readonly features?: FeatureState;
 	/** The clock and the correlation-id source. */
@@ -223,6 +227,7 @@ export interface AppServices {
  */
 export interface ResolvedAppServices extends CheckServices {
 	readonly sessions: SessionService | null;
+	readonly changes: ChangeService | null;
 	readonly vault: VaultPorts | null;
 	readonly journal: ChangeJournal;
 	readonly runtime: RuntimeStatus;
@@ -252,6 +257,7 @@ export function resolveAppServices(services: AppServices): ResolvedAppServices {
 		serves: services.serves ?? 'rest',
 		auth: services.auth ?? anonymousAuthenticator,
 		sessions: services.sessions ?? null,
+		changes: services.changes ?? null,
 		features: services.features ?? NO_FEATURES,
 		environment,
 		// Per app, not module state: two apps in one process must not share a
@@ -563,6 +569,7 @@ export function createApp(services: AppServices): OpenAPIHono {
 	registerSearchRoutes(mount, resolved);
 	registerSearchStatus(mount, resolved);
 	registerContext(mount, resolved);
+	registerChanges(mount, resolved);
 
 	return app;
 }

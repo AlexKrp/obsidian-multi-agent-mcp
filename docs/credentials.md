@@ -71,16 +71,18 @@ belong to no session.
 | Role | Scopes | Typical holder |
 | --- | --- | --- |
 | `reader` | `vault:read`, `metadata:read`, `search:read`, `links:read` | Research and review agents |
-| `writer` | Everything in `reader`, plus `vault:create`, `vault:update`, `metadata:write` | Agents that edit notes, and a lead that does |
+| `writer` | Everything in `reader`, plus `vault:create`, `vault:update`, `vault:delete`, `metadata:write` | Agents that edit notes, and a lead that does |
 
 - **Roles are fixed, and there is no per-token scope picker.** The user picks a role
   and a label. Fewer choices means fewer over-wide tokens.
 - **There is no `lead` role.** Leading is a client job and needs no extra power. A lead
   that only assigns work is a `reader`.
-- **No role can delete, run commands, or execute templates.** Those features have not
+- **A `writer` can delete only while the "Delete notes" switch is on**, and it is off by default. A
+  deleted note goes to the trash and can be undone.
+- **No role can run commands or execute templates.** Those features have not
   shipped. Each one decides which role, if any, gains its scope when it does.
 - **Scopes are copied into the role credential when it is created.** A later change to a
-  role never widens a token that already exists.
+  role never widens a token that already exists. A `writer` created before Phase 4 cannot delete.
 
 ### How a session opens
 
@@ -125,8 +127,7 @@ calls `open_session` for itself. Sharing affects visibility and rate limits, nev
 ### What the user sees
 
 The settings tab lists live sessions: role label, session name, started, last used,
-the count of reads, and the last note opened, with a button to end each one. The count of
-writes joins them with the first write, in Phase 4. Ended sessions leave the
+the counts of reads and changes, and the last note opened, with a button to end each one. Ended sessions leave the
 list; their history stays in the journal, whose entries carry both the session id and
 the id of the role credential behind it.
 
@@ -219,8 +220,7 @@ truth:
   `metadata:read` while every feature toggle stays off. Validating them against
   the registry would force the core to invent a fake feature whose only purpose is
   to hold three scopes.
-- The list is **wider** than the registry on purpose. `metadata:write`,
-  `links:read`, `tasks:read`, `tasks:write`, `commands:read`, and
+- The list is **wider** than the registry on purpose. `links:read`, `tasks:read`, `tasks:write`, `commands:read`, and
   `extensions:manage` belong to features that have not shipped, and a scope no
   credential can hold today is still a name reserved for the role that gains it
   tomorrow.
@@ -341,6 +341,9 @@ would create a second vocabulary for the same fact.
   "result": "accepted",
   "code": null,
   "detail": {
+    "change_id": "chg_7f3a",
+    "operation": "append_to_section",
+    "request_id": "req_a81c",
     "previous_revision": "sha256:abc",
     "new_revision": "sha256:def",
     "idempotency_key": "018f3c2a-…"
@@ -348,8 +351,8 @@ would create a second vocabulary for the same fact.
 }
 ```
 
-`sequence` is monotonic and gapless, assigned under the caller's own
-synchronous block. `at` is epoch milliseconds supplied by the caller rather
+`sequence` is monotonic, assigned under the caller's own synchronous block. A gap is normal
+after a restart. `at` is epoch milliseconds supplied by the caller rather
 than read from a clock, so a journal entry is reproducible under test.
 
 Write-specific facts live in `detail` rather than in fixed top-level fields.

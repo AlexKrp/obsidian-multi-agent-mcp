@@ -139,6 +139,9 @@ function readLines(content: string): readonly MarkdownLine[] {
  */
 const FENCE_DELIMITER = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
+/** A fence opened on the line of a list item, as in "- ```bash". Its closing fence is indented with the item. */
+const LIST_FENCE = /^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)+(?:\[.\][ \t]+)?(`{3,}|~{3,})(.*)$/;
+
 /**
  * An inline code span, stripped before tags are looked for.
  *
@@ -154,6 +157,7 @@ interface Fence {
 	readonly length: number;
 	/** Whatever followed the delimiter run on the opening line. */
 	readonly rest: string;
+	readonly inList: boolean;
 }
 
 /**
@@ -164,7 +168,8 @@ interface Fence {
  * `null` for prose.
  */
 function fenceAt(text: string): Fence | null {
-	const match = FENCE_DELIMITER.exec(text);
+	const plain = FENCE_DELIMITER.exec(text);
+	const match = plain ?? LIST_FENCE.exec(text);
 	const run = match?.[1];
 	if (match === null || run === undefined) {
 		return null;
@@ -173,7 +178,7 @@ function fenceAt(text: string): Fence | null {
 	if (run.startsWith('`') && rest.includes('`')) {
 		return null;
 	}
-	return { marker: run.charAt(0), length: run.length, rest };
+	return { marker: run.charAt(0), length: run.length, rest, inList: plain === null };
 }
 
 /**
@@ -184,11 +189,12 @@ function fenceAt(text: string): Fence | null {
  * block, which is a far worse answer than missing one heading.
  */
 function closesFence(text: string, open: Fence): boolean {
-	const candidate = fenceAt(text);
+	const candidate = fenceAt(open.inList ? text.trimStart() : text);
 	if (candidate === null) {
 		return false;
 	}
 	return (
+		!candidate.inList &&
 		candidate.marker === open.marker &&
 		candidate.length >= open.length &&
 		candidate.rest.trim().length === 0
@@ -614,7 +620,7 @@ const CLOSING_HASHES = /[ \t]+#+[ \t]*$/;
  *
  * That is the accepted direction of the error. A context response or a section
  * edit derived from these headings treats an absent heading as "this section is
- * not addressable by heading" and falls back to byte ranges, whereas a
+ * not addressable by heading", and asks `sectionIsCertain` before it trusts where one ends, whereas a
  * *mislocated* heading would point an edit at the wrong place — the failure mode
  * that corrupts a note. Under-reporting is recorded here rather than fixed later
  * by guessing; if it ever matters it needs a real block-structure pass, not a
@@ -649,6 +655,71 @@ export function readHeadings(content: string): readonly MarkdownHeading[] {
 	}
 
 	return headings.length === 0 ? NO_HEADINGS : Object.freeze(headings);
+}
+
+/** A line of `=` or `-` that turns the paragraph above it into a heading. */
+const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/;
+
+/** Lines that cannot be such a paragraph: blank, a list item, a quote, a heading, or a table row. */
+const NOT_A_PARAGRAPH = /^\s*(?:$|[-*+][ \t]|\d{1,9}[.)][ \t]|>|#{1,6}[ \t]|\|)/;
+
+/** What can hide a heading without being code: a comment, a formula, or an element that holds plain text. */
+const HIDING_MARK = /<!--|-->|%%|\$\$|<\/?(?:pre|script|style|textarea)\b/gi;
+
+/** A line that starts with an HTML tag. Everything down to the next blank line is HTML, not Markdown. */
+const HTML_LINE = /^ {0,3}<\/?[a-z][a-z0-9-]*(?:\s|\/?>|$)/i;
+
+/**
+ * Whether `readHeadings` can be trusted about a section from `start` to `end`, which are its offsets.
+ *
+ * Missing a heading is harmless to a reader, and deletes text for an edit that replaces "everything
+ * up to the next heading". So this says no whenever this simple reading could be wrong, and an
+ * agent then names the exact text instead.
+ */
+export function sectionIsCertain(content: string, start: number, end: number): boolean {
+	const { body, bodyOffset } = splitFrontMatter(content);
+	let fence: Fence | null = null;
+	/** The mark that ends what is hiding headings now. */
+	let hiddenUntil: string | null = null;
+	let html = false;
+	let previous = '';
+
+	for (const line of readLines(body)) {
+		const offset = bodyOffset + line.start;
+		if (offset > end) {
+			break;
+		}
+		if (fence !== null) {
+			if (fence.inList && /^\S/.test(line.text)) {
+				return false;
+			}
+			if (closesFence(line.text, fence)) {
+				fence = null;
+			}
+			previous = '';
+			continue;
+		}
+		fence = fenceAt(line.text);
+		if ((hiddenUntil !== null || html) && (fence !== null || ATX_HEADING.test(line.text))) {
+			return false;
+		}
+		if (offset > start && offset < end && SETEXT_UNDERLINE.test(line.text) && !NOT_A_PARAGRAPH.test(previous)) {
+			return false;
+		}
+		if (fence === null) {
+			for (const [mark] of line.text.replace(INLINE_CODE, '').matchAll(HIDING_MARK)) {
+				const found = mark.toLowerCase();
+				if (hiddenUntil === null) {
+					hiddenUntil = found === '-->' || found.startsWith('</') ? null : found === '<!--' ? '-->' : found.replace(/^</, '</');
+				} else if (found === hiddenUntil) {
+					hiddenUntil = null;
+				}
+			}
+			html = line.text.trim() !== '' && (html || HTML_LINE.test(line.text));
+		}
+		previous = line.text;
+	}
+	return fence === null;
 }
 
 /* ------------------------------------------------------------------------- *

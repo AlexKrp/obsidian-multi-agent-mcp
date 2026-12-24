@@ -8,7 +8,8 @@ The plugin is scaffolded and the HTTP adapter is **built and served**:
 toggle registry and capability report, and `src/adapters/http/` composed in
 `src/main.ts` and bound to the loopback. `src/integrations/` holds the Obsidian
 adapters. `src/adapters/mcp/` serves read-only MCP tools at `/mcp` on the same
-listener, behind its own switch, by calling the same app in process. MCP write
+listener, behind its own switch, by calling the same app in process. Notes are
+changed over HTTP through `src/core/changes/`, behind the `changes` switch. MCP write
 tools are Phase 5b. Read this file before planning work, then load
 `.agent/skills/project/SKILL.md` for layout and conventions.
 
@@ -82,7 +83,8 @@ are enough to lose an update, so the consequences below hold at any team size:
   monotonically sequenced, recording `actor_id`, `client_id`, and `session_id`
   per `docs/security.md`. With concurrent writers, undo is only well defined if
   the journal is ordered, complete, and **durable**, so its format and its storage
-  are settled before the first write ships. Today it is in memory only.
+  were settled before the first write shipped. Changes are on disk, outside the vault;
+  reads, session starts, and refusals stay in memory. See `docs/write-model.md`.
 - **The lead resolves conflicts, not the API.** The API refuses a stale write and
   says why. Retry, then escalate, is the client's job.
 - **Safety covers writers that reach this API.** Five agents writing concurrently
@@ -204,6 +206,17 @@ intended build order. Read the relevant doc before implementing, and update it
 when behavior changes. If code and `docs/` disagree, that is a bug in one of
 them — say which.
 
+### Handoffs, plans, and research
+
+| Folder | What goes there |
+|---|---|
+| `docs/handoffs/` | Where the next session starts. Read the newest one first |
+| `docs/plans/` | A plan for one piece of work, with its decisions, tasks, and their state |
+| `docs/research/` | What was looked up or measured, with sources and gaps |
+
+Write a new file each time, named `YYYY-MM-DD-HHMM-<topic>.md` in local time. Never reuse an old file
+for a new topic. A plan's task states are updated in place. The folders are indexed, not each file.
+
 ### Code is the first source of truth, and it is moving faster than `docs/`
 
 **When code and `docs/` disagree about what the code does, the code is right and
@@ -261,7 +274,7 @@ you find yourself trusting a fact that only prose attests, that is the gap.
 | `docs/tooling.md` | Build, lint, dependency, or contract tooling decisions |
 | `docs/roadmap.md` | Deciding what to build next |
 | `docs/known-issues.md` | Choosing a bug to fix, or recording one you found |
-| `docs/phase-5a-tracker.md` | Picking up the next atomic task, or checking what is in flight |
+| `docs/phase-5a-tracker.md` | What read-only MCP delivered, and the team runs in real Obsidian |
 | `docs/phase-3-tracker.md` | What Phase 3 delivered, and the load test while minimized |
 | `docs/phase-2-tracker.md` | The team load test and its results |
 | `docs/phase-1-tracker.md` | What Phase 1 delivered, what is blocked, and the probe answers |
@@ -384,7 +397,6 @@ always-on core and a set of independently toggleable features.
 
 - Semantic search
 - Context assembly
-- Note write
 - Changes: plan / apply / undo
 - Templates
 - Commands

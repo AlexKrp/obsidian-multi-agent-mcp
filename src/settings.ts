@@ -22,7 +22,9 @@ import {
 } from 'obsidian';
 
 import type { Role } from './core/auth/credentials.js';
+import type { ChangeRecord } from './core/changes/history.js';
 import type AgenticObsidianPlugin from './main.js';
+import { isApiError } from './errors.js';
 import { FEATURE_TOGGLES, type FeatureId } from './toggles.js';
 
 /** Control-key namespace for the per-feature toggles. */
@@ -44,6 +46,15 @@ function when(epochMs: number): string {
 	return new Date(epochMs).toLocaleString();
 }
 
+const RECENT_CHANGES = 20;
+
+const CHANGE_WORDS: Partial<Record<ChangeRecord['operation'], string>> = {
+	create_file: 'created',
+	move_file: 'moved',
+	delete_file: 'deleted',
+	undo: 'undid a change in',
+};
+
 const EMPTY_DRAFT = { label: '', role: 'reader', neverExpires: false } as const;
 
 export class AgenticObsidianSettingTab extends PluginSettingTab {
@@ -55,14 +66,18 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 	/** The token just created, shown until the tab closes or another replaces it. Never saved. */
 	private revealed: { readonly label: string; readonly token: string } | null = null;
 
+	/** True after the first press on "Clear change history", until the second press or until the tab closes. */
+	private confirmingClear = false;
+
 	constructor(app: App, plugin: AgenticObsidianPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
 	}
 
 	override hide(): void {
-		if (this.revealed !== null) {
+		if (this.revealed !== null || this.confirmingClear) {
 			this.revealed = null;
+			this.confirmingClear = false;
 			// Obsidian redraws the rows it built last, so without this the token is back on reopening.
 			this.update();
 		}
@@ -166,6 +181,7 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 			this.newCredentialGroup(),
 			this.credentialsList(),
 			this.sessionsList(),
+			this.changesGroup(),
 			this.featuresGroup(),
 			this.diagnosticsGroup(),
 		];
@@ -270,7 +286,9 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 				},
 				{
 					name: 'Role',
-					desc: 'A reader can read and search notes. A writer can also create and edit them.',
+					desc: 
+						'A reader can read and search notes. A writer can also create, edit, and move them once ' +
+						'"Change notes" is on, and delete them once "Delete notes" is on too.',
 					control: {
 						type: 'dropdown' as const,
 						key: 'credentialRole',
@@ -372,6 +390,7 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 					`started ${when(session.openedAt)}`,
 					`last used ${when(session.lastUsedAt)}`,
 					`${String(session.reads)} reads`,
+					`${String(session.writes)} changes`,
 					...(session.lastNote === null ? [] : [`last note ${session.lastNote}`]),
 				].join(' · '),
 			})),
@@ -381,6 +400,80 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 					this.plugin.credentials.end(session.id);
 					this.update();
 				}
+			},
+		};
+	}
+
+	private changesGroup(): SettingDefinitionItem {
+		const changes = this.plugin.changes;
+		const problem = changes === null ? 'This vault is not a folder on this computer.' : changes.problem();
+		const recent = changes?.recent(RECENT_CHANGES) ?? [];
+		return {
+			type: 'group',
+			heading: 'Recent changes',
+			items: [
+				...(problem === null ? [] : [{ name: 'Agents cannot change notes', desc: problem }]),
+				...(recent.length > 0 || problem !== null
+					? []
+					: [{ name: 'No changes yet', desc: 'Changes made by agents appear here, and you can undo them.' }]),
+				...recent.map(({ record, undone }) => this.changeRow(record, undone)),
+				{
+					name: this.confirmingClear ? 'Press again to clear the change history' : 'Clear change history',
+					desc:
+						'Deletes the recorded changes and the earlier note text kept for undo. Your notes stay as they ' +
+						'are, and earlier changes can no longer be undone.',
+					disabled: changes === null,
+					action: () => {
+						if (!this.confirmingClear) {
+							this.confirmingClear = true;
+							this.update();
+							return;
+						}
+						this.confirmingClear = false;
+						this.run(async () => {
+							await this.plugin.changes?.clearHistory();
+							new Notice('Change history cleared.');
+						});
+					},
+				},
+			],
+		};
+	}
+
+	private changeRow(record: ChangeRecord, undone: boolean): SettingDefinition {
+		const note = record.to === null ? record.path : `${record.path} → ${record.to}`;
+		const { parentId, tier } = record.actor;
+		const role = this.plugin.settings.credentials.find(({ id }) => id === parentId);
+		const what = `${CHANGE_WORDS[record.operation] ?? 'edited'} ${note}`;
+		const desc = [
+			tier === 'user' ? 'by you' : `by ${role?.label ?? 'a revoked credential'}`,
+			when(record.at),
+			...(undone ? ['undone'] : []),
+			...(record.outcome === 'applied' ? [] : [record.outcome === 'unknown' ? 'outcome unknown' : 'not applied']),
+		].join(' · ');
+		if (undone || record.outcome !== 'applied') {
+			return { name: what.charAt(0).toUpperCase() + what.slice(1), desc };
+		}
+		return {
+			name: `Undo: ${what}`,
+			desc,
+			action: () => {
+				this.run(async () => {
+					try {
+						await this.plugin.changes?.undoAsUser(record.change);
+						new Notice(`Undone in ${record.path}.`);
+					} catch (error: unknown) {
+						if (!isApiError(error)) {
+							throw error;
+						}
+						new Notice(
+							error.code === 'REVISION_CONFLICT' || error.code === 'NOTE_NOT_FOUND'
+								? 'Not undone: the note was changed, moved, or deleted after this change.'
+								: `Not undone. ${error.message}`,
+							0,
+						);
+					}
+				});
 			},
 		};
 	}

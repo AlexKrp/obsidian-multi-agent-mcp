@@ -110,7 +110,7 @@ function vaultFileOf(file: MockFile): VaultFile {
  * reimplemented: they are the projection from Obsidian's cache types to core's structural ones,
  * and a second copy in a test would be free to disagree with the one that ships.
  */
-function portsOver(app: MockApp): VaultPorts {
+export function portsOver(app: MockApp): VaultPorts {
 	const files: VaultReader = {
 		getFile: (path) => {
 			const file = app.vault.getFileByPath(path);

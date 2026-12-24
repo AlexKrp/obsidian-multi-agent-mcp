@@ -161,8 +161,10 @@ new revision, result, and an undo reference.
 - Append-only, monotonically sequenced
 - Authentication failures and denied operations are recorded as counts
 - Read through `GET /v1/audit`
-- The format is settled before the first write ships, because existing entries
-  cannot be backfilled with the sequence and actor data that make undo sound
+- Changes, and the text each one replaced, are stored **outside the vault** in the user's application
+  data folder, readable only by that user, for up to 90 days or 500 MB. Text deleted from a note stays
+  there until then, or until "Clear change history". The text is not encrypted. See
+  [write-model.md](write-model.md#where-it-is-and-for-how-long)
 
 ## Trust boundary
 

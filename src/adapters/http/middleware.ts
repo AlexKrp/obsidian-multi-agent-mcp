@@ -298,6 +298,8 @@ export interface CheckRequirement {
 	 * nothing is protected.
 	 */
 	readonly credential?: 'session' | 'role' | 'optional';
+	/** The body ceiling for this route. Absent means the published `max_request_body_bytes`. */
+	readonly maxBodyBytes?: number;
 }
 
 /**
@@ -962,7 +964,7 @@ export function middlewareFor(
 			// authentication, feature and scope now all refuse before a byte is read, and the
 			// refusal reaches the observer set above instead of escaping unmetered and
 			// unrecorded. See `docs/audit-hono-http.md` HTTP-001.
-			await guardRequestBody(context, next);
+			await guardRequestBody(context, next, requirement.maxBodyBytes);
 		} catch (error: unknown) {
 			const refusal = reduceToApiError(error);
 			notifyObserver(observer, {

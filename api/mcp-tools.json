@@ -279,6 +279,9 @@
             "max_request_body_bytes": {
               "type": "integer"
             },
+            "max_change_body_bytes": {
+              "type": "integer"
+            },
             "file_reads": {
               "type": "object",
               "properties": {
@@ -357,6 +360,7 @@
             "max_bytes_per_response",
             "max_link_rows_walked",
             "max_request_body_bytes",
+            "max_change_body_bytes",
             "file_reads",
             "concurrent_scans",
             "request_deadline_ms",

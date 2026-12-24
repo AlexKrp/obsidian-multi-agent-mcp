@@ -234,8 +234,8 @@ named in `meta.omitted` with a reason, so a caller can request the remainder.
 
 Defaults and ceilings are published in `GET /v1/capabilities` under `limits`,
 including `max_request_body_bytes` — the ceiling on a request body, which is
-separate from the response ceiling and much smaller, because a body carries a
-query and filters rather than note content.
+separate from the response ceiling and much smaller, because a body here carries a
+query and filters rather than note content. Only `/v1/changes` takes more.
 
 ## Index freshness
 

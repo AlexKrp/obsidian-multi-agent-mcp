@@ -67,7 +67,7 @@ describe('capability report', () => {
 	});
 
 	it('lists every feature in the registry', () => {
-		expect(report([]).features).toHaveLength(10);
+		expect(report([]).features).toHaveLength(9);
 	});
 
 	it('marks an untouched feature disabled with a reason', () => {

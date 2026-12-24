@@ -16,7 +16,10 @@ is not a supported target; see [concurrency.md](concurrency.md#the-team-model).
 | [Architecture](architecture.md) | Adding a service, route, adapter, or tool |
 | [Roadmap](roadmap.md) | Deciding what to build next |
 | [Known issues](known-issues.md) | Choosing a bug to fix, or meeting a problem that may be known |
-| [Phase 5a tracker](phase-5a-tracker.md) | Picking up the next task, or checking what is in flight |
+| [Handoffs](handoffs/) | Starting a session: the newest file says where to begin |
+| [Plans](plans/) | Picking up the next task, or checking what is in flight |
+| [Research](research/) | Checking what was already looked up or measured, with its sources |
+| [Phase 5a tracker](phase-5a-tracker.md) | What read-only MCP delivered, and the team runs in real Obsidian |
 | [Phase 3 tracker](phase-3-tracker.md) | What Phase 3 delivered, and the load test while minimized |
 | [Phase 2 tracker](phase-2-tracker.md) | The team load test and its results |
 | [Phase 1 tracker](phase-1-tracker.md) | What Phase 1 delivered, and the probe answers |
@@ -67,8 +70,8 @@ audit is the record that was taken at commit `1f15b88`.
 
 ## Status
 
-These documents describe the agreed design. Phases 0 to 3 and read-only
-MCP, phase 5a, are complete. The write path, phase 4, is next. The [roadmap](roadmap.md) says what the phases are, and the
+These documents describe the agreed design. Phases 0 to 4 and read-only
+MCP, phase 5a, are complete. The MCP write tools, phase 5b, are next. The [roadmap](roadmap.md) says what the phases are, and the
 [phase 1 tracker](phase-1-tracker.md) records what was delivered and what is still
 blocked. API details become executable contract tests as they are implemented, and
 an endpoint is not complete until its contract test passes.

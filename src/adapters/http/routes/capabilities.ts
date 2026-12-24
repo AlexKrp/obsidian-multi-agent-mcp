@@ -107,6 +107,7 @@ const publishedLimitsSchema = z
 		max_bytes_per_response: z.number().int(),
 		max_link_rows_walked: z.number().int(),
 		max_request_body_bytes: z.number().int(),
+		max_change_body_bytes: z.number().int(),
 		file_reads: z.object({
 			per_credential: z.object({ burst: z.number().int(), refill_per_second: z.number().int() }),
 			global: z.object({ burst: z.number().int(), refill_per_second: z.number().int() }),
@@ -123,6 +124,7 @@ const PUBLISHED_LIMIT_SHAPES = [
 	['max_bytes_per_response', 'number'],
 	['max_link_rows_walked', 'number'],
 	['max_request_body_bytes', 'number'],
+	['max_change_body_bytes', 'number'],
 	['file_reads.per_credential.burst', 'number'],
 	['file_reads.per_credential.refill_per_second', 'number'],
 	['file_reads.global.burst', 'number'],
@@ -310,6 +312,7 @@ function capabilityData(services: ResolvedAppServices, caller: CallerState) {
 		enabled: services.features.enabled(),
 		dependencies: services.features.dependencies(),
 		pluginVersion: services.pluginVersion,
+		journalUnavailable: services.changes !== null && services.changes.problem() !== null,
 	});
 
 	const base = {

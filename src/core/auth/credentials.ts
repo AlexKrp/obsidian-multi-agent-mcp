@@ -20,7 +20,7 @@ const READER_SCOPES: readonly Scope[] = ['vault:read', 'metadata:read', 'search:
 
 export const ROLE_SCOPES: Readonly<Record<Role, readonly Scope[]>> = {
 	reader: READER_SCOPES,
-	writer: [...READER_SCOPES, 'vault:create', 'vault:update', 'metadata:write'],
+	writer: [...READER_SCOPES, 'vault:create', 'vault:update', 'vault:delete', 'metadata:write'],
 };
 
 export const ROLE_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
@@ -69,6 +69,7 @@ export interface LiveSession {
 	readonly lastUsedAt: number;
 	readonly expiresAt: number;
 	readonly reads: number;
+	readonly writes: number;
 	readonly lastNote: string | null;
 }
 
@@ -80,6 +81,7 @@ interface StoredSession {
 	readonly openedAt: number;
 	lastUsedAt: number;
 	reads: number;
+	writes: number;
 	lastNote: string | null;
 }
 
@@ -234,6 +236,7 @@ export class CredentialStore {
 			openedAt: now,
 			lastUsedAt: now,
 			reads: 0,
+			writes: 0,
 			lastNote: null,
 		};
 		this.openSessions.set(session.id, session);
@@ -263,6 +266,14 @@ export class CredentialStore {
 		}
 		session.reads += 1;
 		session.lastNote = path ?? session.lastNote;
+	}
+
+	recordWrite(sessionId: string, path: string): void {
+		const session = this.openSessions.get(sessionId);
+		if (session !== undefined) {
+			session.writes += 1;
+			session.lastNote = path;
+		}
 	}
 
 	private lookUp(hash: string): CredentialIdentity | null {
@@ -319,7 +330,7 @@ export class CredentialStore {
 }
 
 function describe(session: StoredSession, role: RoleCredential): LiveSession {
-	const { id, parentId, name, openedAt, lastUsedAt, reads, lastNote } = session;
+	const { id, parentId, name, openedAt, lastUsedAt, reads, writes, lastNote } = session;
 	return {
 		id,
 		parentId,
@@ -330,6 +341,7 @@ function describe(session: StoredSession, role: RoleCredential): LiveSession {
 		lastUsedAt,
 		expiresAt: Math.min(lastUsedAt + SESSION_IDLE_MS, role.expires_at ?? Number.POSITIVE_INFINITY),
 		reads,
+		writes,
 		lastNote,
 	};
 }

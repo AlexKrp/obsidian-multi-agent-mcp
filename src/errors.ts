@@ -97,6 +97,8 @@ export const ERROR_CODES = [
 	'REVISION_CONFLICT',
 	'PLAN_EXPIRED',
 	'WRITE_CONFLICT',
+	/** Changes cannot be recorded, so none are made. The remedy is the user's: free the disk, or clear the history. */
+	'JOURNAL_UNAVAILABLE',
 	'RATE_LIMITED',
 	'RESULT_LIMIT_EXCEEDED',
 	'INTEGRATION_UNAVAILABLE',

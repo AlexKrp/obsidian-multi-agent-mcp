@@ -38,7 +38,7 @@ Status values:
 | `next_cursor` absence | Absent when there is no next page, never `null` | An absent key and an explicit `null` both mean "no more pages", so the null form spends about twenty bytes per response to say nothing. It is also weaker for a client: absent means the value is a real cursor if it is there at all, which is what `meta.next_cursor ?? 'first'` relies on |
 | Search provenance blocks | `meta.search` and `meta.scan` are **required** on search responses, in a `SearchMeta` that extends the shared `ContentMeta` | Both alternatives were worse. Adding them to `ContentMeta` would publish a `scan` block for every content response including `GET /v1/note`, where no scan ever runs — and `src/types.ts` records why a field that can never vary is not information. Putting them in `data` would put provenance about the response inside the payload, competing with the results for the byte budget. Extending keeps one envelope while making what is specific to search visible as specific. Required, because the rule that lexical results are never presented as semantic cannot be honoured by a caller who is not told which mode answered |
 | Journal operation for a served read | A sixth member, `context_served`, alongside the five write and rejection operations | A served read is not a `request_rejected` (nothing was refused) and above all not a `write_applied`. The journal is the substrate `undo` replays, and an entry there that misdescribes what happened cannot be told apart from a real one afterwards — a reader filtering `write_applied` would be reading retrievals as writes. Widening the enum is additive: a value no existing filter matched, so `task contract:check` passes and no previously-valid response changes |
-| Read-journal retention | Reads and writes are retained **separately**, before the first write ships. Not built: today they share one window of 5,000 that drops the oldest first. The two sizes are **open** | Reads vastly outnumber writes, so in one window a read-heavy team pushes out the write entries `undo` depends on. Item 8 under "Open" tracks the sizes |
+| Read-journal retention | Separate. Reads, session starts, and refusals: 5,000 entries in memory. Changes: on disk, up to 90 days or 500 MB | Reads vastly outnumber writes, so in one window a read-heavy team pushes out the write entries `undo` depends on. |
 | Journal location | A local file outside the vault, one per vault | Undo needs previous content, and plugin data would sync that text to every device. The cost is that history is per device and lost with the machine |
 | What is journalled | Session starts, context reads, refusals, and writes. Ordinary reads only move the live session's counters and last note | Logging every read would bury the writes. The cost is that after a session ends, not every note it read is known |
 | `context` feature dependencies | **Empty.** The toggle keeps `search:read` as a *scope* | The registry declared `dependencies: ['smart-connections']`, which contradicted `docs/context-retrieval.md` ("context retrieval is **core**… none of which require a third-party plugin") and would have gated a core route behind a plugin absent from the zero-plugin configuration Phase 1 targets. Only the future `similar` expansion needs Smart Connections, and that is gated by the `search` toggle, which does declare it. A scope and a plugin dependency answer different questions, so both survive — only the false dependency was removed |
@@ -91,7 +91,7 @@ Status values:
 | --- | --- | --- |
 | Credential kinds | Two: **role** (published tier `scoped`), created by a person, and **session** (`session`), opened automatically per agent session | A role says what an agent may do; a session says which agent did it. The published tier names stay, so the contract does not move. There is no admin token |
 | Vault access | Sessions only. A role credential can open sessions and nothing else | Sessions exist for visibility, and work done without one would belong to nobody |
-| Roles | Fixed: `reader` and `writer`. No custom roles, no per-token scope picker, no `lead` role | A team needs to separate agents that may write from those that may not, and nothing more yet. Leading is a client job. Reopens when a shipped feature needs a scope neither role should hold |
+| Roles | Fixed: `reader` and `writer`. No custom roles, no per-token scope picker, no `lead` role | A team needs to separate agents that may write from those that may not, and nothing more yet. Leading is a client job. `writer` gained `vault:delete` when deleting shipped, behind its own switch, because undo brings a deleted note back. Reopens when a shipped feature needs a scope neither role should hold |
 | Admin token | **None exists** | Once the issuance endpoint was removed, every remaining function of an admin tier was either dead or better served by a role credential. Credential management is a local settings-UI capability, not an API operation — so there is no admin credential to leak, which is a structural property rather than a behavioural rule |
 | Token issuance | A role credential can open sessions with its own scopes. Nothing can create a role credential over the API | Replaces "no endpoint, ever". That rule stopped an agent minting itself `vault:delete`, and it still cannot: a session never exceeds its role, never opens another, and dies with it. At most 10 live per role credential (provisional), so one agent cannot multiply its read budget. At the cap, a session unused for ten minutes gives way to the new one |
 | Default expiry | Role 30 days, with an explicit no-expiry opt-in shown with a warning. Session 1 hour after last use | A leaked non-expiring token is a permanent liability. Counting from last use keeps one long agent run as one identity, and clears crashed ones |
@@ -220,6 +220,8 @@ them rather than rediscovering them.
    synchronous. The atomic form is **create an empty file, then `process` it**: `process`
    accepts empty content as valid, so "expected revision is the empty string" is the
    precondition for a file that did not previously exist.
+   **Not used:** every change goes through one queue, which keeps our own creates apart, and a crash
+   can then not leave an empty note behind.
 2. **`vault.create` does not create missing parent folders** — it fails `ENOENT`. Creating
    a note in a new folder needs `createFolder` first, which is a second operation outside
    the atomic block and therefore a state a partial create can be observed in.
@@ -257,13 +259,8 @@ Each with the trigger that closes it.
 7. **In-app scope escalation.** Whether an agent hitting `PERMISSION_DENIED`
    can raise a modal, or the user mints a wider role by hand. Closes when the
    team's size makes the manual step a bottleneck.
-8. **Separate retention for read and write journal entries.** `context_served`
-   now shares one bounded, oldest-first window with the write operations `undo`
-   replays, and a read-heavy workload can evict the writes. **That they are
-   separate is now settled** (see [write-model.md](write-model.md#durability));
-   only the two sizes are open. Closes in Phase 4, before the first write. Until then the bound and its `truncated` flag are the honest
-   statement of what is retained. Recorded under "Contract" as a decision whose
-   *current* state is deliberate; this is what remains undecided.
+8. **Separate retention for read and write journal entries.** Closed in Phase 4; see "Read-journal
+   retention" above.
 9. **Whether search is fast enough in the background on older Obsidian.** Settled for
    1.15.1: the scan yields with `MessageChannel`, and five agents pass while minimized; see
    the [Phase 3 results](phase-3-tracker.md#fixed-the-scan-pauses-by-message). Older versions

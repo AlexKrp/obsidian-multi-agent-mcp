@@ -30,9 +30,11 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { App } from 'obsidian';
+import { FileSystemAdapter, type App } from 'obsidian';
 
 import type { CredentialStore } from '../../src/core/auth/credentials.js';
+import type { ChangeService } from '../../src/core/changes/service.js';
+import { revisionOf } from '../../src/core/vault/revision.js';
 
 import {
 	createMockApp,
@@ -41,6 +43,7 @@ import {
 	type MockAbstractFile,
 	type MockApp,
 } from '../mocks/obsidian.js';
+import { caller, temporaryFolder } from '../support/changes-harness.js';
 
 /** What one loaded plugin recorded. Shared by the stub below and the assertions. */
 const registrations = {
@@ -54,6 +57,12 @@ const registrations = {
 const disk: { data: unknown } = { data: null };
 
 vi.mock('obsidian', () => ({
+	// A mock app has no adapter of this class unless a test gives it one, so nothing here writes a history by accident.
+	FileSystemAdapter: class {
+		getBasePath(): string {
+			return '/mock/vault';
+		}
+	},
 	Notice: class {
 		constructor(readonly message: string) {}
 	},
@@ -73,6 +82,7 @@ vi.mock('obsidian', () => ({
 		addSettingTab(tab: unknown): void {
 			registrations.settingTabs.push(tab);
 		}
+		registerInterval(): void {}
 		addCommand(command: unknown): void {
 			registrations.commands.push(command);
 		}
@@ -146,6 +156,7 @@ interface LoadedPlugin {
 	applyTransportSettings(changes: { readonly restEnabled?: boolean; readonly mcpEnabled?: boolean }): Promise<unknown>;
 	setFeatureEnabled(id: string, enabled: boolean): Promise<void>;
 	readonly credentials: CredentialStore;
+	readonly changes: ChangeService;
 	/** `listener` is private on the class; this is the lifecycle fact under test. */
 	listener: unknown;
 }
@@ -391,3 +402,95 @@ describe('roles and sessions across the plugin lifecycle', () => {
 		expect(((await audit.json()) as { data: { entries: unknown[] } }).data.entries).toHaveLength(1);
 	});
 });
+
+describe('changing notes on the shipped composition', () => {
+	it('undoes a change after Obsidian restarts, and writes nothing once unloaded', async () => {
+		// The history goes to the user's application data folder, so the test gets a home of its own.
+		vi.stubEnv('HOME', temporaryFolder());
+		vi.stubEnv('XDG_DATA_HOME', undefined);
+		vi.stubGlobal('window', { setInterval: () => 0, setTimeout });
+		try {
+			const app = createMockApp({ files: [ALPHA] });
+			Object.setPrototypeOf(app.vault.adapter, FileSystemAdapter.prototype);
+			const start = async () => {
+				const plugin = await load(app);
+				await plugin.setFeatureEnabled('changes', true);
+				await plugin.applyTransportSettings({ restEnabled: true });
+				const handler = handles.at(-1)?.handler;
+				const { token } = await plugin.credentials.createRole({ label: 'team', role: 'writer', neverExpires: false });
+				const post = async (path: string, bearer: string, body: object) => {
+					const response = await handler?.(
+						new Request(`http://127.0.0.1:27131/v1/${path}`, {
+							method: 'POST',
+							headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' },
+							body: JSON.stringify(body),
+						}),
+					);
+					return (await response?.json()) as { ok: boolean; data: Record<string, string> };
+				};
+				const session = (await post('sessions', token, {})).data['token'] ?? '';
+				return (path: string, body: object) => post(`changes/${path}`, session, body);
+			};
+			const first = await start();
+			const unload = registrations.cleanups[0];
+			const operation = { type: 'append_to_section', content: 'two' };
+			const { data } = await first('plan', { path: 'Alpha.md', expected_revision: revisionOf(ALPHA.content), operation });
+			const change_id = data['change_id'];
+			expect(await first('apply', { change_id, idempotency_key: 'k1' })).toMatchObject({ ok: true });
+			unload?.();
+			expect(await first('undo', { change_id, idempotency_key: 'late' })).toMatchObject({ ok: false });
+
+			const second = await start();
+			expect(await second('undo', { change_id, idempotency_key: 'k2' })).toMatchObject({ ok: true });
+			expect(await app.vault.read(app.vault.getFileByPath('Alpha.md') ?? raise())).toBe(ALPHA.content);
+		} finally {
+			vi.unstubAllGlobals();
+			vi.unstubAllEnvs();
+		}
+	});
+});
+
+describe('a reload while a change is being written', () => {
+	it('waits for that change, so the new history records what really happened', async () => {
+		vi.stubEnv('HOME', temporaryFolder());
+		vi.stubEnv('XDG_DATA_HOME', undefined);
+		vi.stubGlobal('window', { setInterval: () => 0, setTimeout, clearTimeout });
+		try {
+			const app = createMockApp({ files: [ALPHA] });
+			Object.setPrototypeOf(app.vault.adapter, FileSystemAdapter.prototype);
+			const first = await load(app);
+			const { change } = await first.changes.plan(
+				{ path: 'Alpha.md', expectedRevision: revisionOf(ALPHA.content), operation: { type: 'append_to_section', content: 'two' } },
+				caller(),
+			);
+			let finish = (): void => {};
+			const process = app.vault.process.bind(app.vault);
+			const writing = new Promise<void>((started) => {
+				vi.spyOn(app.vault, 'process').mockImplementationOnce(async (file, edit) => {
+					started();
+					await new Promise<void>((resolve) => (finish = resolve));
+					return process(file, edit);
+				});
+			});
+			const applied = first.changes.apply(change, 'k1', caller());
+			await writing;
+
+			registrations.cleanups[0]?.();
+			const reload = load(app);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			finish();
+			await applied;
+			const second = await reload;
+			expect(second.changes.recent(5)).toMatchObject([{ record: { change, outcome: 'applied' } }]);
+			expect((await second.changes.apply(change, 'k1', caller())).replayed).toBe(true);
+		} finally {
+			vi.unstubAllGlobals();
+			vi.unstubAllEnvs();
+			vi.restoreAllMocks();
+		}
+	});
+});
+
+function raise(): never {
+	throw new Error('Alpha.md is gone');
+}

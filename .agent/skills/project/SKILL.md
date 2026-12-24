@@ -28,7 +28,7 @@ general Obsidian development patterns.
 - **Identity**: product `Agentic Obsidian API`, plugin display name
   `Agentic Obsidian`, plugin ID `agentic-obsidian-api`, MCP server
   `agentic-obsidian`, API version `v1`. Never reuse the reference's `rest-api` ID.
-- **Status**: Phase 1 core read path is built and contract-tested. The HTTP
+- **Status**: The read path, sessions, and changes to notes over HTTP are built and contract-tested. The HTTP
   adapter, `src/integrations/`, the vault and search services, the budget and
   rate-limit machinery, the change journal, the OpenAPI generator, and the
   contract auditor all exist. `src/adapters/mcp/` serves the read-only MCP tools
@@ -107,6 +107,7 @@ src/
     dependencies.ts      the DependencyProbe port
     capabilities/, features/   the capability report; toggle enforcement
     vault/, search/, context/  paths, revisions, markdown, scanning
+    changes/             plan, apply, undo; the history itself is integrations/change-store.ts
   contract/              the OpenAPI generator and the contract auditor
   adapters/
     http/                routes, schemas, error mapping, listener

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Load-test the read path of the isolated Obsidian with a team of agents.
+"""Load-test the isolated Obsidian with a team of agents: reads here, writes in e2e-load-writes.py.
 
 Run through `task e2e:load`, never directly: the shell wrapper sources
 `scripts/e2e-env.sh`, and that is where the live-vault guard runs.
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import http.client
+import importlib
 import json
 import math
 import os
@@ -80,7 +81,7 @@ def seed(vault: pathlib.Path) -> None:
     sys.exit("e2e: Obsidian did not index the generated notes in time")
 
 
-def prepare() -> dict:
+def prepare(role: str = "reader") -> dict:
     """Start the listener, create one role credential for the team, and watch long tasks."""
     return evaluate(
         """(async()=>{
@@ -94,9 +95,9 @@ def prepare() -> dict:
             await new Promise((r)=>window.setTimeout(r,100));
             status=p.listenerHandle().status();
         }
-        const role=await p.credentials.createRole({label:'load test',role:'reader',neverExpires:false});
+        const role=await p.credentials.createRole({label:'load test',role:'%s',neverExpires:false});
         return {...status,failure:status.failure?.message,role:role.credential.id,token:role.token};
-        })()""" % PLUGIN
+        })()""" % (PLUGIN, role)
     )
 
 
@@ -263,7 +264,10 @@ def main() -> int:
     parser.add_argument("--window", choices=("visible", "hidden", "minimized"), default="visible")
     parser.add_argument("--hidden-for", type=float, default=0, help="least seconds hidden or minimized before measuring")
     parser.add_argument("--seconds", type=float, default=45, help="when to stop starting new rounds")
+    parser.add_argument("--writes", action="store_true", help="change one shared note instead of reading, over REST")
     options = parser.parse_args()
+    if options.writes:
+        return importlib.import_module("e2e-load-writes").main(sys.modules[__name__], options)
 
     seed(pathlib.Path(os.environ["E2E_VAULT"]))
     status = prepare()

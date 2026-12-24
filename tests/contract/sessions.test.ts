@@ -112,7 +112,7 @@ describe('scopes', () => {
 		const reader = await (await appWithRole('reader')).open();
 		expect(reader.scopes).toEqual(['vault:read', 'metadata:read', 'search:read', 'links:read']);
 		const writer = await (await appWithRole('writer')).open();
-		expect(writer.scopes).toEqual([...reader.scopes, 'vault:create', 'vault:update', 'metadata:write']);
+		expect(writer.scopes).toEqual([...reader.scopes, 'vault:create', 'vault:update', 'vault:delete', 'metadata:write']);
 	});
 });
 

@@ -1,0 +1,510 @@
+/**
+ * Plan, apply, and undo.
+ *
+ * Every change, an undo included, is the same thing underneath: one note goes from a known revision to a
+ * known revision. The order for each is fixed: check the note, store the intent, change the note, store
+ * the result. If the intent cannot be stored, the note is not touched.
+ */
+
+import { ApiError } from '../../errors.js';
+import type { Scope } from '../auth/scopes.js';
+import { requireFeature, type GateContext } from '../features/gate.js';
+import type { JournalActor } from '../journal.js';
+import type { VaultReader, VaultWriter } from '../vault/ports.js';
+import { revisionOf } from '../vault/revision.js';
+import { settle, type ChangeHistory, type ChangeIntent, type ChangeRecord } from './history.js';
+import {
+	diffOf,
+	editNote,
+	invalidOperation,
+	OPERATION_SCOPES,
+	withoutBom,
+	type NoteDiff,
+	type Operation,
+	type OperationType,
+} from './operations.js';
+
+export const PLAN_LIFETIME_MS = 10 * 60 * 1000;
+/** Per session, so one agent cannot push out another's plans. */
+export const MAX_PLANS_PER_SESSION = 20;
+const BUSY_RETRY_MS = 250;
+
+export interface ChangeCaller {
+	readonly actor: JournalActor;
+	readonly scopes: readonly Scope[];
+	readonly gate: GateContext;
+	readonly requestId: string;
+	readonly deadlineAtMs: number;
+}
+
+export interface PlanRequest {
+	readonly path: string;
+	/** The revision the agent read, or null when the note must not exist yet. */
+	readonly expectedRevision: string | null;
+	readonly operation: Operation;
+}
+
+/** One note going from one state to another. A null text means there is no note on that side. */
+interface Effect {
+	readonly path: string;
+	readonly to: string | null;
+	readonly before: string | null;
+	readonly after: string | null;
+	readonly newText: string | null;
+}
+
+export interface ChangePlan extends Effect {
+	readonly change: string;
+	readonly operation: OperationType;
+	readonly expiresAt: number;
+	readonly diff: NoteDiff;
+	readonly scope: Scope;
+	/** Notes that link to a note being moved. Their links are not rewritten. */
+	readonly linkedFrom: number;
+	/** The role credential that planned it. Any session of that role may apply it. */
+	readonly owner: string;
+	readonly session: string;
+}
+
+export interface ChangeResult {
+	readonly record: ChangeRecord;
+	/** True when this key was already used, so nothing was changed by this call. */
+	readonly replayed: boolean;
+}
+
+export interface ChangeDependencies {
+	readonly files: VaultReader;
+	readonly writer: VaultWriter;
+	readonly history: ChangeHistory;
+	readonly now: () => number;
+	readonly newId: () => string;
+	/** How many notes link to this path, from the link index. */
+	readonly linkedFrom: (path: string) => Promise<number>;
+}
+
+const ownerOf = (actor: JournalActor): string => actor.parentId ?? actor.actorId;
+
+export class ChangeService {
+	private readonly plans = new Map<string, ChangePlan>();
+	private queue: Promise<unknown> = Promise.resolve();
+	private stopped = false;
+
+	constructor(private readonly deps: ChangeDependencies) {}
+
+	/** Start nothing more, and say when the change in progress is done. A reloaded plugin must not open the history before. */
+	stop(): Promise<unknown> {
+		this.stopped = true;
+		return this.queue;
+	}
+
+	problem(): string | null {
+		return this.deps.history.problem();
+	}
+
+	async plan(request: PlanRequest, caller: ChangeCaller): Promise<ChangePlan> {
+		const { operation } = request;
+		this.requireAvailable(operation.type, caller.gate);
+		requireNotePath(request.path, operation.type === 'create_file');
+		const { effect, diff } = await this.effectOf(request);
+
+		const now = this.deps.now();
+		const session = caller.actor.actorId;
+		for (const plan of [...this.plans.values()]) {
+			if (plan.expiresAt <= now) {
+				this.plans.delete(plan.change);
+			}
+		}
+		const mine = [...this.plans.values()].filter((plan) => plan.session === session);
+		if (mine[0] !== undefined && mine.length >= MAX_PLANS_PER_SESSION) {
+			this.plans.delete(mine[0].change);
+		}
+		const plan: ChangePlan = Object.freeze({
+			...effect,
+			change: this.deps.newId(),
+			operation: operation.type,
+			expiresAt: now + PLAN_LIFETIME_MS,
+			diff,
+			scope: OPERATION_SCOPES[operation.type],
+			linkedFrom: effect.to === null ? 0 : await this.deps.linkedFrom(effect.path),
+			owner: ownerOf(caller.actor),
+			session,
+		});
+		this.plans.set(plan.change, plan);
+		return plan;
+	}
+
+	async apply(change: string, key: string, caller: ChangeCaller): Promise<ChangeResult> {
+		requireFeature('changes', caller.gate);
+		return this.next(caller.deadlineAtMs, async () => {
+			const first = this.firstAnswer(key, caller.actor, (record) => record.change === change);
+			if (first !== null) {
+				return first;
+			}
+			const plan = this.plans.get(change);
+			if (plan === undefined || plan.owner !== ownerOf(caller.actor) || plan.expiresAt <= this.deps.now()) {
+				throw this.planGone(change);
+			}
+			this.requireAvailable(plan.operation, caller.gate);
+			requireScope(plan.scope, caller.scopes);
+			const record = await this.commit(plan, {
+				change,
+				operation: plan.operation,
+				actor: caller.actor,
+				key,
+				requestId: caller.requestId,
+				undoes: null,
+			});
+			this.plans.delete(change);
+			return { record, replayed: false };
+		});
+	}
+
+	async undo(change: string, key: string, caller: ChangeCaller): Promise<ChangeResult> {
+		requireFeature('changes', caller.gate);
+		return this.next(caller.deadlineAtMs, () => this.undoNow(change, key, caller.actor, caller.requestId, caller));
+	}
+
+	/** The Undo button in settings. It works with the feature off: the switch is about agents. */
+	async undoAsUser(change: string): Promise<ChangeRecord> {
+		const actor: JournalActor = { actorId: 'user', parentId: null, tier: 'user', clientId: null, sessionId: null };
+		const id = this.deps.newId();
+		return (await this.next(Number.POSITIVE_INFINITY, () => this.undoNow(change, id, actor, id))).record;
+	}
+
+	/** Settled changes, newest first, with whether each has been undone since. */
+	recent(limit: number): readonly { readonly record: ChangeRecord; readonly undone: boolean }[] {
+		const undone = new Set<string>();
+		const shown: { readonly record: ChangeRecord; readonly undone: boolean }[] = [];
+		for (const record of [...this.deps.history.changes()].reverse()) {
+			if (shown.length === limit) {
+				break;
+			}
+			const wasUndone = undone.has(record.change);
+			// A change whose undo was itself undone stands again.
+			if (record.undoes !== null && record.outcome === 'applied' && !wasUndone) {
+				undone.add(record.undoes);
+			}
+			shown.push({ record, undone: wasUndone });
+		}
+		return shown;
+	}
+
+	async prune(): Promise<void> {
+		await this.next(Number.POSITIVE_INFINITY, () => this.deps.history.prune());
+	}
+
+	async clearHistory(): Promise<void> {
+		await this.next(Number.POSITIVE_INFINITY, () => this.deps.history.clear());
+	}
+
+	private async undoNow(
+		change: string,
+		key: string,
+		actor: JournalActor,
+		requestId: string,
+		agent?: ChangeCaller,
+	): Promise<ChangeResult> {
+		const first = this.firstAnswer(key, actor, (record) => record.undoes === change);
+		if (first !== null) {
+			return first;
+		}
+		this.requireHistory();
+		const done = this.appliedChange(change);
+		if (done === undefined) {
+			throw new ApiError('INVALID_ARGUMENT', 'No applied change with this id is kept, so there is nothing to undo.', {
+				retryable: false,
+				recovery: { action: 'query_audit', tool: 'query_audit', parameters: { operation: 'write_applied' } },
+			});
+		}
+		if (agent !== undefined && done.to === null && done.before === null) {
+			// Undoing a create, or somebody's undo of a delete, is a delete.
+			requireFeature('delete', agent.gate);
+			requireScope(OPERATION_SCOPES.delete_file, agent.scopes);
+		}
+		const newText = done.to !== null || done.before === null ? null : await this.deps.history.text(done.before);
+		if (done.to === null && done.before !== null && newText === null) {
+			throw journalUnavailable('The earlier text of this note is missing from the change history.');
+		}
+		const effect: Effect = {
+			path: done.to ?? done.path,
+			to: done.to === null ? null : done.path,
+			before: done.after,
+			after: done.before,
+			newText,
+		};
+		const id = this.deps.newId();
+		const record = await this.commit(effect, { change: id, operation: 'undo', actor, key, requestId, undoes: change });
+		return { record, replayed: false };
+	}
+
+	/**
+	 * One change at a time.
+	 *
+	 * shortcut: one queue for the whole vault, not one for each note. It also orders the journal and closes
+	 * the race between two requests with the same key. A change takes about 50 ms, nearly all of it forcing
+	 * the intent to disk; split it by note when a team really waits here.
+	 */
+	private next<T>(deadlineAtMs: number, work: () => Promise<T>): Promise<T> {
+		const turn = this.queue.then(() => {
+			if (this.stopped) {
+				throw new ApiError('TRANSPORT_DISABLED', 'The plugin was unloaded. Nothing was changed.', { retryable: false });
+			}
+			if (this.deps.now() >= deadlineAtMs) {
+				throw new ApiError('RATE_LIMITED', 'Other changes were still being written. Nothing was changed.', {
+					recovery: { action: 'retry_after_delay', parameters: { retry_after_ms: BUSY_RETRY_MS } },
+				});
+			}
+			return work();
+		});
+		this.queue = turn.catch(() => undefined);
+		return turn;
+	}
+
+	private requireAvailable(operation: OperationType, gate: GateContext): void {
+		requireFeature('changes', gate);
+		if (operation === 'delete_file') {
+			requireFeature('delete', gate);
+		}
+		this.requireHistory();
+	}
+
+	private requireHistory(): void {
+		if (this.problem() !== null) {
+			throw journalUnavailable();
+		}
+	}
+
+	private appliedChange(change: string): ChangeRecord | undefined {
+		return this.newest((record) => record.change === change && record.outcome === 'applied');
+	}
+
+	private newest(matches: (record: ChangeRecord) => boolean): ChangeRecord | undefined {
+		return [...this.deps.history.changes()].reverse().find(matches);
+	}
+
+	/** What this key already did, so a retry never does it twice. A refused or failed attempt does not use the key up. */
+	private firstAnswer(
+		key: string,
+		actor: JournalActor,
+		same: (record: ChangeRecord) => boolean,
+	): ChangeResult | null {
+		const record = this.newest(
+			(each) =>
+				each.key === key &&
+				ownerOf(each.actor) === ownerOf(actor) &&
+				(each.outcome === 'applied' || each.outcome === 'unknown'),
+		);
+		if (record === undefined) {
+			return null;
+		}
+		if (!same(record)) {
+			throw new ApiError('INVALID_ARGUMENT', 'This idempotency key was already used for another change. Use a new one.', {
+				retryable: false,
+				recovery: { action: 'correct_request_parameters', parameters: { field: 'idempotency_key' } },
+			});
+		}
+		if (record.outcome === 'unknown') {
+			throw unconfirmed(record.path);
+		}
+		return { record, replayed: true };
+	}
+
+	private planGone(change: string): ApiError {
+		return new ApiError(
+			'PLAN_EXPIRED',
+			this.appliedChange(change) === undefined
+				? 'This plan does not exist any more. Plans last ten minutes and end when Obsidian restarts.'
+				: 'This plan was already applied, with another idempotency key.',
+			{ retryable: false, recovery: { action: 'plan_again', tool: 'plan_changes' } },
+		);
+	}
+
+	private async effectOf(request: PlanRequest): Promise<{ readonly effect: Effect; readonly diff: NoteDiff }> {
+		const { path, expectedRevision, operation } = request;
+		if (operation.type === 'create_file') {
+			if (expectedRevision !== null) {
+				throw invalidOperation('create_file needs expected_revision to be null: the note must not exist yet.', {
+					field: 'expected_revision',
+				});
+			}
+			await this.requireState(path, null);
+			const newText = withoutBom(operation.content);
+			return {
+				effect: { path, to: null, before: null, after: revisionOf(newText), newText },
+				diff: diffOf('', newText),
+			};
+		}
+		if (expectedRevision === null) {
+			throw invalidOperation('Pass the revision you read as expected_revision. Only create_file takes null.', {
+				field: 'expected_revision',
+			});
+		}
+		const oldText = (await this.requireState(path, expectedRevision)) ?? '';
+		if (operation.type === 'move_file') {
+			requireNotePath(operation.to_path, true);
+			await this.requireState(operation.to_path, null);
+			return {
+				effect: { path, to: operation.to_path, before: expectedRevision, after: expectedRevision, newText: null },
+				diff: diffOf('', ''),
+			};
+		}
+		if (operation.type === 'delete_file') {
+			return {
+				effect: { path, to: null, before: expectedRevision, after: null, newText: null },
+				diff: diffOf(oldText, ''),
+			};
+		}
+		const newText = editNote(oldText, operation);
+		if (newText === oldText) {
+			throw invalidOperation('This would change nothing: the note already reads that way.', { field: 'operation' });
+		}
+		return {
+			effect: { path, to: null, before: expectedRevision, after: revisionOf(newText), newText },
+			diff: diffOf(oldText, newText),
+		};
+	}
+
+	/** Refuse unless the note is at this revision, or absent for null. Returns its text. */
+	private async requireState(path: string, revision: string | null): Promise<string | null> {
+		const file = await this.deps.files.getFile(path);
+		if (file === null) {
+			if (revision !== null) {
+				throw new ApiError('NOTE_NOT_FOUND', `The vault holds no note at ${path}.`, {
+					retryable: false,
+					recovery: { action: 'search_text', tool: 'search_text' },
+				});
+			}
+			return null;
+		}
+		const { content } = await this.deps.files.read(path);
+		if (revisionOf(content) !== revision) {
+			throw conflict(path, revisionOf(content));
+		}
+		return content;
+	}
+
+	private async commit(
+		effect: Effect,
+		about: Pick<ChangeIntent, 'change' | 'operation' | 'actor' | 'key' | 'requestId' | 'undoes'>,
+	): Promise<ChangeRecord> {
+		const { path, to, before, after } = effect;
+		const oldText = await this.requireState(path, before);
+		if (to !== null) {
+			await this.requireState(to, null);
+		}
+		const intent: ChangeIntent = { ...about, path, to, before, after };
+		await this.deps.history.begin(intent, to === null ? oldText : null);
+		try {
+			await this.perform(effect);
+		} catch (error: unknown) {
+			if (error instanceof ApiError && error.code === 'REVISION_CONFLICT') {
+				await this.deps.history.finish(intent.change, 'conflict');
+				throw error;
+			}
+			const outcome = await settle(intent, (each) => this.deps.writer.revisionAt(each)).catch(() => 'unknown' as const);
+			const record = await this.deps.history.finish(intent.change, outcome);
+			if (outcome === 'applied') {
+				return record;
+			}
+			if (outcome === 'unknown') {
+				throw unconfirmed(path);
+			}
+			throw new ApiError('INTERNAL_ERROR', 'Obsidian could not save this change. The note is as it was.', {
+				retryable: true,
+			});
+		}
+		return this.deps.history.finish(intent.change, 'applied');
+	}
+
+	private async perform({ path, to, before, after, newText }: Effect): Promise<void> {
+		const { writer } = this.deps;
+		if (this.stopped) {
+			throw new Error('the plugin was unloaded before this change was made');
+		}
+		if (before !== null && (to !== null || after === null)) {
+			// Obsidian moves and deletes without a callback, so this look, right before it, is the closest check there is.
+			const revision = await writer.revisionAt(path);
+			if (revision !== before) {
+				throw conflict(path, revision);
+			}
+		}
+		if (to !== null) {
+			await writer.move(path, to);
+		} else if (before === null) {
+			await writer.create(path, newText ?? '');
+		} else if (after === null) {
+			await writer.trash(path);
+		} else {
+			let current: string | null = null;
+			try {
+				await writer.edit(path, (text) => {
+					// The check and the change share this one synchronous block, so nothing can come between them.
+					const revision = revisionOf(text);
+					if (revision !== before) {
+						current = revision;
+						throw conflict(path, revision);
+					}
+					return newText ?? '';
+				});
+			} catch (error: unknown) {
+				throw current === null ? error : conflict(path, current);
+			}
+		}
+	}
+}
+
+export function conflict(path: string, currentRevision: string | null): ApiError {
+	return new ApiError(
+		'REVISION_CONFLICT',
+		currentRevision === null
+			? 'That path is taken, perhaps in other letter case, or its note is gone. Nothing was written.'
+			: 'The note is not at the revision you expected. Nothing was written.',
+		{
+			retryable: false,
+			recovery: { action: 'read_latest', tool: 'read_note', parameters: { path, current_revision: currentRevision } },
+		},
+	);
+}
+
+function unconfirmed(path: string): ApiError {
+	return new ApiError(
+		'REVISION_CONFLICT',
+		'It is not known whether this change was applied, and the note has changed since. Read it before planning again.',
+		{ retryable: false, recovery: { action: 'read_latest', tool: 'read_note', parameters: { path } } },
+	);
+}
+
+export function journalUnavailable(message?: string): ApiError {
+	return new ApiError(
+		'JOURNAL_UNAVAILABLE',
+		message ?? 'Changes cannot be recorded, so none are made. The user can see why in Obsidian settings → Agentic Obsidian.',
+		{ retryable: false, recovery: { action: 'ask_user_to_check_change_history' } },
+	);
+}
+
+function requireScope(scope: Scope, held: readonly Scope[]): void {
+	if (!held.includes(scope)) {
+		throw new ApiError('PERMISSION_DENIED', `This credential does not hold the scope ${scope}.`, {
+			retryable: false,
+			recovery: { action: 'mint_credential', parameters: { scopes: [scope] } },
+			details: { missing_scopes: [scope] },
+		});
+	}
+}
+
+/** Characters some system refuses in a file name, or that break a link to the note. */
+const UNSAFE_NAME = /[\\:*?"<>|#^[\]\p{Cc}]/u;
+
+function requireNotePath(path: string, isNew: boolean): void {
+	const message = !path.endsWith('.md')
+		? 'Only Markdown notes can be changed, so the path must end in .md.'
+		: isNew && (UNSAFE_NAME.test(path) || path.split('/').some((part) => /[. ]$/.test(part)))
+			? 'A new path may not hold \\ : * ? " < > | # ^ [ ] or control characters, or a part ending in a dot or a space.'
+			: null;
+	if (message !== null) {
+		throw new ApiError('INVALID_PATH', message, {
+			retryable: false,
+			recovery: { action: 'retry_with_vault_relative_path', tool: 'plan_changes', parameters: { path: 'Projects/Roadmap.md' } },
+		});
+	}
+}

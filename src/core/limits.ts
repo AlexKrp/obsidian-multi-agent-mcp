@@ -145,6 +145,7 @@ export interface PublishedLimits {
 	 * and refusing it early is cheaper than parsing it.
 	 */
 	readonly max_request_body_bytes: number;
+	readonly max_change_body_bytes: number;
 	readonly file_reads: FileReadLimits;
 	readonly concurrent_scans: ConcurrentScanLimits;
 	readonly request_deadline_ms: RequestDeadlineLimits;
@@ -183,10 +184,12 @@ export const LIMITS = deepFreeze({
 	/** Most indexed link rows the inbound walk may visit. A default, not a ceiling. */
 	max_link_rows_walked: 50000,
 	/**
-	 * Most bytes one request body may carry. Small on purpose: a body holds a query and
-	 * filters, never note content.
+	 * Most bytes one request body may carry. Small on purpose: outside /v1/changes a body
+	 * holds a query and filters, never note content.
 	 */
 	max_request_body_bytes: 16384,
+	/** Most bytes a /v1/changes body may carry. It holds note text: about five times the largest response. */
+	max_change_body_bytes: 262144,
 	/**
 	 * File reads, not requests, are the unit of cost: one search touches thousands
 	 * of files and one health check touches none. The global bucket is the control
@@ -217,6 +220,7 @@ export const MAX_FILES_PER_REQUEST = LIMITS.max_files_per_request;
 export const MAX_BYTES_PER_RESPONSE = LIMITS.max_bytes_per_response;
 export const MAX_LINK_ROWS_WALKED = LIMITS.max_link_rows_walked;
 export const MAX_REQUEST_BODY_BYTES = LIMITS.max_request_body_bytes;
+export const MAX_CHANGE_BODY_BYTES = LIMITS.max_change_body_bytes;
 
 export const FILE_READS_PER_CREDENTIAL_BURST = LIMITS.file_reads.per_credential.burst;
 export const FILE_READS_PER_CREDENTIAL_REFILL_PER_SECOND =

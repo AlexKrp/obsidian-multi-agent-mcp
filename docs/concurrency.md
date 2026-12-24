@@ -234,18 +234,10 @@ process(file: TFile, fn: (data: string) => string, options?: DataWriteOptions): 
 
 `fn` returns the content **synchronously** and must return a `string`, so it
 cannot signal "no change" by returning nothing. The only way to abort is to
-**throw**, and whether a throw reliably prevents the write is not documented in
-the API typings.
+**throw**. The typings do not say that a throw prevents the write, so it was probed:
+on 1.13.7, 1.15.1, and 1.16.2 it leaves content and `mtime` untouched.
 
-That behaviour is already relied upon in production elsewhere: a vault-local
-Templater integration guards its ADR id ledger with a compare-and-retry
-precondition inside a `vault.process` callback. It works, which makes the
-question empirical rather than theoretical — but it should still be verified
-against the supported Obsidian range rather than assumed, because the whole
-optimistic model depends on it.
-
-There is also a dedicated `append(file, data)` primitive, which is the natural
-choice for the most common agent write and avoids a read-modify-write entirely.
+`append(file, data)` is not used: it cannot check a revision.
 
 ### The unifying rule
 
@@ -326,10 +318,9 @@ in turn is what makes optimistic concurrency practical.
 
 ### Multi-file operations
 
-`Vault.process()` is atomic for a single file and **not** across several. An
-operation touching multiple files therefore reports a per-file result, and
-partial failure is stated explicitly: what succeeded, what did not, and the undo
-reference for each. It is never reported as an unqualified success.
+`Vault.process()` is atomic for a single file and **not** across several. So
+one plan changes one note, and there is no partial failure to report. What follows holds if an
+operation over several notes is ever added: a result for each file, never an unqualified success.
 
 Preflighting every revision first is a cheap way to fail fast, and worth doing.
 It is not a guarantee: a conflict can appear between preflight and apply. That
@@ -393,8 +384,8 @@ Not a log. With concurrent writers, undo is only well defined if the journal is
 ordered and complete.
 
 - Append-only, monotonically sequenced
-- Durable: write entries survive a restart, and reads never evict them. **Not built**;
-  see [write-model.md](write-model.md#durability)
+- Durable: changes survive a restart, and reads never evict them; see
+  [write-model.md](write-model.md#the-change-journal)
 - Records `actor_id` from the credential, plus the untrusted `client_id` and
   `session_id` hints
 - Records previous and new revision, result, and an undo reference

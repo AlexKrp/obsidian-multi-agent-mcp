@@ -41,7 +41,6 @@ export type PluginDependency = (typeof PLUGIN_DEPENDENCIES)[number];
 export const FEATURE_IDS = [
 	'search',
 	'context',
-	'note-write',
 	'changes',
 	'templates',
 	'commands',
@@ -138,20 +137,14 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		hotReloadable: true,
 	},
 	{
-		id: 'note-write',
-		label: 'Note write',
-		description: 'Create and modify notes through the plan and apply workflow.',
-		defaultEnabled: false,
-		scopes: ['vault:create', 'vault:update'],
-		dependencies: [],
-		hotReloadable: true,
-	},
-	{
 		id: 'changes',
-		label: 'Change plans and undo',
-		description: 'Plan, apply, verify, and undo vault changes with an audit journal.',
+		label: 'Change notes',
+		description:
+			'Let agents with a writer credential create, edit, and move notes. Every change is recorded and can ' +
+			'be undone. The earlier text of a changed note is kept on this computer, outside the vault, for up ' +
+			'to 90 days.',
 		defaultEnabled: false,
-		scopes: ['vault:create', 'vault:update'],
+		scopes: ['vault:create', 'vault:update', 'metadata:write'],
 		dependencies: [],
 		hotReloadable: true,
 	},
@@ -185,7 +178,9 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 	{
 		id: 'delete',
 		label: 'Delete notes',
-		description: 'Move notes to the system trash. Destructive, so it stays off by default.',
+		description:
+			'Let the same agents delete notes too. Needs "Change notes". A deleted note goes to the trash you ' +
+			'chose in Obsidian, and can be undone. A writer credential made before this version cannot delete.',
 		defaultEnabled: false,
 		scopes: ['vault:delete'],
 		dependencies: [],

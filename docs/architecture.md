@@ -34,11 +34,8 @@ what would reopen the swarm question are in
 
 ### What is not built yet
 
-The target above is the design. In the code today:
-
-- The journal is held in memory, so reloading the plugin erases it. Durable storage is a
-  Phase 4 prerequisite.
-- There is no write route.
+The target above is the design. In the code today, agents change notes over HTTP only. The MCP write
+tools are Phase 5b.
 
 ## One core, two adapters
 

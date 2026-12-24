@@ -27,7 +27,7 @@ Left out, because every tool costs context in every agent: `read_note_structure`
 (decided with the write tools in Phase 5b), and `read_health`, `read_search_status`, and
 `query_audit`, which are for people and scripts over REST.
 
-The write tools are designed in Phase 5b. Planning a change will need only read scope: it
+The write tools are designed in Phase 5b, over the routes in [write-model.md](write-model.md). Planning a change will need only read scope: it
 reads and computes, and requiring write authority to *propose* a change would be wrong.
 
 **A tool call is a request to the same app, in process.** The MCP adapter holds a second

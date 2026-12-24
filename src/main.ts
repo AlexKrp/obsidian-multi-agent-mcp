@@ -40,11 +40,12 @@
  * held and the next load reporting `PORT_IN_USE` against itself.
  */
 
-import { Notice, Plugin } from 'obsidian';
+import { FileSystemAdapter, Notice, Plugin } from 'obsidian';
 import { serve } from '@hono/node-server';
 
 import { buildCapabilityReport, type CapabilityReport } from './core/capabilities/service.js';
 import { CredentialStore, parseRoleCredentials } from './core/auth/credentials.js';
+import { ChangeService } from './core/changes/service.js';
 import { ChangeJournal } from './core/journal.js';
 import { createRuntime, type Runtime } from './core/runtime.js';
 import { LruResultCache } from './core/search/cache.js';
@@ -53,9 +54,11 @@ import type { ScannedResult } from './core/search/scan.js';
 import type { TextSearchItem } from './core/search/text.js';
 import type { MetadataSearchItem } from './core/search/metadata.js';
 import type { DependencyStatus } from './core/dependencies.js';
+import { historyFolder, openChangeStore } from './integrations/change-store.js';
 import { createObsidianDependencyProbe } from './integrations/dependencies-obsidian.js';
 import { obsidianNormalise } from './integrations/obsidian-path.js';
 import { createObsidianVaultPorts } from './integrations/obsidian-vault.js';
+import { createObsidianVaultWriter } from './integrations/obsidian-writer.js';
 import { createApp, servedTransports, type AppServices } from './adapters/http/app.js';
 import type { SearchRuntime } from './adapters/http/routes/search-runtime.js';
 import { nodePortProbe, startListener, type ListenerDiagnostic, type ListenerHandle, type ListenerStatus } from './adapters/http/listener.js';
@@ -68,6 +71,14 @@ import {
 	unknownFeatureIds,
 	type FeatureId,
 } from './toggles.js';
+
+/** How often old note text is looked for while Obsidian stays open, so it never outlives its 90 days by much. */
+const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** Where an unloading plugin leaves its last change for the next load, which shares nothing else with it. */
+const LAST_CHANGE = Symbol.for('agentic-obsidian-api.last-change');
+/** A change that Obsidian never finishes must not keep the plugin from loading. */
+const LAST_CHANGE_WAIT_MS = 10_000;
 
 export default class AgenticObsidianPlugin extends Plugin {
 	// Plugin declares `settings?: unknown` for exactly this purpose, so this
@@ -100,6 +111,9 @@ export default class AgenticObsidianPlugin extends Plugin {
 
 	/** Held here, not per listener, so a rebind does not erase the history. */
 	private readonly journal = new ChangeJournal();
+
+	/** Opened in `onload`, before the listener. Null only if the vault is not a folder on this computer. */
+	changes: ChangeService | null = null;
 
 	/** Roles are saved with the settings; sessions live and die with this object. */
 	readonly credentials = new CredentialStore(
@@ -189,12 +203,61 @@ export default class AgenticObsidianPlugin extends Plugin {
 		 * many times the listener is replaced. A bind still in flight has no listener to read yet,
 		 * so the generation tells it to stop itself when it arrives.
 		 */
+		let unloaded = false;
 		this.register(() => {
+			unloaded = true;
+			(this.app as { [LAST_CHANGE]?: Promise<unknown> | undefined })[LAST_CHANGE] = this.changes?.stop();
 			this.bindGeneration += 1;
 			this.closeListener();
 		});
 
+		const changes = await this.openChanges();
+		// Obsidian may have unloaded the plugin meanwhile, and nothing would stop a listener bound now.
+		if (unloaded) {
+			return;
+		}
+		this.changes = changes;
+		if (changes !== null) {
+			this.registerInterval(
+				window.setInterval(() => {
+					void changes.prune().catch(() => undefined);
+				}, PRUNE_INTERVAL_MS),
+			);
+		}
 		await this.startListener();
+	}
+
+	/** Open this vault's change history and build the one service that changes notes. */
+	private async openChanges(): Promise<ChangeService | null> {
+		const { adapter } = this.app.vault;
+		if (!(adapter instanceof FileSystemAdapter)) {
+			return null;
+		}
+		const lastChange = (this.app as { [LAST_CHANGE]?: Promise<unknown> | undefined })[LAST_CHANGE];
+		if (lastChange !== undefined) {
+			await Promise.race([lastChange, new Promise((resolve) => window.setTimeout(resolve, LAST_CHANGE_WAIT_MS))]);
+		}
+		const vaultPath = adapter.getBasePath();
+		const ports = createObsidianVaultPorts(this.app.vault, this.app.metadataCache);
+		const writer = createObsidianVaultWriter(this.app);
+		const now = (): number => Date.now();
+		return new ChangeService({
+			files: ports.files,
+			writer,
+			history: await openChangeStore({
+				root: historyFolder(vaultPath),
+				vaultPath,
+				journal: this.journal,
+				now,
+				revisionAt: (path) => writer.revisionAt(path),
+			}),
+			now,
+			newId: () => `chg_${crypto.randomUUID()}`,
+			linkedFrom: async (path) => {
+				const { resolved } = await ports.structure.linkSnapshot();
+				return Object.values(resolved).filter((row) => (row[path] ?? 0) > 0).length;
+			},
+		});
 	}
 
 	override onunload(): void {
@@ -305,6 +368,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			enabled: this.settings.features,
 			dependencies: this.dependencyStatus(),
 			pluginVersion: this.manifest.version,
+			journalUnavailable: this.changes !== null && this.changes.problem() !== null,
 		});
 	}
 
@@ -399,6 +463,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			journal: this.journal,
 			auth: this.credentials,
 			sessions: this.credentials,
+			...(this.changes === null ? {} : { changes: this.changes }),
 
 			// The search services. Built per listener rather than held on the plugin, so a
 			// settings change that restarts the transport does not silently swap the caches out

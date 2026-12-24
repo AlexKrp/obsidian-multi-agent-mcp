@@ -24,18 +24,15 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | A vault clearly larger than 2,000 notes can have searches cut off while Obsidian is minimized | Phase 6 index |
 | Ten agents failed the load test in Phase 2, not repeated since. Five is the supported size | Not planned |
 | An agent cannot end its own session. It times out, or the user ends it | Open |
+| Moving a note does not rewrite links to it. The plan warns, with the number of notes | By design: undo could not take the rewrites back |
+| An edit made outside this API in the instant before a move or a delete can be missed. Obsidian has no single step for either | Open, unlikely |
+| Undoing a deleted note brings back its text, but not a byte order mark at its start | Open, harmless |
+| After a crash that cut a note short, the change is `unknown` and has no Undo. Its earlier text is still in the `content` folder of the change history, named by the hash in the journal | Open, unlikely |
+| A section edit is refused when it is not certain where the section ends, such as with an underlined heading. `replace_text` works | By design |
+| The settings tab shows the last 20 changes. Older ones are undone over the API | Open |
 | Versions older than 1.15.1 have no load test | [Open decision 9](open-decisions.md), Phase 7 |
 
 ## Obsidian versions
 
-Checked on 2026-12-24 against the [Obsidian changelog](https://obsidian.md/changelog/), from our
-oldest supported version, 1.13.0, to the newest, 1.16.2. Nothing found there breaks this plugin. The
-release pages were read from 1.14.4 on. Before that only the plugin API changelog was, and it says
-nothing about 1.13.2, 1.13.3, 1.14.2 and 1.14.3. `task e2e:check` and the five-agent load
-test pass on 1.15.1 and 1.16.2.
-
-| Version | Change | For us |
-| --- | --- | --- |
-| 1.15.0 | Obsidian's own search ignores accents on Latin and Greek letters | Ours now does the same, on every version |
-| 1.15.1 | Timers run on time in minimized windows | Keep the `MessageChannel` pause while older versions are supported |
-| 1.16.1 | Settings are rebuilt every time a tab opens | Keep clearing a shown token ourselves, for the same reason |
+Nothing found from 1.13.0, our oldest supported version, to 1.16.2 breaks this plugin. Details and
+gaps: [Obsidian changelog research](research/2026-12-24-2148-obsidian-changelog-1.11-to-1.16.md).
