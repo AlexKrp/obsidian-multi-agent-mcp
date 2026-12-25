@@ -304,8 +304,8 @@
     {
       "path": "src/adapters/http/routes/changes.ts",
       "layer": "adapters",
-      "code_lines": 393,
-      "total_lines": 436,
+      "code_lines": 406,
+      "total_lines": 454,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -793,8 +793,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 364,
-      "total_lines": 418,
+      "code_lines": 369,
+      "total_lines": 425,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],
@@ -1026,8 +1026,8 @@
     {
       "path": "src/core/changes/operations.ts",
       "layer": "core",
-      "code_lines": 270,
-      "total_lines": 329,
+      "code_lines": 295,
+      "total_lines": 359,
       "external_imports": [
         "js-yaml",
         "node:util"
@@ -1047,8 +1047,8 @@
     {
       "path": "src/core/changes/service.ts",
       "layer": "core",
-      "code_lines": 507,
-      "total_lines": 594,
+      "code_lines": 508,
+      "total_lines": 595,
       "external_imports": [
         "node:crypto"
       ],

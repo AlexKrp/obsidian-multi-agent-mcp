@@ -22,6 +22,7 @@ import {
 	editNote,
 	invalidOperation,
 	OPERATION_SCOPES,
+	scopesOf,
 	withoutBom,
 	type NoteDiff,
 	type Operation,
@@ -63,7 +64,7 @@ export interface ChangePlan extends Effect {
 	readonly operation: OperationType;
 	readonly expiresAt: number;
 	readonly diff: NoteDiff;
-	readonly scope: Scope;
+	readonly scopes: readonly Scope[];
 	/** Notes that link to a note being moved. Their links are not rewritten. */
 	readonly linkedFrom: number;
 	/** The role credential that planned it. Any session of that role may apply it. */
@@ -129,7 +130,7 @@ export class ChangeService {
 			operation: operation.type,
 			expiresAt: now + PLAN_LIFETIME_MS,
 			diff,
-			scope: OPERATION_SCOPES[operation.type],
+			scopes: scopesOf(operation),
 			linkedFrom: effect.to === null ? 0 : await this.deps.linkedFrom(effect.path),
 			owner: ownerOf(caller.actor),
 			session,
@@ -149,7 +150,7 @@ export class ChangeService {
 		const { path, expectedRevision, operation } = request;
 		const asked = JSON.stringify([caller.actor.actorId, path, expectedRevision, operation]);
 		const key = `request:${createHash('sha256').update(asked).digest('hex')}`;
-		requireScopes([OPERATION_SCOPES[operation.type]], caller.scopes, caller.limit);
+		requireScopes(scopesOf(operation), caller.scopes, caller.limit);
 		try {
 			const { effect } = await this.prepare(request, caller);
 			const linkedFrom = effect.to === null ? 0 : await this.deps.linkedFrom(path);
@@ -187,7 +188,7 @@ export class ChangeService {
 				throw this.planGone(change);
 			}
 			this.requireAvailable(plan.operation, caller.gate);
-			requireScopes([plan.scope], caller.scopes, caller.limit);
+			requireScopes(plan.scopes, caller.scopes, caller.limit);
 			// The plan may be another session's.
 			requireFolder([plan.path, plan.to], caller.limit);
 			this.refuseTemplateChange(plan, caller.gate);

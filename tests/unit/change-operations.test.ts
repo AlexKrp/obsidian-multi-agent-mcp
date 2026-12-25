@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { diffOf, editNote, type EditOperation } from '../../src/core/changes/operations.js';
+import { diffOf, editNote, scopesOf, type EditOperation, type NoteEdit } from '../../src/core/changes/operations.js';
 
 const NOTE = `---
 # kept
@@ -35,6 +35,35 @@ const refusal = (content: string, operation: EditOperation): Record<string, unkn
 	}
 	throw new Error('expected a refusal');
 };
+
+describe('several edits', () => {
+	const several = (...edits: readonly NoteEdit[]) => ({ type: 'edit_note', edits }) as const;
+
+	it('are made in order, each on the result of the one before', () => {
+		const next = editNote(NOTE.replace(/\n/g, '\r\n'), several(
+			{ type: 'set_properties', properties: { done: true } },
+			{ type: 'insert_after', heading: ['Notes'], content: '## New\nx' },
+			{ type: 'append_to_section', heading: ['New'], content: 'y' },
+			{ type: 'replace_text', find: 'y', replace: 'z', expected_count: 1 },
+		));
+		expect(next).toBe(NOTE.replace('done: false', 'done: true').replace('## Notes\ntext\n', '## Notes\ntext\n## New\nx\nz\n').replace(/\n/g, '\r\n'));
+	});
+
+	it.each<[string, NoteEdit, string]>([
+		['a heading that is not there', { type: 'append_to_section', heading: ['No'], content: 'x' }, 'operation.edits[1].heading'],
+		['a text that is gone by then', { type: 'replace_text', find: 'intro', replace: 'x', expected_count: 1 }, 'operation.edits[1].expected_count'],
+	])('refuse all for %s, and name the edit', (_, edit, field) => {
+		const operation = several({ type: 'replace_text', find: 'intro', replace: 'start', expected_count: 1 }, edit);
+		expect(refusal(NOTE, operation)).toMatchObject({ field });
+		expect(() => editNote(NOTE, operation)).toThrow(/^Edit 2 does not fit, so none was made\. /);
+	});
+
+	it('need the rights of all of them', () => {
+		const line = { type: 'append_to_section', content: 'x' } as const;
+		expect(scopesOf(several(line, line))).toEqual(['vault:update']);
+		expect(scopesOf(several(line, { type: 'remove_properties', names: ['a'] }))).toEqual(['vault:update', 'metadata:write']);
+	});
+});
 
 describe('sections', () => {
 	it('appends to the text of a heading, above its first subheading', () => {

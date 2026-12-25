@@ -407,6 +407,9 @@
             "$ref": "#/components/schemas/MoveFile"
           },
           {
+            "$ref": "#/components/schemas/EditNote"
+          },
+          {
             "$ref": "#/components/schemas/ReplaceFile"
           },
           {
@@ -426,6 +429,7 @@
             "set_properties": "#/components/schemas/SetProperties",
             "remove_properties": "#/components/schemas/RemoveProperties",
             "move_file": "#/components/schemas/MoveFile",
+            "edit_note": "#/components/schemas/EditNote",
             "replace_file": "#/components/schemas/ReplaceFile",
             "delete_file": "#/components/schemas/DeleteFile"
           }
@@ -953,6 +957,31 @@
         ],
         "additionalProperties": false,
         "description": "Move a note to the trash. Needs the \"delete\" feature too."
+      },
+      "EditNote": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "edit_note"
+            ]
+          },
+          "edits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteEdit"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "type",
+          "edits"
+        ],
+        "additionalProperties": false,
+        "description": "Several edits to this note, in order, each on the result of the one before. All or none are made."
       },
       "ErrorEnvelope": {
         "type": "object",
@@ -1561,6 +1590,43 @@
         "additionalProperties": false,
         "description": "Move or rename a note. Links to it in other notes are not rewritten."
       },
+      "NoteEdit": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AppendToSection"
+          },
+          {
+            "$ref": "#/components/schemas/ReplaceSection"
+          },
+          {
+            "$ref": "#/components/schemas/InsertBefore"
+          },
+          {
+            "$ref": "#/components/schemas/InsertAfter"
+          },
+          {
+            "$ref": "#/components/schemas/ReplaceText"
+          },
+          {
+            "$ref": "#/components/schemas/SetProperties"
+          },
+          {
+            "$ref": "#/components/schemas/RemoveProperties"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "append_to_section": "#/components/schemas/AppendToSection",
+            "replace_section": "#/components/schemas/ReplaceSection",
+            "insert_before": "#/components/schemas/InsertBefore",
+            "insert_after": "#/components/schemas/InsertAfter",
+            "replace_text": "#/components/schemas/ReplaceText",
+            "set_properties": "#/components/schemas/SetProperties",
+            "remove_properties": "#/components/schemas/RemoveProperties"
+          }
+        }
+      },
       "NoteHeading": {
         "type": "object",
         "properties": {
@@ -2038,6 +2104,9 @@
           },
           {
             "$ref": "#/components/schemas/MoveFile"
+          },
+          {
+            "$ref": "#/components/schemas/EditNote"
           }
         ],
         "discriminator": {
@@ -2052,7 +2121,8 @@
             "replace_text": "#/components/schemas/ReplaceText",
             "set_properties": "#/components/schemas/SetProperties",
             "remove_properties": "#/components/schemas/RemoveProperties",
-            "move_file": "#/components/schemas/MoveFile"
+            "move_file": "#/components/schemas/MoveFile",
+            "edit_note": "#/components/schemas/EditNote"
           }
         }
       },

@@ -192,9 +192,9 @@ const TOOL_TEXTS: readonly ToolText[] = [
 	{
 		name: 'change_note',
 		description:
-			'Make one change to one note, in one step. Read the note first, or only the section you will change, and ' +
-			'pass its revision. Choose the smallest operation that does the job. The answer confirms the change, so do ' +
-			'not read the note again; its new_revision is the expected_revision of your next change to it. On ' +
+			'Change one note, in one step. Read the note first, or only the section you will change, and ' +
+			'pass its revision. Choose the smallest operation that does the job, and edit_note for several. The ' +
+			'answer confirms the change, so do not read the note again. On ' +
 			'REVISION_CONFLICT nothing was written: read and try again, at most twice, then report it. After a lost ' +
 			'answer send exactly the same call: it is never made twice. Report the change_id, because undo_changes ' +
 			'needs it.',
@@ -381,7 +381,15 @@ function selfContained(schema: Json, components: Readonly<Record<string, Json>>)
 }
 
 /** Keywords that tell an agent nothing its description does not. The app checks them all the same. */
-const LEFT_TO_THE_APP = new Set(['example', 'examples', 'minLength', 'minItems']);
+const LEFT_TO_THE_APP = new Set(['example', 'examples', 'minLength', 'minItems', 'minimum', 'maxItems']);
+
+/** Schemas that are long to write and short to say. */
+const IN_SHORT: Readonly<Record<string, Json>> = {
+	// A property may hold any value.
+	NoteProperty: {},
+	MarkdownText: { type: 'string', description: 'Markdown. Start it with a blank line to begin a new paragraph.' },
+	NoteEdit: { type: 'object', description: 'Any operation here that changes text or properties.' },
+};
 
 /** An input schema without what an agent does not need. Only the top level still says that it takes no other field. */
 function concise(schema: Json): Json {
@@ -400,8 +408,7 @@ function concise(schema: Json): Json {
 						!(key === 'additionalProperties' && inner === false) &&
 						!(key === 'required' && Array.isArray(inner) && inner.length === 0),
 				)
-				// A property may hold any value, which takes a long schema to say and none to mean.
-				.map(([key, inner]) => [key, key === 'NoteProperty' ? {} : copy(inner)]),
+				.map(([key, inner]) => [key, IN_SHORT[key] ?? copy(inner)]),
 		);
 	};
 	return { ...(copy(schema) as Json), additionalProperties: false };

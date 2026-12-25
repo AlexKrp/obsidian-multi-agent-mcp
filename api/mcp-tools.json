@@ -502,7 +502,6 @@
             "integer",
             "null"
           ],
-          "minimum": 0,
           "description": "Only the text from this character on: 0, then content_range.to of the answer before, until it equals total."
         },
         "section": {
@@ -511,7 +510,6 @@
         },
         "max_response_bytes": {
           "type": "integer",
-          "minimum": 1,
           "default": 50000,
           "description": "Largest answer, in bytes."
         }
@@ -884,13 +882,11 @@
         },
         "max_response_bytes": {
           "type": "integer",
-          "minimum": 1,
           "default": 50000,
           "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
-          "minimum": 1,
           "default": 100,
           "description": "Most entries a page."
         },
@@ -900,7 +896,6 @@
         },
         "max_inbound_rows": {
           "type": "integer",
-          "minimum": 1,
           "default": 50000,
           "description": "Leave it out."
         }
@@ -1169,13 +1164,11 @@
         },
         "max_response_bytes": {
           "type": "integer",
-          "minimum": 1,
           "default": 50000,
           "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
-          "minimum": 1,
           "default": 20,
           "description": "Most entries a page."
         },
@@ -1200,7 +1193,6 @@
               "items": {
                 "type": "string"
               },
-              "maxItems": 32,
               "description": "Tags a note must all have. `project` also finds `project/obsidian`. At most 32."
             },
             "properties": {
@@ -1210,7 +1202,6 @@
             },
             "modified_after": {
               "type": "integer",
-              "minimum": 0,
               "description": "Only notes modified at or after this time, in epoch milliseconds."
             }
           }
@@ -1559,7 +1550,6 @@
           "items": {
             "type": "string"
           },
-          "maxItems": 32,
           "description": "Tags a note must all have. \"project\" also finds \"project/obsidian\"."
         },
         "path_prefix": {
@@ -1568,13 +1558,11 @@
         },
         "max_response_bytes": {
           "type": "integer",
-          "minimum": 1,
           "default": 50000,
           "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
-          "minimum": 1,
           "default": 20,
           "description": "Most entries a page."
         },
@@ -1943,18 +1931,15 @@
               "similar"
             ]
           },
-          "maxItems": 6,
           "description": "Any of content, properties, headings, links, neighbours."
         },
         "max_response_bytes": {
           "type": "integer",
-          "minimum": 1,
           "default": 50000,
           "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
-          "minimum": 1,
           "default": 20,
           "description": "Most neighbours."
         }
@@ -2301,13 +2286,11 @@
         },
         "max_response_bytes": {
           "type": "integer",
-          "minimum": 1,
           "default": 50000,
           "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
-          "minimum": 1,
           "default": 100,
           "description": "Most entries a page."
         },
@@ -2514,13 +2497,11 @@
         },
         "max_response_bytes": {
           "type": "integer",
-          "minimum": 1,
           "default": 50000,
           "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
-          "minimum": 1,
           "default": 100,
           "description": "Most entries a page."
         },
@@ -2703,13 +2684,11 @@
         },
         "max_response_bytes": {
           "type": "integer",
-          "minimum": 1,
           "default": 50000,
           "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
-          "minimum": 1,
           "default": 100,
           "description": "Most entries a page."
         },
@@ -3186,14 +3165,12 @@
         },
         "max_results": {
           "type": "integer",
-          "minimum": 1,
           "maximum": 50,
           "default": 10,
           "description": "Most notes to return. There are no pages."
         },
         "max_response_bytes": {
           "type": "integer",
-          "minimum": 1,
           "default": 50000,
           "description": "Largest answer, in bytes."
         }
@@ -3518,7 +3495,7 @@
   },
   {
     "name": "change_note",
-    "description": "Make one change to one note, in one step. Read the note first, or only the section you will change, and pass its revision. Choose the smallest operation that does the job. The answer confirms the change, so do not read the note again; its new_revision is the expected_revision of your next change to it. On REVISION_CONFLICT nothing was written: read and try again, at most twice, then report it. After a lost answer send exactly the same call: it is never made twice. Report the change_id, because undo_changes needs it.",
+    "description": "Change one note, in one step. Read the note first, or only the section you will change, and pass its revision. Choose the smallest operation that does the job, and edit_note for several. The answer confirms the change, so do not read the note again. On REVISION_CONFLICT nothing was written: read and try again, at most twice, then report it. After a lost answer send exactly the same call: it is never made twice. Report the change_id, because undo_changes needs it.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3578,6 +3555,9 @@
             },
             {
               "$ref": "#/$defs/MoveFile"
+            },
+            {
+              "$ref": "#/$defs/EditNote"
             }
           ]
         },
@@ -3654,12 +3634,11 @@
           "items": {
             "type": "string"
           },
-          "maxItems": 6,
           "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"]."
         },
         "MarkdownText": {
           "type": "string",
-          "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+          "description": "Markdown. Start it with a blank line to begin a new paragraph."
         },
         "ReplaceSection": {
           "type": "object",
@@ -3748,7 +3727,6 @@
             },
             "expected_count": {
               "type": "integer",
-              "minimum": 1,
               "description": "How many times the text occurs in the note. Every one is replaced; any other count is refused."
             }
           },
@@ -3830,6 +3808,32 @@
             "to_path"
           ],
           "description": "Move or rename a note. Links to it in other notes are not rewritten."
+        },
+        "EditNote": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "edit_note"
+              ]
+            },
+            "edits": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/NoteEdit"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "edits"
+          ],
+          "description": "Several edits to this note, in order, each on the result of the one before. All or none are made."
+        },
+        "NoteEdit": {
+          "type": "object",
+          "description": "Any operation here that changes text or properties."
         }
       },
       "additionalProperties": false
@@ -3982,7 +3986,6 @@
         },
         "max_response_bytes": {
           "type": "integer",
-          "minimum": 1,
           "default": 4000,
           "description": "Longest diff to show, in bytes. A longer one is left out, and the plan is just as good."
         }

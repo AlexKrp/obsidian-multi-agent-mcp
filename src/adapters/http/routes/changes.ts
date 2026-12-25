@@ -39,9 +39,11 @@ const headingField = z
 	})
 	.openapi('HeadingPath');
 
+/** A bound on the work of one call. */
+const MAX_EDITS = 20;
+
 // Strict objects: a misspelt field is refused, because an ignored one would change the wrong place.
-/** Everything but replacing a whole note and deleting one, which an agent should look at before doing. */
-const oneStepOperations = [
+const createOperations = [
 	z
 		.strictObject({ type: z.literal('create_file'), content: z.string() })
 		.openapi('CreateFile', { description: 'Create a note, and its folders. The path must be free.' }),
@@ -64,6 +66,10 @@ const oneStepOperations = [
 				'Create a note from a Templater template, which runs at once. plan_changes shows what it made. Needs the ' +
 				'"templates" feature.',
 		}),
+] as const;
+
+/** The operations that change text or properties, one by one or several in an `edit_note`. */
+const noteEdits = [
 	z
 		.strictObject({ type: z.literal('append_to_section'), heading: headingField.optional(), content: contentField })
 		.openapi('AppendToSection', {
@@ -99,9 +105,21 @@ const oneStepOperations = [
 	z
 		.strictObject({ type: z.literal('remove_properties'), names: z.array(z.string().min(1)).min(1) })
 		.openapi('RemoveProperties', { description: 'Remove properties by name.' }),
+] as const;
+
+/** Everything but replacing a whole note and deleting one, which an agent should look at before doing. */
+const oneStepOperations = [
+	...createOperations,
+	...noteEdits,
 	z
 		.strictObject({ type: z.literal('move_file'), to_path: z.string().min(1) })
 		.openapi('MoveFile', { description: 'Move or rename a note. Links to it in other notes are not rewritten.' }),
+	z
+		.strictObject({
+			type: z.literal('edit_note'),
+			edits: z.array(z.discriminatedUnion('type', noteEdits).openapi('NoteEdit')).min(1).max(MAX_EDITS),
+		})
+		.openapi('EditNote', { description: 'Several edits to this note, in order, each on the result of the one before. All or none are made.' }),
 ] as const;
 
 const operationSchema = z
@@ -398,7 +416,7 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 					diff: diff.taken && !told ? plan.diff.text : null,
 					additions: plan.diff.additions,
 					deletions: plan.diff.deletions,
-					required_scopes: [plan.scope],
+					required_scopes: plan.scopes,
 				},
 				{
 					...envelope,

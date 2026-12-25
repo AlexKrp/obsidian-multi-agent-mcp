@@ -128,12 +128,12 @@ interface RunnerResult {
 
 const EXIT_UNKNOWN = 1;
 
-function runRunner(args: readonly string[]): Promise<RunnerResult> {
+function runRunner(args: readonly string[], temporary = tmpdir()): Promise<RunnerResult> {
 	return new Promise((settle) => {
 		execFile(
 			process.execPath,
 			[RUNNER, ...args],
-			{ cwd: REPO_ROOT },
+			{ cwd: REPO_ROOT, env: { ...process.env, TMPDIR: temporary } },
 			(error, stdout, stderr) => {
 				settle({
 					code: error === null ? 0 : typeof error.code === 'number' ? error.code : EXIT_UNKNOWN,
@@ -145,19 +145,6 @@ function runRunner(args: readonly string[]): Promise<RunnerResult> {
 	});
 }
 
-/**
- * Temporary entries that appeared during a run and mention the spec.
- *
- * Subtracted against what was already there so an unrelated concurrent process
- * cannot fail this. A leftover from an *earlier* crashed run is not subtracted
- * away on purpose: it is a real artifact of this tool and it should be reported.
- */
-async function newSpecTempEntries(before: ReadonlySet<string>): Promise<string[]> {
-	const entries = await readdir(tmpdir());
-	return entries.filter((entry) => !before.has(entry) && /openapi/i.test(entry)).sort();
-}
-
-/** Deliberately does not contain "openapi", so this suite's own files are not mistaken for leftovers. */
 const TEST_PREFIX = 'agentic-obsidian-contract-test-';
 
 describe('the generated document', () => {
@@ -397,23 +384,20 @@ describe('the runner', () => {
 	});
 
 	it('leaves no temporary workspace behind, whichever way the run ends', async () => {
-		const before = new Set(await readdir(tmpdir()));
-
-		const current = await runRunner(['check', ARTIFACT]);
-		expect(current.code).toBe(0);
-		expect(await newSpecTempEntries(before)).toEqual([]);
-
+		// Its own temporary folder: another test file runs the same tool at the same time.
+		const temporary = await mkdtemp(join(tmpdir(), TEST_PREFIX));
 		const workspace = await mkdtemp(join(tmpdir(), TEST_PREFIX));
 		try {
+			expect((await runRunner(['check', ARTIFACT], temporary)).code).toBe(0);
+			expect(await readdir(temporary)).toEqual([]);
+
 			const corrupted = join(workspace, 'openapi.json');
 			await writeFile(corrupted, staleArtifact(), 'utf8');
-
-			const stale = await runRunner(['check', corrupted]);
-			expect(stale.code).toBe(1);
+			expect((await runRunner(['check', corrupted], temporary)).code).toBe(1);
+			expect(await readdir(temporary)).toEqual([]);
 		} finally {
+			await rm(temporary, { recursive: true, force: true });
 			await rm(workspace, { recursive: true, force: true });
 		}
-
-		expect(await newSpecTempEntries(before)).toEqual([]);
 	}, 90_000);
 });

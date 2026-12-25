@@ -24,12 +24,13 @@ export type Operation =
 	| { readonly type: 'set_properties'; readonly properties: Readonly<Record<string, unknown>> }
 	| { readonly type: 'remove_properties'; readonly names: readonly string[] }
 	| { readonly type: 'move_file'; readonly to_path: string }
-	| { readonly type: 'delete_file' };
+	| { readonly type: 'delete_file' }
+	| { readonly type: 'edit_note'; readonly edits: readonly NoteEdit[] };
 
 export type OperationType = Operation['type'];
 
 /** The scope each operation needs when it is applied. Planning needs only `vault:read`. */
-export const OPERATION_SCOPES: Readonly<Record<OperationType, Scope>> = Object.freeze({
+export const OPERATION_SCOPES: Readonly<Record<Exclude<OperationType, 'edit_note'>, Scope>> = Object.freeze({
 	create_file: 'vault:create',
 	create_from_template: 'vault:create',
 	replace_file: 'vault:update',
@@ -44,8 +45,16 @@ export const OPERATION_SCOPES: Readonly<Record<OperationType, Scope>> = Object.f
 	delete_file: 'vault:delete',
 });
 
+export function scopesOf(operation: Operation): readonly Scope[] {
+	const each = operation.type === 'edit_note' ? operation.edits : [operation];
+	return [...new Set(each.map(({ type }) => OPERATION_SCOPES[type]))];
+}
+
 /** The operations that change the text of an existing note. */
 export type EditOperation = Exclude<Operation, { readonly type: 'create_file' | 'create_from_template' | 'move_file' | 'delete_file' }>;
+
+/** The ones that can be combined. After a whole new text there is nothing to combine. */
+export type NoteEdit = Exclude<EditOperation, { readonly type: 'replace_file' | 'edit_note' }>;
 
 const MAX_HEADINGS_IN_ERROR = 50;
 
@@ -100,7 +109,28 @@ export function editNote(content: string, operation: EditOperation): string {
 			return editProperties(content, new Map(Object.entries(operation.properties)), eol);
 		case 'remove_properties':
 			return editProperties(content, new Map(operation.names.map((name) => [name, undefined])), eol);
+		case 'edit_note':
+			return operation.edits.reduce((text, edit, index) => {
+				try {
+					return editNote(text, edit);
+				} catch (error: unknown) {
+					throw atEdit(error, index);
+				}
+			}, content);
 	}
+}
+
+/** The same refusal, pointing at the edit that did not fit. */
+function atEdit(error: unknown, index: number): unknown {
+	if (!(error instanceof ApiError) || error.recovery === null) {
+		return error;
+	}
+	const { field, ...parameters } = error.recovery.parameters ?? {};
+	const at = String(field).replace(/^operation/, `operation.edits[${String(index)}]`);
+	return new ApiError(error.code, `Edit ${String(index + 1)} does not fit, so none was made. ${error.message}`, {
+		retryable: error.retryable,
+		recovery: { ...error.recovery, parameters: { field: at, ...parameters } },
+	});
 }
 
 interface Section {

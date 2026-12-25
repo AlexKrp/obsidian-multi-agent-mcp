@@ -283,6 +283,10 @@ describe('every operation', () => {
 		[{ type: 'replace_text', find: 'Alpha\none', replace: 'Alpha\ntwo', expected_count: 1 }, after('Alpha\none', 'Alpha\ntwo')],
 		[{ type: 'set_properties', properties: { done: true } }, after('false', 'true')],
 		[{ type: 'remove_properties', names: ['done'] }, '# Alpha\none\n\n## Tasks\n- a\n'],
+		[
+			{ type: 'edit_note', edits: [{ type: 'set_properties', properties: { done: true } }, { type: 'append_to_section', heading: ['Tasks'], content: '- b' }] },
+			after('false', 'true').replace('- a\n', '- a\n- b\n'),
+		],
 	];
 
 	// A mark and Windows line endings survive every edit and its undo.
@@ -446,13 +450,14 @@ describe('a session limited to one folder', () => {
 		[OUT, { type: 'replace_text', find: 'one', replace: 'x', expected_count: 1 }],
 		[OUT, { type: 'set_properties', properties: { a: 1 } }],
 		[OUT, { type: 'remove_properties', names: ['a'] }],
+		[OUT, { type: 'edit_note', edits: [{ type: 'append_to_section', content: 'x' }] }],
 		[OUT, { type: 'delete_file' }],
 		[OUT, { type: 'move_file', to_path: 'Projects/X/B.md' }],
 		[IN, { type: 'move_file', to_path: 'New.md' }],
 	];
 
 	it('covers every operation', () => {
-		expect(new Set(OPERATIONS.map(([, { type }]) => type))).toEqual(new Set(Object.keys(OPERATION_SCOPES)));
+		expect(new Set(OPERATIONS.map(([, { type }]) => type))).toEqual(new Set([...Object.keys(OPERATION_SCOPES), 'edit_note']));
 	});
 
 	it.each(OPERATIONS)('refuses a change to %s: %o', async (path, operation) => {
@@ -511,6 +516,40 @@ describe('a change in one step', () => {
 		expect(changes.text('Alpha.md')).toBe('# Alpha\none\ntwo\n\n## Tasks\n- a\n');
 
 		await readSuccess(await undo(data.change_id, 'k'));
+		expect(changes.text('Alpha.md')).toBe(TEXT);
+	});
+
+	it('makes several edits as one change with one undo, or none', async () => {
+		const { changes, change, planBody, undo, plan } = await setUp();
+		const line = { type: 'append_to_section', heading: ['Tasks'], content: '- b' };
+		const edits = [{ type: 'set_properties', properties: { a: 1 } }, line, line];
+		expect((await plan({ type: 'edit_note', edits })).required_scopes).toEqual(['metadata:write', 'vault:update']);
+
+		const wrong = await change(planBody({ type: 'edit_note', edits: [...edits, { ...line, heading: ['No'] }] }));
+		const { error } = await readFailure(wrong, 400, 'INVALID_ARGUMENT');
+		expect(error.recovery?.parameters).toMatchObject({ field: 'operation.edits[3].heading', available_headings: [['Alpha'], ['Alpha', 'Tasks']] });
+		expect(changes.text('Alpha.md')).toBe(TEXT);
+
+		const { data } = await readSuccess<Applied>(await change(planBody({ type: 'edit_note', edits })));
+		expect(data.operation).toBe('edit_note');
+		expect(changes.text('Alpha.md')).toBe(`---\na: 1\n---\n${TEXT}- b\n- b\n`);
+		expect(changes.journal.query({ limit: 9, path: 'Alpha.md' }).entries).toHaveLength(1);
+		await readSuccess(await undo(data.change_id, 'k'));
+		expect(changes.text('Alpha.md')).toBe(TEXT);
+	});
+
+	it.each([
+		['nothing', []],
+		['more than 20', Array.from({ length: 21 }, () => APPEND)],
+		['a new note', [{ type: 'create_file', content: 'x' }]],
+		['a whole new text', [{ type: 'replace_file', content: 'x' }]],
+		['a delete', [{ type: 'delete_file' }]],
+		['a move', [{ type: 'move_file', to_path: 'B.md' }]],
+		['more of the same', [{ type: 'edit_note', edits: [APPEND] }]],
+		['a misspelt field', [{ ...APPEND, headings: ['x'] }]],
+	])('does not take %s as edits', async (_, edits) => {
+		const { changes, change, planBody } = await setUp();
+		await readFailure(await change(planBody({ type: 'edit_note', edits })), 400, 'INVALID_ARGUMENT');
 		expect(changes.text('Alpha.md')).toBe(TEXT);
 	});
 
