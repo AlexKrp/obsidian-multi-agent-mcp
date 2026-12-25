@@ -32,6 +32,7 @@ export function fakeTemplater(mock: MockApp, templatesFolder: string) {
 	};
 	class Generator {
 		readonly internal_functions: { readonly modules_array: readonly Module[] };
+		readonly user_functions = { user_system_functions: { plugin: {}, generate_object: async (_: object): Promise<object> => ({ shell: act('shell')() }) } };
 		constructor(readonly plugin: { templater: { current_functions_object: object; parser: { parse_commands(text: string, functions: object): Promise<string> } } }) {
 			const file: Module = new Module('file', ['move', 'rename', 'create_new', 'cursor_append', 'cursor', 'include', 'folder'], {
 				generate_move: act('move'), generate_rename: act('rename'), generate_create_new: act('create_new'), generate_cursor_append: act('cursor_append'),
@@ -49,6 +50,7 @@ export function fakeTemplater(mock: MockApp, templatesFolder: string) {
 					new Module('system', ['prompt', 'suggester', 'multi_suggester', 'clipboard'], {
 						generate_prompt: act('prompt'), generate_suggester: act('suggester'), generate_multi_suggester: act('multi_suggester'), generate_clipboard: act('clipboard'),
 					}),
+					new Module('web', ['request'], { generate_request: act('request') }),
 					new Module('hooks', ['on_all_templates_executed'], { generate_on_all_templates_executed: act('hook') }),
 				],
 			};
@@ -63,7 +65,7 @@ export function fakeTemplater(mock: MockApp, templatesFolder: string) {
 			}
 			const file = this.internal_functions.modules_array[0] as Module;
 			Object.assign(made['file'] as object, { title: config.target_file.basename, content: await (file['generate_content'] as () => Promise<string>)() });
-			return made;
+			return { ...made, user: await this.user_functions.user_system_functions.generate_object(config) };
 		}
 	}
 	const plugin = {

@@ -19,9 +19,9 @@
       "features": 0,
       "integrations": 10
     },
-    "internal_edges": 398,
+    "internal_edges": 399,
     "known_cycles": 2,
-    "over_size_threshold": 16
+    "over_size_threshold": 17
   },
   "size_threshold_code_lines": 300,
   "cycles": [
@@ -1361,6 +1361,7 @@
         "src/core/search/metadata.ts",
         "src/core/search/prefilter.ts",
         "src/core/search/text.ts",
+        "src/integrations/obsidian-templater.ts",
         "src/main.ts"
       ]
     },
@@ -1669,12 +1670,13 @@
     {
       "path": "src/integrations/obsidian-templater.ts",
       "layer": "integrations",
-      "code_lines": 223,
-      "total_lines": 256,
+      "code_lines": 325,
+      "total_lines": 376,
       "external_imports": [
         "obsidian"
       ],
       "internal_imports": [
+        "src/core/search/scan.ts",
         "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
         "src/errors.ts",

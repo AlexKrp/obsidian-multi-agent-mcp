@@ -98,6 +98,9 @@ A Templater template can run any code on the user's computer, so whoever writes 
   the preview. A script that uses the global `app` instead is not stopped. This keeps honest templates previewable.
   It does not contain a hostile one, and the first two rules are what prevents that.
 - **A question is never shown to the user.** The agent gets it as a refusal and answers it in `answers`.
+- **To find every question, the template runs on with made-up answers.** That text is thrown away. `tp.web` and the
+  shell commands from Templater's settings do not run on them. A script that uses `fetch`, `child_process`, or the
+  global `app` by itself does.
 - **An unknown version of Templater is refused**, rather than run with a guard missing.
 
 **Notes agents create never run as templates.** With "Trigger Templater on new file creation" on, Templater runs
@@ -140,6 +143,9 @@ any future body-supplied path.
   Templater, Dataview, or any other plugin are mapped to our own stable codes.
   The reference project forwarded raw `e.message` from four different plugins
   while its own README claimed it never exposed internal detail.
+  One exception, decided on 2026-12-25: when a **template's script** fails, the agent gets its message, cut to 200
+  characters and without paths outside the vault. Without the reason, the agent guesses. The message can quote a note. It is
+  not kept in the request log.
 - No host filesystem paths outside the vault.
 - No credential values, in any field.
 - **The user can still find out why.** An unexpected error always goes to Obsidian's developer console with its

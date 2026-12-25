@@ -163,14 +163,15 @@ describe('the cause of an error', () => {
 		);
 
 	it.each([
-		['a failed template', template],
-		['a failed save', save],
-		['a failed model', embed],
-		['a failed admission', admit],
-	])('is kept for %s, and is not in the answer', async (_what, act) => {
+		// The agent needs the script's reason to give a better answer.
+		['a failed template', template, true],
+		['a failed save', save, false],
+		['a failed model', embed, false],
+		['a failed admission', admit, false],
+	])('is kept for %s, and is in the answer only for a template', async (_what, act, told) => {
 		const error = await act().then(() => null, (thrown: unknown) => thrown as Error);
 		expect(String(error?.cause)).toContain(MARKER);
-		expect(await errorResponse(error, { requestId: 'req_1' }).text()).not.toContain(MARKER);
+		expect(await errorResponse(error, { requestId: 'req_1' }).text().then((text) => text.includes(MARKER))).toBe(told);
 	});
 });
 

@@ -54,8 +54,8 @@ const oneStepOperations = [
 			}),
 			answers: z.record(z.string(), z.string()).optional().openapi({
 				description:
-					'Answers to what the template asks, by question. Leave it out at first: a refusal names the question and ' +
-					'its choices. Then try again with that answer and the earlier ones.',
+					'Answers to what the template asks, by question. Leave it out at first: a refusal lists every question ' +
+					'and its choices. Then answer them all in one call.',
 				example: { 'Choose domain': 'testing' },
 			}),
 		})

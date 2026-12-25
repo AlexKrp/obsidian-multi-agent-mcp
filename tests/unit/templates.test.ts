@@ -33,6 +33,9 @@ async function setUp(templates: Readonly<Record<string, string>>, folder = 'Temp
 
 const refusal = (code: string, message = ''): unknown => expect.objectContaining({ code, message: expect.stringContaining(message) as string });
 
+const asks = async (planned: Promise<unknown>): Promise<unknown> =>
+	planned.then(() => null, (error: { recovery?: { parameters?: unknown } }) => error.recovery?.parameters);
+
 describe('create_from_template', () => {
 	it('shows what the template makes, then creates exactly that, and can be undone', async () => {
 		const { service, text, use, as, plugin } = await setUp({ 'Templates/T.md': '# <% tp.file.title %> in <% tp.file.folder() %><% tp.file.cursor() %><% tp.file.content %>\n' });
@@ -53,16 +56,73 @@ describe('create_from_template', () => {
 			expect(acted).toEqual([]);
 		});
 
-	it('names what a template asks, with the choices, and then uses the answers', async () => {
+	it('lists everything a template asks at once, and then uses the answers', async () => {
 		const { use, as, acted } = await setUp({
-			'Templates/T.md': "<% tp.system.prompt('Title?') %>: <% tp.system.suggester((x) => x.name, [{ name: 'Tea', id: 1 }, { name: 'Milk', id: 2 }], false, 'Drink?').then((x) => x.id) %>",
+			'Templates/T.md': "<% tp.system.prompt('Title?', 'Untitled') %>: <% tp.system.suggester((x) => x.name, [{ name: 'Tea', id: 1 }, { name: 'Milk', id: 2 }], false, 'Drink?').then((x) => x.id) %>",
 		});
-		await expect(use('Templates/T.md')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT', recovery: { parameters: { field: 'operation.answers', question: 'Title?' } } });
-		for (const answers of [{ 'Title?': 'A' }, { 'Title?': 'A', 'Drink?': 'Beer' }]) {
-			await expect(use('Templates/T.md', as(), answers)).rejects.toMatchObject({ recovery: { parameters: { question: 'Drink?', choices: ['Tea', 'Milk'] } } });
-		}
+		const drink = { question: 'Drink?', choices: ['Tea', 'Milk'] };
+		await expect(use('Templates/T.md')).rejects.toMatchObject({
+			code: 'INVALID_ARGUMENT', recovery: { parameters: { field: 'operation.answers', questions: [{ question: 'Title?', default: 'Untitled' }, drink] } },
+		});
+		expect(await asks(use('Templates/T.md', as(), { 'Title?': 'A', 'Drink?': 'Beer', Drink: 'Tea' })))
+			.toEqual({ field: 'operation.answers', questions: [{ ...drink, not_a_choice: true }], answers_not_asked_for: ['Drink'] });
 		expect((await use('Templates/T.md', as(), { 'Title?': 'A', 'Drink?': 'Milk' })).newText).toBe('A: 2');
 		expect(acted).toEqual([]);
+	});
+
+	it('tells questions with the same text, or none, apart', async () => {
+		const { use, as } = await setUp({ 'Templates/T.md': "<% tp.system.suggester(['a'], ['a']) %><% tp.system.suggester(['x', 'y'], ['x', 'y']) %>" });
+		expect(await asks(use('Templates/T.md'))).toMatchObject({ questions: [{ question: 'Choose' }, { question: 'Choose (2)' }] });
+		expect((await use('Templates/T.md', as(), { Choose: 'a', 'Choose (2)': 'y' })).newText).toBe('ay');
+	});
+
+	it.each(['', 'and hides errors'])('ends a template that repeats a question until it likes the answer %s', async (hidden) => {
+		const ask = "x = await tp.system.prompt('Sure?')";
+		const body = hidden === '' ? ask : `try { ${ask} } catch { x = '' }`;
+		const { use, as } = await setUp({ 'Templates/T.md': `<% (async () => { let x; while (x !== 'yes') { ${body} } return x; })() %>` });
+		expect(await asks(use('Templates/T.md'))).toMatchObject({ questions: [{ question: 'Sure?' }] });
+		expect(await asks(use('Templates/T.md', as(), { 'Sure?': 'no' }))).toMatchObject({ questions: [{ question: 'Sure? (2)' }] });
+		expect((await use('Templates/T.md', as(), { 'Sure?': 'no', 'Sure? (2)': 'yes' })).newText).toBe('yes');
+	});
+
+	it('lists the questions found so far when a script fails on a made-up answer', async () => {
+		const { use, as } = await setUp({ 'Templates/T.md': "<% tp.system.prompt('Tags?').then((x) => JSON.parse(x).join('+')) %><% tp.system.prompt('Next?') %>" });
+		expect(await asks(use('Templates/T.md'))).toMatchObject({ questions: [{ question: 'Tags?' }] });
+		expect(await asks(use('Templates/T.md', as(), { 'Tags?': '["a","b"]' }))).toMatchObject({ questions: [{ question: 'Next?' }] });
+		expect((await use('Templates/T.md', as(), { 'Tags?': '["a","b"]', 'Next?': '!' })).newText).toBe('a+b!');
+	});
+
+	it.each(['web.request', 'user.shell'])('runs tp.%s with real answers only', async (name) => {
+		const { use, as, acted } = await setUp({ 'Templates/T.md': `<% tp.system.prompt('What?').then((x) => tp.${name}(x)) %>` });
+		expect(await asks(use('Templates/T.md'))).toMatchObject({ questions: [{ question: 'What?' }] });
+		expect(acted).toEqual([]);
+		await use('Templates/T.md', as(), { 'What?': 'this' });
+		expect(acted).toHaveLength(1);
+	});
+
+	it('does not give up on a template because a made-up answer led to something refused', async () => {
+		const { use, as } = await setUp({
+			'Templates/T.md': "<% tp.system.suggester(['move', 'stay'], ['move', 'stay'], false, 'Which?').then((x) => x === 'move' ? tp.file.move('Oops') : x) %>",
+		});
+		await expect(use('Templates/T.md')).rejects.toEqual(refusal('INVALID_ARGUMENT', 'went on to use tp.file.move'));
+		await expect(use('Templates/T.md', as(), { 'Which?': 'move' })).rejects.toEqual(refusal('INVALID_ARGUMENT', 'uses tp.file.move'));
+		expect((await use('Templates/T.md', as(), { 'Which?': 'stay' })).newText).toBe('stay');
+	});
+
+	it('keeps the list of questions small, and says what it left out', async () => {
+		const { use } = await setUp({
+			'Templates/Long.md': "<% (() => { const all = Array.from({ length: 300 }, (_, at) => 'Projects/Area/A note with a long name ' + at); return tp.system.suggester(all, all, false, 'Note?'); })() %><% tp.system.prompt('Text?', 'x'.repeat(9000)) %>",
+			'Templates/Many.md': "<% (async () => { for (let at = 0; at < 40; at++) await tp.system.prompt(at + 'q'.repeat(400)); })() %>",
+			'Templates/Empty.md': "<% tp.system.suggester([], [], false, 'Note?') %>",
+		});
+		const long = await asks(use('Templates/Long.md'));
+		expect(long).toMatchObject({ questions: [{ question: 'Note?', choices_total: 300 }, { question: 'Text?', default_chars: 9000 }] });
+		const many = await asks(use('Templates/Many.md'));
+		expect(many).toMatchObject({ questions_total: 40 });
+		for (const each of [long, many]) {
+			expect(JSON.stringify(each).length).toBeLessThan(4_200);
+		}
+		expect((await use('Templates/Empty.md')).newText).toBe('null');
 	});
 
 	it.each([
@@ -89,12 +149,16 @@ describe('create_from_template', () => {
 
 	it('runs nothing outside the templates folder, and nothing at all when none is set', async () => {
 		await expect((await setUp({ 'Agent.md': '<% 1 %>' })).use('Agent.md')).rejects.toEqual(refusal('NOTE_NOT_FOUND', 'Templates'));
+		await expect((await setUp({ 'Agent.md': '', 'Templates/B.md': '', 'Templates/A.md': '' })).use('B.md'))
+			.rejects.toMatchObject({ recovery: { parameters: { templates: ['Templates/A.md', 'Templates/B.md'] } } });
 		await expect((await setUp({ 'Agent.md': '<% 1 %>' }, '/')).use('Agent.md')).rejects.toEqual(refusal('INTEGRATION_UNAVAILABLE', 'No template folder'));
 	});
 
-	it('keeps what a failing template says to itself', async () => {
-		const { use } = await setUp({ 'Templates/T.md': "<% (() => { throw new Error('secret') })() %>" });
-		await expect(use('Templates/T.md')).rejects.toEqual(expect.not.objectContaining({ message: expect.stringContaining('secret') as string }));
+	it('passes on what a failing template says, short and without paths outside the vault', async () => {
+		const { use } = await setUp({ 'Templates/T.md': "<% (() => { throw new Error(\"severity must be low or high in Notes/a/b.md, see '/Users/Kim Doe/My Vault/x.js' or C:\\\\Users\\\\Kim\\\\y.js \" + 'z'.repeat(500)) })() %>" });
+		const error = await use('Templates/T.md').then(() => null, (thrown: Error) => thrown);
+		expect(error).toEqual(refusal('INVALID_ARGUMENT', 'severity must be low or high in Notes/a/b.md'));
+		expect(error?.message).not.toMatch(/Kim|My Vault|z{200}/);
 	});
 
 	it('refuses a Templater it does not know, rather than run it unguarded', async () => {

@@ -392,11 +392,28 @@ def borrow(port: int) -> list[str]:
             expect(f"a template with tp.{name}", (answer.get("code"), f"tp.{name}," in answer.get("message", "")), ("INVALID_ARGUMENT", True))
         write("Templates/Ask.md", "<% await tp.system.prompt('Who?') %> <% await tp.system.suggester((x) => x + '!', ['a', 'b'], false, 'Which?') %>")
         asked = []
-        for answers in ({}, {"Who?": "Kim"}, {"Who?": "Kim", "Which?": "b!"}):
-            answer = plan("Kim.md", type="create_from_template", template="Templates/Ask.md", answers=answers)
-            asked.append(((answer.get("recovery") or {}).get("parameters") or {}).get("question") or answer.get("new_revision"))
-        expect("a template that asks, and the note made from the answers", asked,
-               ["Who?", "Which?", "sha256:" + hashlib.sha256(b"Kim b").hexdigest()])
+
+        def ask(template: str, **answers: str) -> object:
+            answer = plan("Kim.md", type="create_from_template", template=f"Templates/{template}.md", answers=answers)
+            open_ = ((answer.get("recovery") or {}).get("parameters") or {}).get("questions")
+            return [each["question"] for each in open_] if open_ else answer.get("new_revision") or answer["message"]
+
+        expect("a template that asks, all at once, and the note made from the answers",
+               [ask("Ask"), ask("Ask", **{"Who?": "Kim", "Which?": "b!"})],
+               [["Who?", "Which?"], "sha256:" + hashlib.sha256(b"Kim b").hexdigest()])
+        write("Templates/Loop.md", "<%* let x; while (x !== 'yes') { try { x = await tp.system.prompt('Sure?') } catch {} } tR += x %>")
+        expect("a template that repeats a question until it likes the answer",
+               [ask("Loop"), ask("Loop", **{"Sure?": "no"}), ask("Loop", **{"Sure?": "yes"})],
+               [["Sure?"], ["Sure? (2)"], "sha256:" + hashlib.sha256(b"yes").hexdigest()])
+        write("Templates/Fail.md", "<%* throw new Error('severity must be low or high') %>")
+        expect("why a template failed", "severity must be low or high" in str(ask("Fail")), True)
+        # A shell command that the user set up in Templater.
+        load.evaluate(f"(()=>{{const s={templater}.settings;s.templates_pairs=[['mark','echo \"$word\"']];"
+                      "app.saveLocalStorage('templater-local-settings',{enable_system_commands:true});return true})()")
+        write("Templates/Shell.md", "<%* const word = await tp.system.prompt('Word?'); window.e2eRan = 'before'; tR += await tp.user.mark({ word }); window.e2eRan = 'after' %>")
+        expect("a shell command gets real answers only", [ask("Shell"), load.evaluate("window.e2eRan"), ask("Shell", **{"Word?": "hi"})],
+               [["Word?"], "before", "sha256:" + hashlib.sha256(b"hi").hexdigest()])
+        load.evaluate(f"(()=>{{{templater}.settings.templates_pairs=[];app.saveLocalStorage({local},null);delete window.e2eRan;return true}})()")
         write("Templates/Write.md", "<%* try { await tp.app.vault.create('Oops.md', '') } catch {} %>")
         answer = plan("Kim.md", type="create_from_template", template="Templates/Write.md")
         expect("a template that writes a file by itself", (answer.get("code"), load.evaluate("!!app.vault.getFileByPath('Oops.md')")),
