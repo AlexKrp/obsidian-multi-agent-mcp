@@ -245,6 +245,7 @@ task e2e:load -- --agents 5 --window minimized
 task e2e:load -- --agents 5 --window minimized --hidden-for 330
 task e2e:load -- --writes
 task e2e:load -- --writes --transport mcp
+task e2e:load -- --writes --append
 ```
 
 It needs a running instance, fills the vault with 2,000 generated notes, creates one role

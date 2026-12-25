@@ -7,6 +7,8 @@ to. Some answers are thrown away and asked for again with the same key.
 
 The agents hold what an orchestrator gave them: sessions of its own, which change notes in one folder only.
 
+With `--append` they add their lines without reading the note first. Then nobody may meet a conflict.
+
 The proof is the note itself: every line that was reported as applied is there once, and no other line is.
 """
 
@@ -39,7 +41,29 @@ class Writer(threading.Thread):
             time.sleep(payload["error"]["recovery"]["parameters"]["retry_after_ms"] / 1000)
         return status, payload
 
+    def append(self, note: str, line: str, together: bool, lose: bool) -> None:
+        body = {"path": note, "expected_revision": "any", "operation": {"type": "append_to_section", "content": line}}
+        if together:
+            self.run_.barrier.wait()
+        if lose:
+            self.client.call("change_note", body, lose=True)
+            self.lost += 1
+        started = time.monotonic()
+        status, answer = self.call("change_note", body)
+        self.apply_ms.append((time.monotonic() - started) * 1000)
+        if status != 200:
+            self.conflicts += answer["error"]["code"] == "REVISION_CONFLICT"
+            self.given_up.append(line)
+            self.wrong.append(f"unexpected refusal: {answer['error']}")
+            return
+        again = self.call("change_note", body)[1]
+        if again.get("data") != answer["data"] or not again["meta"]["warnings"]:
+            self.wrong.append(f"a repeated request answered differently: {again}")
+        self.applied.append((note, line))
+
     def add(self, note: str, line: str, together: bool, lose: bool) -> None:
+        if self.run_.append:
+            return self.append(note, line, together, lose)
         key = str(uuid.uuid4())
         for attempt in range(1 + RETRIES):
             status, read = self.call("read_note", {"path": note, "include": "metadata"})
@@ -82,7 +106,8 @@ class Writer(threading.Thread):
 
 
 class Run:
-    def __init__(self, agents: int, seconds: float) -> None:
+    def __init__(self, agents: int, seconds: float, append: bool) -> None:
+        self.append = append
         self.folder = f"Writes {int(time.time())}"
         self.shared = f"{self.folder}/Shared.md"
         self.rounds, self.running, self.ends = 0, True, time.monotonic() + seconds
@@ -112,7 +137,7 @@ def main(load, options) -> int:
     load.prove_freezes_are_seen()
     load.evaluate("(window.__load.long.length=0,true)")
 
-    run = Run(options.agents, options.seconds)
+    run = Run(options.agents, options.seconds, options.append)
     way = (options.transport, status["port"], status["token"])
     lead = load.Client(*way, "lead", rights="write")
     load.evaluate(f"({load.PLUGIN}.decide({json.dumps(lead.id)},true),true)")
@@ -162,7 +187,8 @@ def main(load, options) -> int:
         "no update lost, none applied twice":
             all(sorted(found) == sorted(line for note, line in applied if note == path) for path, found in lines.items()),
         "each applied change recorded once": recorded == len(applied),
-        "conflicts really happened": conflicts > 0,
+        **({"nobody met a conflict or gave up": conflicts == 0 and not any(writer.given_up for writer in team)}
+           if options.append else {"conflicts really happened": conflicts > 0}),
         "answers were really lost": sum(writer.lost for writer in team) > 0,
         "nobody leaves the folder": all(not each["ok"] and each["error"]["code"] == "PERMISSION_DENIED" for each in outside),
         "nothing unexpected": not any(writer.wrong for writer in team),

@@ -247,6 +247,11 @@ def change(port: int) -> list[str]:
         load.evaluate(f"app.vault.create({json.dumps(marked)},{json.dumps(windows)}).then(()=>true)")
         there_and_back("add a line", "Alpha Note.md", {"type": "append_to_section", "content": "added"},
                        {"Alpha Note.md": alpha.rstrip("\n") + "\nadded\n"})
+        there_and_back("several edits", "Alpha Note.md", {"type": "edit_note", "edits": [
+            {"type": "set_properties", "properties": {"status": "active"}},
+            {"type": "insert_after", "heading": ["Alpha Note"], "content": "## Log"},
+            {"type": "append_to_section", "heading": ["Log"], "content": "- added"},
+        ]}, {"Alpha Note.md": alpha.replace("\n---\n", "\nstatus: active\n---\n", 1).rstrip("\n") + "\n## Log\n- added\n"})
         there_and_back("a byte order mark and Windows line endings", marked,
                        {"type": "append_to_section", "heading": ["Marked"], "content": "two\nthree"},
                        {marked: windows + "two\r\nthree\r\n"})
@@ -268,6 +273,15 @@ def change(port: int) -> list[str]:
         expect("a change in one step, sent twice", [answer(each) for each in made], ["ok", "ok"])
         expect("it is made once", disk(marked), windows + "two\r\n")
         expect("and is undone", answer(post("undo", {"change_id": made[0]["data"]["change_id"], "idempotency_key": "undo step"})), "ok")
+        blind = {"path": marked, "expected_revision": "any", "operation": step["operation"]}
+        added = [agent.call("change_note", blind)[1] for _ in range(2)]
+        expect("text added without reading, sent twice", [answer(each) for each in added], ["ok", "ok"])
+        expect("no revision to misuse", added[0]["data"]["new_revision"], None)
+        expect("it is there once", disk(marked), windows + "two\r\n")
+        expect("and is undone too", answer(post("undo", {"change_id": added[0]["data"]["change_id"], "idempotency_key": "undo any"})), "ok")
+        expect("a whole section needs a revision", answer(agent.call("change_note", {**blind, "operation": {
+            "type": "replace_section", "heading": ["Marked"], "content": "x"}})[1]), "INVALID_ARGUMENT")
+        expect("the note is as before", disk(marked), windows)
         page = agent.call("search_metadata", {"max_results": 1})[1]
         there_and_back("an edit between two pages", "Beta Note.md", {"type": "append_to_section", "content": "x"},
                        {"Beta Note.md": (disk("Beta Note.md") or "").rstrip("\n") + "\nx\n"})

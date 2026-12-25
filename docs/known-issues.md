@@ -23,7 +23,6 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | A role revoked on one synced device stays valid on another until the plugin reloads there, and that device's next save can bring it back | Open |
 | A vault clearly larger than 2,000 notes can have searches cut off while Obsidian is minimized | Phase 6 index |
 | Ten agents failed the load test in Phase 2, not repeated since. Five is the supported size | Not planned |
-| Agents that add to one shared note at the same time often collide, because each reads, plans, and applies in separate steps. In the Phase 5b team run, 3 of 20 lines were given up after three conflicts and added by the lead. Nothing is lost. Letting one agent write the shared note avoids it | Open |
 | Files that are not notes are listed, but cannot be read, created, or changed | Open |
 | Daily notes follow Obsidian's own plugin. Settings of the community plugin Periodic Notes are not read | Open |
 | Smart Connections 4.7.2 stops working when it is switched off and on again in one session, and semantic search then says it is not ready. Restarting Obsidian helps | Not ours |

@@ -3,7 +3,7 @@
 Goal: fewer calls for the same work, with nothing lost. Every call an agent makes costs a whole model step, which is far
 more than the bytes of the answer.
 
-**Status: approved 2026-12-25, being built.** E-8 is asked for separately. One decision changes a rule of this project, see [The rule that changes](#the-rule-that-changes).
+**Status: built 2026-12-25, all but E-8**, which is asked for separately. One decision changes a rule of this project, see [The rule that changes](#the-rule-that-changes).
 
 ## Today
 
@@ -107,9 +107,9 @@ describes them exactly, and the plugin checks them exactly for both.
 | E-2 | The contract and routes, in both tools; "edited" in settings | Contract tests: one history entry, one undo, a folder limit, a repeated call, a create or delete inside `edits` refused; `task contract:check` | done |
 | E-3 | The tool list under 20,000 bytes, and one sentence in `change_note` that says when to use it | The size test | done |
 | E-4 | `"any"` in `service.ts`: inside the queue, with three tries, and the traps | Tests: two at once, a repeat, a repeat after undo, an edit by the user in between, `new_revision` null, all other operations refused, a folder limit, the templates folder | done |
-| E-5 | `task e2e:check`: both parts in real Obsidian, undo included | All checks pass | open |
-| E-6 | `task e2e:load -- --writes --append`: five agents add to one note with lost answers, over HTTP and MCP | No line lost, none twice, **none given up** | open |
-| E-7 | `write-model.md`, `agent-tools.md`, `concurrency.md`, `open-decisions.md`, `known-issues.md`, `AGENTS.md` | `task docs:check` | open |
+| E-5 | `task e2e:check`: both parts in real Obsidian, undo included | All checks pass | done |
+| E-6 | `task e2e:load -- --writes --append`: five agents add to one note with lost answers, over HTTP and MCP | No line lost, none twice, **none given up** | done |
+| E-7 | `write-model.md`, `agent-tools.md`, `concurrency.md`, `open-decisions.md`, `known-issues.md`, `AGENTS.md` | `task docs:check` | done |
 | E-8 | A real Claude session does the three jobs from the first table with the old and the new build. Costs usage, so it is asked for separately | Calls and bytes, written down here | open |
 
 Three commits: E-1 to E-3, then E-4, then E-5 to E-7. Each runs the full gate.
@@ -127,3 +127,23 @@ Three commits: E-1 to E-3, then E-4, then E-5 to E-7. Each runs the full gate.
 
 Several notes in one call, `"any"` for other operations, merging edits, creating a missing note or heading, a better diff for edits far
 apart.
+
+## Results in real Obsidian
+
+Measured on 2026-12-25 in the isolated Obsidian 1.16.2, with five agents that add to one note at the same moment and one to their own.
+
+- `task e2e:check`: 161 checks passed, 14 of them new.
+- The tool list is 19,985 bytes, five less than before.
+
+| | With `"any"`, HTTP | With `"any"`, MCP | With a revision, MCP |
+| --- | --- | --- | --- |
+| Lines added | 530 | 510 | 352 |
+| Conflicts | 0 | 0 | 396 |
+| Given up after three conflicts | 0 | 0 | 88 of 440 |
+| Answers thrown away on purpose | 88 | 85 | 181 |
+| Lines lost or doubled | 0 | 0 | 0 |
+| A write, 95% within | 343 ms | 360 ms | 111 ms |
+| Freezes over 50 ms | 0 | 0 | 0 |
+
+A write with `"any"` takes longer because it waits for its turn, reads, and plans in the same call. With a revision those are calls of
+their own.

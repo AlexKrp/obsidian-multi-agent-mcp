@@ -109,6 +109,7 @@ Status values:
 | --- | --- | --- |
 | Concurrency target | A team of up to five agents with a lead. **Not a swarm** | Write safety is the same at any size, but a swarm also needs search capacity and leaderless conflict handling, and neither has been shown to work in Obsidian. Reopens on a passing ten-agent load test |
 | Conflict resolution | Re-read and retry at most twice, then the lead decides. The API never merges | The API can prove a write is stale; it cannot know which of two edits was meant |
+| Adding text | `append_to_section` takes `"any"` instead of a revision. Since 2026-12-25 only writes that can remove or replace text need the revision the agent read | Text that is only added cannot overwrite an edit. In a load run, five agents gave up one line in five on a shared note, and none with `"any"`. The answer holds no revision, because the agent has not seen the note |
 | Write concurrency | Optimistic with expected revisions, not locks | A lock serialises a team behind one file and converts contention into timeouts. An agent can reason about a conflict; it cannot reason about a lock timeout |
 | Revision source | Content hash, never the metadata cache | The cache is eventually consistent, so an agent must see its own writes. Read-your-writes failure is a correctness bug |
 | Idempotency | Required on every mutation, per-key serialised | Retry after an ambiguous failure must be safe, which is what makes optimistic concurrency practical |
@@ -263,7 +264,7 @@ Each with the trigger that closes it.
 6. **Whether file locks ship at all.** Deferred for a team, metadata included,
    because the lead already assigns notes. Closes on observed contention in real
    use. First evidence: in the Phase 5b team run, agents adding to one shared note met 23 conflicts and
-   lost nothing. See [known issues](known-issues.md).
+   lost nothing. Since 2026-12-25 text can be added [without a conflict](write-model.md#adding-text-without-reading-first).
 7. **In-app scope escalation.** Whether an agent hitting `PERMISSION_DENIED`
    can raise a modal, or the user mints a wider role by hand. Closes when the
    team's size makes the manual step a bottleneck.

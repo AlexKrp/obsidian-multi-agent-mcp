@@ -300,8 +300,9 @@ first-occurrence `replace_text` is the archetype.
 
 ### Optimistic concurrency, not locks
 
-Every write carries an `expected_revision`. A conflicting write fails fast with
-`REVISION_CONFLICT` so the agent re-reads and retries.
+Every write that can remove or replace text carries an `expected_revision`. A conflicting write fails fast with
+`REVISION_CONFLICT` so the agent re-reads and retries. Text that is only added can go in
+[without one](write-model.md#adding-text-without-reading-first), so a shared log is no place for conflicts.
 
 A pessimistic lock would serialise the team behind a single file and convert
 contention into timeouts and deadlocks. An agent can reason about a conflict; it

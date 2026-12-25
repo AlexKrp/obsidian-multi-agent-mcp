@@ -57,6 +57,24 @@ diff. It takes every operation except `replace_file` and `delete_file`, which ar
 `idempotency_key`, because the request is its own: when the note has moved on and this session already made exactly
 this change from that revision, it gets the first answer. Another session gets `REVISION_CONFLICT`.
 
+### Several edits in one call
+
+`edit_note` takes up to 20 of the operations that change text or properties. They are made in order, each on the result
+of the one before, and **all or none**. It is one change with one undo. A refusal names the edit that did not fit, such as
+`operation.edits[1].heading`.
+
+### Adding text without reading first
+
+`append_to_section` in `change_note` takes `"any"` as `expected_revision`. The plugin reads the note, adds the text, and writes, in one
+turn of the queue that all changes go through, so agents that add to one note never collide. Only this operation takes it, because it
+only adds. What keeps it safe:
+
+- **The exact revision is still checked inside the write.** If the user or a sync changed the note in that instant, the plugin starts
+  again, at most three times, and then answers `REVISION_CONFLICT`.
+- **The same request from the same session is made once.** To add the same text twice, pass a revision. After an undo it works again.
+- **`new_revision` is null in the answer.** The agent has not seen the rest of the note, so it has to read before any other change.
+- **Nothing is tried again when it is not known whether the text was written.**
+
 ## Structured operations
 
 One operation in each plan:
@@ -73,6 +91,7 @@ One operation in each plan:
 | `set_properties`, `remove_properties` | Changes the named properties and no other byte. Properties too unusual for that are refused | `metadata:write` |
 | `move_file` | Moves or renames. Links in other notes are not rewritten, and the plan says how many there are | `vault:update` |
 | `delete_file` | Moves the note to the trash the user chose. Behind the "Delete notes" switch as well | `vault:delete` |
+| `edit_note` | Makes several of the edits above, all or none | What its edits need |
 
 A heading is a list, matched against the end of its path of headings: `["Project A", "Tasks"]`. None
 or more than one match is refused, with the headings the note has. So is a section whose end is not
@@ -95,7 +114,7 @@ match. The reference project implemented it as an unanchored first-occurrence
 
 ## Concurrency: optimistic, not locks
 
-Every write carries an expected revision. A write whose precondition fails is
+Every write that can remove or replace text carries an expected revision. A write whose precondition fails is
 rejected with `REVISION_CONFLICT` and nothing is written.
 
 A pessimistic lock would serialise the team behind one file and convert
