@@ -153,7 +153,6 @@ function gateWith(features: readonly FeatureId[] = ['context']): GateContext {
 		'smart-connections': false,
 		templater: false,
 		dataview: false,
-		'periodic-notes': false,
 	};
 	return { enabled: features, dependencies };
 }

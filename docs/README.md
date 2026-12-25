@@ -44,7 +44,7 @@ is not a supported target; see [concurrency.md](concurrency.md#the-team-model).
 | [Security](security.md) | Threat model, path policy, limits, secrets, trust boundary |
 | [Concurrency](concurrency.md) | Anything contending — budgets, caps, caching, writes |
 | [Transport](transport.md) | Listeners, CORS, TLS, and the desktop-only constraint |
-| [Integrations](integrations.md) | Smart Connections, Templater, Dataview, periodic-notes |
+| [Integrations](integrations.md) | Smart Connections, Templater, Dataview |
 
 ## Governance
 

@@ -41,7 +41,7 @@ async function appWithRole(role: Role = 'reader') {
 			sessions: store,
 			features: {
 				enabled: () => ['context'],
-				dependencies: () => ({ 'smart-connections': true, templater: true, dataview: true, 'periodic-notes': true }),
+				dependencies: () => ({ 'smart-connections': true, templater: true, dataview: true }),
 			},
 			search: {
 				...defaultSearchRuntime(),

@@ -172,7 +172,6 @@ const ALL_INSTALLED: DependencyStatus = {
 	'smart-connections': true,
 	templater: true,
 	dataview: true,
-	'periodic-notes': true,
 };
 
 /** An identity holding exactly the scopes named, so a refusal names what is missing. */

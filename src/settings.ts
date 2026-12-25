@@ -548,9 +548,11 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 						: enabled.map((feature) => feature.label).join(', '),
 				),
 				row(
-					'Detected plugins',
-					Object.entries(status)
-						.map(([id, present]) => `${id}: ${present ? 'found' : 'not installed'}`)
+					'Plugins some features need',
+					FEATURE_TOGGLES.filter(({ planned }) => planned !== true)
+						.flatMap(({ label, dependencies }) =>
+							dependencies.map((id) => `${id}, for “${label}”: ${status[id] ? 'found' : 'not installed or switched off'}`),
+						)
 						.join(' · '),
 				),
 				{

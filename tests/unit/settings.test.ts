@@ -443,3 +443,13 @@ describe('the request log', () => {
 		await vi.waitFor(() => expect(readdirSync(`${folder}/logs`)).toEqual([]));
 	});
 });
+
+describe('the plugins row', () => {
+	it('names only plugins that a feature on offer needs, and the feature', () => {
+		const status = tabOver(pluginOver()).getSettingDefinitions().find(({ heading }) => heading === 'Status');
+		expect(status?.items?.find(({ name }) => name === 'Plugins some features need')?.desc).toBe(
+			'smart-connections, for “Semantic search”: not installed or switched off · ' +
+				'templater, for “Templates”: not installed or switched off',
+		);
+	});
+});

@@ -1106,8 +1106,8 @@
     {
       "path": "src/core/dependencies.ts",
       "layer": "core",
-      "code_lines": 20,
-      "total_lines": 43,
+      "code_lines": 19,
+      "total_lines": 42,
       "external_imports": [],
       "internal_imports": [
         "src/toggles.ts"
@@ -1604,8 +1604,8 @@
     {
       "path": "src/integrations/dependencies-obsidian.ts",
       "layer": "integrations",
-      "code_lines": 65,
-      "total_lines": 168,
+      "code_lines": 62,
+      "total_lines": 165,
       "external_imports": [
         "obsidian"
       ],
@@ -1784,8 +1784,8 @@
     {
       "path": "src/settings.ts",
       "layer": "entry",
-      "code_lines": 560,
-      "total_lines": 649,
+      "code_lines": 562,
+      "total_lines": 651,
       "external_imports": [
         "obsidian"
       ],
@@ -1803,8 +1803,8 @@
     {
       "path": "src/toggles.ts",
       "layer": "entry",
-      "code_lines": 153,
-      "total_lines": 265,
+      "code_lines": 152,
+      "total_lines": 264,
       "external_imports": [],
       "internal_imports": [
         "src/core/auth/scopes.ts"

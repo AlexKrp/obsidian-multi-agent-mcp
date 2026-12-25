@@ -17,7 +17,6 @@ export const NO_DEPENDENCIES: DependencyStatus = Object.freeze({
 	'smart-connections': false,
 	templater: false,
 	dataview: false,
-	'periodic-notes': false,
 });
 
 export interface DependencyProbe {

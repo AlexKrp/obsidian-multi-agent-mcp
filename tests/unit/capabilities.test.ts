@@ -10,7 +10,6 @@ const ALL_AVAILABLE: DependencyStatus = {
 	'smart-connections': true,
 	templater: true,
 	dataview: true,
-	'periodic-notes': true,
 };
 
 const gate = (enabled: FeatureId[], dependencies = NO_DEPENDENCIES): GateContext => ({

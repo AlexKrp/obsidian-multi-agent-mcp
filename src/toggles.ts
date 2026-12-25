@@ -26,7 +26,6 @@ export const PLUGIN_DEPENDENCIES = [
 	'smart-connections',
 	'templater',
 	'dataview',
-	'periodic-notes',
 ] as const;
 
 export type PluginDependency = (typeof PLUGIN_DEPENDENCIES)[number];

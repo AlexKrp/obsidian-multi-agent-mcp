@@ -48,7 +48,6 @@ const PLUGIN_IDS: Readonly<Record<PluginDependency, string>> = Object.freeze({
 	'smart-connections': 'smart-connections',
 	templater: 'templater-obsidian',
 	dataview: 'dataview',
-	'periodic-notes': 'periodic-notes',
 });
 
 /**
@@ -78,7 +77,6 @@ const AVAILABILITY: Readonly<Record<PluginDependency, AvailabilityProbe>> = Obje
 	'smart-connections': exposesSomething,
 	templater: exposesSomething,
 	dataview: exposesSomething,
-	'periodic-notes': exposesSomething,
 });
 
 /** Every dependency this project knows about, so a miss cannot silently shrink the record. */
@@ -86,7 +84,6 @@ const ALL_DEPENDENCIES: readonly PluginDependency[] = Object.freeze([
 	'smart-connections',
 	'templater',
 	'dataview',
-	'periodic-notes',
 ]);
 
 /**
