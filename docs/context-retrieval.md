@@ -148,7 +148,10 @@ transitively, and `depth` is not a caller-controlled parameter in v1.
 
 A neighbour that is out of budget appears in `omitted` with a reason. A neighbour
 whose file is unreadable appears with `reason: "not_cached"` rather than being
-silently dropped.
+silently dropped. The 20 strongest are named. When more were left out, one entry for the note itself with
+`relation: "neighbours"` stands for the rest, and a warning gives their number.
+
+A link graph that does not fit is absent, and a warning points to `read_note_links`, which has pages.
 
 ## Cost and limits
 

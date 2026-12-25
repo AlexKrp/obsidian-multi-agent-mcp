@@ -557,11 +557,12 @@ export async function assembleContext(
 		}
 	}
 
-	if (graph !== null && include.includes('links')) {
-		const offered = offerPart(spent, graph);
-		spent = offered.budget;
-		if (offered.taken === false) {
-			omissions.push(omitted(request.path, offered.reason, 'links'));
+	const links = graph !== null && include.includes('links') ? offerPart(spent, graph) : null;
+	if (links !== null) {
+		spent = links.budget;
+		if (links.taken === false) {
+			omissions.push(omitted(request.path, links.reason, 'links'));
+			warnings.push('The links did not fit. read_note_links gives them in pages.');
 		}
 	}
 
@@ -592,7 +593,7 @@ export async function assembleContext(
 	// for" from "asked for and got nothing".
 	let neighbours: readonly ContextNeighbour[] = [];
 	if (include.includes('neighbours')) {
-		const assembled = await assembleNeighbours(candidates, spent, services);
+		const assembled = await assembleNeighbours(request.path, candidates, spent, services);
 		spent = assembled.budget;
 		neighbours = assembled.neighbours;
 		omissions.push(...assembled.omitted);
@@ -605,7 +606,7 @@ export async function assembleContext(
 		...(body?.taken === true ? { content } : {}),
 		...(headings?.taken === true ? { headings: headingsOf(parsed) } : {}),
 		...(properties?.taken === true ? { properties: parsed.properties } : {}),
-		...(graph !== null && include.includes('links') ? { graph } : {}),
+		...(graph !== null && links?.taken === true ? { graph } : {}),
 		...(include.includes('neighbours') ? { neighbours } : {}),
 	});
 
@@ -889,6 +890,9 @@ export const MAX_NEIGHBOUR_CANDIDATES = 200;
  */
 export const NEIGHBOUR_EXCERPT_MAX_BYTES = 2_000;
 
+/** Left-out neighbours named one by one, strongest first. Naming 200 took more room than the answer. */
+export const MAX_NAMED_LEFT_OUT = 20;
+
 interface NeighbourAssembly {
 	readonly neighbours: readonly ContextNeighbour[];
 	readonly budget: Budget;
@@ -917,12 +921,14 @@ interface NeighbourAssembly {
  * drop is not.
  */
 async function assembleNeighbours(
+	path: string,
 	candidates: readonly Candidate[],
 	budget: Budget,
 	services: ContextServices,
 ): Promise<NeighbourAssembly> {
 	const neighbours: ContextNeighbour[] = [];
 	const omissions: OmittedItem[] = [];
+	const leftOut: OmittedItem[] = [];
 	const warnings: string[] = [];
 	let spent = budget;
 	let unreadable = 0;
@@ -932,11 +938,11 @@ async function assembleNeighbours(
 		const relation = candidate.relation;
 		const blocked = blockingReasons(spent, 0, 1);
 		if (blocked.length > 0) {
-			omissions.push(omitted(candidate.path, blocked[0] ?? 'max_bytes', relation));
+			leftOut.push(omitted(candidate.path, blocked[0] ?? 'max_bytes', relation));
 			continue;
 		}
 		if (!services.reads.charge()) {
-			omissions.push(omitted(candidate.path, services.reads.stopReason() ?? 'rate_limit', relation));
+			leftOut.push(omitted(candidate.path, services.reads.stopReason() ?? 'rate_limit', relation));
 			continue;
 		}
 
@@ -949,7 +955,7 @@ async function assembleNeighbours(
 			// declared rather than swallowed — the alternative is a bundle that looks
 			// complete because a broken file happened to be in the middle of the list.
 			unreadable += 1;
-			omissions.push(omitted(candidate.path, 'not_cached', relation));
+			leftOut.push(omitted(candidate.path, 'not_cached', relation));
 			continue;
 		}
 
@@ -972,7 +978,7 @@ async function assembleNeighbours(
 		const cost = byteCostOf(neighbour);
 		const refused = blockingReasons(spent, cost, 1);
 		if (refused.length > 0) {
-			omissions.push(omitted(candidate.path, refused[0] ?? 'max_bytes', relation));
+			leftOut.push(omitted(candidate.path, refused[0] ?? 'max_bytes', relation));
 			continue;
 		}
 		spent = spend(spent, cost, 1);
@@ -984,6 +990,15 @@ async function assembleNeighbours(
 		}
 	}
 
+	omissions.push(...leftOut.slice(0, MAX_NAMED_LEFT_OUT));
+	const unnamed = leftOut[MAX_NAMED_LEFT_OUT];
+	if (unnamed !== undefined) {
+		omissions.push(omitted(path, unnamed.reason, 'neighbours'));
+		warnings.push(
+			`${String(leftOut.length - MAX_NAMED_LEFT_OUT)} more neighbour(s) were left out and are not named. ` +
+				'read_note_links lists every linked note in pages.',
+		);
+	}
 	if (unreadable > 0) {
 		warnings.push(
 			`${String(unreadable)} neighbour(s) could not be read and are listed in meta.omitted with ` +

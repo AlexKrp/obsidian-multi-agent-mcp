@@ -20,6 +20,7 @@ import {
 	SERVED_CONTEXT_INCLUDES,
 } from '../../src/core/context/includes.js';
 import {
+	MAX_NAMED_LEFT_OUT,
 	MAX_NEIGHBOUR_CANDIDATES,
 	NEIGHBOUR_EXCERPT_MAX_BYTES,
 	assembleContext,
@@ -869,10 +870,10 @@ describe('bounded candidate selection', () => {
 		expect(result.omitted).toContainEqual({ path: 'Alpha.md', reason: 'max_items', relation: 'outbound' });
 		expect(result.warnings.join(' ')).toContain('strongest');
 		expect(result.bundle.neighbours).toHaveLength(1);
-		// The item ceiling still names each refused neighbour individually, inside the cut.
-		expect(result.omitted.filter((entry) => entry.path !== 'Alpha.md')).toHaveLength(
-			MAX_NEIGHBOUR_CANDIDATES - 1,
-		);
+		// The strongest ones left out are named, and the rest are counted.
+		expect(result.omitted.filter((entry) => entry.path !== 'Alpha.md')).toHaveLength(MAX_NAMED_LEFT_OUT);
+		expect(result.omitted).toContainEqual({ path: 'Alpha.md', reason: 'max_items', relation: 'neighbours' });
+		expect(result.warnings.join(' ')).toContain(`${String(MAX_NEIGHBOUR_CANDIDATES - 1 - MAX_NAMED_LEFT_OUT)} more neighbour(s)`);
 	});
 
 	it('finds every backlink in a vault with more notes than it considers as neighbours', async () => {

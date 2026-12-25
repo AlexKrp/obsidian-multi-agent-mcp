@@ -91,8 +91,8 @@ Contract first in each: the schema and its description, then the test that fails
 
 | Task | What | Proof | State |
 | --- | --- | --- | --- |
-| T-1 | `graph` is only in the bundle when it fitted, like the other parts. A warning then names `read_note_links`. `src/core/context/service.ts` | 900 backlinks and a limit of 2,000: no `graph`, and under 1 KB. In `tests/contract/context.test.ts` | open |
-| T-2 | `assembleNeighbours` names the 20 strongest left-out neighbours, then one entry for the note and a warning with the number. Clipped excerpts are named as before | 250 backlinks and a limit of 2,000: under 8 KB. The test "declares the outbound side…" in `tests/unit/context.test.ts` expects 199 names and changes to 20 | open |
+| T-1 | `graph` is only in the bundle when it fitted, like the other parts. A warning then names `read_note_links`. `src/core/context/service.ts` | 900 backlinks and a limit of 2,000: no `graph`, and under 1 KB. In `tests/contract/context.test.ts` | done |
+| T-2 | `assembleNeighbours` names the 20 strongest left-out neighbours, then one entry for the note and a warning with the number. Clipped excerpts are named as before | 250 backlinks and a limit of 2,000: under 8 KB. The test "declares the outbound side…" in `tests/unit/context.test.ts` expects 199 names and changes to 20 | done |
 
 ### Part 2 — plans
 

@@ -33,7 +33,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_BYTES_PER_RESPONSE } from '../../src/core/limits.js';
 import { ChangeJournal } from '../../src/core/journal.js';
 import type { FeatureId } from '../../src/toggles.js';
-import { TRANSPORT_ON, appWithMockVault, readFailure, readSuccess } from './fixtures.js';
+import { TRANSPORT_ON, appWithMockVault, readFailure, readSuccess, readSuccessWithSize } from './fixtures.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import type { MockVaultFixture } from '../mocks/obsidian.js';
 
@@ -228,6 +228,28 @@ describe('declared partiality', () => {
 /* ------------------------------------------------------------------------- *
  * The toggle, and the refusals it buys
  * ------------------------------------------------------------------------- */
+
+describe('a note that 900 others link to', () => {
+	const names = Array.from({ length: 900 }, (_, index) => `Folder/Working note ${String(index)}`);
+	const files = [
+		{ path: 'Star.md', content: '# Star\n' },
+		...names.map((name) => ({ path: `${name}.md`, content: '[[Star]] and some words around it.\n', links: ['Star'] })),
+	];
+
+	it.each([['links', 1_500], ['neighbours', 8_000]])('keeps %s near the limit asked for', async (include, most) => {
+		const { app } = appWithMockVault({ files }, {
+			transport: TRANSPORT_ON,
+			features: { enabled: () => ['context'], dependencies: () => NO_DEPENDENCIES },
+		});
+		const { body, bytes } = await readSuccessWithSize<{ graph?: object }>(
+			await app.request(post(requestBody('Star.md', { include: [include], max_response_bytes: 2_000 }))),
+		);
+		expect(bytes).toBeLessThan(most);
+		expect(body.meta.truncated).toBe(true);
+		expect(body.data.graph).toBeUndefined();
+		expect(body.meta.warnings.join(' ')).toContain('read_note_links');
+	});
+});
 
 describe('the context feature toggle', () => {
 	it('refuses with FEATURE_DISABLED when the toggle is off, naming the toggle', async () => {

@@ -1060,8 +1060,8 @@
     {
       "path": "src/core/context/service.ts",
       "layer": "core",
-      "code_lines": 468,
-      "total_lines": 1093,
+      "code_lines": 481,
+      "total_lines": 1108,
       "external_imports": [
         "asked for and got nothing"
       ],
