@@ -1,18 +1,16 @@
 [
   {
     "name": "open_session",
-    "description": "Open your own session on this Obsidian vault. Call it once, before any tool that reads notes, and pass the returned data.credential_id as \"session\" on every later call. Each agent opens its own, subagents included: never reuse or hand over an id, because the user sees one row per session. A session ends after an hour unused; if a call answers AUTH_REQUIRED, open another.",
+    "description": "Optional: the first answer of any tool names a session for you. Use this only to give yours a name the user will see, such as \"research-2\". Pass data.credential_id as \"session\" on every later call. Every agent, subagents included, has its own: never hand one over.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "name": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 64,
-          "description": "What to call this session, such as \"lead\" or \"research-2\". Shown to the user and journalled as an untrusted hint; it decides nothing."
+          "description": "What the user sees, such as \"research-2\"."
         }
       },
-      "required": [],
       "additionalProperties": false
     },
     "outputSchema": {
@@ -114,16 +112,15 @@
   },
   {
     "name": "read_capabilities",
-    "description": "Report what this server can do: which features are on, the limits that apply, and, with a session, what you may access. Use it when a call is refused with FEATURE_DISABLED, PERMISSION_DENIED, or RATE_LIMITED, or to plan a large read. It reads no notes and costs no read budget. It does not describe the vault content.",
+    "description": "Which features are on, the limits, and what you may do. Use it after FEATURE_DISABLED, PERMISSION_DENIED, or RATE_LIMITED. It says nothing about the notes.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         }
       },
-      "required": [],
       "additionalProperties": false
     },
     "outputSchema": {
@@ -443,23 +440,21 @@
   },
   {
     "name": "read_note",
-    "description": "Read one note whose path you know: its text, properties, tags, headings, link counts, and revision. Pass include=\"metadata\" to get everything except the text, which is much smaller. Tags set in the properties are in properties.tags; the tags field lists only #tags in the text. Costs one file read. If meta.truncated is true the answer is partial, and meta.omitted says what is missing and why. A text over about 50,000 bytes does not fit: read it in parts with content_from, starting at 0. With the offset of a heading, content_from reads from that heading on. It does not list the links themselves: use read_note_links.",
+    "description": "Read one note: its text, properties, tags, headings, link counts, and the revision a change needs. If you need one part of a note, read just that with section. If you do not know its headings, include=\"metadata\" gives everything but the text. \"tags\" holds the #tags in the text; the others are in properties.tags. If meta.truncated is true, meta.omitted names what is missing. For the links themselves use read_note_links.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "path": {
           "type": "string",
-          "description": "The note to read, as a vault-relative path with its extension, such as \"Projects/Roadmap.md\". Plain text: do not percent-encode it.",
-          "example": "Projects/Roadmap.md"
+          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
         },
         "include": {
           "type": "string",
-          "description": "Ask for less than the whole note. Accepted values: metadata. `metadata` returns properties, tags, headings, and link counts with no body. Omit the parameter for the full read.",
-          "example": "metadata"
+          "description": "\"metadata\" for everything but the text."
         },
         "content_from": {
           "type": [
@@ -467,23 +462,20 @@
             "null"
           ],
           "minimum": 0,
-          "description": "Read only the text, from this character offset on: for a note too long for one answer, or for one section, from the offset of its heading. As many whole lines as fit are returned, and content_range says where they end. Not with include=metadata."
+          "description": "Only the text from this character on: 0, then content_range.to of the answer before, until it equals total."
         },
         "section": {
           "type": "string",
-          "minLength": 1,
-          "description": "Read only the text under this heading, subheadings included. The heading without its hashes, compared exactly. When several headings have that text, put the ones above it first: \"Project A > Tasks\". Not with include=metadata.",
-          "example": "Project A > Tasks"
+          "description": "Only the text under this heading, subheadings included. Exactly as written, without the hashes. If several headings read the same, put the ones above first: \"Project A > Tasks\"."
         },
         "max_response_bytes": {
           "type": "integer",
           "minimum": 1,
           "default": 50000,
-          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          "description": "Largest answer, in bytes."
         }
       },
       "required": [
-        "session",
         "path"
       ],
       "additionalProperties": false
@@ -829,55 +821,50 @@
   },
   {
     "name": "read_note_links",
-    "description": "List the links of one note. direction=\"out\", the default, is what it links to; \"in\" is what links to it; \"both\" is both. Use it to walk from one note to related ones. Incoming links walk the whole link index, so ask for them only when you need them. path_prefix keeps the notes of one folder. It returns paths, not note text, paged with meta.next_cursor.",
+    "description": "List what one note links to (direction \"out\", the default), what links to it (\"in\"), or \"both\". When only one folder matters, set path_prefix. Paths, not text. If meta.next_cursor is present there are more.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "path": {
           "type": "string",
-          "description": "The note to read, as a vault-relative path with its extension, such as \"Projects/Roadmap.md\". Plain text: do not percent-encode it.",
-          "example": "Projects/Roadmap.md"
+          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
         },
         "direction": {
           "type": "string",
-          "description": "Which way the graph is walked. Accepted values: out, in, both. `out` (the default) returns what this note points at, `in` returns what points at it, `both` returns both. `out` never scans the link index, so it costs no items and is the cheap direction over a large vault.",
-          "example": "both"
+          "description": "\"out\", \"in\", or \"both\"."
         },
         "path_prefix": {
           "type": "string",
-          "description": "Only links to or from notes in this folder, subfolders included.",
-          "example": "Projects/"
+          "description": "Only this folder, subfolders included."
         },
         "max_response_bytes": {
           "type": "integer",
           "minimum": 1,
           "default": 50000,
-          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
           "minimum": 1,
           "default": 100,
-          "description": "Most entries one page may hold. The rest follow with meta.next_cursor."
+          "description": "Most entries a page."
         },
         "cursor": {
           "type": "string",
-          "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
-          "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+          "description": "meta.next_cursor of the page before."
         },
         "max_inbound_rows": {
           "type": "integer",
           "minimum": 1,
           "default": 50000,
-          "description": "Ceiling on the indexed source rows the inbound link walk may visit. Default 50000, matching max_link_rows_walked. This is a default rather than a ceiling: a larger value is honoured. Charged one item per row and no bytes."
+          "description": "Leave it out."
         }
       },
       "required": [
-        "session",
         "path"
       ],
       "additionalProperties": false
@@ -1120,57 +1107,52 @@
   },
   {
     "name": "search_text",
-    "description": "Find notes by the words in them. Every word must appear somewhere, in any order, and may be part of a longer word; there are no phrases and no search by meaning, so try other wordings, or search_semantic, before concluding that nothing exists. Filter by folder or tag when you can: each candidate costs a file read, and one search reads at most 2,000. Results are paths with short snippets: open the good ones with read_note. If meta.next_cursor is present, it gets the next page. If meta.scan.resume_at is present, not every note was read: wait meta.scan.retry_after_ms, then repeat the call with that value as resume_at. Only then can you say that nothing exists.",
+    "description": "Find notes by words. Every word must appear, in any order, and may be part of a longer word; there are no phrases. Filter by folder or tag when you can: every candidate costs a file read. Results are paths with snippets. If meta.next_cursor is present there are more. If meta.scan.resume_at is present, not every note was read: wait meta.scan.retry_after_ms and repeat the call with that resume_at before you say that nothing exists. If nothing is found, try other words, or search_semantic.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "query": {
           "type": "string",
-          "description": "Space-separated words, all of which must appear. An empty query is refused: use search_metadata to list notes without words.",
-          "example": "release plan"
+          "description": "Words, separated by spaces. Not empty: search_metadata lists notes without words."
         },
         "filters": {
           "$ref": "#/$defs/TextSearchFilters"
         },
         "resume_at": {
           "type": "string",
-          "description": "Goes on with a search that stopped early: the meta.scan.resume_at of its answer, with the rest of the request unchanged. Notes before this path are skipped. Each part is ranked on its own."
+          "description": "meta.scan.resume_at of a search that stopped early, with everything else unchanged."
         },
         "max_response_bytes": {
           "type": "integer",
           "minimum": 1,
           "default": 50000,
-          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
           "minimum": 1,
           "default": 20,
-          "description": "Most results one page may hold. The byte ceiling bounds the response regardless."
+          "description": "Most entries a page."
         },
         "cursor": {
           "type": "string",
-          "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
-          "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+          "description": "meta.next_cursor of the page before."
         }
       },
       "required": [
-        "session",
         "query"
       ],
-      "additionalProperties": false,
       "$defs": {
         "TextSearchFilters": {
           "type": "object",
           "properties": {
             "path_prefix": {
               "type": "string",
-              "description": "Vault-relative prefix, normalised in the delegated form before comparison, so a prefix written in another Unicode form still matches. The vault root is the empty string, which matches everything.",
-              "example": "Projects/"
+              "description": "Only this folder, subfolders included. An empty text means the whole vault."
             },
             "tags": {
               "type": "array",
@@ -1178,25 +1160,22 @@
                 "type": "string"
               },
               "maxItems": 32,
-              "description": "Tags that must all be present. Each matches on a segment boundary: `project` matches `#project` and `#project/obsidian`, never `#projectile`. The leading `#` is optional. At most 32 values."
+              "description": "Tags a note must all have. `project` also finds `project/obsidian`. At most 32."
             },
             "properties": {
               "type": "object",
               "additionalProperties": {},
-              "description": "Frontmatter values that must match exactly, as a name-to-value map. Applied against the metadata cache before any file is read, and therefore eventually consistent: a note whose properties changed moments ago may be missed. That staleness is reported in meta.scan. Drop the filters for exactness.",
-              "example": {
-                "status": "active"
-              }
+              "description": "Properties that must have exactly these values, by name. From the index, so a note changed a moment ago may be missed."
             },
             "modified_after": {
               "type": "integer",
               "minimum": 0,
-              "description": "Epoch milliseconds; a candidate must have been modified at or after this. A number rather than an ISO string because this is a comparison and core holds no date-format opinion."
+              "description": "Only notes modified at or after this time, in epoch milliseconds."
             }
-          },
-          "additionalProperties": false
+          }
         }
-      }
+      },
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -1523,13 +1502,13 @@
   },
   {
     "name": "search_metadata",
-    "description": "Find notes by tags or by one property, such as {\"name\": \"status\", \"equals\": \"draft\"}, without reading any note text. Neither is needed: a folder in path_prefix, or nothing at all, lists notes. meta.scan.files_matched counts every match, so ask with max_results 1 when you only need the number. It is the cheap search: prefer it when the question is about how notes are labelled. It cannot match words inside a note: use search_text. Results are paths, paged with meta.next_cursor.",
+    "description": "Find notes by folder, tags, or one property, such as {\"name\": \"status\", \"equals\": \"draft\"}, without reading them. With no filter it lists every note. meta.scan.files_matched counts all matches, so ask for max_results 1 when you only need the number. For words inside notes use search_text.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "property": {
           "$ref": "#/$defs/MetadataPropertyCondition"
@@ -1540,55 +1519,48 @@
             "type": "string"
           },
           "maxItems": 32,
-          "description": "Tags that must all be present, matched on a segment boundary as in text search. At most 32 values."
+          "description": "Tags a note must all have. \"project\" also finds \"project/obsidian\"."
         },
         "path_prefix": {
           "type": "string",
-          "description": "One folder to look in, subfolders included. Compared as in text search.",
-          "example": "Projects/"
+          "description": "Only this folder, subfolders included."
         },
         "max_response_bytes": {
           "type": "integer",
           "minimum": 1,
           "default": 50000,
-          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
           "minimum": 1,
           "default": 20,
-          "description": "Most results one page may hold. The byte ceiling bounds the response regardless."
+          "description": "Most entries a page."
         },
         "cursor": {
           "type": "string",
-          "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
-          "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+          "description": "meta.next_cursor of the page before."
         }
       },
-      "required": [
-        "session"
-      ],
-      "additionalProperties": false,
       "$defs": {
         "MetadataPropertyCondition": {
           "type": "object",
           "properties": {
             "name": {
               "type": "string",
-              "minLength": 1,
-              "description": "Property name. An empty name is refused rather than matching every note."
+              "description": "Property name."
             },
             "equals": {
-              "description": "The value to match. Compared against a third-party index whose value type is unknown, so it is narrowed by core rather than typed by this contract."
+              "description": "The value to match."
             }
           },
           "required": [
             "name",
             "equals"
-          ],
-          "additionalProperties": false
+          ]
         }
-      }
+      },
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -1900,24 +1872,22 @@
   },
   {
     "name": "read_context",
-    "description": "Read one note together with what surrounds it, in one call: choose any of content, properties, headings, links, and neighbours. Use it instead of several read_note and read_note_links calls when you need a note and its place in the vault. State your purpose: it is logged for the user. Parts that do not fit are named in meta.omitted. \"similar\" is not available yet.",
+    "description": "Read one note with what surrounds it, in one call: any of content, properties, headings, links, and neighbours, which are the notes linked with it, with excerpts.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "path": {
           "type": "string",
-          "minLength": 1,
-          "description": "The note to read, as a vault-relative path with its extension, such as \"Projects/Roadmap.md\". Plain text: do not percent-encode it."
+          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
         },
         "purpose": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 512,
-          "description": "Why this context is being fetched. Recorded in the audit journal; it does not change retrieval today."
+          "description": "Why you read it. The user can see this."
         },
         "include": {
           "type": "array",
@@ -1932,25 +1902,23 @@
               "similar"
             ]
           },
-          "minItems": 1,
           "maxItems": 6,
-          "description": "Parts to assemble. Accepted: content, properties, headings, links, neighbours, similar."
+          "description": "Any of content, properties, headings, links, neighbours."
         },
         "max_response_bytes": {
           "type": "integer",
           "minimum": 1,
           "default": 50000,
-          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
           "minimum": 1,
           "default": 20,
-          "description": "Most results one page may hold. The byte ceiling bounds the response regardless."
+          "description": "Most neighbours."
         }
       },
       "required": [
-        "session",
         "path",
         "purpose",
         "include"
@@ -2277,41 +2245,36 @@
   },
   {
     "name": "list_folder",
-    "description": "List what is directly inside one folder: subfolders, each with how many notes it holds, and files, also ones that are not notes. Leave out path for the top of the vault. Use it to learn how a vault is organised, or where a new note belongs. It costs no read budget. To list all notes under a folder, use search_metadata with path_prefix.",
+    "description": "List what is directly in one folder: subfolders with their number of notes, and files. For every note under a folder use search_metadata with path_prefix.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "path": {
           "type": "string",
           "default": "",
-          "description": "The folder, as a vault-relative path. Leave it out for the top of the vault.",
-          "example": "Projects"
+          "description": "The folder. Leave it out for the top of the vault."
         },
         "max_response_bytes": {
           "type": "integer",
           "minimum": 1,
           "default": 50000,
-          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
           "minimum": 1,
           "default": 100,
-          "description": "Most entries one page may hold. The rest follow with meta.next_cursor."
+          "description": "Most entries a page."
         },
         "cursor": {
           "type": "string",
-          "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
-          "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+          "description": "meta.next_cursor of the page before."
         }
       },
-      "required": [
-        "session"
-      ],
       "additionalProperties": false
     },
     "outputSchema": {
@@ -2500,35 +2463,31 @@
   },
   {
     "name": "list_tags",
-    "description": "List the tags in use and how many notes have each, most used first. Use it before filtering by tag, or before tagging a note, so that you use the spelling this vault uses. It reads no notes.",
+    "description": "Tags in use and how many notes have each, most used first. Look here before you filter by a tag or add one, to use the spelling this vault uses.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "max_response_bytes": {
           "type": "integer",
           "minimum": 1,
           "default": 50000,
-          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
           "minimum": 1,
           "default": 100,
-          "description": "Most entries one page may hold. The rest follow with meta.next_cursor."
+          "description": "Most entries a page."
         },
         "cursor": {
           "type": "string",
-          "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
-          "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+          "description": "meta.next_cursor of the page before."
         }
       },
-      "required": [
-        "session"
-      ],
       "additionalProperties": false
     },
     "outputSchema": {
@@ -2693,35 +2652,31 @@
   },
   {
     "name": "list_properties",
-    "description": "List the property names in use and how many notes have each, most used first. Use it before searching by property or setting one, so that you use the name this vault uses. Names only, not values.",
+    "description": "Property names in use and how many notes have each, most used first. Look here before you search by a property or set one.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "max_response_bytes": {
           "type": "integer",
           "minimum": 1,
           "default": 50000,
-          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          "description": "Largest answer, in bytes."
         },
         "max_results": {
           "type": "integer",
           "minimum": 1,
           "default": 100,
-          "description": "Most entries one page may hold. The rest follow with meta.next_cursor."
+          "description": "Most entries a page."
         },
         "cursor": {
           "type": "string",
-          "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
-          "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+          "description": "meta.next_cursor of the page before."
         }
       },
-      "required": [
-        "session"
-      ],
       "additionalProperties": false
     },
     "outputSchema": {
@@ -2886,24 +2841,20 @@
   },
   {
     "name": "find_daily_note",
-    "description": "Say where the user's daily note is, for today or another day, and whether it exists. Use it whenever the user says \"today's note\", and never guess the path. It creates nothing: if exists is false and you should write to it, create it at that path with plan_changes: create_from_template with template_path if there is one, or else create_file. If the template cannot be used, read it and fill it in yourself.",
+    "description": "Where the daily note is, for today or another day, and whether it exists. Never guess its path. It creates nothing. If exists is false and you should write to it, create it at that path: with create_from_template and template_path if there is one, otherwise with create_file. If the template cannot be used, read it and fill it in yourself.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "date": {
           "type": "string",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-          "description": "YYYY-MM-DD. Leave it out for today, by the user's own clock.",
-          "example": "2026-12-24"
+          "description": "YYYY-MM-DD. Leave it out for the user's today."
         }
       },
-      "required": [
-        "session"
-      ],
       "additionalProperties": false
     },
     "outputSchema": {
@@ -2993,18 +2944,15 @@
   },
   {
     "name": "read_workspace",
-    "description": "Say which note the user has in front of them, and what else is open. Use it when they say \"this note\" or \"the note I have open\". Paths only: read the text with read_note.",
+    "description": "Which note the user has in front of them (\"this note\"), and what else is open. Paths only.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         }
       },
-      "required": [
-        "session"
-      ],
       "additionalProperties": false
     },
     "outputSchema": {
@@ -3088,22 +3036,20 @@
   },
   {
     "name": "open_note",
-    "description": "Show a note to the user in Obsidian. It changes what is on their screen, so do it only when they ask to see or open something, not after every edit.",
+    "description": "Show a note to the user in Obsidian. It changes their screen, so only when they ask to see something.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "path": {
           "type": "string",
-          "minLength": 1,
-          "description": "Vault-relative path, with its extension."
+          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
         }
       },
       "required": [
-        "session",
         "path"
       ],
       "additionalProperties": false
@@ -3176,30 +3122,26 @@
   },
   {
     "name": "search_semantic",
-    "description": "Find notes by meaning when you do not know the words they use, or pass related_to to find notes close to one note, linked or not. Each result names its closest section: read just that with read_note and content_from set to offset. The closest notes come back even when none fits, so judge the text, not the score. For exact words, names, or codes use search_text. It needs a plugin the user may not have: on FEATURE_DISABLED or INTEGRATION_UNAVAILABLE, use search_text.",
+    "description": "Find notes by meaning, or with related_to the ones closest to a note. Each result names its closest section: read just that with read_note and content_from set to its offset. The closest come back even when none fits, so judge the text, not the score. For exact words, or on FEATURE_DISABLED or INTEGRATION_UNAVAILABLE, use search_text.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "query": {
           "type": "string",
           "maxLength": 2000,
-          "description": "What to look for, as a question or a sentence. Send this or related_to.",
-          "example": "how we decide what goes into a release"
+          "description": "A question or a sentence. Send this or related_to."
         },
         "related_to": {
           "type": "string",
-          "minLength": 1,
-          "description": "Path of a note, to find the notes closest to it in meaning, linked or not.",
-          "example": "Projects/Roadmap.md"
+          "description": "Path of a note."
         },
         "path_prefix": {
           "type": "string",
-          "description": "One folder to look in, subfolders included.",
-          "example": "Projects"
+          "description": "Only this folder, subfolders included."
         },
         "max_results": {
           "type": "integer",
@@ -3212,12 +3154,9 @@
           "type": "integer",
           "minimum": 1,
           "default": 50000,
-          "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          "description": "Largest answer, in bytes."
         }
       },
-      "required": [
-        "session"
-      ],
       "additionalProperties": false
     },
     "outputSchema": {
@@ -3538,38 +3477,34 @@
   },
   {
     "name": "change_note",
-    "description": "Make one change to one note, in one step. Read the note first, or only the section you will change, and pass its revision. Choose the smallest operation that does the job. The answer confirms the change, so there is no need to read the note again, and its new_revision is the expected_revision of your next change to it. On REVISION_CONFLICT nothing was written: read and try again, at most twice, then report it. After a lost answer send exactly the same call: it is never made twice. Report the change_id, because undo_changes needs it.",
+    "description": "Make one change to one note, in one step. Read the note first, or only the section you will change, and pass its revision. Choose the smallest operation that does the job. The answer confirms the change, so do not read the note again; its new_revision is the expected_revision of your next change to it. On REVISION_CONFLICT nothing was written: read and try again, at most twice, then report it. After a lost answer send exactly the same call: it is never made twice. Report the change_id, because undo_changes needs it.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "path": {
           "type": "string",
-          "minLength": 1,
-          "description": "Vault-relative path of the note, ending in .md."
+          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
         },
         "expected_revision": {
           "type": [
             "string",
             "null"
           ],
-          "minLength": 1,
-          "description": "The revision you read, from read_note or read_revision. Null means the note must not exist, which only create_file and create_from_template take."
+          "description": "The revision you read, or new_revision of your last change to this note. Null only to create a note."
         },
         "operation": {
           "$ref": "#/$defs/OneStepOperation"
         }
       },
       "required": [
-        "session",
         "path",
         "expected_revision",
         "operation"
       ],
-      "additionalProperties": false,
       "$defs": {
         "OneStepOperation": {
           "oneOf": [
@@ -3622,7 +3557,6 @@
             "type",
             "content"
           ],
-          "additionalProperties": false,
           "description": "Create a note, and its folders. The path must be free."
         },
         "CreateFromTemplate": {
@@ -3636,27 +3570,21 @@
             },
             "template": {
               "type": "string",
-              "minLength": 1,
-              "description": "Vault-relative path of a note in the user's templates folder.",
-              "example": "Templates/Meeting.md"
+              "description": "Vault-relative path of a note in the user's templates folder."
             },
             "answers": {
               "type": "object",
               "additionalProperties": {
                 "type": "string"
               },
-              "description": "Answers to what the template asks, by question. Leave it out at first: a refusal names the question and its choices. Then plan again with that answer and the earlier ones.",
-              "example": {
-                "Choose domain": "testing"
-              }
+              "description": "Answers to what the template asks, by question. Leave it out at first: a refusal names the question and its choices. Then try again with that answer and the earlier ones."
             }
           },
           "required": [
             "type",
             "template"
           ],
-          "additionalProperties": false,
-          "description": "Create a note from a Templater template. The template runs while planning, and the diff shows what it made. Needs the \"templates\" feature."
+          "description": "Create a note from a Templater template, which runs at once. plan_changes shows what it made. Needs the \"templates\" feature."
         },
         "AppendToSection": {
           "type": "object",
@@ -3668,31 +3596,29 @@
               ]
             },
             "heading": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "minItems": 1,
-              "maxItems": 6,
-              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-              "example": [
-                "Project A",
-                "Tasks"
-              ]
+              "$ref": "#/$defs/HeadingPath"
             },
             "content": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+              "$ref": "#/$defs/MarkdownText"
             }
           },
           "required": [
             "type",
             "content"
           ],
-          "additionalProperties": false,
           "description": "Add lines after the last line of a heading's own text, before its first subheading. Without a heading, add them at the end of the note."
+        },
+        "HeadingPath": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"]."
+        },
+        "MarkdownText": {
+          "type": "string",
+          "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
         },
         "ReplaceSection": {
           "type": "object",
@@ -3704,22 +3630,10 @@
               ]
             },
             "heading": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "minItems": 1,
-              "maxItems": 6,
-              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-              "example": [
-                "Project A",
-                "Tasks"
-              ]
+              "$ref": "#/$defs/HeadingPath"
             },
             "content": {
-              "type": "string",
-              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+              "$ref": "#/$defs/MarkdownText"
             }
           },
           "required": [
@@ -3727,7 +3641,6 @@
             "heading",
             "content"
           ],
-          "additionalProperties": false,
           "description": "Replace everything under a heading, subheadings included. The heading stays."
         },
         "InsertBefore": {
@@ -3740,23 +3653,10 @@
               ]
             },
             "heading": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "minItems": 1,
-              "maxItems": 6,
-              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-              "example": [
-                "Project A",
-                "Tasks"
-              ]
+              "$ref": "#/$defs/HeadingPath"
             },
             "content": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+              "$ref": "#/$defs/MarkdownText"
             }
           },
           "required": [
@@ -3764,7 +3664,6 @@
             "heading",
             "content"
           ],
-          "additionalProperties": false,
           "description": "Add lines directly above a heading."
         },
         "InsertAfter": {
@@ -3777,23 +3676,10 @@
               ]
             },
             "heading": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "minItems": 1,
-              "maxItems": 6,
-              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-              "example": [
-                "Project A",
-                "Tasks"
-              ]
+              "$ref": "#/$defs/HeadingPath"
             },
             "content": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+              "$ref": "#/$defs/MarkdownText"
             }
           },
           "required": [
@@ -3801,7 +3687,6 @@
             "heading",
             "content"
           ],
-          "additionalProperties": false,
           "description": "Add lines after a whole section, subheadings included."
         },
         "ReplaceText": {
@@ -3815,7 +3700,6 @@
             },
             "find": {
               "type": "string",
-              "minLength": 1,
               "description": "Exact text, not a pattern. Letter case counts."
             },
             "replace": {
@@ -3833,7 +3717,6 @@
             "replace",
             "expected_count"
           ],
-          "additionalProperties": false,
           "description": "Replace exact text, anywhere in the note."
         },
         "SetProperties": {
@@ -3863,51 +3746,9 @@
             "type",
             "properties"
           ],
-          "additionalProperties": false,
           "description": "Add or replace properties. The ones not named stay as they are."
         },
-        "NoteProperty": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/NoteProperty"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            {
-              "type": "object",
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/NoteProperty"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            }
-          ]
-        },
+        "NoteProperty": {},
         "RemoveProperties": {
           "type": "object",
           "properties": {
@@ -3920,17 +3761,14 @@
             "names": {
               "type": "array",
               "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "minItems": 1
+                "type": "string"
+              }
             }
           },
           "required": [
             "type",
             "names"
           ],
-          "additionalProperties": false,
           "description": "Remove properties by name."
         },
         "MoveFile": {
@@ -3943,18 +3781,17 @@
               ]
             },
             "to_path": {
-              "type": "string",
-              "minLength": 1
+              "type": "string"
             }
           },
           "required": [
             "type",
             "to_path"
           ],
-          "additionalProperties": false,
           "description": "Move or rename a note. Links to it in other notes are not rewritten."
         }
-      }
+      },
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -4071,471 +3908,50 @@
   },
   {
     "name": "plan_changes",
-    "description": "Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read the note first and pass its revision as expected_revision; null is only for creating a note. Choose the smallest operation that does the job: replace_file needs the whole text and is rarely right. create_from_template runs one of the user's own templates; find them with list_folder. If it asks something, the refusal names the question: answer from what the user said, or ask them. One plan is one operation on one note. For another change to the same note, apply the first, then plan with the new_revision it returned. A plan lasts ten minutes.",
+    "description": "The first of two steps, for replace_file and delete_file, or to see a diff before anything is written. For everything else use change_note, whose operations this takes too. Then call apply_changes. A plan lasts ten minutes.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "path": {
           "type": "string",
-          "minLength": 1,
-          "description": "Vault-relative path of the note, ending in .md."
+          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
         },
         "expected_revision": {
           "type": [
             "string",
             "null"
           ],
-          "minLength": 1,
-          "description": "The revision from read_note, or new_revision from your last change to this note. Null means the note must not exist, which only create_file and create_from_template take."
+          "description": "The revision you read, or new_revision of your last change to this note. Null only to create a note."
         },
         "operation": {
-          "$ref": "#/$defs/ChangeOperation"
-        },
-        "max_response_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "default": 4000,
-          "description": "The longest diff to show, in bytes. A longer one is left out, and the plan is just as good. Default 4000, maximum 50000."
-        }
-      },
-      "required": [
-        "session",
-        "path",
-        "expected_revision",
-        "operation"
-      ],
-      "additionalProperties": false,
-      "$defs": {
-        "ChangeOperation": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/CreateFile"
-            },
-            {
-              "$ref": "#/$defs/CreateFromTemplate"
-            },
-            {
-              "$ref": "#/$defs/AppendToSection"
-            },
-            {
-              "$ref": "#/$defs/ReplaceSection"
-            },
-            {
-              "$ref": "#/$defs/InsertBefore"
-            },
-            {
-              "$ref": "#/$defs/InsertAfter"
-            },
-            {
-              "$ref": "#/$defs/ReplaceText"
-            },
-            {
-              "$ref": "#/$defs/SetProperties"
-            },
-            {
-              "$ref": "#/$defs/RemoveProperties"
-            },
-            {
-              "$ref": "#/$defs/MoveFile"
-            },
-            {
-              "$ref": "#/$defs/ReplaceFile"
-            },
-            {
-              "$ref": "#/$defs/DeleteFile"
-            }
-          ]
-        },
-        "CreateFile": {
           "type": "object",
           "properties": {
             "type": {
-              "type": "string",
-              "enum": [
-                "create_file"
-              ]
-            },
-            "content": {
               "type": "string"
-            }
-          },
-          "required": [
-            "type",
-            "content"
-          ],
-          "additionalProperties": false,
-          "description": "Create a note, and its folders. The path must be free."
-        },
-        "CreateFromTemplate": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "create_from_template"
-              ]
-            },
-            "template": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Vault-relative path of a note in the user's templates folder.",
-              "example": "Templates/Meeting.md"
-            },
-            "answers": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              },
-              "description": "Answers to what the template asks, by question. Leave it out at first: a refusal names the question and its choices. Then plan again with that answer and the earlier ones.",
-              "example": {
-                "Choose domain": "testing"
-              }
-            }
-          },
-          "required": [
-            "type",
-            "template"
-          ],
-          "additionalProperties": false,
-          "description": "Create a note from a Templater template. The template runs while planning, and the diff shows what it made. Needs the \"templates\" feature."
-        },
-        "AppendToSection": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "append_to_section"
-              ]
-            },
-            "heading": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "minItems": 1,
-              "maxItems": 6,
-              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-              "example": [
-                "Project A",
-                "Tasks"
-              ]
-            },
-            "content": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
-            }
-          },
-          "required": [
-            "type",
-            "content"
-          ],
-          "additionalProperties": false,
-          "description": "Add lines after the last line of a heading's own text, before its first subheading. Without a heading, add them at the end of the note."
-        },
-        "ReplaceSection": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "replace_section"
-              ]
-            },
-            "heading": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "minItems": 1,
-              "maxItems": 6,
-              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-              "example": [
-                "Project A",
-                "Tasks"
-              ]
-            },
-            "content": {
-              "type": "string",
-              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
-            }
-          },
-          "required": [
-            "type",
-            "heading",
-            "content"
-          ],
-          "additionalProperties": false,
-          "description": "Replace everything under a heading, subheadings included. The heading stays."
-        },
-        "InsertBefore": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "insert_before"
-              ]
-            },
-            "heading": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "minItems": 1,
-              "maxItems": 6,
-              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-              "example": [
-                "Project A",
-                "Tasks"
-              ]
-            },
-            "content": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
-            }
-          },
-          "required": [
-            "type",
-            "heading",
-            "content"
-          ],
-          "additionalProperties": false,
-          "description": "Add lines directly above a heading."
-        },
-        "InsertAfter": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "insert_after"
-              ]
-            },
-            "heading": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "minItems": 1,
-              "maxItems": 6,
-              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-              "example": [
-                "Project A",
-                "Tasks"
-              ]
-            },
-            "content": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
-            }
-          },
-          "required": [
-            "type",
-            "heading",
-            "content"
-          ],
-          "additionalProperties": false,
-          "description": "Add lines after a whole section, subheadings included."
-        },
-        "ReplaceText": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "replace_text"
-              ]
-            },
-            "find": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Exact text, not a pattern. Letter case counts."
-            },
-            "replace": {
-              "type": "string"
-            },
-            "expected_count": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "How many times the text occurs in the note. Every one is replaced; any other count is refused."
-            }
-          },
-          "required": [
-            "type",
-            "find",
-            "replace",
-            "expected_count"
-          ],
-          "additionalProperties": false,
-          "description": "Replace exact text, anywhere in the note."
-        },
-        "SetProperties": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "set_properties"
-              ]
-            },
-            "properties": {
-              "type": "object",
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/NoteProperty"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            }
-          },
-          "required": [
-            "type",
-            "properties"
-          ],
-          "additionalProperties": false,
-          "description": "Add or replace properties. The ones not named stay as they are."
-        },
-        "NoteProperty": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/NoteProperty"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            {
-              "type": "object",
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/NoteProperty"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        "RemoveProperties": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "remove_properties"
-              ]
-            },
-            "names": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "minItems": 1
-            }
-          },
-          "required": [
-            "type",
-            "names"
-          ],
-          "additionalProperties": false,
-          "description": "Remove properties by name."
-        },
-        "MoveFile": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "move_file"
-              ]
-            },
-            "to_path": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "required": [
-            "type",
-            "to_path"
-          ],
-          "additionalProperties": false,
-          "description": "Move or rename a note. Links to it in other notes are not rewritten."
-        },
-        "ReplaceFile": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "replace_file"
-              ]
-            },
-            "content": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "type",
-            "content"
-          ],
-          "additionalProperties": false,
-          "description": "Replace the whole note, properties included."
-        },
-        "DeleteFile": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "delete_file"
-              ]
             }
           },
           "required": [
             "type"
           ],
-          "additionalProperties": false,
-          "description": "Move a note to the trash. Needs the \"delete\" feature too."
+          "description": "{\"type\": \"replace_file\", \"content\": the whole new text}, {\"type\": \"delete_file\"}, or any operation of change_note."
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 4000,
+          "description": "Longest diff to show, in bytes. A longer one is left out, and the plan is just as good."
         }
-      }
+      },
+      "required": [
+        "path",
+        "expected_revision",
+        "operation"
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -4746,29 +4162,26 @@
   },
   {
     "name": "apply_changes",
-    "description": "Write a planned change to the vault. It is written only if the note is still as it was when you planned. On REVISION_CONFLICT nothing was written: read the note again, plan again on the new text, and after two more failures stop and report it. If an answer is lost, repeat the same call with the same key: it is never applied twice. Report the change_id with your result, because undoing needs it.",
+    "description": "Write a planned change. On REVISION_CONFLICT nothing was written: read the note and plan again, at most twice, then report it. After a lost answer repeat the call. Report the change_id, because undo_changes needs it.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "change_id": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 100,
           "description": "From plan_changes."
         },
         "idempotency_key": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 200,
-          "description": "Unique text for this one change: use its change_id. Send the same key again after a lost answer."
+          "description": "Use the change_id. The same key again never does it twice."
         }
       },
       "required": [
-        "session",
         "change_id",
         "idempotency_key"
       ],
@@ -4889,29 +4302,26 @@
   },
   {
     "name": "undo_changes",
-    "description": "Put a note back as it was before an applied change, yours or another agent's. It is refused with REVISION_CONFLICT if the note changed since, so undo several changes to one note newest first. An undo is a change too, and its own change_id undoes it. Undoing create_file deletes the note, so it needs the \"delete\" feature.",
+    "description": "Put a note back as it was before one change, yours or another agent's. It is refused if the note changed since, so undo several changes to one note newest first. An undo can be undone. Undoing create_file deletes the note, which needs the \"delete\" feature.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
-          "description": "The data.credential_id your own open_session call returned."
+          "description": "Your session id; omit it on your first call."
         },
         "change_id": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 100,
           "description": "The applied change to undo."
         },
         "idempotency_key": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 200,
-          "description": "Unique text for this one undo: use \"undo \" and the change_id. Send the same key again after a lost answer."
+          "description": "Use \"undo \" and the change_id. The same key again never does it twice."
         }
       },
       "required": [
-        "session",
         "change_id",
         "idempotency_key"
       ],

@@ -25,7 +25,7 @@ const contentField = z.string().openapi({
 	description:
 		'Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ' +
 		'ignored. Start it with a blank line to begin a new paragraph.',
-});
+}).openapi('MarkdownText');
 
 const headingField = z
 	.array(z.string().min(1))
@@ -36,7 +36,8 @@ const headingField = z
 			'The heading, without its hashes, compared exactly. When several headings have that text, put the ' +
 			'headings above it first: ["Project A", "Tasks"].',
 		example: ['Project A', 'Tasks'],
-	});
+	})
+	.openapi('HeadingPath');
 
 // Strict objects: a misspelt field is refused, because an ignored one would change the wrong place.
 /** Everything but replacing a whole note and deleting one, which an agent should look at before doing. */
@@ -54,17 +55,17 @@ const oneStepOperations = [
 			answers: z.record(z.string(), z.string()).optional().openapi({
 				description:
 					'Answers to what the template asks, by question. Leave it out at first: a refusal names the question and ' +
-					'its choices. Then plan again with that answer and the earlier ones.',
+					'its choices. Then try again with that answer and the earlier ones.',
 				example: { 'Choose domain': 'testing' },
 			}),
 		})
 		.openapi('CreateFromTemplate', {
 			description:
-				'Create a note from a Templater template. The template runs while planning, and the diff shows what it ' +
-				'made. Needs the "templates" feature.',
+				'Create a note from a Templater template, which runs at once. plan_changes shows what it made. Needs the ' +
+				'"templates" feature.',
 		}),
 	z
-		.strictObject({ type: z.literal('append_to_section'), heading: headingField.optional(), content: contentField.min(1) })
+		.strictObject({ type: z.literal('append_to_section'), heading: headingField.optional(), content: contentField })
 		.openapi('AppendToSection', {
 			description:
 				"Add lines after the last line of a heading's own text, before its first subheading. Without a " +
@@ -74,10 +75,10 @@ const oneStepOperations = [
 		.strictObject({ type: z.literal('replace_section'), heading: headingField, content: contentField })
 		.openapi('ReplaceSection', { description: 'Replace everything under a heading, subheadings included. The heading stays.' }),
 	z
-		.strictObject({ type: z.literal('insert_before'), heading: headingField, content: contentField.min(1) })
+		.strictObject({ type: z.literal('insert_before'), heading: headingField, content: contentField })
 		.openapi('InsertBefore', { description: 'Add lines directly above a heading.' }),
 	z
-		.strictObject({ type: z.literal('insert_after'), heading: headingField, content: contentField.min(1) })
+		.strictObject({ type: z.literal('insert_after'), heading: headingField, content: contentField })
 		.openapi('InsertAfter', { description: 'Add lines after a whole section, subheadings included.' }),
 	z
 		.strictObject({

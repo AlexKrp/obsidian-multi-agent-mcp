@@ -26,7 +26,8 @@ export const ROLE_SCOPES: Readonly<Record<Role, readonly Scope[]>> = {
 export const ROLE_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 /** Counted from last use, so one long agent run stays one session. */
 export const SESSION_IDLE_MS = 60 * 60 * 1000;
-export const MAX_SESSIONS_PER_ROLE = 10;
+/** Room for a team whose short agents come and go. Each may hold 20 plans, and only three scans run at once. */
+export const MAX_SESSIONS_PER_ROLE = 30;
 /** At the cap, a session unused this long gives way to a new one. */
 export const SESSION_STALE_MS = 10 * 60 * 1000;
 

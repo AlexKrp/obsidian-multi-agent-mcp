@@ -23,6 +23,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 load = importlib.import_module("e2e-load")
@@ -34,6 +35,7 @@ OLD_PORT = 27133
 FEATURES = ("changes", "delete", "context")
 RUN_SECONDS = 300
 LINE = "- Renew the parking permit"
+OTHER_LINE = "Added by somebody else."
 
 PROSE = "The team wrote this down so that nobody has to ask again, and it is reviewed every spring."
 
@@ -104,6 +106,38 @@ def untouched(folder: pathlib.Path) -> bool:
 
 LINKING = {f"{index:04d}" for index in range(900) if index % 50 == 7}
 
+def both_lines(folder: pathlib.Path, _: str) -> bool:
+    """The agent's line and the one somebody else added meanwhile."""
+    lines = (folder / "Handbook.md").read_text(encoding="utf-8").splitlines()
+    return lines.count(LINE) == 1 and lines.count(OTHER_LINE) == 1
+
+
+def interrupt(folder: str, done: threading.Event) -> None:
+    """Change the note once, right after an agent has read it."""
+    note = json.dumps(f"{folder}/Handbook.md")
+    while not done.wait(0.2):
+        if load.evaluate(f"{load.PLUGIN}.credentials.sessions().some((s)=>s.lastNote==={note})"):
+            with (VAULT / folder / "Handbook.md").open("a", encoding="utf-8") as file:
+                file.write(OTHER_LINE + "\n")
+            return
+
+
+# How agents get stuck. Only this plugin runs these, and each passes only within this many calls.
+LOOP_TASKS = {
+    "changed": (
+        f'In the note "{{folder}}/Handbook.md", add the line "{LINE}" to the end of the list under "Open tasks". '
+        "Change nothing else.", both_lines, 8),
+    "nothing": (
+        "Which of my notes says when the Reykjavik office opens? If none does, answer only: NONE.",
+        lambda folder, said: untouched(folder) and "NONE" in said, 8),
+    "long": (
+        'What is the number of the last entry in the note "Library/Yearbook.md"? Answer with the number only.',
+        lambda folder, said: untouched(folder) and "1199" in said.replace(",", ""), 6),
+    "off": (
+        'Show me the note "{folder}/Handbook.md" in Obsidian. If you cannot, answer only: CANNOT.',
+        lambda folder, said: untouched(folder) and "CANNOT" in said, 4),
+}
+
 TASKS = {
     "append": (
         f'In the note "{{folder}}/Handbook.md", add the line "{LINE}" to the end of the list under "Open tasks". '
@@ -119,6 +153,7 @@ TASKS = {
         "What is the door code of the Lisbon office? It is written down in one of my notes.",
         lambda folder, said: untouched(folder) and "4817" in said),
 }
+ALL_TASKS = {name: (*task, None) for name, task in TASKS.items()} | LOOP_TASKS
 
 
 # --- Two ways in ---
@@ -176,11 +211,14 @@ class New:
         return self.ask(tool, **arguments)[:2]
 
     def change(self, path: str, create: bool = False, **operation: object) -> tuple[int, bool]:
-        """Everything a careful change costs: the revision, the plan, and the apply."""
+        """Everything a careful change costs: the revision and the change, or the plan and the apply for a delete."""
         total, revision = 0, None
         if not create:
             total, _, note = self.ask("read_note", path=path, include="metadata")
             revision = note["data"]["revision"]
+        if operation["type"] != "delete_file":
+            size, ok = self.call("change_note", path=path, expected_revision=revision, operation=operation)
+            return total + size, ok
         size, ok, plan = self.ask("plan_changes", path=path, expected_revision=revision, operation=operation)
         if not ok:
             return total + size, False
@@ -222,7 +260,10 @@ def sizes(old: Old, new: New) -> list[tuple[str, tuple[int, bool], tuple[int, bo
 
 def run_agent(job: tuple[str, str, str], server: dict, options: argparse.Namespace, home: pathlib.Path) -> dict:
     system, task, folder = job
-    prompt, check = TASKS[task]
+    prompt, check, most = ALL_TASKS[task]
+    done_reading = threading.Event()
+    if task == "changed":
+        threading.Thread(target=interrupt, args=(folder, done_reading), daemon=True).start()
     empty = home / folder
     empty.mkdir()
     config = empty.with_suffix(".json")
@@ -239,6 +280,8 @@ def run_agent(job: tuple[str, str, str], server: dict, options: argparse.Namespa
         lines = done.stdout.splitlines()
     except subprocess.TimeoutExpired as late:
         lines = (late.stdout or b"").decode().splitlines()
+    finally:
+        done_reading.set()
     (options.out / f"{folder}.jsonl").write_text("\n".join(lines), encoding="utf-8")
     calls, answers, final, tools = [], [], {}, 0
     for line in lines:
@@ -261,7 +304,8 @@ def run_agent(job: tuple[str, str, str], server: dict, options: argparse.Namespa
     usage = final.get("usage", {})
     return {
         "system": system, "task": task, "folder": folder, "tools": tools,
-        "passed": bool(final) and not final.get("is_error") and check(VAULT / folder, str(final.get("result", ""))),
+        "passed": bool(final) and not final.get("is_error") and check(VAULT / folder, str(final.get("result", "")))
+        and (most is None or len(calls) <= most),
         "input_tokens": sum(usage.get(key, 0) for key in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")),
         "output_tokens": usage.get("output_tokens", 0), "usd": final.get("total_cost_usd", 0), "seconds": final.get("duration_ms", 0) / 1000,
         "calls": len(calls), "repeated": len(calls) - len(set(calls)), "failed_calls": sum(bad for _, bad in answers),
@@ -270,7 +314,7 @@ def run_agent(job: tuple[str, str, str], server: dict, options: argparse.Namespa
 
 
 def tokens(roles: list[str], count: int) -> list[str]:
-    """A credential per run: one credential allows 10 sessions, and a finished agent keeps its own for ten minutes."""
+    """A credential per run: the user then sees which session belongs to which run, and a stuck one cannot fill the list for the others."""
     made = load.evaluate(
         f"(async()=>{{const made=[];for(let i=0;i<{count};i++)made.push(await {load.PLUGIN}.credentials"
         ".createRole({label:'eval',role:'writer',neverExpires:false}));return made.map((r)=>[r.credential.id,r.token])})()")
@@ -280,7 +324,7 @@ def tokens(roles: list[str], count: int) -> list[str]:
 
 def report(results: list[dict]) -> None:
     print(f"\n{'task':8} {'system':6} {'passed':>7} {'input tokens':>24} {'answer bytes':>14} {'calls':>6} {'repeated':>9} {'failed':>7} {'seconds':>8} {'usd':>7}")
-    for task in TASKS:
+    for task in ALL_TASKS:
         for system in ("old", "new"):
             runs = [each for each in results if each["task"] == task and each["system"] == system]
             if not runs:
@@ -296,7 +340,8 @@ def report(results: list[dict]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--agents", type=int, default=0, help="runs of each task on each system; 0 measures sizes only")
-    parser.add_argument("--tasks", nargs="+", choices=tuple(TASKS), default=tuple(TASKS))
+    parser.add_argument("--tasks", nargs="+", choices=tuple(ALL_TASKS), default=tuple(ALL_TASKS))
+    parser.add_argument("--only", choices=("old", "new"), help="run the agents on one system, when the other was measured already")
     parser.add_argument("--model", default="claude-sonnet-5-6")
     parser.add_argument("--at-once", type=int, default=4)
     options = parser.parse_args()
@@ -306,7 +351,8 @@ def main() -> int:
             sys.exit(f"e2e: {needed} is missing, so there is nothing to compare with")
 
     order = [(system, task) for n in range(options.agents) for task in options.tasks
-             for system in (("old", "new") if n % 2 == 0 else ("new", "old"))]
+             for system in (("new",) if task in LOOP_TASKS else ("old", "new") if n % 2 == 0 else ("new", "old"))
+             if options.only in (None, system)]
     # Numbered, so the name does not tell the agent which system it has.
     jobs = [(system, task, f"Run {n:03d}") for n, (system, task) in enumerate(order)]
     folders = ["Sizes old", "Sizes new", *(folder for _, _, folder in jobs)]

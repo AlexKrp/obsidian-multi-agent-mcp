@@ -27,23 +27,10 @@
             ]
           },
           "heading": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
-            "minItems": 1,
-            "maxItems": 6,
-            "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-            "example": [
-              "Project A",
-              "Tasks"
-            ]
+            "$ref": "#/components/schemas/HeadingPath"
           },
           "content": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            "$ref": "#/components/schemas/MarkdownText"
           }
         },
         "required": [
@@ -874,7 +861,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Answers to what the template asks, by question. Leave it out at first: a refusal names the question and its choices. Then plan again with that answer and the earlier ones.",
+            "description": "Answers to what the template asks, by question. Leave it out at first: a refusal names the question and its choices. Then try again with that answer and the earlier ones.",
             "example": {
               "Choose domain": "testing"
             }
@@ -885,7 +872,7 @@
           "template"
         ],
         "additionalProperties": false,
-        "description": "Create a note from a Templater template. The template runs while planning, and the diff shows what it made. Needs the \"templates\" feature."
+        "description": "Create a note from a Templater template, which runs at once. plan_changes shows what it made. Needs the \"templates\" feature."
       },
       "DailyNote": {
         "type": "object",
@@ -1151,6 +1138,20 @@
           "unparseable"
         ]
       },
+      "HeadingPath": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minItems": 1,
+        "maxItems": 6,
+        "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+        "example": [
+          "Project A",
+          "Tasks"
+        ]
+      },
       "Health": {
         "type": "object",
         "properties": {
@@ -1262,23 +1263,10 @@
             ]
           },
           "heading": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
-            "minItems": 1,
-            "maxItems": 6,
-            "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-            "example": [
-              "Project A",
-              "Tasks"
-            ]
+            "$ref": "#/components/schemas/HeadingPath"
           },
           "content": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            "$ref": "#/components/schemas/MarkdownText"
           }
         },
         "required": [
@@ -1299,23 +1287,10 @@
             ]
           },
           "heading": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
-            "minItems": 1,
-            "maxItems": 6,
-            "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-            "example": [
-              "Project A",
-              "Tasks"
-            ]
+            "$ref": "#/components/schemas/HeadingPath"
           },
           "content": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            "$ref": "#/components/schemas/MarkdownText"
           }
         },
         "required": [
@@ -1494,16 +1469,20 @@
           "notes"
         ]
       },
+      "MarkdownText": {
+        "type": "string",
+        "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+      },
       "MetadataPropertyCondition": {
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
             "minLength": 1,
-            "description": "Property name. An empty name is refused rather than matching every note."
+            "description": "Property name."
           },
           "equals": {
-            "description": "The value to match. Compared against a third-party index whose value type is unknown, so it is narrowed by core rather than typed by this contract."
+            "description": "The value to match."
           }
         },
         "required": [
@@ -2409,22 +2388,10 @@
             ]
           },
           "heading": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
-            "minItems": 1,
-            "maxItems": 6,
-            "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
-            "example": [
-              "Project A",
-              "Tasks"
-            ]
+            "$ref": "#/components/schemas/HeadingPath"
           },
           "content": {
-            "type": "string",
-            "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            "$ref": "#/components/schemas/MarkdownText"
           }
         },
         "required": [
@@ -3218,7 +3185,7 @@
         "properties": {
           "path_prefix": {
             "type": "string",
-            "description": "Vault-relative prefix, normalised in the delegated form before comparison, so a prefix written in another Unicode form still matches. The vault root is the empty string, which matches everything.",
+            "description": "Only this folder, subfolders included. An empty text means the whole vault.",
             "example": "Projects/"
           },
           "tags": {
@@ -3227,12 +3194,12 @@
               "type": "string"
             },
             "maxItems": 32,
-            "description": "Tags that must all be present. Each matches on a segment boundary: `project` matches `#project` and `#project/obsidian`, never `#projectile`. The leading `#` is optional. At most 32 values."
+            "description": "Tags a note must all have. `project` also finds `project/obsidian`. At most 32."
           },
           "properties": {
             "type": "object",
             "additionalProperties": {},
-            "description": "Frontmatter values that must match exactly, as a name-to-value map. Applied against the metadata cache before any file is read, and therefore eventually consistent: a note whose properties changed moments ago may be missed. That staleness is reported in meta.scan. Drop the filters for exactness.",
+            "description": "Properties that must have exactly these values, by name. From the index, so a note changed a moment ago may be missed.",
             "example": {
               "status": "active"
             }
@@ -3240,7 +3207,7 @@
           "modified_after": {
             "type": "integer",
             "minimum": 0,
-            "description": "Epoch milliseconds; a candidate must have been modified at or after this. A number rather than an ISO string because this is a comparison and core holds no date-format opinion."
+            "description": "Only notes modified at or after this time, in epoch milliseconds."
           }
         },
         "additionalProperties": false

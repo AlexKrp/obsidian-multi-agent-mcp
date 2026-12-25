@@ -88,9 +88,10 @@ belong to no session.
 ### How a session opens
 
 - **MCP:** the client's config holds the role credential, and every `/mcp` request carries it.
-  The agent calls the `open_session` tool once and passes the returned id as `session` to
-  every tool that reads the vault. The id is a name, not a secret: it works only together
-  with the role credential that opened it. A missing, unknown, ended, or foreign id is
+  A tool called without `session` opens one and names it in a warning, and the agent passes that
+  id on every later call. `open_session` does the same for an agent that wants a name the user can
+  recognise. The id is a name, not a secret: it works only together
+  with the role credential that opened it. An unknown, ended, or foreign id is
   refused with one answer, `AUTH_REQUIRED` and an `open_session` hint. The token
   `POST /v1/sessions` returns never appears in an MCP result, because an agent's
   transcript would keep it.
@@ -109,10 +110,11 @@ and journalled as an untrusted hint, never used to decide anything.
 - **Outlive its role credential.** Revoking or expiring the role ends its sessions on
   their next request.
 
-At most **10 sessions** may be live per role credential, twice the supported team, so
-crashed agents do not lock out new ones while they time out. At the cap, the stalest session
+At most **30 sessions** may be live per role credential, so that a team whose short agents come and go, and
+crashed ones, do not lock out new ones while they time out. An agent that never passes its id on cannot fill
+them: after five sessions that no agent has named, calls without one share those five. At the cap, the stalest session
 is ended to make room if it has been unused for **ten minutes**; an agent ended this way
-opens another. If none is that old, the eleventh is refused with `RATE_LIMITED`. Without a cap, one agent could open sessions to multiply its own
+opens another. If none is that old, the next one is refused with `RATE_LIMITED`. Without a cap, one agent could open sessions to multiply its own
 read budget. Both numbers are provisional.
 
 ### Agents may share a role credential
@@ -123,7 +125,7 @@ should be revocable separately.
 
 **One limit on visibility:** a session is whatever id the agent passes, so two agents
 that share an id look like one. MCP subagents share a connection but not a session: each
-calls `open_session` for itself. Sharing affects visibility and rate limits, never permissions.
+gets its own. Sharing affects visibility and rate limits, never permissions.
 
 ### What the user sees
 

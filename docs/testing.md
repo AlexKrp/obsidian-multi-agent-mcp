@@ -265,8 +265,11 @@ size of each answer in about 15 seconds. The second also gives Claude four tasks
 answer, not what the agent claims. That uses the Claude limits of whoever runs it: 24 runs cost about 2.50 USD.
 
 It needs a running instance and the built siblings `../obsidian-api` and `../obsidian-mcp-rest`, which it runs unchanged and
-only in the isolated Obsidian. It removes its own notes at the end. Each agent run gets its own credential, because one credential
-allows 10 sessions and a finished agent keeps its session for ten minutes.
+only in the isolated Obsidian. It removes its own notes at the end. Each agent run gets its own credential, so a stuck one
+cannot fill the list of sessions for the others.
+
+Four tasks are about loops, and only this plugin runs them: a note that somebody changes halfway, a search that finds
+nothing, a note too long for one answer, and a feature that is off. They pass only within a set number of calls.
 
 #### The guard, and why it is this shape
 

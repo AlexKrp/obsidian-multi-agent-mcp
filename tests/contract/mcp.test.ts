@@ -1,104 +1,12 @@
-/**
- * The MCP adapter, through the official client, the real app, and the real credential store.
- *
- * There is no socket: the client's `fetch` is the endpoint's.
- */
+/** The MCP adapter: what an agent sees through `/mcp`. */
 
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import type { App } from 'obsidian';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { createMcpEndpoint } from '../../src/adapters/mcp/endpoint.js';
-import { createApp, type AppServices } from '../../src/adapters/http/app.js';
-import { CredentialStore, type RoleCredential } from '../../src/core/auth/credentials.js';
 import { breakingToolChanges, renderMcpTools } from '../../src/contract/mcp-tools.js';
-import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
-import type { FeatureId } from '../../src/toggles.js';
 import { MAX_CHANGE_BODY_BYTES, MAX_REQUEST_BODY_BYTES } from '../../src/core/limits.js';
-import { createObsidianAppPort } from '../../src/integrations/obsidian-app.js';
-import { createSmartConnectionsPort } from '../../src/integrations/obsidian-smart-connections.js';
-import { openChanges } from '../support/changes-harness.js';
-import { mockVaultServices, portsOver } from './fixtures.js';
+import { MCP_URL, PLAN_A, setUp, type Envelope } from '../support/mcp-harness.js';
 
-const URL_ = 'http://127.0.0.1:27124/mcp';
-
-interface Envelope {
-	readonly ok: boolean;
-	readonly data: Record<string, unknown>;
-	readonly error: { readonly code: string; readonly recovery: { readonly action: string; readonly tool?: string } | null };
-	readonly meta: Record<string, unknown>;
-}
-
-const PLAN_A = '# Plan\n\nShip the release plan. [[Beta]]';
-
-async function setUp(
-	on: { rest: boolean; mcp: boolean } = { rest: true, mcp: true },
-	features: readonly FeatureId[] = ['context', 'changes', 'delete'],
-	as: RoleCredential['role'] = 'writer',
-) {
-	let saved: readonly RoleCredential[] = [];
-	const changes = await openChanges({ files: [{ path: 'Plan A.md', content: PLAN_A }, { path: 'Beta.md', content: '# Beta' }] });
-	const { journal } = changes;
-	const store = new CredentialStore(
-		{
-			read: () => saved,
-			write: (next) => {
-				saved = next;
-				return Promise.resolve();
-			},
-		},
-		() => Date.now(),
-	);
-	const log = { error: vi.fn(), debug: vi.fn() };
-	const services: AppServices = {
-		...mockVaultServices(),
-		log,
-		vault: portsOver(changes.mock),
-		semantic: createSmartConnectionsPort(changes.mock as unknown as App),
-		obsidian: createObsidianAppPort(changes.mock as unknown as App, () => null),
-		changes: changes.service,
-		journal,
-		transport: { enabled: (id) => on[id] },
-		auth: store,
-		sessions: store,
-		features: { enabled: () => features, dependencies: () => NO_DEPENDENCIES },
-	};
-	const mcp = createMcpEndpoint(services, store);
-	const rest = createApp(services);
-	const role = await store.createRole({ label: 'team', role: as, neverExpires: false });
-
-	const connect = async (mode: 'legacy' | 'auto' = 'auto', token = role.token) => {
-		const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode } });
-		await client.connect(
-			new StreamableHTTPClientTransport(new URL(URL_), {
-				fetch: (input, init) => mcp.fetch(new Request(input, init)),
-				// `host` because there is no socket to add it.
-				requestInit: { headers: { host: '127.0.0.1:27124', authorization: `Bearer ${token}` } },
-			}),
-		);
-		// Listed first, because the client then checks every success against its output schema.
-		const { tools } = await client.listTools();
-		const call = async (name: string, args: Record<string, unknown> = {}) => {
-			const result = await client.callTool({ name, arguments: args });
-			const envelope = result.structuredContent as Envelope;
-			expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(envelope) }]);
-			expect(result.isError === true).toBe(!envelope.ok);
-			return envelope;
-		};
-		const open = async (name?: string) =>
-			String((await call('open_session', name === undefined ? {} : { name })).data['credential_id']);
-		return { client, tools, call, open };
-	};
-	const post = (headers: Record<string, string> = {}, body: string = '{}') =>
-		mcp.fetch(
-			new Request(URL_, {
-				method: 'POST',
-				headers: { host: '127.0.0.1:27124', authorization: `Bearer ${role.token}`, 'content-type': 'application/json', ...headers },
-				body,
-			}),
-		);
-	return { store, journal, log, changes, mcp, rest, role, connect, post };
-}
+const WRITER_TOOLS = ['change_note', 'plan_changes', 'apply_changes', 'undo_changes'];
 
 describe.each(['legacy', 'auto'] as const)('a client in %s mode', (mode) => {
 	it('opens a session and reads a note as itself', async () => {
@@ -127,7 +35,7 @@ describe('sessions over one connection', () => {
 		]);
 	});
 
-	it('are refused identically when missing, malformed, unknown, ended, or another role\'s', async () => {
+	it('are refused identically when malformed, unknown, ended, or another role\'s', async () => {
 		const { store, journal, role, connect } = await setUp();
 		const { call, open } = await connect();
 		const ended = await open();
@@ -136,8 +44,8 @@ describe('sessions over one connection', () => {
 		const foreign = store.open(other.credential.id, null).session.id;
 
 		const errors = [];
-		for (const session of [undefined, 'x\ny', 'sess_00', ended, foreign, 7]) {
-			errors.push((await call('read_note', { ...(session === undefined ? {} : { session }), path: 'Beta.md' })).error);
+		for (const session of ['x\ny', 'sess_00', ended, foreign, 7]) {
+			errors.push((await call('read_note', { session, path: 'Beta.md' })).error);
 		}
 		expect(errors[0]).toMatchObject({ code: 'AUTH_REQUIRED', recovery: { action: 'open_session', tool: 'open_session' } });
 		expect(JSON.stringify(errors[0])).not.toContain('/v1/');
@@ -146,6 +54,41 @@ describe('sessions over one connection', () => {
 		}
 		const [entry] = journal.query({ limit: 1 }).entries;
 		expect(entry).toMatchObject({ actor: { actorId: role.credential.id }, detail: { transport: 'mcp', operation_id: 'read_note' } });
+	});
+
+	it('are opened by the first call, which names them', async () => {
+		const { store, journal, connect } = await setUp();
+		const { call } = await connect();
+		const first = await call('read_note', { path: 'Beta.md' });
+		const [{ id } = { id: '' }] = store.sessions();
+		expect(first).toMatchObject({ ok: true, meta: { warnings: [expect.stringContaining(id)] } });
+		expect(journal.query({ operation: 'session_opened', limit: 5 }).entries).toMatchObject([{ actor: { actorId: id } }]);
+
+		const second = await call('read_note', { session: id, path: 'Beta.md' });
+		expect(second.meta['warnings']).toEqual([]);
+		expect(store.sessions()).toMatchObject([{ id, reads: 2 }]);
+	});
+
+	it('stay few when an agent never names its own, and leave room for others', async () => {
+		const { store, connect } = await setUp();
+		const { call, open } = await connect();
+		for (let count = 0; count < 8; count += 1) {
+			expect((await call('read_note', { path: 'Beta.md' })).meta['warnings']).toContainEqual(expect.stringContaining('Your session is'));
+		}
+		expect(store.sessions()).toHaveLength(5);
+		expect(await open('lead')).toMatch(/^sess_/);
+	});
+
+	it('are there for twenty short agents in a row', async () => {
+		const { store, connect } = await setUp();
+		const { call } = await connect();
+		for (let agent = 0; agent < 20; agent += 1) {
+			const known = new Set(store.sessions().map(({ id }) => id));
+			await call('read_note', { path: 'Beta.md' });
+			const session = store.sessions().find(({ id }) => !known.has(id))?.id;
+			expect((await call('read_note', { session, path: 'Beta.md' })).ok).toBe(true);
+		}
+		expect(store.sessions()).toHaveLength(20);
 	});
 
 	it('end with the role credential', async () => {
@@ -185,14 +128,15 @@ describe('the tool list', () => {
 		}
 	});
 
-	it('asks for a session exactly where one is needed, and drops URL wording', async () => {
+	it('takes a session wherever one is used, and never insists on it', async () => {
 		const { tools } = await (await setUp()).connect();
 		const inputOf = (name: string) => tools.find((tool) => tool.name === name)?.inputSchema;
 		expect(inputOf('open_session')?.properties).not.toHaveProperty('session');
 		expect(inputOf('read_capabilities')?.required ?? []).toEqual([]);
-		expect(inputOf('read_note')?.required).toEqual(['session', 'path']);
-		for (const name of ['read_note_links', 'search_text', 'search_metadata', 'read_context', 'plan_changes', 'apply_changes', 'undo_changes']) {
-			expect(inputOf(name)?.required).toContain('session');
+		expect(inputOf('read_note')?.required).toEqual(['path']);
+		expect(inputOf('read_note')?.properties).toHaveProperty('session');
+		for (const { name, inputSchema } of tools) {
+			expect(inputSchema.required ?? [], name).not.toContain('session');
 		}
 		expect(inputOf('read_note')?.properties).not.toHaveProperty('max_results');
 		expect(JSON.stringify(tools.map(({ inputSchema }) => inputSchema))).not.toMatch(/percent-encoded|\/v1\//);
@@ -228,6 +172,44 @@ describe('the tool list', () => {
 		expect(JSON.stringify([opened, await call('read_capabilities')])).not.toContain('aic_');
 		expect(JSON.stringify(opened)).not.toContain(role.token);
 		expect(JSON.stringify(tools.map(({ outputSchema }) => outputSchema))).not.toContain('"token"');
+	});
+});
+
+describe('the tools a role sees', () => {
+	it('leaves out the ones that change notes for a reader, and still refuses them by name', async () => {
+		const { connect } = await setUp({ rest: true, mcp: true }, ['changes'], 'reader');
+		const { tools, call } = await connect();
+		const all = (await (await setUp()).connect()).tools.map(({ name }) => name);
+		expect(all.filter((name) => !tools.some((tool) => tool.name === name))).toEqual(WRITER_TOOLS);
+		const { error } = await call('change_note', { path: 'Beta.md', expected_revision: 'x', operation: { type: 'move_file', to_path: 'C.md' } });
+		expect(error.code).toBe('PERMISSION_DENIED');
+	});
+
+	it('costs an agent under 20 KB', async () => {
+		const { tools } = await (await setUp()).connect();
+		expect(JSON.stringify(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))).length).toBeLessThan(20_000);
+	});
+});
+
+describe('a call that is repeated', () => {
+	const warned = ({ meta }: Envelope): boolean => JSON.stringify(meta['warnings']).includes('exactly this');
+
+	it('gets a warning the third time the answer is the same, and starts over when it is not', async () => {
+		const { changes, connect } = await setUp();
+		const { call, open } = await connect();
+		const session = await open();
+		const ask = async () => warned(await call('read_note', { session, path: 'Beta.md' }));
+		expect([await ask(), await ask(), await ask(), await ask()]).toEqual([false, false, true, true]);
+		await changes.writer.edit('Beta.md', () => '# Beta, later');
+		expect([await ask(), await ask(), await ask()]).toEqual([false, false, true]);
+	});
+
+	it('is noticed when it is refused too, and never between two agents', async () => {
+		const { connect } = await setUp();
+		const { call, open } = await connect();
+		const [one, two] = [await open(), await open()];
+		const ask = async (session: string) => warned(await call('read_note', { session, path: 'None.md' }));
+		expect([await ask(one), await ask(two), await ask(one), await ask(two), await ask(one)]).toEqual([false, false, false, false, true]);
 	});
 });
 
@@ -504,6 +486,6 @@ describe('the endpoint', () => {
 	it.each(['GET', 'DELETE'])('answers %s with 405', async (method) => {
 		const { mcp, role } = await setUp();
 		const headers = { host: '127.0.0.1', authorization: `Bearer ${role.token}` };
-		expect((await mcp.fetch(new Request(URL_, { method, headers }))).status).toBe(405);
+		expect((await mcp.fetch(new Request(MCP_URL, { method, headers }))).status).toBe(405);
 	});
 });

@@ -119,27 +119,17 @@ const tagFilterList = z.array(z.string()).max(MAX_TAG_FILTER_VALUES).readonly();
 const textFiltersSchema = z
 	.strictObject({
 		path_prefix: z.string().optional().openapi({
-			description:
-				'Vault-relative prefix, normalised in the delegated form before comparison, so a prefix ' +
-				'written in another Unicode form still matches. The vault root is the empty string, ' +
-				'which matches everything.',
+			description: 'Only this folder, subfolders included. An empty text means the whole vault.',
 			example: 'Projects/',
 		}),
 		tags: tagFilterList.optional().openapi({
-			description:
-				'Tags that must all be present. Each matches on a segment boundary: `project` matches ' +
-				'`#project` and `#project/obsidian`, never `#projectile`. The leading `#` is optional. ' +
-				`At most ${String(MAX_TAG_FILTER_VALUES)} values.`,
+			description: `Tags a note must all have. \`project\` also finds \`project/obsidian\`. At most ${String(MAX_TAG_FILTER_VALUES)}.`,
 		}),
 		properties: z
 			.record(z.string(), z.unknown())
 			.optional()
 			.openapi({
-				description:
-					'Frontmatter values that must match exactly, as a name-to-value map. Applied against ' +
-					'the metadata cache before any file is read, and therefore eventually consistent: a ' +
-					'note whose properties changed moments ago may be missed. That staleness is reported ' +
-					'in meta.scan. Drop the filters for exactness.',
+				description: 'Properties that must have exactly these values, by name. From the index, so a note changed a moment ago may be missed.',
 				example: { status: 'active' },
 			}),
 		modified_after: z
@@ -148,10 +138,7 @@ const textFiltersSchema = z
 			.nonnegative()
 			.optional()
 			.openapi({
-				description:
-					'Epoch milliseconds; a candidate must have been modified at or after this. A number ' +
-					'rather than an ISO string because this is a comparison and core holds no date-format ' +
-					'opinion.',
+				description: 'Only notes modified at or after this time, in epoch milliseconds.',
 			}),
 	})
 	.openapi('TextSearchFilters');
@@ -181,12 +168,10 @@ const searchTextRequestSchema = z
 const metadataPropertySchema = z
 	.strictObject({
 		name: z.string().min(1).openapi({
-			description: 'Property name. An empty name is refused rather than matching every note.',
+			description: 'Property name.',
 		}),
 		equals: z.unknown().openapi({
-			description:
-				'The value to match. Compared against a third-party index whose value type is unknown, so ' +
-				'it is narrowed by core rather than typed by this contract.',
+			description: 'The value to match.',
 		}),
 	})
 	// Stated because the generator reads `unknown()` as optional, while parsing refuses its absence.

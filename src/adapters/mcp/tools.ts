@@ -15,228 +15,241 @@ interface ToolText {
 	/** The route's `operationId`. */
 	readonly name: string;
 	readonly description: string;
-	/** Whether the tool takes `session`. */
-	readonly session: 'none' | 'optional' | 'required';
+	/** Whether the tool takes `session`. With `opened`, a call without one gets one. */
+	readonly session: 'none' | 'optional' | 'opened';
 	/** Inputs left out because they do nothing useful for an agent. */
 	readonly without?: readonly string[];
-	/** Input descriptions that replace the route's. */
+	/** Input descriptions that replace the route's and the shared ones. */
 	readonly wording?: Readonly<Record<string, string>>;
+	/** Listed only for a role that may change notes. */
+	readonly forWriters?: true;
 	readonly changesNotes?: true;
 	/** It changes something, but no note. */
 	readonly acts?: true;
+	/** Input schemas that replace the route's, where that would repeat another tool. The app still checks the real one. */
+	readonly schemas?: Readonly<Record<string, Json>>;
 }
 
-const NOTE_PATH =
-	'The note to read, as a vault-relative path with its extension, such as "Projects/Roadmap.md". ' +
-	'Plain text: do not percent-encode it.';
+// Every agent pays for every word below at every step, so each one is here because an agent goes wrong without it.
+
+/** Inputs that mean the same in every tool that takes them. */
+const SHARED_WORDING: Readonly<Record<string, string>> = {
+	path: 'Vault-relative path with its extension, such as "Projects/Roadmap.md".',
+	path_prefix: 'Only this folder, subfolders included.',
+	max_response_bytes: 'Largest answer, in bytes.',
+	max_results: 'Most entries a page.',
+	cursor: 'meta.next_cursor of the page before.',
+	expected_revision: 'The revision you read, or new_revision of your last change to this note. Null only to create a note.',
+	idempotency_key: 'Use the change_id. The same key again never does it twice.',
+};
 
 const TOOL_TEXTS: readonly ToolText[] = [
 	{
 		name: 'open_session',
 		description:
-			'Open your own session on this Obsidian vault. Call it once, before any tool that reads notes, and ' +
-			'pass the returned data.credential_id as "session" on every later call. Each agent opens its own, ' +
-			'subagents included: never reuse or hand over an id, because the user sees one row per session. ' +
-			'A session ends after an hour unused; if a call answers AUTH_REQUIRED, open another.',
+			'Optional: the first answer of any tool names a session for you. Use this only to give yours a name the ' +
+			'user will see, such as "research-2". Pass data.credential_id as "session" on every later call. Every ' +
+			'agent, subagents included, has its own: never hand one over.',
 		session: 'none',
 		acts: true,
+		wording: { name: 'What the user sees, such as "research-2".' },
 	},
 	{
 		name: 'read_capabilities',
 		description:
-			'Report what this server can do: which features are on, the limits that apply, and, with a ' +
-			'session, what you may access. Use it when a call is refused with FEATURE_DISABLED, ' +
-			'PERMISSION_DENIED, or RATE_LIMITED, or to plan a large read. It reads no notes and costs no ' +
-			'read budget. It does not describe the vault content.',
+			'Which features are on, the limits, and what you may do. Use it after FEATURE_DISABLED, ' +
+			'PERMISSION_DENIED, or RATE_LIMITED. It says nothing about the notes.',
 		session: 'optional',
 	},
 	{
 		name: 'read_note',
 		description:
-			'Read one note whose path you know: its text, properties, tags, headings, link counts, and ' +
-			'revision. Pass include="metadata" to get everything except the text, which is much smaller. ' +
-			'Tags set in the properties are in properties.tags; the tags field lists only #tags in the text. ' +
-			'Costs one file read. If meta.truncated is true the answer is partial, and meta.omitted says what ' +
-			'is missing and why. A text over about 50,000 bytes does not fit: read it in parts with content_from, ' +
-			'starting at 0. With the offset of a heading, content_from reads from that heading on. It does not ' +
-			'list the links themselves: use read_note_links.',
-		session: 'required',
+			'Read one note: its text, properties, tags, headings, link counts, and the revision a change needs. If you ' +
+			'need one part of a note, read just that with section. If you do not know its headings, ' +
+			'include="metadata" gives everything but the text. "tags" holds the #tags in the text; the others are in ' +
+			'properties.tags. If meta.truncated is true, meta.omitted names what is missing. For the links ' +
+			'themselves use read_note_links.',
+		session: 'opened',
 		without: ['max_results'],
-		wording: { path: NOTE_PATH },
+		wording: {
+			include: '"metadata" for everything but the text.',
+			section:
+				'Only the text under this heading, subheadings included. Exactly as written, without the hashes. If ' +
+				'several headings read the same, put the ones above first: "Project A > Tasks".',
+			content_from:
+				'Only the text from this character on: 0, then content_range.to of the answer before, until it equals total.',
+		},
 	},
 	{
 		name: 'read_note_links',
 		description:
-			'List the links of one note. direction="out", the default, is what it links to; "in" is what links ' +
-			'to it; "both" is both. Use it to walk from one note to related ones. Incoming links walk the ' +
-			'whole link index, so ask for them only when you need them. path_prefix keeps the notes of one folder. ' +
-			'It returns paths, not note text, paged with meta.next_cursor.',
-		session: 'required',
-		wording: { path: NOTE_PATH },
+			'List what one note links to (direction "out", the default), what links to it ("in"), or "both". When only ' +
+			'one folder matters, set path_prefix. Paths, not text. If meta.next_cursor is present there are more.',
+		session: 'opened',
+		wording: {
+			direction: '"out", "in", or "both".',
+			max_inbound_rows: 'Leave it out.',
+		},
 	},
 	{
 		name: 'search_text',
 		description:
-			'Find notes by the words in them. Every word must appear somewhere, in any order, and may be part ' +
-			'of a longer word; there are no phrases and no search by meaning, so try other wordings, or ' +
-			'search_semantic, before concluding that nothing exists. Filter by folder or tag when you can: each candidate costs a file ' +
-			'read, and one search reads at most 2,000. Results are paths with short ' +
-			'snippets: open the good ones with read_note. If meta.next_cursor is present, it gets the next page. ' +
-			'If meta.scan.resume_at is present, not every note was read: wait meta.scan.retry_after_ms, then ' +
-			'repeat the call with that value as resume_at. Only then can you say that nothing exists.',
-		session: 'required',
+			'Find notes by words. Every word must appear, in any order, and may be part of a longer word; there are no ' +
+			'phrases. Filter by folder or tag when you can: every candidate costs a file read. Results are paths with ' +
+			'snippets. If meta.next_cursor is present there are more. If meta.scan.resume_at is present, not every ' +
+			'note was read: wait meta.scan.retry_after_ms and repeat the call with that resume_at before you say that ' +
+			'nothing exists. If nothing is found, try other words, or search_semantic.',
+		session: 'opened',
 		wording: {
-			query:
-				'Space-separated words, all of which must appear. An empty query is refused: use search_metadata ' +
-				'to list notes without words.',
+			query: 'Words, separated by spaces. Not empty: search_metadata lists notes without words.',
+			resume_at: 'meta.scan.resume_at of a search that stopped early, with everything else unchanged.',
 		},
 	},
 	{
 		name: 'search_metadata',
 		description:
-			'Find notes by tags or by one property, such as {"name": "status", "equals": "draft"}, without ' +
-			'reading any note text. Neither is needed: a folder in path_prefix, or nothing at all, lists notes. ' +
-			'meta.scan.files_matched counts every match, so ask with max_results 1 when you only need the number. ' +
-			'It is the cheap search: prefer it when the question is about how notes are labelled. It cannot ' +
-			'match words inside a note: use search_text. Results are paths, paged with meta.next_cursor.',
-		session: 'required',
+			'Find notes by folder, tags, or one property, such as {"name": "status", "equals": "draft"}, without ' +
+			'reading them. With no filter it lists every note. meta.scan.files_matched counts all matches, so ask for ' +
+			'max_results 1 when you only need the number. For words inside notes use search_text.',
+		session: 'opened',
+		wording: { tags: 'Tags a note must all have. "project" also finds "project/obsidian".' },
 	},
 	{
 		name: 'read_context',
 		description:
-			'Read one note together with what surrounds it, in one call: choose any of content, properties, ' +
-			'headings, links, and neighbours. Use it instead of several read_note and read_note_links calls ' +
-			'when you need a note and its place in the vault. State your purpose: it is logged for the user. ' +
-			'Parts that do not fit are named in meta.omitted. "similar" is not available yet.',
-		session: 'required',
-		wording: { path: NOTE_PATH },
+			'Read one note with what surrounds it, in one call: any of content, properties, headings, links, and ' +
+			'neighbours, which are the notes linked with it, with excerpts.',
+		session: 'opened',
+		wording: {
+			purpose: 'Why you read it. The user can see this.',
+			include: 'Any of content, properties, headings, links, neighbours.',
+			max_results: 'Most neighbours.',
+		},
 	},
 	{
 		name: 'list_folder',
 		description:
-			'List what is directly inside one folder: subfolders, each with how many notes it holds, and files, ' +
-			'also ones that are not notes. Leave out path for the top of the vault. Use it to learn how a vault is ' +
-			'organised, or where a new note belongs. It costs no read budget. To list all notes under a folder, ' +
-			'use search_metadata with path_prefix.',
-		session: 'required',
+			'List what is directly in one folder: subfolders with their number of notes, and files. For every note ' +
+			'under a folder use search_metadata with path_prefix.',
+		session: 'opened',
+		wording: { path: 'The folder. Leave it out for the top of the vault.' },
 	},
 	{
 		name: 'list_tags',
 		description:
-			'List the tags in use and how many notes have each, most used first. Use it before filtering by tag, ' +
-			'or before tagging a note, so that you use the spelling this vault uses. It reads no notes.',
-		session: 'required',
+			'Tags in use and how many notes have each, most used first. Look here before you filter by a tag or add one, ' +
+			'to use the spelling this vault uses.',
+		session: 'opened',
 	},
 	{
 		name: 'list_properties',
 		description:
-			'List the property names in use and how many notes have each, most used first. Use it before searching ' +
-			'by property or setting one, so that you use the name this vault uses. Names only, not values.',
-		session: 'required',
+			'Property names in use and how many notes have each, most used first. Look here before you search by a ' +
+			'property or set one.',
+		session: 'opened',
 	},
 	{
 		name: 'find_daily_note',
 		description:
-			"Say where the user's daily note is, for today or another day, and whether it exists. Use it whenever " +
-			'the user says "today\'s note", and never guess the path. It creates nothing: if exists is false and ' +
-			'you should write to it, create it at that path with plan_changes: create_from_template with template_path if ' +
-			'there is one, or else create_file. If the template cannot be used, read it and fill it in yourself.',
-		session: 'required',
+			'Where the daily note is, for today or another day, and whether it exists. Never guess its path. It ' +
+			'creates nothing. If exists is false and you should write to it, create it at that path: with ' +
+			'create_from_template and template_path if there is one, otherwise with create_file. If the template ' +
+			'cannot be used, read it and fill it in yourself.',
+		session: 'opened',
+		wording: { date: "YYYY-MM-DD. Leave it out for the user's today." },
 	},
 	{
 		name: 'read_workspace',
-		description:
-			'Say which note the user has in front of them, and what else is open. Use it when they say "this note" ' +
-			'or "the note I have open". Paths only: read the text with read_note.',
-		session: 'required',
+		description: 'Which note the user has in front of them ("this note"), and what else is open. Paths only.',
+		session: 'opened',
 	},
 	{
 		name: 'open_note',
-		description:
-			'Show a note to the user in Obsidian. It changes what is on their screen, so do it only when they ask ' +
-			'to see or open something, not after every edit.',
-		session: 'required',
+		description: 'Show a note to the user in Obsidian. It changes their screen, so only when they ask to see something.',
+		session: 'opened',
 		acts: true,
 	},
 	{
 		name: 'search_semantic',
 		description:
-			'Find notes by meaning when you do not know the words they use, or pass related_to to find notes close to ' +
-			'one note, linked or not. Each result names its closest section: read just that with read_note and ' +
-			'content_from set to offset. The closest notes come back even when none fits, so judge the text, not the ' +
-			'score. For exact words, names, or codes use search_text. It needs a plugin the user may not have: on ' +
-			'FEATURE_DISABLED or INTEGRATION_UNAVAILABLE, use search_text.',
-		session: 'required',
+			'Find notes by meaning, or with related_to the ones closest to a note. Each result names its closest ' +
+			'section: read just that with read_note and content_from set to its offset. The closest come back even ' +
+			'when none fits, so judge the text, not the score. For exact words, or on FEATURE_DISABLED or ' +
+			'INTEGRATION_UNAVAILABLE, use search_text.',
+		session: 'opened',
+		wording: {
+			query: 'A question or a sentence. Send this or related_to.',
+			related_to: 'Path of a note.',
+			max_results: 'Most notes to return. There are no pages.',
+		},
 	},
 	{
 		name: 'change_note',
 		description:
 			'Make one change to one note, in one step. Read the note first, or only the section you will change, and ' +
-			'pass its revision. Choose the smallest operation that does the job. The answer confirms the change, so ' +
-			'there is no need to read the note again, and its new_revision is the expected_revision of your next ' +
-			'change to it. On REVISION_CONFLICT nothing was written: read and try again, at most twice, then report ' +
-			'it. After a lost answer send exactly the same call: it is never made twice. Report the change_id, ' +
-			'because undo_changes needs it.',
-		session: 'required',
+			'pass its revision. Choose the smallest operation that does the job. The answer confirms the change, so do ' +
+			'not read the note again; its new_revision is the expected_revision of your next change to it. On ' +
+			'REVISION_CONFLICT nothing was written: read and try again, at most twice, then report it. After a lost ' +
+			'answer send exactly the same call: it is never made twice. Report the change_id, because undo_changes ' +
+			'needs it.',
+		session: 'opened',
 		changesNotes: true,
+		forWriters: true,
 	},
 	{
 		name: 'plan_changes',
 		description:
-			'Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read ' +
-			'the note first and pass its revision as expected_revision; null is only for creating a note. Choose the ' +
-			'smallest operation that does the job: replace_file needs the whole text and is rarely right. ' +
-			'create_from_template runs one of the user\'s own templates; find them with list_folder. If it ' +
-			'asks something, the refusal names the question: answer from what the user said, or ask them. One ' +
-			'plan is one operation on one note. For another change to the same note, apply the first, then plan ' +
-			'with the new_revision it returned. A plan lasts ten minutes.',
-		session: 'required',
-		wording: {
-			expected_revision:
-				'The revision from read_note, or new_revision from your last change to this note. Null means the ' +
-				'note must not exist, which only create_file and create_from_template take.',
+			'The first of two steps, for replace_file and delete_file, or to see a diff before anything is written. For ' +
+			'everything else use change_note, whose operations this takes too. Then call apply_changes. A plan lasts ' +
+			'ten minutes.',
+		session: 'opened',
+		forWriters: true,
+		schemas: {
+			operation: {
+				type: 'object',
+				properties: { type: { type: 'string' } },
+				required: ['type'],
+				description: '{"type": "replace_file", "content": the whole new text}, {"type": "delete_file"}, or any operation of change_note.',
+			},
 		},
+		wording: { max_response_bytes: 'Longest diff to show, in bytes. A longer one is left out, and the plan is just as good.' },
 	},
 	{
 		name: 'apply_changes',
 		description:
-			'Write a planned change to the vault. It is written only if the note is still as it was when you ' +
-			'planned. On REVISION_CONFLICT nothing was written: read the note again, plan again on the new text, ' +
-			'and after two more failures stop and report it. If an answer is lost, repeat the same call with the ' +
-			'same key: it is never applied twice. Report the change_id with your result, because undoing needs it.',
-		session: 'required',
+			'Write a planned change. On REVISION_CONFLICT nothing was written: read the note and plan again, at most ' +
+			'twice, then report it. After a lost answer repeat the call. Report the change_id, because undo_changes needs it.',
+		session: 'opened',
 		changesNotes: true,
-		wording: {
-			idempotency_key:
-				'Unique text for this one change: use its change_id. Send the same key again after a lost answer.',
-		},
+		forWriters: true,
 	},
 	{
 		name: 'undo_changes',
 		description:
-			"Put a note back as it was before an applied change, yours or another agent's. It is refused with " +
-			'REVISION_CONFLICT if the note changed since, so undo several changes to one note newest first. An ' +
-			'undo is a change too, and its own change_id undoes it. Undoing create_file deletes the note, so it ' +
-			'needs the "delete" feature.',
-		session: 'required',
+			"Put a note back as it was before one change, yours or another agent's. It is refused if the note changed " +
+			'since, so undo several changes to one note newest first. An undo can be undone. Undoing create_file ' +
+			'deletes the note, which needs the "delete" feature.',
+		session: 'opened',
 		changesNotes: true,
-		wording: {
-			idempotency_key:
-				'Unique text for this one undo: use "undo " and the change_id. Send the same key again after a lost answer.',
-		},
+		forWriters: true,
+		wording: { idempotency_key: 'Use "undo " and the change_id. The same key again never does it twice.' },
 	},
 ];
 
 /** Claude Code writes a result over 50,000 characters to a file unless the tool declares more. */
 const MAX_RESULT_CHARS = LIMITS.max_bytes_per_response * 2;
 
-const SESSION_INPUT = { type: 'string', description: 'The data.credential_id your own open_session call returned.' };
+const SESSION_INPUT = { type: 'string', description: 'Your session id; omit it on your first call.' };
 
 /** One tool as listed, and the request that serves it. */
 export interface McpTool {
 	readonly listed: Tool;
 	readonly method: string;
 	readonly path: string;
+	/** Whether a call without a session gets one. */
+	readonly opensSession: boolean;
+	/** Listed only for a role that may change notes. */
+	readonly forWriters: boolean;
 }
 
 interface Operation {
@@ -276,10 +289,12 @@ export function buildTools(document: ToolSource): readonly McpTool[] {
 		return {
 			method: method.toUpperCase(),
 			path,
+			opensSession: text.session === 'opened',
+			forWriters: text.forWriters === true,
 			listed: {
 				name: text.name,
 				description: text.description,
-				inputSchema: { ...selfContained(inputOf(operation, text, components), components), type: 'object' },
+				inputSchema: { ...concise(selfContained(inputOf(operation, text, components), components)), type: 'object' },
 				outputSchema: selfContained(success?.content?.['application/json']?.schema ?? {}, components),
 				annotations:
 					text.changesNotes === true
@@ -299,19 +314,21 @@ function inputOf(operation: Operation, text: ToolText, components: Readonly<Reco
 		...(text.session === 'none' ? {} : { session: SESSION_INPUT }),
 		...Object.fromEntries(query.map(({ name, schema }) => [name, schema])),
 		...(body['properties'] as Json | undefined),
+		...text.schemas,
 	};
 	for (const name of text.without ?? []) {
 		delete properties[name];
 	}
-	for (const [name, description] of Object.entries(text.wording ?? {})) {
-		properties[name] = { ...(properties[name] as Json), description };
+	for (const [name, description] of Object.entries({ ...SHARED_WORDING, ...text.wording })) {
+		if (properties[name] !== undefined) {
+			properties[name] = { ...(properties[name] as Json), description };
+		}
 	}
 
 	return {
 		type: 'object',
 		properties,
 		required: [
-			...(text.session === 'required' ? ['session'] : []),
 			...query.filter(({ required }) => required === true).map(({ name }) => name),
 			...((body['required'] as readonly string[] | undefined) ?? []),
 		],
@@ -355,6 +372,33 @@ function selfContained(schema: Json, components: Readonly<Record<string, Json>>)
 	};
 	const root = copy(resolve(schema, components)) as Json;
 	return Object.keys(defs).length === 0 ? root : { ...root, $defs: defs };
+}
+
+/** Keywords that tell an agent nothing its description does not. The app checks them all the same. */
+const LEFT_TO_THE_APP = new Set(['example', 'examples', 'minLength', 'minItems']);
+
+/** An input schema without what an agent does not need. Only the top level still says that it takes no other field. */
+function concise(schema: Json): Json {
+	const copy = (value: unknown): unknown => {
+		if (Array.isArray(value)) {
+			return value.map(copy);
+		}
+		if (typeof value !== 'object' || value === null) {
+			return value;
+		}
+		return Object.fromEntries(
+			Object.entries(value)
+				.filter(
+					([key, inner]) =>
+						!LEFT_TO_THE_APP.has(key) &&
+						!(key === 'additionalProperties' && inner === false) &&
+						!(key === 'required' && Array.isArray(inner) && inner.length === 0),
+				)
+				// A property may hold any value, which takes a long schema to say and none to mean.
+				.map(([key, inner]) => [key, key === 'NoteProperty' ? {} : copy(inner)]),
+		);
+	};
+	return { ...(copy(schema) as Json), additionalProperties: false };
 }
 
 /** `Session` as MCP publishes it. The token is for REST, and an agent's transcript would keep it. */

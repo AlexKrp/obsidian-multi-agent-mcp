@@ -126,22 +126,36 @@ Contract first in each: the schema and its description, then the test that fails
 
 | Task | What | Proof | State |
 | --- | --- | --- | --- |
-| T-16 | Shorten the tool and parameter descriptions. No name, type, or limit changes | The tool list is under 20 KB, and `task e2e:eval -- --agents 3` gets no task wrong that it got right | open |
-| T-17 | Raise `MAX_SESSIONS_PER_ROLE`. First check what else relies on 10, and choose the number from that | 20 short agents in a row on one credential all get a session | open |
-| T-18 | Over MCP, a call without `session` opens one, and the answer names it. `open_session` stays, for an agent that wants a name | One call reads a note. Every read and change still belongs to one session. An agent that never passes the id on is told so, and cannot lock others out | open |
+| T-16 | Shorten the tool and parameter descriptions. No name, type, or limit changes | The tool list is under 20 KB, and `task e2e:eval -- --agents 3` gets no task wrong that it got right | done |
+| T-17 | Raise `MAX_SESSIONS_PER_ROLE`. First check what else relies on 10, and choose the number from that | 20 short agents in a row on one credential all get a session | done |
+| T-18 | Over MCP, a call without `session` opens one, and the answer names it. `open_session` stays, for an agent that wants a name | One call reads a note. Every read and change still belongs to one session. An agent that never passes the id on is told so, and cannot lock others out | done |
 | T-19 | `change_note`: plan and apply one small edit in one call, with the same revision check, idempotency, journal, and undo. Rewriting a whole note and deleting one keep the two steps | A stale revision writes nothing. The same key applies once. Undo works. `plan_changes` stays read-only | done |
-| T-20 | A `reader` credential does not see the tools that change notes. This reverses decision 4 of the [Phase 5b plan](2026-12-24-2258-phase-5b-mcp-write-tools.md) for roles only: switches can change while a client is connected, a role cannot | The list for each role. A call to a hidden tool still answers `PERMISSION_DENIED` | open |
+| T-20 | A `reader` credential does not see the tools that change notes. This reverses decision 4 of the [Phase 5b plan](2026-12-24-2258-phase-5b-mcp-write-tools.md) for roles only: switches can change while a client is connected, a role cannot | The list for each role. A call to a hidden tool still answers `PERMISSION_DENIED` | done |
 | T-21 | An agent can read one section of a long note, and is told how before it reads all of it | One section of a 30 KB note: under 3 KB | done |
 | T-22 | `read_note_links` takes `path_prefix`, for "which notes in this folder link here" | The eval's `links` task needs one read | done |
-| T-23 | The third identical call in a session with the same answer carries a warning. It is never refused | Two calls: no warning. Three: a warning. An edit in between starts the count again | open |
-| T-24 | Loop tasks in the eval: a note that changes halfway, a search without results, a note that is cut off, and a feature that is off. Each has a most number of calls | All pass within it | open |
+| T-23 | The third identical call in a session with the same answer carries a warning. It is never refused | Two calls: no warning. Three: a warning. An edit in between starts the count again | done |
+| T-24 | Loop tasks in the eval: a note that changes halfway, a search without results, a note that is cut off, and a feature that is off. Each has a most number of calls | All pass within it | done |
+
+**Measured after this part**, with the same tasks, notes, and model (Claude Sonnet 5.6), three runs each, all right. The older
+API and the first column are from the run before; it did not change.
+
+| Task | Older API | Before | After |
+| --- | --- | --- | --- |
+| Add a line to a 30 KB note | 56k tokens, 0.102 USD | 113k, 0.078 | 60k, 0.066 |
+| Change a word in two places | 95k, 0.148 | 114k, 0.085 | 60k, 0.067 |
+| Which notes in a folder link here | 90k, 0.089 | 116k, 0.071 | 27k, 0.022 |
+| Look up one fact | 17k, 0.018 | 66k, 0.030 | 26k, 0.026 |
+
+The four loop tasks passed three times out of three, in 1 to 5 calls. No call was repeated. The tool list went from 28.6 KB to
+20.0 KB for a `writer` and 12.1 KB for a `reader`. The lookup still costs more than on the older API, because 18 tools
+take more room than its own do.
 
 ### Part 5 — keep it that way, and finish
 
 | Task | What | Proof | State |
 | --- | --- | --- | --- |
-| T-12 | `tests/contract/token-safety.test.ts`: a vault with a long note, 900 backlinks, and a full folder. Every tool is called through MCP, with its default limit and with 2,000 bytes, and its answer measured. Plus the path of finding 5, following each hint to the end | The table below, as assertions. A new tool without a row fails | open |
-| T-13 | Docs: `write-model.md` (inspect, apply), `api-contract.md` (limits, `returned_items`, links, `PLAN_EXPIRED`, unknown fields), `context-retrieval.md` (left-out neighbours), `search.md` (cursors), and `agent-tools.md`. Module comments in `cursor.ts`, `text.ts`, `links.ts`, and `context/service.ts` that explain the old rules | `task docs:check` | open |
+| T-12 | `tests/contract/token-safety.test.ts`: a vault with a long note, 900 backlinks, and a full folder. Every tool is called through MCP, with its default limit and with 2,000 bytes, and its answer measured. Plus the path of finding 5, following each hint to the end | The table below, as assertions. A new tool without a row fails | done |
+| T-13 | Docs: `write-model.md` (inspect, apply), `api-contract.md` (limits, `returned_items`, links, `PLAN_EXPIRED`, unknown fields), `context-retrieval.md` (left-out neighbours), `search.md` (cursors), and `agent-tools.md`. Module comments in `cursor.ts`, `text.ts`, `links.ts`, and `context/service.ts` that explain the old rules | `task docs:check` | done |
 | T-14 | `task api:spec`, `task architecture:spec`, `task contract:check`, `task verify`, `task check` | All pass. `contract:check` reports no break | open |
 | T-15 | `task e2e:check` gains questions: a plan without the note text, an apply repeated with another key, a page after a real edit, and an unknown argument. Then `task e2e:load -- --writes --transport mcp` with five agents | All right in the isolated Obsidian. No lost update | open |
 

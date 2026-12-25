@@ -302,8 +302,8 @@
     {
       "path": "src/adapters/http/routes/changes.ts",
       "layer": "adapters",
-      "code_lines": 391,
-      "total_lines": 434,
+      "code_lines": 392,
+      "total_lines": 435,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -588,8 +588,8 @@
     {
       "path": "src/adapters/http/routes/search.ts",
       "layer": "adapters",
-      "code_lines": 423,
-      "total_lines": 641,
+      "code_lines": 408,
+      "total_lines": 626,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -765,11 +765,12 @@
     {
       "path": "src/adapters/mcp/endpoint.ts",
       "layer": "adapters",
-      "code_lines": 123,
-      "total_lines": 160,
+      "code_lines": 214,
+      "total_lines": 271,
       "external_imports": [
         "@modelcontextprotocol/server",
-        "hono"
+        "hono",
+        "node:crypto"
       ],
       "internal_imports": [
         "src/adapters/http/app.ts",
@@ -787,8 +788,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 326,
-      "total_lines": 368,
+      "code_lines": 358,
+      "total_lines": 412,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],
@@ -888,7 +889,7 @@
       "path": "src/core/auth/credentials.ts",
       "layer": "core",
       "code_lines": 261,
-      "total_lines": 347,
+      "total_lines": 348,
       "external_imports": [
         "node:crypto"
       ],
