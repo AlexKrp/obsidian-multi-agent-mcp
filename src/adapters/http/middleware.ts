@@ -135,6 +135,8 @@ export interface CallerIdentity {
 	readonly expiresAt: number | null;
 	/** What a session may not do although its credential may. */
 	readonly limit: SessionLimit | null;
+	/** The caller named a session that is not live, so this is only its role credential. */
+	readonly sessionEnded?: true;
 }
 
 /**
@@ -522,8 +524,11 @@ function authenticateStep(services: CheckServices): CheckStep {
 				return;
 			}
 			const tier = run.identity?.tier ?? null;
-			if (needs === 'role_or_session' ? tier !== null : run.identity !== null && (tier === 'scoped') === (needs === 'role')) {
+			if (needs === 'role_or_session' ? tier !== null && run.identity?.sessionEnded !== true : run.identity !== null && (tier === 'scoped') === (needs === 'role')) {
 				return;
+			}
+			if (needs === 'role_or_session' && run.identity?.sessionEnded === true) {
+				throw sessionEnded();
 			}
 			throw needs !== 'session' ? roleRequired() : sessionRequired(run.requirement.transport);
 		},
@@ -548,6 +553,14 @@ function sessionRequired(transport: TransportId): ApiError {
 			recovery: { action: 'open_session', parameters: { method: 'POST', path: '/v1/sessions' } },
 		},
 	);
+}
+
+/** Never a new session in its place: one without its opener would not be limited by it, or end with it. */
+function sessionEnded(): ApiError {
+	return new ApiError('AUTH_REQUIRED', 'The session you passed is not live. Call open_session without "session" to get a new one of your own.', {
+		retryable: false,
+		recovery: { action: 'open_session', tool: 'open_session' },
+	});
 }
 
 function roleRequired(): ApiError {

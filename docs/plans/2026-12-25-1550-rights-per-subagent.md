@@ -113,8 +113,8 @@ Contract first in each: the schema, then the failing test, then the code. Each p
 
 | Task | What | Proof | State |
 | --- | --- | --- | --- |
-| R-9 | `open_session` takes `session`, `rights`, and `folder`. A session opened for a subagent never joins the pool that agents without an id share. The tool list is chosen by role, as now. `endpoint.ts`, `tools.ts` | `tests/contract/mcp.test.ts`: an orchestrator and three subagents over one connection, one of them leaving out its id | open |
-| R-10 | New text for `open_session`, which now says "never hand one over", and one sentence in the server's instructions. A draft is 311 bytes longer and only 50 are free, so other texts get about 260 bytes shorter | The existing size test, with the limit unchanged | open |
+| R-9 | `open_session` takes `session`, `rights`, and `folder`. A session opened for a subagent never joins the pool that agents without an id share. The tool list is chosen by role, as now. `endpoint.ts`, `tools.ts` | `tests/contract/mcp.test.ts`: an orchestrator and three subagents over one connection, one of them leaving out its id | done |
+| R-10 | New text for `open_session`, which now says "never hand one over", and one sentence in the server's instructions. It is 307 bytes longer, and two texts that nearly every tool repeats got shorter: 19,990 bytes in all | The existing size test, with the limit unchanged | done |
 
 ### Part 4 — proof and docs
 

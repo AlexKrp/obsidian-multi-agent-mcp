@@ -195,8 +195,8 @@
     {
       "path": "src/adapters/http/middleware.ts",
       "layer": "adapters",
-      "code_lines": 442,
-      "total_lines": 1088,
+      "code_lines": 452,
+      "total_lines": 1101,
       "external_imports": [
         " +\n\t\t\t\t",
         "@hono/zod-openapi",
@@ -769,8 +769,8 @@
     {
       "path": "src/adapters/mcp/endpoint.ts",
       "layer": "adapters",
-      "code_lines": 238,
-      "total_lines": 298,
+      "code_lines": 240,
+      "total_lines": 300,
       "external_imports": [
         "@modelcontextprotocol/server",
         "hono",
@@ -793,8 +793,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 359,
-      "total_lines": 413,
+      "code_lines": 364,
+      "total_lines": 418,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],

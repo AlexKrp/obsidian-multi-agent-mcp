@@ -100,6 +100,65 @@ describe('sessions over one connection', () => {
 	});
 });
 
+describe('an orchestrator and its subagents, over one connection', () => {
+	const NOTE = 'Plan A.md';
+	const start = async () => {
+		const set = await setUp({ rest: true, mcp: true }, ['changes', 'delete'], 'lead');
+		const { call } = await set.connect();
+		const revision = async (path: string) => (await call('read_note', { path })).data['revision'];
+		const add = async (session: string | undefined, path = NOTE) =>
+			call('change_note', {
+				...(session === undefined ? {} : { session }), path, expected_revision: await revision(path),
+				operation: { type: 'append_to_section', content: `From ${String(session)}.` },
+			});
+		const openFor = async (args: Record<string, unknown>) => call('open_session', args);
+		const lead = String((await openFor({ name: 'lead', rights: 'write' })).data['credential_id']);
+		return { ...set, call, add, openFor, lead };
+	};
+
+	it('changes nothing before the user agrees, and then only within the rights each one got', async () => {
+		const { store, changes, add, openFor, lead, call } = await start();
+		expect((await add(lead)).error).toMatchObject({ code: 'PERMISSION_DENIED', retryable: false, recovery: { action: 'ask_user_to_allow_changes' } });
+		store.decide(lead, true);
+
+		const reads = String((await openFor({ session: lead, name: 'research' })).data['credential_id']);
+		const inX = await openFor({ session: lead, name: 'writer', rights: 'write', folder: 'X' });
+		expect(inX.data).toMatchObject({ folder: 'X', waiting_for_user: false });
+		const writes = String(inX.data['credential_id']);
+
+		expect((await add(lead)).ok).toBe(true);
+		expect((await add(reads)).error).toMatchObject({ code: 'PERMISSION_DENIED', recovery: { action: 'report_to_orchestrator' } });
+		expect((await add(writes)).error).toMatchObject({ code: 'PERMISSION_DENIED', recovery: { action: 'report_to_orchestrator', parameters: { folder: 'X' } } });
+		const made = await call('change_note', { session: writes, path: 'X/New.md', expected_revision: null, operation: { type: 'create_file', content: 'new' } });
+		expect(made.ok).toBe(true);
+		// Undoing a creation deletes, which is never passed on.
+		expect((await call('undo_changes', { session: writes, change_id: made.data['change_id'], idempotency_key: 'k' })).error.code).toBe('PERMISSION_DENIED');
+		expect(changes.text('X/New.md')).toBe('new');
+	});
+
+	it('gives nothing to a subagent that leaves its session out, however often it tries', async () => {
+		const { store, changes, add, lead } = await start();
+		store.decide(lead, true);
+		const before = changes.text(NOTE);
+		for (let tries = 0; tries < 8; tries += 1) {
+			expect((await add(undefined)).error).toMatchObject({ code: 'PERMISSION_DENIED', recovery: { action: 'open_session' } });
+		}
+		expect(changes.text(NOTE)).toBe(before);
+	});
+
+	it('refuses an orchestrator whose session has ended, instead of opening one outside its team', async () => {
+		const { store, openFor, lead } = await start();
+		store.decide(lead, true);
+		const helper = String((await openFor({ session: lead })).data['credential_id']);
+		store.end(lead);
+		const count = store.sessions().length;
+		for (const session of [lead, helper, 'sess_00', 'lead', 7, null]) {
+			expect((await openFor({ session, rights: 'read' })).error).toMatchObject({ code: 'AUTH_REQUIRED', recovery: { action: 'open_session' } });
+		}
+		expect(store.sessions()).toHaveLength(count);
+	});
+});
+
 describe('the tool list', () => {
 	it('names each tool after its route, and marks what is read-only', async () => {
 		const { tools } = await (await setUp()).connect();
@@ -131,7 +190,6 @@ describe('the tool list', () => {
 	it('takes a session wherever one is used, and never insists on it', async () => {
 		const { tools } = await (await setUp()).connect();
 		const inputOf = (name: string) => tools.find((tool) => tool.name === name)?.inputSchema;
-		expect(inputOf('open_session')?.properties).not.toHaveProperty('session');
 		expect(inputOf('read_capabilities')?.required ?? []).toEqual([]);
 		expect(inputOf('read_note')?.required).toEqual(['path']);
 		expect(inputOf('read_note')?.properties).toHaveProperty('session');

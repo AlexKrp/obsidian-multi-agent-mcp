@@ -1,14 +1,29 @@
 [
   {
     "name": "open_session",
-    "description": "Optional: the first answer of any tool names a session for you. Use this only to give yours a name the user will see, such as \"research-2\". Pass data.credential_id as \"session\" on every later call. Every agent, subagents included, has its own: never hand one over.",
+    "description": "Optional: the first answer of any tool opens a session for you. Use this to name yours, to ask for the right to change notes, or, with your own session, to open one for a subagent with fewer rights: put its data.credential_id in that subagent's task, and never your own. If waiting_for_user is true, tell the user to press Allow in Obsidian, then stop.",
     "inputSchema": {
       "type": "object",
       "properties": {
+        "session": {
+          "type": "string",
+          "description": "Yours, when opening one for a subagent."
+        },
         "name": {
           "type": "string",
           "maxLength": 64,
           "description": "What the user sees, such as \"research-2\"."
+        },
+        "rights": {
+          "type": "string",
+          "enum": [
+            "read",
+            "write"
+          ]
+        },
+        "folder": {
+          "type": "string",
+          "description": "With \"write\": changes only in this folder."
         }
       },
       "additionalProperties": false
@@ -131,7 +146,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         }
       },
       "additionalProperties": false
@@ -472,11 +487,11 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "path": {
           "type": "string",
-          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
+          "description": "Vault-relative path, such as \"Projects/Roadmap.md\"."
         },
         "include": {
           "type": "string",
@@ -853,11 +868,11 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "path": {
           "type": "string",
-          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
+          "description": "Vault-relative path, such as \"Projects/Roadmap.md\"."
         },
         "direction": {
           "type": "string",
@@ -1139,7 +1154,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "query": {
           "type": "string",
@@ -1534,7 +1549,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "property": {
           "$ref": "#/$defs/MetadataPropertyCondition"
@@ -1904,11 +1919,11 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "path": {
           "type": "string",
-          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
+          "description": "Vault-relative path, such as \"Projects/Roadmap.md\"."
         },
         "purpose": {
           "type": "string",
@@ -2277,7 +2292,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "path": {
           "type": "string",
@@ -2495,7 +2510,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "max_response_bytes": {
           "type": "integer",
@@ -2684,7 +2699,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "max_response_bytes": {
           "type": "integer",
@@ -2873,7 +2888,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "date": {
           "type": "string",
@@ -2976,7 +2991,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         }
       },
       "additionalProperties": false
@@ -3068,11 +3083,11 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "path": {
           "type": "string",
-          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
+          "description": "Vault-relative path, such as \"Projects/Roadmap.md\"."
         }
       },
       "required": [
@@ -3154,7 +3169,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "query": {
           "type": "string",
@@ -3509,11 +3524,11 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "path": {
           "type": "string",
-          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
+          "description": "Vault-relative path, such as \"Projects/Roadmap.md\"."
         },
         "expected_revision": {
           "type": [
@@ -3940,11 +3955,11 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "path": {
           "type": "string",
-          "description": "Vault-relative path with its extension, such as \"Projects/Roadmap.md\"."
+          "description": "Vault-relative path, such as \"Projects/Roadmap.md\"."
         },
         "expected_revision": {
           "type": [
@@ -4194,7 +4209,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "change_id": {
           "type": "string",
@@ -4334,7 +4349,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id; omit it on your first call."
+          "description": "Your session id, once you have one."
         },
         "change_id": {
           "type": "string",

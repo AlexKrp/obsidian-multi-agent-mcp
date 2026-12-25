@@ -71,7 +71,7 @@ export function requireFolder(paths: readonly (string | null)[], limit: SessionL
 	}
 	throw new ApiError('PERMISSION_DENIED', `This session can only change notes in ${folder}. ${NEXT_STEP[limit.why].text}`, {
 		retryable: false,
-		recovery: NEXT_STEP[limit.why].recovery,
+		recovery: { ...NEXT_STEP[limit.why].recovery, parameters: { folder } },
 		details: { folder },
 	});
 }

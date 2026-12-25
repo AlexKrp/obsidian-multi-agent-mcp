@@ -15,8 +15,8 @@ interface ToolText {
 	/** The route's `operationId`. */
 	readonly name: string;
 	readonly description: string;
-	/** Whether the tool takes `session`. With `opened`, a call without one gets one. */
-	readonly session: 'none' | 'optional' | 'opened';
+	/** With `opened`, a call without a session gets one. */
+	readonly session: 'optional' | 'opened';
 	/** Inputs left out because they do nothing useful for an agent. */
 	readonly without?: readonly string[];
 	/** Input descriptions that replace the route's and the shared ones. */
@@ -34,7 +34,7 @@ interface ToolText {
 
 /** Inputs that mean the same in every tool that takes them. */
 const SHARED_WORDING: Readonly<Record<string, string>> = {
-	path: 'Vault-relative path with its extension, such as "Projects/Roadmap.md".',
+	path: 'Vault-relative path, such as "Projects/Roadmap.md".',
 	path_prefix: 'Only this folder, subfolders included.',
 	max_response_bytes: 'Largest answer, in bytes.',
 	max_results: 'Most entries a page.',
@@ -47,12 +47,17 @@ const TOOL_TEXTS: readonly ToolText[] = [
 	{
 		name: 'open_session',
 		description:
-			'Optional: the first answer of any tool names a session for you. Use this only to give yours a name the ' +
-			'user will see, such as "research-2". Pass data.credential_id as "session" on every later call. Every ' +
-			'agent, subagents included, has its own: never hand one over.',
-		session: 'none',
-		without: ['rights', 'folder'],
+			'Optional: the first answer of any tool opens a session for you. Use this to name yours, to ask for the ' +
+			'right to change notes, or, with your own session, to open one for a subagent with fewer rights: put its ' +
+			'data.credential_id in that subagent\'s task, and never your own. If waiting_for_user is true, tell the ' +
+			'user to press Allow in Obsidian, then stop.',
+		session: 'optional',
 		acts: true,
+		schemas: {
+			session: { type: 'string', description: 'Yours, when opening one for a subagent.' },
+			rights: { type: 'string', enum: ['read', 'write'] },
+			folder: { type: 'string', description: 'With "write": changes only in this folder.' },
+		},
 		wording: { name: 'What the user sees, such as "research-2".' },
 	},
 	{
@@ -240,7 +245,7 @@ const TOOL_TEXTS: readonly ToolText[] = [
 /** Claude Code writes a result over 50,000 characters to a file unless the tool declares more. */
 const MAX_RESULT_CHARS = LIMITS.max_bytes_per_response * 2;
 
-const SESSION_INPUT = { type: 'string', description: 'Your session id; omit it on your first call.' };
+const SESSION_INPUT = { type: 'string', description: 'Your session id, once you have one.' };
 
 /** One tool as listed, and the request that serves it. */
 export interface McpTool {
@@ -312,7 +317,7 @@ function inputOf(operation: Operation, text: ToolText, components: Readonly<Reco
 	const body = resolve(operation.requestBody?.content['application/json']?.schema ?? {}, components);
 
 	const properties: Record<string, unknown> = {
-		...(text.session === 'none' ? {} : { session: SESSION_INPUT }),
+		session: SESSION_INPUT,
 		...Object.fromEntries(query.map(({ name, schema }) => [name, schema])),
 		...(body['properties'] as Json | undefined),
 		...text.schemas,
