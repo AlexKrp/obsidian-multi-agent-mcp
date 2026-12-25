@@ -166,6 +166,18 @@ describe('the diff', () => {
 		expect(diff).toEqual({ text: '@@ -2,7 +2,7 @@\n 2\n 3\n 4\n-5\n+five\n 6\n 7\n 8', additions: 1, deletions: 1 });
 	});
 
+	it('gives far-apart edits a hunk each, and close ones a shared hunk', () => {
+		const lines = Array.from({ length: 500 }, (_, index) => `line ${String(index)}`);
+		const edited = (...at: number[]): string => lines.map((line, index) => (at.includes(index) ? `${line}!` : line)).join('\n');
+		const far = diffOf(lines.join('\n'), edited(1, 498));
+		expect(far).toMatchObject({ additions: 2, deletions: 2 });
+		expect(far.text.split('\n').filter((line) => line.startsWith('@@'))).toEqual(['@@ -1,5 +1,5 @@', '@@ -496,5 +496,5 @@']);
+		const near = diffOf(lines.join('\n'), edited(10, 14));
+		expect(near).toMatchObject({ additions: 2, deletions: 2 });
+		expect(near.text.match(/@@ /g)).toHaveLength(1);
+		expect(near.text).toContain(' line 12\n');
+	});
+
 	it('shows a new note, and nothing for no change', () => {
 		expect(diffOf('', 'a\nb').text).toBe('@@ -0,0 +1,2 @@\n+a\n+b');
 		expect(diffOf('a', 'a').text).toBe('');

@@ -98,9 +98,9 @@ Contract first in each: the schema and its description, then the test that fails
 
 | Task | What | Proof | State |
 | --- | --- | --- | --- |
-| T-3 | `diffOf`: when as many lines were removed as added, compare them line by line, with one hunk for each group of changed lines and right counts. Otherwise one hunk, as now. Update the `shortcut:` comment | Two words at both ends of a 500-line note: two hunks, 2 added, 2 removed. `tests/unit/change-operations.test.ts` | open |
-| T-4 | `src/adapters/http/routes/changes.ts`: no diff for `create_file` and `delete_file`, a default of 4,000 bytes, and the warning. New wording for `diff`, the limit, and the tool description of `plan_changes` | Creating 20 KB and deleting 34 KB: under 1 KB each, with right counts and `truncated: false`. A long edit: null, named, with the warning, and shown when the limit is raised | open |
-| T-5 | `ChangeService.apply`: when the plan is gone but this role applied the change, and nothing undid it, return that record as a repeat. The warning no longer says "this key" | Same change, another key: 200, one line in the note. After an undo, or from another role: `PLAN_EXPIRED`. After a restart: still the first answer | open |
+| T-3 | `diffOf`: when as many lines were removed as added, compare them line by line, with one hunk for each group of changed lines and right counts. Otherwise one hunk, as now. Update the `shortcut:` comment | Two words at both ends of a 500-line note: two hunks, 2 added, 2 removed. `tests/unit/change-operations.test.ts` | done |
+| T-4 | `src/adapters/http/routes/changes.ts`: no diff for `create_file` and `delete_file`, a default of 4,000 bytes, and the warning. New wording for `diff`, the limit, and the tool description of `plan_changes` | Creating 20 KB and deleting 34 KB: under 1 KB each, with right counts and `truncated: false`. A long edit: null, named, with the warning, and shown when the limit is raised | done |
+| T-5 | `ChangeService.apply`: when the plan is gone but this role applied the change, and nothing undid it, return that record as a repeat. The warning no longer says "this key" | Same change, another key: 200, one line in the note. After an undo, or from another role: `PLAN_EXPIRED`. After a restart: still the first answer | done |
 
 `undo_changes` needs no such fix. A second undo with a new key meets the note already put back and is refused.
 

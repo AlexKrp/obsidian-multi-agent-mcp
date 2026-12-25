@@ -424,7 +424,7 @@
               "string",
               "null"
             ],
-            "description": "One unified diff hunk. Empty for a move. Null when it did not fit, and then meta.omitted says so."
+            "description": "Unified diff hunks. Empty for a move. Null for create_file and delete_file, whose text you have or can read. Null too when it did not fit, and then meta.omitted says so."
           },
           "additions": {
             "type": "integer",
@@ -2061,8 +2061,8 @@
           "max_response_bytes": {
             "type": "integer",
             "minimum": 1,
-            "default": 50000,
-            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+            "default": 4000,
+            "description": "The longest diff to show, in bytes. A longer one is left out, and the plan is just as good. Default 4000, maximum 50000."
           }
         },
         "required": [

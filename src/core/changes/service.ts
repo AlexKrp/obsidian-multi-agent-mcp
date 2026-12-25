@@ -69,7 +69,7 @@ export interface ChangePlan extends Effect {
 
 export interface ChangeResult {
 	readonly record: ChangeRecord;
-	/** True when this key was already used, so nothing was changed by this call. */
+	/** True when this was already done, so nothing was changed by this call. */
 	readonly replayed: boolean;
 }
 
@@ -150,6 +150,11 @@ export class ChangeService {
 			}
 			const plan = this.plans.get(change);
 			if (plan === undefined || plan.owner !== ownerOf(caller.actor) || plan.expiresAt <= this.deps.now()) {
+				// With another key too: an agent told to plan again would make the same change twice.
+				const standing = this.recent(Number.POSITIVE_INFINITY).find(({ record }) => record.change === change);
+				if (standing?.record.outcome === 'applied' && !standing.undone && ownerOf(standing.record.actor) === ownerOf(caller.actor)) {
+					return { record: standing.record, replayed: true };
+				}
 				throw this.planGone(change);
 			}
 			this.requireAvailable(plan.operation, caller.gate);
@@ -349,7 +354,7 @@ export class ChangeService {
 			'PLAN_EXPIRED',
 			this.appliedChange(change) === undefined
 				? 'This plan does not exist any more. Plans last ten minutes and end when Obsidian restarts.'
-				: 'This plan was already applied, with another idempotency key.',
+				: 'This plan was already applied, and undone since or applied by somebody else. Read the note first.',
 			{ retryable: false, recovery: { action: 'plan_again', tool: 'plan_changes' } },
 		);
 	}

@@ -12,10 +12,9 @@ import { scopeExtension, type Scope } from '../../../core/auth/scopes.js';
 import type { ChangeRecord } from '../../../core/changes/history.js';
 import { MAX_PLANS_PER_SESSION, type ChangeCaller, type ChangeResult, type ChangeService } from '../../../core/changes/service.js';
 import { success, successContent } from '../../../core/envelope.js';
-import { MAX_CHANGE_BODY_BYTES } from '../../../core/limits.js';
+import { MAX_BYTES_PER_RESPONSE, MAX_CHANGE_BODY_BYTES } from '../../../core/limits.js';
 import { ApiError } from '../../../errors.js';
 import type { ResolvedAppServices } from '../app.js';
-import { maxBytesField } from '../budget.js';
 import type { CallerState } from '../middleware.js';
 import { contentEnvelope, errorRefusal, jsonBody, readonlyArray, successEnvelope, SESSION_REFUSALS } from '../schema.js';
 import { actorOf, guardFor, routeRequirement, type RouteContext, type RouteMount } from './mount.js';
@@ -111,6 +110,9 @@ const operationSchema = z
 	])
 	.openapi('ChangeOperation');
 
+/** About 1,000 tokens: enough to see where an edit lands. */
+const PLAN_MAX_BYTES = 4_000;
+
 const planRequestSchema = z
 	.object({
 		path: z.string().min(1).openapi({ description: 'Vault-relative path of the note, ending in .md.' }),
@@ -124,7 +126,11 @@ const planRequestSchema = z
 					'which only create_file and create_from_template take.',
 			}),
 		operation: operationSchema,
-		max_response_bytes: maxBytesField,
+		max_response_bytes: z.number().int().min(1).optional().default(PLAN_MAX_BYTES).openapi({
+			description:
+				`The longest diff to show, in bytes. A longer one is left out, and the plan is just as good. Default ` +
+				`${String(PLAN_MAX_BYTES)}, maximum ${String(MAX_BYTES_PER_RESPONSE)}.`,
+		}),
 	})
 	.openapi('PlanChangesRequest');
 
@@ -140,7 +146,9 @@ const planSchema = z
 		previous_revision: revisionOrNull.openapi({ description: 'Null when the note does not exist yet.' }),
 		new_revision: revisionOrNull.openapi({ description: 'Null when the change removes the note.' }),
 		diff: z.string().nullable().openapi({
-			description: 'One unified diff hunk. Empty for a move. Null when it did not fit, and then meta.omitted says so.',
+			description:
+				'Unified diff hunks. Empty for a move. Null for create_file and delete_file, whose text you have or can read. ' +
+				'Null too when it did not fit, and then meta.omitted says so.',
 		}),
 		additions: z.number().int().nonnegative(),
 		deletions: z.number().int().nonnegative(),
@@ -255,7 +263,7 @@ export const undoRoute = createRoute({
 	},
 });
 
-const REPLAYED = 'This key was already used, so this is the first answer again. Nothing was changed now.';
+const REPLAYED = 'This was already done, so this is the first answer again. Nothing was changed now.';
 
 function requireChanges(services: ResolvedAppServices): ChangeService {
 	if (services.changes === null) {
@@ -335,7 +343,9 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 		);
 		const { envelope, identity } = c.get('caller');
 		services.sessions?.recordRead(identity.credentialId, plan.path);
-		const diff = offer(createBudget(body.max_response_bytes, 1), plan.diff.text);
+		// The agent sent the text of a new note, and can still read one it is about to delete.
+		const told = plan.operation === 'create_file' || plan.operation === 'delete_file';
+		const diff = offer(createBudget(body.max_response_bytes, 1), told ? null : plan.diff.text);
 		return c.json(
 			successContent(
 				{
@@ -346,17 +356,19 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 					to_path: plan.to,
 					previous_revision: plan.before,
 					new_revision: plan.after,
-					diff: diff.taken ? plan.diff.text : null,
+					diff: diff.taken && !told ? plan.diff.text : null,
 					additions: plan.diff.additions,
 					deletions: plan.diff.deletions,
 					required_scopes: [plan.scope],
 				},
 				{
 					...envelope,
-					warnings:
-						plan.linkedFrom === 0
+					warnings: [
+						...(plan.linkedFrom === 0
 							? []
-							: [`${String(plan.linkedFrom)} note(s) link to this one. Their links are not rewritten and may stop resolving.`],
+							: [`${String(plan.linkedFrom)} note(s) link to this one. Their links are not rewritten and may stop resolving.`]),
+						...(diff.taken ? [] : ['The plan is good: only its diff was too long to show. Apply it, or plan again with a larger max_response_bytes to see it.']),
+					],
 				},
 				{
 					report: budgetReport(diff.budget),

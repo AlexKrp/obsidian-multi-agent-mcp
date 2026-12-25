@@ -23,13 +23,17 @@ answer names the change (`change_id`), shows a diff, counts added and removed li
 revision the note would have, and lists the scopes applying it needs. A plan that would change
 nothing is refused.
 
+An agent never gets back text it already has: `diff` is null for `create_file` and `delete_file`. For the
+rest it is at most 4,000 bytes, unless `max_response_bytes` asks for more. A longer one is left out and named in
+`meta.omitted`, and a warning says that the plan is good all the same.
+
 A plan lives in memory for ten minutes, and a session keeps at most 20. A restart ends them all:
 `PLAN_EXPIRED`, plan again. It belongs to the role credential, so another session of that role can
 apply it.
 
 ### 3. Inspect
 
-The agent, or its lead, reads the diff. No person has to approve a change: the `writer` role and the
+The agent, or its lead, reads the diff. Edits far apart get a hunk each. No person has to approve a change: the `writer` role and the
 "Change notes" switch are the permission, and the history with undo is the safety net.
 
 ### 4. Apply
@@ -120,6 +124,9 @@ is still recognised.
 A repeated key returns the original result, with a warning, rather than performing the work again. This
 holds after a restart, for as long as the change is kept. A refused or failed attempt does not use the
 key up. The same key with another change is refused.
+
+Applying a change that already stands gives the first answer too, whatever the key. Telling the agent to plan
+again would make the same change twice. `PLAN_EXPIRED` stays for a change that was undone since, and for another role.
 
 ## The change journal
 

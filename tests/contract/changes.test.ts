@@ -114,6 +114,20 @@ describe('one change, from plan to undo', () => {
 		);
 		expect(body.data.diff).toBeNull();
 		expect(body.meta).toMatchObject({ truncated: true, omitted: [{ reason: 'max_bytes' }] });
+		expect(body.meta.warnings[0]).toContain('The plan is good');
+	});
+
+	it('never sends a note back that the agent wrote or is deleting', async () => {
+		const long = 'A line of the note.\n'.repeat(1_700);
+		const { post, planBody } = await setUp({ files: [ALPHA, { path: 'Long.md', content: long }] });
+		for (const [operation, path] of [[{ type: 'create_file', content: long }, 'New.md'], [{ type: 'delete_file' }, 'Long.md']] as const) {
+			const answer = await post('plan', planBody(operation, path));
+			expect((await answer.clone().text()).length).toBeLessThan(1_000);
+			const body = await readSuccess<Plan & { additions: number; deletions: number }>(answer);
+			expect(body.data.diff).toBeNull();
+			expect(body.data.additions + body.data.deletions).toBeGreaterThanOrEqual(1_700);
+			expect(body.meta.truncated).toBe(false);
+		}
 	});
 });
 
@@ -202,6 +216,19 @@ describe('the idempotency key', () => {
 		// Another role sees neither the plan nor the key.
 		await readFailure(await apply(other.change_id, 'k9'), 409, 'PLAN_EXPIRED');
 		await readSuccess(await apply((await plan({ ...APPEND, content: 'four' })).change_id, 'k1'));
+	});
+
+	it('does not matter once a change is applied: another key gets the first answer, until an undo', async () => {
+		const { changes, plan, apply, undo } = await setUp();
+		const { change_id } = await plan(APPEND);
+		const first = await readSuccess<Applied>(await apply(change_id, 'k1'));
+		const again = await readSuccess<Applied>(await apply(change_id, 'k2'));
+		expect(again.data).toEqual(first.data);
+		expect(again.meta.warnings[0]).toContain('already done');
+		expect(changes.text('Alpha.md')?.match(/two/g)).toHaveLength(1);
+		await undo(change_id, 'k3');
+		await readFailure(await apply(change_id, 'k4'), 409, 'PLAN_EXPIRED');
+		expect(changes.text('Alpha.md')).toBe(TEXT);
 	});
 
 	it('works for undo after a restart', async () => {

@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 9
     },
-    "internal_edges": 392,
+    "internal_edges": 391,
     "known_cycles": 2,
     "over_size_threshold": 16
   },
@@ -150,7 +150,6 @@
       ],
       "importers": [
         "src/adapters/http/routes/browse.ts",
-        "src/adapters/http/routes/changes.ts",
         "src/adapters/http/routes/context.ts",
         "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/note-read.ts",
@@ -303,14 +302,13 @@
     {
       "path": "src/adapters/http/routes/changes.ts",
       "layer": "adapters",
-      "code_lines": 349,
-      "total_lines": 381,
+      "code_lines": 358,
+      "total_lines": 393,
       "external_imports": [
         "@hono/zod-openapi"
       ],
       "internal_imports": [
         "src/adapters/http/app.ts",
-        "src/adapters/http/budget.ts",
         "src/adapters/http/middleware.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/note-read.ts",
@@ -998,8 +996,8 @@
     {
       "path": "src/core/changes/operations.ts",
       "layer": "core",
-      "code_lines": 244,
-      "total_lines": 297,
+      "code_lines": 265,
+      "total_lines": 318,
       "external_imports": [
         "js-yaml",
         "node:util"
@@ -1018,8 +1016,8 @@
     {
       "path": "src/core/changes/service.ts",
       "layer": "core",
-      "code_lines": 473,
-      "total_lines": 548,
+      "code_lines": 477,
+      "total_lines": 553,
       "external_imports": [],
       "internal_imports": [
         "src/core/auth/scopes.ts",

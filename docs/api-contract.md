@@ -301,7 +301,7 @@ means one thing everywhere it appears:
 
 | Knob | Bounds | Unit | Default |
 | --- | --- | --- | --- |
-| `max_response_bytes` | the **payload** — `data`, not the envelope | bytes | `max_bytes_per_response`, also its ceiling |
+| `max_response_bytes` | the **payload** — `data`, not the envelope | bytes | `max_bytes_per_response`, also its ceiling. 4,000 on `plan_changes`, where only the diff counts |
 | `max_results` | the items one response carries | items | 20 on search and context, `max_link_rows_walked` (50000) on the note routes |
 | `max_inbound_rows` | the indexed rows the **inbound link walk** may visit | rows | `max_link_rows_walked` (50000) |
 
@@ -652,7 +652,7 @@ feature; deleting also needs `delete`. Defined in [write-model.md](write-model.m
 | Code | When | What to do |
 | --- | --- | --- |
 | `REVISION_CONFLICT` | The note is not as the agent read it, or the new path is taken | Read, plan again, retry at most twice |
-| `PLAN_EXPIRED` | The plan is older than ten minutes, or Obsidian restarted | Plan again, with the same key |
+| `PLAN_EXPIRED` | The plan is older than ten minutes, Obsidian restarted, or the change was undone since | Read the note, then plan again |
 | `JOURNAL_UNAVAILABLE` | The change cannot be recorded, so it is not made | The user looks in settings |
 
 A body here may hold `max_change_body_bytes`, because it carries note text. Other routes keep the much

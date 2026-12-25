@@ -338,7 +338,7 @@ describe('changing a note', () => {
 		const change_id = await planned(call, session, 'Once.');
 		const [first, again] = [await apply(call, session, change_id), await apply(call, session, change_id)];
 		expect(again.data).toEqual(first.data);
-		expect([first.meta['warnings'], again.meta['warnings']]).toEqual([[], [expect.stringContaining('already used')]]);
+		expect([first.meta['warnings'], again.meta['warnings']]).toEqual([[], [expect.stringContaining('already done')]]);
 		expect(changes.text('Plan A.md')?.match(/Once\./g)).toHaveLength(1);
 	});
 

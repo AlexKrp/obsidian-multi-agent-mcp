@@ -257,8 +257,8 @@ export interface NoteDiff {
 /**
  * A unified diff with one hunk.
  *
- * shortcut: everything between the first and the last changed line is one hunk, so far-apart edits show the
- * unchanged lines between them too. Use a real line diff when plans touch several places at once.
+ * shortcut: lines are compared in pairs, so far-apart edits get a hunk each only when as many lines were added as
+ * removed. Otherwise everything between the first and the last change is one hunk. Use a real line diff if that matters.
  */
 export function diffOf(before: string, after: string): NoteDiff {
 	const old = before === '' ? [] : before.split(/\r\n|\r|\n/);
@@ -276,22 +276,43 @@ export function diffOf(before: string, after: string): NoteDiff {
 	if (removed.length === 0 && added.length === 0) {
 		return { text: '', additions: 0, deletions: 0 };
 	}
-	const from = Math.max(0, head - CONTEXT_LINES);
-	const above = old.slice(from, head);
-	const below = old.slice(old.length - tail, old.length - tail + CONTEXT_LINES);
-	const range = (count: number): string => {
-		const length = above.length + count + below.length;
-		return `${String(length === 0 ? from : from + 1)},${String(length)}`;
-	};
-	return {
-		text: [
-			`@@ -${range(removed.length)} +${range(added.length)} @@`,
+	const paired = removed.length === added.length;
+	const groups: { from: number; to: number }[] = paired ? [] : [{ from: 0, to: removed.length }];
+	let changed = 0;
+	for (const [at, line] of paired ? removed.entries() : []) {
+		if (line === added[at]) {
+			continue;
+		}
+		changed += 1;
+		const last = groups.at(-1);
+		if (last !== undefined && at - last.to <= 2 * CONTEXT_LINES) {
+			last.to = at + 1;
+		} else {
+			groups.push({ from: at, to: at + 1 });
+		}
+	}
+	const hunks = groups.map(({ from, to }) => {
+		const start = Math.max(0, head + from - CONTEXT_LINES);
+		const above = old.slice(start, head + from);
+		const below = old.slice(head + to, head + to + CONTEXT_LINES);
+		const minus = removed.slice(from, to);
+		const plus = paired ? added.slice(from, to) : added;
+		const range = (count: number): string => {
+			const length = above.length + count + below.length;
+			return `${String(length === 0 ? start : start + 1)},${String(length)}`;
+		};
+		return [
+			`@@ -${range(minus.length)} +${range(plus.length)} @@`,
 			...above.map((line) => ` ${line}`),
-			...removed.map((line) => `-${line}`),
-			...added.map((line) => `+${line}`),
+			...(paired
+				? minus.flatMap((line, at) => (line === plus[at] ? [` ${line}`] : [`-${line}`, `+${plus[at] ?? ''}`]))
+				: [...minus.map((line) => `-${line}`), ...plus.map((line) => `+${line}`)]),
 			...below.map((line) => ` ${line}`),
-		].join('\n'),
-		additions: added.length,
-		deletions: removed.length,
+		].join('\n');
+	});
+	return {
+		text: hunks.join('\n'),
+		additions: paired ? changed : added.length,
+		deletions: paired ? changed : removed.length,
 	};
 }
