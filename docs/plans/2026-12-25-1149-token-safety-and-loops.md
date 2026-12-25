@@ -3,7 +3,7 @@
 Goal: an agent never pays for text it already has, always gets less when it asks for less, and is never sent in a
 circle by one of our own answers.
 
-**Status: approved 2026-12-25, being built.** The state of each task is in its table. It comes before the first run in the real vault, and before
+**Status: built 2026-12-25.** The first run in the real vault is next. It comes before the first run in the real vault, and before
 Part B of the [logging plan](2026-12-25-1109-api-logging.md).
 
 ## What was measured
@@ -156,8 +156,8 @@ take more room than its own do.
 | --- | --- | --- | --- |
 | T-12 | `tests/contract/token-safety.test.ts`: a vault with a long note, 900 backlinks, and a full folder. Every tool is called through MCP, with its default limit and with 2,000 bytes, and its answer measured. Plus the path of finding 5, following each hint to the end | The table below, as assertions. A new tool without a row fails | done |
 | T-13 | Docs: `write-model.md` (inspect, apply), `api-contract.md` (limits, `returned_items`, links, `PLAN_EXPIRED`, unknown fields), `context-retrieval.md` (left-out neighbours), `search.md` (cursors), and `agent-tools.md`. Module comments in `cursor.ts`, `text.ts`, `links.ts`, and `context/service.ts` that explain the old rules | `task docs:check` | done |
-| T-14 | `task api:spec`, `task architecture:spec`, `task contract:check`, `task verify`, `task check` | All pass. `contract:check` reports no break | open |
-| T-15 | `task e2e:check` gains questions: a plan without the note text, an apply repeated with another key, a page after a real edit, and an unknown argument. Then `task e2e:load -- --writes --transport mcp` with five agents | All right in the isolated Obsidian. No lost update | open |
+| T-14 | `task api:spec`, `task architecture:spec`, `task contract:check`, `task verify`, `task check` | All pass. `contract:check` reports no break | done |
+| T-15 | `task e2e:check` gains questions: a plan without the note text, an apply repeated with another key, a page after a real edit, and an unknown argument. Then `task e2e:load -- --writes --transport mcp` with five agents | All right in the isolated Obsidian. No lost update | done |
 
 ## Largest answers, after
 

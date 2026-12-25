@@ -196,8 +196,10 @@ def change(port: int) -> list[str]:
         if not planned["ok"]:
             return expect(f"{what}: planned", planned["error"], "ok")
         change_id = planned["data"]["change_id"]
-        for attempt in ("applied", "applied again with the same key"):
-            expect(f"{what}: {attempt}", answer(post("apply", {"change_id": change_id, "idempotency_key": what})), "ok")
+        if operation["type"] in ("create_file", "delete_file"):
+            expect(f"{what}: no text in the plan", planned["data"]["diff"], None)
+        for attempt, key in (("applied", what), ("applied again with the same key", what), ("applied again with another key", f"other {what}")):
+            expect(f"{what}: {attempt}", answer(post("apply", {"change_id": change_id, "idempotency_key": key})), "ok")
             expect(f"{what}: on disk", {name: disk(name) for name in wanted}, wanted)
         expect(f"{what}: undone", answer(post("undo", {"change_id": change_id, "idempotency_key": f"undo {what}"})), "ok")
         expect(f"{what}: as before", {name: disk(name) for name in wanted}, before)
@@ -220,6 +222,25 @@ def change(port: int) -> list[str]:
         there_and_back("change letter case only", "Alpha Note.md", {"type": "move_file", "to_path": "alpha note.md"},
                        {"Alpha Note.md": None, "alpha note.md": alpha})
         there_and_back("delete a note", "Alpha Note.md", {"type": "delete_file"}, {"Alpha Note.md": None})
+
+        # As an agent does it: one section, then one step.
+        agent = load.Client("mcp", port, writer["token"], "check steps")
+        section = agent.call("read_note", {"path": marked, "section": "Marked"})[1]
+        expect("one section of a note", section["data"]["content"], "# Marked\r\none\r\n")
+        step = {"path": marked, "expected_revision": section["data"]["revision"],
+                "operation": {"type": "append_to_section", "heading": ["Marked"], "content": "two"}}
+        made = [agent.call("change_note", step)[1] for _ in range(2)]
+        expect("a change in one step, sent twice", [answer(each) for each in made], ["ok", "ok"])
+        expect("it is made once", disk(marked), windows + "two\r\n")
+        expect("and is undone", answer(post("undo", {"change_id": made[0]["data"]["change_id"], "idempotency_key": "undo step"})), "ok")
+        page = agent.call("search_metadata", {"max_results": 1})[1]
+        there_and_back("an edit between two pages", "Beta Note.md", {"type": "append_to_section", "content": "x"},
+                       {"Beta Note.md": (disk("Beta Note.md") or "").rstrip("\n") + "\nx\n"})
+        after = agent.call("search_metadata", {"max_results": 1, "cursor": page["meta"]["next_cursor"]})[1]
+        expect("the next page after an edit", answer(after), "ok")
+        expect("and it says so", any("vault changed" in each for each in after["meta"]["warnings"]), True)
+        expect("a field that does not exist", agent.call("read_note", {"path": marked, "limit": 5})[1]["error"]["message"],
+               "Not a field of this request: limit.")
 
         taken = plan("ALPHA NOTE.md", {"type": "create_file", "content": "x"}, create=True)
         expect("a name taken in other letter case",

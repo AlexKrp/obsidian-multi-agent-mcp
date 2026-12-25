@@ -129,15 +129,15 @@ Status values:
 | MCP order | Read-only tools right after Phase 3, write tools after Phase 4 | A real reading team is worth learning from before the write path is built |
 | MCP credentials | A role credential, `reader` by default | MCP clients hold credentials in third-party config files. That is the least trusted component in the chain |
 | MCP protocol | 2026-07-28, with older clients served too | The current revision. It removed the handshake and the session id, so a connection can no longer identify an agent |
-| MCP agent identity | A handle from the `open_session` tool, passed as `session` | The protocol has no sessions, and a connection never separated subagents: measured with Claude Code, a lead and two subagents shared one session id but opened three handles unprompted |
+| MCP agent identity | A session id, passed as `session`. The first call without one opens one and names it; `open_session` is for choosing a name | The protocol has no sessions, and a connection never separated subagents: measured with Claude Code, a lead and two subagents shared one session id but opened three handles unprompted |
 | MCP server SDK | `@modelcontextprotocol/server` 2.x | Built for 2026-07-28 and serves older clients by default. Adds 233 KB to a 734 KB bundle. The 1.x package `@modelcontextprotocol/sdk` is smaller but stops at 2025-11-25, and hand-written protocol code would make header checks, version negotiation, and older clients ours to maintain |
 | MCP test client | `@modelcontextprotocol/client`, development only | Tests run through a real client with no socket |
 | MCP tool calls | A request to a second in-process instance of the HTTP app | Validation, scopes, features, limits, the journal, and read counts are the same code, not a copy |
-| MCP write tools | `plan_changes`, `apply_changes`, `undo_changes` | One for each route. One for each of the 11 operations would cost every agent more context, and split one workflow |
-| Reading a long note | By character offset, `content_from` | Headings already carry offsets, so one parameter reads the rest of a note or one section |
+| MCP write tools | `change_note` for most edits, `plan_changes` and `apply_changes` for a whole new text or a delete, `undo_changes`. A `reader` is not shown them | Every step sends the conversation again, so one step instead of two saves more than any shorter answer. One tool for each of the 12 operations would cost every agent more context |
+| Reading a long note | By character offset, `content_from`, or one section by its heading, `section` | An offset needs a first read to know it. A heading is often known, and a wrong one is answered with the list |
 | Seeing and opening notes on screen | Behind the `workspace` switch, off by default | What a person is looking at is private in a way shared notes are not, and opening one moves their typing |
 | Semantic search and related notes | One tool, `search_semantic` | Both answer "what is close to this", with the same result |
-| Templates | An operation of `plan_changes`, not a tool | The result is shown as a diff before anything is written, and undo works |
+| Templates | An operation of `change_note` and `plan_changes`, not a tool | `plan_changes` shows the result before anything is written, and undo works |
 | Scopes for the new routes | Existing ones | A credential keeps the scopes it was made with, so a new scope would lock out every existing one |
 | `read_revision` and `query_audit` as MCP tools | No | `read_note` and `apply_changes` return the revision, and an agent has the `change_id` from its own apply. Reopen the second if agents lose ids |
 | Body limit on `/mcp` | `max_change_body_bytes`, 256 KiB | The tool is not known until the body is read. A caller needs a valid role credential first, and the app behind it holds other tools to 16 KiB |
