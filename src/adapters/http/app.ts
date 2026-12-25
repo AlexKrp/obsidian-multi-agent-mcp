@@ -55,6 +55,7 @@ import { ApiError } from '../../errors.js';
 import type { CredentialStore } from '../../core/auth/credentials.js';
 import type { ChangeService } from '../../core/changes/service.js';
 import { ChangeJournal } from '../../core/journal.js';
+import { NO_LOG, type ApiLog } from '../../core/log.js';
 import { nfcNormalise, type PathNormaliser } from '../../core/vault/paths.js';
 import type { AppPort, SemanticPort, VaultPorts } from '../../core/vault/ports.js';
 import { errorResponse, invalidArgumentFromValidation } from './errors.js';
@@ -79,6 +80,7 @@ import {
 	anonymousAuthenticator,
 	attachCheckChain,
 	createCheckChain,
+	logFailure,
 	NO_FEATURES,
 	NO_TRANSPORTS,
 	systemEnvironment,
@@ -87,6 +89,7 @@ import {
 	type CheckServices,
 	type FeatureState,
 	type RequestEnvironment,
+	type RequestVariables,
 	type TransportState,
 	type TransportId,
 } from './middleware.js';
@@ -141,6 +144,8 @@ export interface AppServices {
 	readonly transport?: TransportState;
 	/** The transport this instance answers for, `rest` unless the MCP adapter owns it. */
 	readonly serves?: TransportId;
+	/** Where failures are explained to the user. Absent, nothing is written. */
+	readonly log?: ApiLog;
 	/** Who a token belongs to. The default lets everyone in, for the document generator and tests. */
 	readonly auth?: Authenticator;
 	/** Where sessions are opened and their reads counted. The same object as `auth` in a real install. */
@@ -238,6 +243,7 @@ export interface ResolvedAppServices extends CheckServices {
 	readonly semantic: SemanticPort | null;
 	readonly vault: VaultPorts | null;
 	readonly journal: ChangeJournal;
+	readonly log: ApiLog;
 	readonly runtime: RuntimeStatus;
 	readonly pluginVersion: string;
 	readonly pathNormaliser: PathNormaliser;
@@ -263,6 +269,7 @@ export function resolveAppServices(services: AppServices): ResolvedAppServices {
 		vault: services.vault ?? null,
 		transport: services.transport ?? NO_TRANSPORTS,
 		serves: services.serves ?? 'rest',
+		log: services.log ?? NO_LOG,
 		auth: services.auth ?? anonymousAuthenticator,
 		sessions: services.sessions ?? null,
 		changes: services.changes ?? null,
@@ -377,6 +384,7 @@ export function errorHandlerFor(
 		// Never before the response is built, and never in a way that can change it: a journal
 		// that throws must not replace the caller's answer with a 500.
 		context.get('reportHandlerFailure')?.(error);
+		logFailure(chain, context.req.raw, error);
 		return errorResponse(error, { requestId: chain.begin(context.req.raw).requestId });
 	};
 }
@@ -412,22 +420,17 @@ export function notFoundHandlerFor(
 		const method = context.req.raw.method;
 		const path = new URL(context.req.raw.url).pathname;
 
-		return errorResponse(
-			new ApiError(
-				'OPERATION_NOT_FOUND',
-				`This build does not serve ${method} ${path}.`,
-				{
-					retryable: false,
-					recovery: {
-						action: 'read_capabilities',
-						tool: 'read_capabilities',
-						parameters: {},
-					},
-					details: { method, path },
-				},
-			),
-			{ requestId },
-		);
+		const error = new ApiError('OPERATION_NOT_FOUND', `This build does not serve ${method} ${path}.`, {
+			retryable: false,
+			recovery: {
+				action: 'read_capabilities',
+				tool: 'read_capabilities',
+				parameters: {},
+			},
+			details: { method, path },
+		});
+		logFailure(chain, context.req.raw, error);
+		return errorResponse(error, { requestId });
 	};
 }
 
@@ -461,12 +464,17 @@ type ValidationHook = NonNullable<OpenAPIHonoOptions<Env>['defaultHook']>;
  * the same id as one that succeeded.
  */
 export function validationHookFor(chain: CheckChain): ValidationHook {
-	return (result, context) =>
-		result.success
-			? undefined
-			: errorResponse(invalidArgumentFromValidation(result.error), {
-					requestId: chain.begin(context.req.raw).requestId,
-				});
+	return (result, context) => {
+		if (result.success) {
+			return undefined;
+		}
+		const error = invalidArgumentFromValidation(result.error);
+		// The hook answers instead of throwing, so the error handler never sees this refusal.
+		const { reportHandlerFailure } = context.var as Partial<RequestVariables>;
+		reportHandlerFailure?.(error);
+		logFailure(chain, context.req.raw, error);
+		return errorResponse(error, { requestId: chain.begin(context.req.raw).requestId });
+	};
 }
 
 /**

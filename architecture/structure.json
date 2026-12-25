@@ -10,16 +10,16 @@
     "entry": "src root"
   },
   "counts": {
-    "modules": 78,
+    "modules": 80,
     "by_layer": {
       "adapters": 31,
       "contract": 5,
-      "core": 29,
+      "core": 30,
       "entry": 5,
       "features": 0,
-      "integrations": 8
+      "integrations": 9
     },
-    "internal_edges": 386,
+    "internal_edges": 392,
     "known_cycles": 2,
     "over_size_threshold": 16
   },
@@ -65,8 +65,8 @@
     {
       "path": "src/adapters/http/app.ts",
       "layer": "adapters",
-      "code_lines": 200,
-      "total_lines": 587,
+      "code_lines": 206,
+      "total_lines": 595,
       "external_imports": [
         "@hono/zod-openapi",
         "hono",
@@ -95,6 +95,7 @@
         "src/core/auth/credentials.ts",
         "src/core/changes/service.ts",
         "src/core/journal.ts",
+        "src/core/log.ts",
         "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
         "src/errors.ts"
@@ -194,8 +195,8 @@
     {
       "path": "src/adapters/http/middleware.ts",
       "layer": "adapters",
-      "code_lines": 423,
-      "total_lines": 1058,
+      "code_lines": 451,
+      "total_lines": 1095,
       "external_imports": [
         " +\n\t\t\t\t",
         "@hono/zod-openapi",
@@ -209,6 +210,7 @@
         "src/core/envelope.ts",
         "src/core/features/gate.ts",
         "src/core/limits.ts",
+        "src/core/log.ts",
         "src/core/ratelimit.ts",
         "src/errors.ts",
         "src/toggles.ts"
@@ -536,8 +538,8 @@
     {
       "path": "src/adapters/http/routes/search-runtime.ts",
       "layer": "adapters",
-      "code_lines": 83,
-      "total_lines": 193,
+      "code_lines": 84,
+      "total_lines": 194,
       "external_imports": [],
       "internal_imports": [
         "src/core/ratelimit.ts",
@@ -586,8 +588,8 @@
     {
       "path": "src/adapters/http/routes/search.ts",
       "layer": "adapters",
-      "code_lines": 418,
-      "total_lines": 634,
+      "code_lines": 423,
+      "total_lines": 641,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -761,8 +763,8 @@
     {
       "path": "src/adapters/mcp/endpoint.ts",
       "layer": "adapters",
-      "code_lines": 116,
-      "total_lines": 153,
+      "code_lines": 123,
+      "total_lines": 160,
       "external_imports": [
         "@modelcontextprotocol/server",
         "hono"
@@ -1016,8 +1018,8 @@
     {
       "path": "src/core/changes/service.ts",
       "layer": "core",
-      "code_lines": 472,
-      "total_lines": 547,
+      "code_lines": 473,
+      "total_lines": 548,
       "external_imports": [],
       "internal_imports": [
         "src/core/auth/scopes.ts",
@@ -1203,6 +1205,21 @@
         "src/core/runtime.ts",
         "src/core/search/scan.ts",
         "src/core/search/text.ts"
+      ]
+    },
+    {
+      "path": "src/core/log.ts",
+      "layer": "core",
+      "code_lines": 6,
+      "total_lines": 18,
+      "external_imports": [],
+      "internal_imports": [],
+      "importers": [
+        "src/adapters/http/app.ts",
+        "src/adapters/http/middleware.ts",
+        "src/integrations/api-log.ts",
+        "src/integrations/change-store.ts",
+        "src/integrations/obsidian-vault.ts"
       ]
     },
     {
@@ -1493,8 +1510,8 @@
     {
       "path": "src/errors.ts",
       "layer": "entry",
-      "code_lines": 58,
-      "total_lines": 178,
+      "code_lines": 59,
+      "total_lines": 180,
       "external_imports": [],
       "internal_imports": [],
       "importers": [
@@ -1537,10 +1554,23 @@
       ]
     },
     {
+      "path": "src/integrations/api-log.ts",
+      "layer": "integrations",
+      "code_lines": 12,
+      "total_lines": 18,
+      "external_imports": [],
+      "internal_imports": [
+        "src/core/log.ts"
+      ],
+      "importers": [
+        "src/main.ts"
+      ]
+    },
+    {
       "path": "src/integrations/change-store.ts",
       "layer": "integrations",
-      "code_lines": 454,
-      "total_lines": 525,
+      "code_lines": 463,
+      "total_lines": 534,
       "external_imports": [
         "node:crypto",
         "node:fs",
@@ -1552,6 +1582,7 @@
         "src/core/changes/history.ts",
         "src/core/changes/service.ts",
         "src/core/journal.ts",
+        "src/core/log.ts",
         "src/core/vault/revision.ts"
       ],
       "importers": [
@@ -1609,8 +1640,8 @@
     {
       "path": "src/integrations/obsidian-smart-connections.ts",
       "layer": "integrations",
-      "code_lines": 108,
-      "total_lines": 122,
+      "code_lines": 113,
+      "total_lines": 127,
       "external_imports": [
         "obsidian"
       ],
@@ -1626,8 +1657,8 @@
     {
       "path": "src/integrations/obsidian-templater.ts",
       "layer": "integrations",
-      "code_lines": 222,
-      "total_lines": 255,
+      "code_lines": 223,
+      "total_lines": 256,
       "external_imports": [
         "obsidian"
       ],
@@ -1645,12 +1676,13 @@
     {
       "path": "src/integrations/obsidian-vault.ts",
       "layer": "integrations",
-      "code_lines": 159,
-      "total_lines": 416,
+      "code_lines": 161,
+      "total_lines": 419,
       "external_imports": [
         "obsidian"
       ],
       "internal_imports": [
+        "src/core/log.ts",
         "src/core/vault/ports.ts",
         "src/errors.ts"
       ],
@@ -1680,8 +1712,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 332,
-      "total_lines": 601,
+      "code_lines": 344,
+      "total_lines": 612,
       "external_imports": [
         "@hono/node-server",
         "obsidian"
@@ -1703,6 +1735,7 @@
         "src/core/search/metadata.ts",
         "src/core/search/scan.ts",
         "src/core/search/text.ts",
+        "src/integrations/api-log.ts",
         "src/integrations/change-store.ts",
         "src/integrations/dependencies-obsidian.ts",
         "src/integrations/obsidian-app.ts",
@@ -1722,8 +1755,8 @@
     {
       "path": "src/settings.ts",
       "layer": "entry",
-      "code_lines": 520,
-      "total_lines": 609,
+      "code_lines": 522,
+      "total_lines": 611,
       "external_imports": [
         "obsidian"
       ],

@@ -115,6 +115,7 @@ export async function admitSearch(
 		}
 		throw new ApiError('INTERNAL_ERROR', 'This request could not be admitted for service.', {
 			retryable: true,
+			cause: error,
 		});
 	}
 }

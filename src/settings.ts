@@ -600,7 +600,9 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 			items: [
 				{
 					name: 'Debug logging',
-					desc: 'Write plugin diagnostics to the developer console. Request transcripts are never logged.',
+					desc:
+						'Explains refused requests, searches, and the server in the developer console. It can show the ' +
+						'names of notes and messages from other plugins. Unexpected errors always appear there. Nothing is saved or sent.',
 					control: { type: 'toggle' as const, key: 'debugLogging', defaultValue: false },
 				},
 			],

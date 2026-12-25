@@ -69,9 +69,10 @@ import { isScope, SCOPES } from '../../core/auth/scopes.js';
 import { NO_DEPENDENCIES, type DependencyStatus } from '../../core/dependencies.js';
 import { REQUEST_DEADLINE_MS_CEILING, REQUEST_DEADLINE_MS_DEFAULT } from '../../core/limits.js';
 import { requireFeature, type GateContext } from '../../core/features/gate.js';
+import { NO_LOG, type ApiLog } from '../../core/log.js';
 import { ANONYMOUS_CREDENTIAL_ID } from '../../core/ratelimit.js';
 import type { RequestContext } from '../../core/envelope.js';
-import { ApiError } from '../../errors.js';
+import { ApiError, isApiError } from '../../errors.js';
 import type { FeatureId } from '../../toggles.js';
 import { errorResponse, reduceToApiError } from './errors.js';
 import { guardRequestBody } from './body.js';
@@ -188,6 +189,8 @@ export interface CheckServices {
 	readonly environment: RequestEnvironment;
 	/** The transport this app answers for. Absent means REST. */
 	readonly serves?: TransportId;
+	/** The user's own log. Absent, nothing is written. */
+	readonly log?: ApiLog;
 }
 
 /* ------------------------------------------------------------------------- *
@@ -725,6 +728,7 @@ export interface CallerState {
 export interface CheckChain {
 	/** The transport every route on this chain is served over. */
 	readonly serves: TransportId;
+	readonly log: ApiLog;
 	/** The four steps, in the order they run. The order is the contract. */
 	readonly steps: readonly CheckStep[];
 	/**
@@ -737,6 +741,8 @@ export interface CheckChain {
 	 * idempotent, so a request can never be given two ids by two callers.
 	 */
 	begin(request: Request): RequestBegun;
+	/** Let a request that replaced another keep its id. Reading a body forces the replacement. */
+	carry(begun: RequestBegun, request: Request): void;
 	/**
 	 * The identity established so far for `begun`, or `null`.
 	 *
@@ -779,6 +785,7 @@ export function createCheckChain(services: CheckServices): CheckChain {
 
 	return {
 		serves: services.serves ?? 'rest',
+		log: services.log ?? NO_LOG,
 		steps,
 		begin(request: Request): RequestBegun {
 			const existing = begunByRequest.get(request);
@@ -791,6 +798,9 @@ export function createCheckChain(services: CheckServices): CheckChain {
 			});
 			begunByRequest.set(request, begun);
 			return begun;
+		},
+		carry(begun: RequestBegun, request: Request): void {
+			begunByRequest.set(request, begun);
 		},
 		identityOf(begun: RequestBegun): CallerIdentity | null {
 			return runByBegun.get(begun)?.identity ?? null;
@@ -964,8 +974,13 @@ export function middlewareFor(
 			// authentication, feature and scope now all refuse before a byte is read, and the
 			// refusal reaches the observer set above instead of escaping unmetered and
 			// unrecorded. See `docs/audit-hono-http.md` HTTP-001.
-			await guardRequestBody(context, next, requirement.maxBodyBytes);
+			const proceed = (): Promise<void> => {
+				chain.carry(begun, context.req.raw);
+				return next();
+			};
+			await guardRequestBody(context, proceed, requirement.maxBodyBytes);
 		} catch (error: unknown) {
+			logFailure(chain, context.req.raw, error);
 			const refusal = reduceToApiError(error);
 			notifyObserver(observer, {
 				begun,
@@ -986,6 +1001,28 @@ export function middlewareFor(
 		// does return.
 		return undefined;
 	};
+}
+
+/**
+ * Tell the user's own log why a request failed. The one place left that still holds the original error.
+ *
+ * A conflict with a cause is a change that failed halfway, which is a fault and not a refusal.
+ */
+export function logFailure(chain: CheckChain, request: Request, error: unknown): void {
+	const about = {
+		request_id: chain.begin(request).requestId,
+		// Without the query string, which can hold what somebody searched for.
+		request: `${request.method} ${new URL(request.url).pathname}`,
+	};
+	const isRefusal =
+		isApiError(error) &&
+		error.code !== 'INTERNAL_ERROR' &&
+		!(error.code === 'REVISION_CONFLICT' && error.cause !== undefined);
+	if (isRefusal) {
+		chain.log.debug(`refused with ${error.code}`, about, error);
+	} else {
+		chain.log.error('a request failed', about, error);
+	}
 }
 
 /**

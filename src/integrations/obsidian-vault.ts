@@ -34,6 +34,7 @@
 import type { CachedMetadata, MetadataCache, TFile, TFolder, Vault } from 'obsidian';
 
 import { ApiError } from '../errors.js';
+import { NO_LOG, type ApiLog } from '../core/log.js';
 import {
 	EMPTY_STRUCTURE,
 	linkSnapshot,
@@ -254,7 +255,7 @@ function readFailed(error: unknown): ApiError {
 	if (error instanceof ApiError) {
 		return error;
 	}
-	return new ApiError('INTERNAL_ERROR', READ_FAILED_MESSAGE, { retryable: true });
+	return new ApiError('INTERNAL_ERROR', READ_FAILED_MESSAGE, { retryable: true, cause: error });
 }
 
 /* ------------------------------------------------------------------------- *
@@ -273,9 +274,9 @@ function readFailed(error: unknown): ApiError {
  * `vault` and `metadataCache` are taken from an `App` at composition time in
  * `src/main.ts`; nothing here reaches for a global.
  */
-export function createObsidianVaultPorts(vault: Vault, metadataCache: MetadataCache): VaultPorts {
+export function createObsidianVaultPorts(vault: Vault, metadataCache: MetadataCache, log: ApiLog = NO_LOG): VaultPorts {
 	return {
-		files: createVaultReader(vault),
+		files: createVaultReader(vault, log),
 		structure: createStructureReader(metadataCache),
 	};
 }
@@ -302,7 +303,7 @@ function notANote(extension: string): ApiError {
 	});
 }
 
-export function createVaultReader(vault: Vault): VaultReader {
+export function createVaultReader(vault: Vault, log: ApiLog = NO_LOG): VaultReader {
 	return {
 		getFile(path: string): Promise<VaultFile | null> {
 			// `getFileByPath` is an in-memory lookup, so resolving is free and a miss is
@@ -361,6 +362,8 @@ export function createVaultReader(vault: Vault): VaultReader {
 					mtime: file.stat.mtime,
 				}))
 				.catch((error: unknown) => {
+					// Here, because a search leaves the note out and carries on, so nothing above would tell.
+					log.debug('a note could not be read', { path }, error);
 					throw readFailed(error);
 				});
 		},

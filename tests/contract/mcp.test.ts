@@ -6,7 +6,7 @@
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { App } from 'obsidian';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createMcpEndpoint } from '../../src/adapters/mcp/endpoint.js';
 import { createApp, type AppServices } from '../../src/adapters/http/app.js';
@@ -49,8 +49,10 @@ async function setUp(
 		},
 		() => Date.now(),
 	);
+	const log = { error: vi.fn(), debug: vi.fn() };
 	const services: AppServices = {
 		...mockVaultServices(),
+		log,
 		vault: portsOver(changes.mock),
 		semantic: createSmartConnectionsPort(changes.mock as unknown as App),
 		obsidian: createObsidianAppPort(changes.mock as unknown as App, () => null),
@@ -95,7 +97,7 @@ async function setUp(
 				body,
 			}),
 		);
-	return { store, journal, changes, mcp, rest, role, connect, post };
+	return { store, journal, log, changes, mcp, rest, role, connect, post };
 }
 
 describe.each(['legacy', 'auto'] as const)('a client in %s mode', (mode) => {
@@ -374,6 +376,26 @@ describe('changing a note', () => {
 		const listed = tools.map(({ name }) => name);
 		const named = JSON.stringify(error).match(/\b(?:open|read|search|query|plan|apply|undo)_[a-z_]+/g) ?? [];
 		expect(named.filter((name) => !listed.includes(name))).toEqual([]);
+	});
+
+	it('tells the log, not the console, what the MCP library complains about', async () => {
+		const { log, post } = await setUp();
+		log.debug.mockClear();
+		// The header claims the newest protocol, and the body does not.
+		await post({ 'mcp-protocol-version': '2026-07-28' }, JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }));
+		expect(log.debug).toHaveBeenCalledWith('from the MCP library', {}, expect.any(Error));
+		expect(log.error).not.toHaveBeenCalled();
+	});
+
+	it('records a call with wrong arguments, under the agent that made it', async () => {
+		const { connect, journal } = await setUp();
+		const { call, open } = await connect();
+		const session = await open();
+		const refused = await call('search_text', { session, query: 'x', max_results: 0 });
+		expect(refused.error.code).toBe('INVALID_ARGUMENT');
+		expect(journal.query({ operation: 'request_rejected', limit: 10 }).entries).toMatchObject([
+			{ code: 'INVALID_ARGUMENT', actor: { actorId: session }, detail: { operation_id: 'search_text', transport: 'mcp', request_id: refused.meta['request_id'] } },
+		]);
 	});
 
 	it('takes a long note text, but holds other tools to the smaller limit', async () => {

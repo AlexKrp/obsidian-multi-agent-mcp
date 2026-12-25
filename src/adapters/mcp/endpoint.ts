@@ -22,7 +22,7 @@ import { Hono } from 'hono';
 import { buildOpenApiDocument } from '../../contract/document.js';
 import type { CredentialStore } from '../../core/auth/credentials.js';
 import { MAX_CHANGE_BODY_BYTES } from '../../core/limits.js';
-import { createApp, resolveAppServices, type AppServices } from '../http/app.js';
+import { createApp, errorHandlerFor, resolveAppServices, type AppServices } from '../http/app.js';
 import { createCheckChain, type Authenticator, type ChainEnv } from '../http/middleware.js';
 import { guardFor } from '../http/routes/mount.js';
 import { buildTools, type McpTool } from './tools.js';
@@ -53,6 +53,7 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 		buildTools(buildOpenApiDocument()).map((tool) => [tool.listed.name, tool]),
 	);
 
+	const fromSdk = (...said: unknown[]): void => resolved.log.debug('from the MCP library', { said });
 	const handler = createMcpHandler(
 		({ authInfo }) => {
 			const server = new Server(
@@ -69,12 +70,20 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 			});
 			return server;
 		},
-		// Quiet, because the SDK would otherwise write to the user's console. No subscriptions, because
-		// the tool list only changes when the plugin does.
-		{ responseMode: 'json', logger: { debug: ignore, warn: ignore }, maxSubscriptions: 0 },
+		// The SDK would otherwise write to the user's console by itself. Its errors are mostly clients that
+		// break the protocol, so they are details. No subscriptions, because the tool list only changes
+		// when the plugin does.
+		{
+			responseMode: 'json',
+			logger: { debug: fromSdk, warn: fromSdk },
+			onerror: (error) => resolved.log.debug('from the MCP library', {}, error),
+			maxSubscriptions: 0,
+		},
 	);
 
+	const chain = createCheckChain(resolved);
 	const door = new Hono<ChainEnv>();
+	door.onError(errorHandlerFor(chain));
 	door.all(
 		MCP_PATH,
 		// First, because it is what stops a web page reaching the port through the user's browser.
@@ -85,7 +94,7 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 			return refused ?? (await next());
 		},
 		guardFor(
-			createCheckChain(resolved),
+			chain,
 			// The tool is not known until the body is read. The inner app still holds other tools to the smaller cap.
 			{ transport: 'mcp', feature: null, scopes: [], credential: 'role', maxBodyBytes: MAX_CHANGE_BODY_BYTES },
 			resolved.journal,
@@ -101,8 +110,6 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 
 	return { fetch: async (request) => door.fetch(request), close: () => handler.close() };
 }
-
-function ignore(): void {}
 
 /**
  * Who a request to the inner app comes from.

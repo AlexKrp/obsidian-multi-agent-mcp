@@ -25,6 +25,7 @@ import {
 } from '../core/changes/history.js';
 import { journalUnavailable } from '../core/changes/service.js';
 import type { ChangeJournal, JournalEntry } from '../core/journal.js';
+import { NO_LOG, type ApiLog } from '../core/log.js';
 import { REVISION_PREFIX, revisionOf } from '../core/vault/revision.js';
 
 const FORMAT_VERSION = 1;
@@ -80,6 +81,7 @@ export interface ChangeStoreOptions {
 	/** The revision of a note as it is on disk now, or null when there is none. */
 	readonly revisionAt: (path: string) => Promise<string | null>;
 	readonly limits?: RetentionLimits;
+	readonly log?: ApiLog;
 }
 
 /** Open the history and settle what a crash left open. Never throws: a store that cannot open says why. */
@@ -103,9 +105,11 @@ class ChangeStore implements ChangeHistory {
 	/** Revision hash to size, for every old text on disk. */
 	private readonly texts = new Map<string, number>();
 	private readonly limits: RetentionLimits;
+	private readonly log: ApiLog;
 
 	constructor(private readonly options: ChangeStoreOptions) {
 		this.limits = options.limits ?? RETENTION;
+		this.log = options.log ?? NO_LOG;
 	}
 
 	problem(): string | null {
@@ -124,6 +128,7 @@ class ChangeStore implements ChangeHistory {
 			await this.readFiles();
 		} catch (error: unknown) {
 			this.reason = error instanceof UnreadableHistory ? error.message : NOT_WRITABLE;
+			this.log.error('the change history could not be opened', {}, error);
 		}
 		const used = this.stored.reduce((most, { record }) => Math.max(most, record?.sequence ?? 0), 0);
 		this.options.journal.attach({
@@ -146,8 +151,9 @@ class ChangeStore implements ChangeHistory {
 				}
 			}
 			await this.prune();
-		} catch {
+		} catch (error: unknown) {
 			this.reason = NOT_WRITABLE;
+			this.log.error('the change history could not be brought up to date', {}, error);
 		}
 	}
 
@@ -166,7 +172,8 @@ class ChangeStore implements ChangeHistory {
 			await this.append(file, intentLine(intent, sequence, at), true);
 			file.firstAt ??= at;
 			this.stored.push({ file: file.number, intent, record: null });
-		} catch {
+		} catch (error: unknown) {
+			this.log.error('a change could not be recorded, so it was not made', { request_id: intent.requestId }, error);
 			throw journalUnavailable(`${NOT_WRITABLE} Nothing was changed.`);
 		}
 	}
@@ -189,7 +196,9 @@ class ChangeStore implements ChangeHistory {
 			file,
 			{ v: FORMAT_VERSION, seq: record.sequence, at: record.at, kind: 'result', change, outcome },
 			false,
-		).catch(() => undefined);
+		).catch((error: unknown) => {
+			this.log.error('the result of a change could not be recorded', { request_id: record.requestId, change }, error);
+		});
 		return record;
 	}
 

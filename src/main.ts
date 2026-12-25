@@ -54,6 +54,7 @@ import type { ScannedResult } from './core/search/scan.js';
 import type { TextSearchItem } from './core/search/text.js';
 import type { MetadataSearchItem } from './core/search/metadata.js';
 import type { DependencyStatus } from './core/dependencies.js';
+import { createConsoleLog } from './integrations/api-log.js';
 import { historyFolder, openChangeStore } from './integrations/change-store.js';
 import { createObsidianAppPort } from './integrations/obsidian-app.js';
 import { createSmartConnectionsPort } from './integrations/obsidian-smart-connections.js';
@@ -64,7 +65,7 @@ import { createObsidianVaultPorts } from './integrations/obsidian-vault.js';
 import { createObsidianVaultWriter } from './integrations/obsidian-writer.js';
 import { createApp, servedTransports, type AppServices } from './adapters/http/app.js';
 import type { SearchRuntime } from './adapters/http/routes/search-runtime.js';
-import { nodePortProbe, startListener, type ListenerDiagnostic, type ListenerHandle, type ListenerStatus } from './adapters/http/listener.js';
+import { nodePortProbe, startListener, type ListenerHandle, type ListenerStatus } from './adapters/http/listener.js';
 import { createMcpEndpoint, MCP_PATH, type McpEndpoint } from './adapters/mcp/endpoint.js';
 import { TLS_ABSENT } from './adapters/http/transport.js';
 import { AgenticObsidianSettingTab } from './settings.js';
@@ -87,6 +88,8 @@ export default class AgenticObsidianPlugin extends Plugin {
 	// Plugin declares `settings?: unknown` for exactly this purpose, so this
 	// narrows it rather than shadowing it.
 	override settings: PluginSettings = { ...DEFAULT_SETTINGS };
+
+	private readonly log = createConsoleLog(() => this.settings.debugLogging);
 
 	/**
 	 * The live listener, or `null` when both transports are switched off.
@@ -223,7 +226,9 @@ export default class AgenticObsidianPlugin extends Plugin {
 		if (changes !== null) {
 			this.registerInterval(
 				window.setInterval(() => {
-					void changes.prune().catch(() => undefined);
+					void changes.prune().catch((error: unknown) => {
+						this.log.error('old change history could not be removed', {}, error);
+					});
 				}, PRUNE_INTERVAL_MS),
 			);
 		}
@@ -241,7 +246,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			await Promise.race([lastChange, new Promise((resolve) => window.setTimeout(resolve, LAST_CHANGE_WAIT_MS))]);
 		}
 		const vaultPath = adapter.getBasePath();
-		const ports = createObsidianVaultPorts(this.app.vault, this.app.metadataCache);
+		const ports = createObsidianVaultPorts(this.app.vault, this.app.metadataCache, this.log);
 		const writer = createObsidianVaultWriter(this.app);
 		const now = (): number => Date.now();
 		return new ChangeService({
@@ -254,6 +259,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 				journal: this.journal,
 				now,
 				revisionAt: (path) => writer.revisionAt(path),
+				log: this.log,
 			}),
 			now,
 			newId: () => `chg_${crypto.randomUUID()}`,
@@ -290,9 +296,6 @@ export default class AgenticObsidianPlugin extends Plugin {
 		// A hand-edited or downgraded data file can name features this build does
 		// not have. Drop them instead of trusting them.
 		const stale = unknownFeatureIds(requested);
-		if (stale.length > 0 && this.settings.debugLogging) {
-			console.warn('Agentic Obsidian: ignoring unknown feature ids', stale);
-		}
 
 		this.settings = {
 			features: sanitiseFeatureIds(requested),
@@ -309,6 +312,10 @@ export default class AgenticObsidianPlugin extends Plugin {
 		restPort: typeof stored?.restPort === 'number' && Number.isInteger(stored.restPort) ? stored.restPort : DEFAULT_SETTINGS.restPort,
 			credentials: parseRoleCredentials(stored?.credentials),
 		};
+		// After the assignment, because the switch itself was only just read.
+		if (stale.length > 0) {
+			this.log.debug('ignoring unknown feature ids', { stale });
+		}
 	}
 
 	async saveSettings(): Promise<void> {
@@ -400,19 +407,27 @@ export default class AgenticObsidianPlugin extends Plugin {
 			// in core. Null and absent both mean "no deadline", and the conversion is written out
 			// rather than `?? undefined` because the two shapes are different types on purpose: a
 			// caller should not be able to pass one meaning as the other by accident.
-			admit: async (request) =>
-				this.runtime.admit({
+			admit: async (request) => {
+				let waitingSince: number | null = null;
+				const admission = await this.runtime.admit({
 					credentialId: request.credentialId,
 					expectedCost: request.expectedCost,
 					...(request.deadlineAtMs === null ? {} : { deadlineAtMs: request.deadlineAtMs }),
 					now: request.now,
 					// Waiting for a slot polls in a loop, so it pauses on a timer. The scan's own
 					// pause has no delay and would keep the CPU busy for the whole wait.
-					yieldToEventLoop: () =>
-						new Promise<void>((resolve) => {
+					yieldToEventLoop: () => {
+						waitingSince ??= Date.now();
+						return new Promise<void>((resolve) => {
 							window.setTimeout(resolve, 0);
-						}),
-				}),
+						});
+					},
+				});
+				if (waitingSince !== null) {
+					this.log.debug('waited for a search slot', { session: request.credentialId, ms: Date.now() - waitingSince });
+				}
+				return admission;
+			},
 		};
 	}
 
@@ -443,7 +458,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			// The only place the vault enters the system. `createObsidianVaultPorts` is the
 			// adapter that maps Obsidian's shapes onto core's ports, and it is the only file
 			// allowed to know what a `TFile` is.
-			vault: createObsidianVaultPorts(this.app.vault, this.app.metadataCache),
+			vault: createObsidianVaultPorts(this.app.vault, this.app.metadataCache, this.log),
 
 			// Read per request so a toggle change applies without a reload. Note this is the
 			// *setting*, not the listener's own state: a user who switches the transport off
@@ -465,6 +480,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			},
 			runtime: this.runtime,
 			journal: this.journal,
+			log: this.log,
 			auth: this.credentials,
 			sessions: this.credentials,
 			...(this.changes === null ? {} : { changes: this.changes }),
@@ -503,12 +519,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 				// sniffed off-host — see AGENTS.md, "Security defaults".
 				tls: TLS_ABSENT,
 				portProbe: nodePortProbe(),
-				// Conditional spread rather than `report: maybeUndefined`: `report?` is declared
-				// optional and `exactOptionalPropertyTypes` is on, so an explicit `undefined` is
-				// not assignable to it. Spreading omits the key, which is what "no reporter" means.
-				...(this.settings.debugLogging
-					? { report: (diagnostic: ListenerDiagnostic) => console.warn(`Agentic Obsidian: ${diagnostic.message}`) }
-					: {}),
+				report: ({ kind, message }) => this.log.debug(message, { kind }),
 			},
 		);
 

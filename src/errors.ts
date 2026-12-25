@@ -148,6 +148,8 @@ export interface ApiErrorOptions {
 	readonly retryable?: boolean;
 	readonly recovery?: RecoveryHint;
 	readonly details?: Readonly<Record<string, unknown>>;
+	/** What really went wrong, for the user's own log. Never sent to a client. */
+	readonly cause?: unknown;
 }
 
 /**
@@ -164,7 +166,7 @@ export class ApiError extends Error {
 	readonly details: Readonly<Record<string, unknown>> | null;
 
 	constructor(code: ErrorCode, message: string, options: ApiErrorOptions = {}) {
-		super(message);
+		super(message, options.cause === undefined ? undefined : { cause: options.cause });
 		this.name = 'ApiError';
 		this.code = code;
 		this.retryable = options.retryable ?? RETRYABLE_CODES.has(code);

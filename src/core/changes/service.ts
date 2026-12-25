@@ -444,10 +444,11 @@ export class ChangeService {
 				return record;
 			}
 			if (outcome === 'unknown') {
-				throw unconfirmed(path);
+				throw unconfirmed(path, error);
 			}
 			throw new ApiError('INTERNAL_ERROR', 'Obsidian could not save this change. The note is as it was.', {
 				retryable: true,
+				cause: error,
 			});
 		}
 		return this.deps.history.finish(intent.change, 'applied');
@@ -503,11 +504,11 @@ export function conflict(path: string, currentRevision: string | null): ApiError
 	);
 }
 
-function unconfirmed(path: string): ApiError {
+function unconfirmed(path: string, cause?: unknown): ApiError {
 	return new ApiError(
 		'REVISION_CONFLICT',
 		'It is not known whether this change was applied, and the note has changed since. Read it before planning again.',
-		{ retryable: false, recovery: { action: 'read_latest', tool: 'read_note', parameters: { path } } },
+		{ retryable: false, recovery: { action: 'read_latest', tool: 'read_note', parameters: { path } }, cause },
 	);
 }
 

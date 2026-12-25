@@ -142,6 +142,10 @@ any future body-supplied path.
   while its own README claimed it never exposed internal detail.
 - No host filesystem paths outside the vault.
 - No credential values, in any field.
+- **The user can still find out why.** An unexpected error always goes to Obsidian's developer console with its
+  original cause and the request id the client got. "Debug logging" adds refusals and searches there, at once.
+  Nothing of this is saved. It can quote note names and other plugins' messages, never a token, a request body, or a
+  query string. Files are planned in [the logging plan](plans/2026-12-25-1109-api-logging.md).
 
 ## Secrets at rest
 

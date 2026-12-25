@@ -34,11 +34,12 @@ interface Environment {
 	readonly smart_blocks?: Collection;
 }
 
-function notReady(message: string): ApiError {
+function notReady(message: string, cause?: unknown): ApiError {
 	return new ApiError('INTEGRATION_UNAVAILABLE', message, {
 		retryable: true,
 		recovery: { action: 'retry_later_or_search_text', tool: 'search_text' },
 		details: { feature: 'search', reason: 'not_ready' },
+		cause,
 	});
 }
 
@@ -87,14 +88,18 @@ export function createSmartConnectionsPort(app: App): SemanticPort {
 				}
 			} else {
 				let timer: ReturnType<typeof setTimeout> | undefined;
+				let failure: unknown;
 				const late = new Promise<undefined>((resolve) => {
 					timer = setTimeout(() => resolve(undefined), EMBED_LIMIT_MS);
 				});
-				const embedded = notes.embed_model.embed({ embed_input: to.query, purpose: 'query' }).catch(() => undefined);
+				const embedded = notes.embed_model.embed({ embed_input: to.query, purpose: 'query' }).catch((error: unknown) => {
+					failure = error;
+					return undefined;
+				});
 				vector = (await Promise.race([embedded, late]))?.vec;
 				clearTimeout(timer);
 				if (vector === undefined) {
-					throw notReady('The model in Smart Connections did not answer.');
+					throw notReady('The model in Smart Connections did not answer.', failure);
 				}
 			}
 

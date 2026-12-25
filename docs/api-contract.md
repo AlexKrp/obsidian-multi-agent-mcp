@@ -640,7 +640,7 @@ under the same path. Defined in [context-retrieval.md](context-retrieval.md).
 `GET /v1/audit` returns the change journal, cursor-paginated and filterable by
 `credential_id`, `path`, and `operation`. It is core and is populated from the
 first release — at minimum with authentication failures and denied operations, so
-it is never an empty endpoint. Changes to notes are kept on disk and outlive a restart; everything
+it is never an empty endpoint. Requests with wrong parameters are in it too. Changes to notes are kept on disk and outlive a restart; everything
 else is in memory, and `omitted` says when some of it is gone. See [concurrency.md](concurrency.md).
 
 ## Changes

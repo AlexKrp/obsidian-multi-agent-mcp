@@ -55,10 +55,11 @@ function unsupported(): ApiError {
 	});
 }
 
-function invalid(message: string, parameters: Readonly<Record<string, unknown>> = { field: 'operation' }): ApiError {
+function invalid(message: string, parameters: Readonly<Record<string, unknown>> = { field: 'operation' }, cause?: unknown): ApiError {
 	return new ApiError('INVALID_ARGUMENT', message, {
 		retryable: false,
 		recovery: { action: 'correct_request_parameters', tool: 'plan_changes', parameters },
+		cause,
 	});
 }
 
@@ -246,7 +247,7 @@ export function createTemplaterPort(app: App): TemplatePort {
 				]);
 			} catch (error: unknown) {
 				// Templater's own message can quote anything in the vault, so it stays here.
-				throw error instanceof ApiError ? error : invalid('Templater could not run this template. It may expect another path, title, or answer. The user can see why by using it in Obsidian.');
+				throw error instanceof ApiError ? error : invalid('Templater could not run this template. It may expect another path, title, or answer. The user can see why by using it in Obsidian.', undefined, error);
 			} finally {
 				clearTimeout(timer);
 			}

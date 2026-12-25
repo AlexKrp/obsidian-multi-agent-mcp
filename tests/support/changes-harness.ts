@@ -13,6 +13,7 @@ import type { Scope } from '../../src/core/auth/scopes.js';
 import { ROLE_SCOPES } from '../../src/core/auth/credentials.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { ChangeJournal } from '../../src/core/journal.js';
+import type { ApiLog } from '../../src/core/log.js';
 import type { TemplatePort, VaultWriter } from '../../src/core/vault/ports.js';
 import { openChangeStore, type RetentionLimits } from '../../src/integrations/change-store.js';
 import { createObsidianVaultWriter } from '../../src/integrations/obsidian-writer.js';
@@ -62,6 +63,7 @@ export async function openChanges(options: {
 	readonly limits?: RetentionLimits;
 	readonly templates?: TemplatePort;
 	readonly wrapWriter?: (writer: VaultWriter) => VaultWriter;
+	readonly log?: ApiLog;
 } = {}): Promise<Changes> {
 	const mock = options.mock ?? createMockApp({ files: options.files ?? [] });
 	const root = options.root ?? temporaryFolder();
@@ -77,6 +79,7 @@ export async function openChanges(options: {
 		now,
 		revisionAt: (path) => plain.revisionAt(path),
 		...(options.limits === undefined ? {} : { limits: options.limits }),
+		...(options.log === undefined ? {} : { log: options.log }),
 	});
 	const ports = portsOver(mock);
 	const service = new ChangeService({

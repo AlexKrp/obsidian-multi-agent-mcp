@@ -510,6 +510,11 @@ function filtersFrom(parsed: z.infer<typeof textFiltersSchema> | undefined): Sea
  * Mounting
  * ---------------------------------------------------------------------- */
 
+/** Counts only. `pre_filter` holds what was searched for. */
+function describeScan({ files_considered, files_read, files_matched, elapsed_ms, result_cache }: ScanReport) {
+	return { files_considered, files_read, files_matched, elapsed_ms, result_cache };
+}
+
 /** Register all three search routes. */
 export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppServices): void {
 	mount.app.openapi(
@@ -556,6 +561,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 				);
 
 				services.sessions?.recordRead(scope.credentialId, null);
+				services.log.debug('searched', { request_id: scope.requestId, ...describeScan(assembly.scan) });
 				return c.json(
 					searchBody({
 						requestId: scope.requestId,
@@ -612,6 +618,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 				);
 
 				services.sessions?.recordRead(scope.credentialId, null);
+				services.log.debug('searched', { request_id: scope.requestId, ...describeScan(assembly.scan) });
 				return c.json(
 					searchBody({
 						requestId: scope.requestId,

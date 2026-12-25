@@ -35,6 +35,7 @@ import { FileSystemAdapter, type App } from 'obsidian';
 import type { CredentialStore } from '../../src/core/auth/credentials.js';
 import type { ChangeService } from '../../src/core/changes/service.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
+import type { PluginSettings } from '../../src/types.js';
 
 import {
 	createMockApp,
@@ -155,6 +156,7 @@ interface LoadedPlugin {
 	onload(): Promise<void>;
 	applyTransportSettings(changes: { readonly restEnabled?: boolean; readonly mcpEnabled?: boolean }): Promise<unknown>;
 	setFeatureEnabled(id: string, enabled: boolean): Promise<void>;
+	settings: PluginSettings;
 	readonly credentials: CredentialStore;
 	readonly changes: ChangeService;
 	/** `listener` is private on the class; this is the lifecycle fact under test. */
@@ -373,19 +375,25 @@ describe('roles and sessions across the plugin lifecycle', () => {
 		await plugin.applyTransportSettings({ restEnabled: true });
 		const { token } = await plugin.credentials.createRole(role);
 		const opened = (await (await ask('/v1/sessions', token, {})).json()) as { data: { token: string } };
+		plugin.settings = { ...plugin.settings, debugLogging: true };
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const waits = () => warn.mock.calls.filter(([, what]) => what === 'waited for a search slot');
 		const timer = vi.fn((done: () => void) => setTimeout(done, 0));
 		vi.stubGlobal('window', { setTimeout: timer });
 		const search = (query: string): Promise<Response> => ask('/v1/search/text', opened.data.token, { query });
 		try {
 			expect((await search('alone')).status).toBe(200);
 			expect(timer).not.toHaveBeenCalled();
+			expect(waits()).toHaveLength(0);
 
 			// One session may run one scan at a time, so the second has to wait.
 			const both = await Promise.all([search('first'), search('second')]);
 			expect(both.map((response) => response.status)).toEqual([200, 200]);
 			expect(timer).toHaveBeenCalled();
+			expect(waits()).toHaveLength(1);
 		} finally {
 			vi.unstubAllGlobals();
+			warn.mockReset();
 		}
 	});
 
@@ -400,6 +408,36 @@ describe('roles and sessions across the plugin lifecycle', () => {
 		const audit = await ask('/v1/audit?operation=session_opened', opened.data.token);
 		expect(audit.status).toBe(200);
 		expect(((await audit.json()) as { data: { entries: unknown[] } }).data.entries).toHaveLength(1);
+	});
+});
+
+describe('the log on the shipped composition', () => {
+	const shown = { error: vi.spyOn(console, 'error'), warn: vi.spyOn(console, 'warn') };
+	beforeEach(() => {
+		shown.error.mockReset().mockImplementation(() => {});
+		shown.warn.mockReset().mockImplementation(() => {});
+	});
+
+	it('explains refusals as soon as debug logging is on, without a restart, and never shows the token', async () => {
+		const plugin = await load(createMockApp());
+		await plugin.applyTransportSettings({ restEnabled: true });
+		const ask = () => handles.at(-1)?.handler(new Request('http://127.0.0.1:27131/v1/health', { headers: { authorization: 'Bearer aic_wrong' } }));
+		await ask();
+		expect(shown.warn).not.toHaveBeenCalled();
+
+		plugin.settings = { ...plugin.settings, debugLogging: true };
+		await ask();
+		expect(handles).toHaveLength(1);
+		expect(shown.warn).toHaveBeenCalledOnce();
+		expect(shown.warn.mock.calls[0]?.[1]).toBe('refused with AUTH_REQUIRED');
+		expect(String(shown.warn.mock.calls[0]?.map((part: unknown) => JSON.stringify(part)))).not.toContain('aic_wrong');
+		expect(shown.error).not.toHaveBeenCalled();
+	});
+
+	it('names stored features this build does not have, when debug logging was saved as on', async () => {
+		disk.data = { features: ['from-the-future'], debugLogging: true };
+		await load(createMockApp());
+		expect(shown.warn).toHaveBeenCalledWith('Agentic Obsidian:', expect.any(String), { stale: ['from-the-future'] });
 	});
 });
 
