@@ -72,14 +72,16 @@ const SESSION_ID_HEADER = 'x-session-id';
  * would let an agent choose whether it gets audited at all.
  */
 const MAX_HINT_LENGTH = 120;
+/** Longer than a hint, because the end of a path is the name of the note. */
+const MAX_LOGGED_PATH = 1000;
 
 /** An untrusted string, or `null` for absent, empty, or clamped. */
-function clamp(value: string | null): string | null {
+function clamp(value: string | null, length = MAX_HINT_LENGTH): string | null {
 	if (value === null) {
 		return null;
 	}
 	const trimmed = value.trim();
-	return trimmed.length === 0 ? null : trimmed.slice(0, MAX_HINT_LENGTH);
+	return trimmed.length === 0 ? null : trimmed.slice(0, length);
 }
 
 /** Read one header, trimmed, empty-collapsed to `null`, and length-clamped. */
@@ -201,11 +203,70 @@ export function guardFor(
 	operationId: string,
 ) {
 	// The app knows which transport it serves; a route does not, so every route declares REST.
-	return middlewareFor(
+	const guard = middlewareFor(
 		chain,
 		{ ...requirement, transport: chain.serves },
 		journalObserverFor(journal, environment, operationId),
 	);
+	const logged: typeof guard = async (context, next) => {
+		const refusal = await guard(context, next);
+		const answer = await logRequest(chain, context.req.raw, refusal ?? context.res, operationId);
+		if (refusal !== undefined) {
+			return answer;
+		}
+		// Emptied first, or Hono copies the answer into yet another one to merge their headers.
+		context.res = undefined;
+		context.res = answer;
+		return undefined;
+	};
+	return logged;
+}
+
+const utf8 = new TextEncoder();
+
+/**
+ * Report one finished request to the user's log. Returns the answer to send in place of the given one.
+ *
+ * The status, the code, and the size are read from the answer itself, so the line says what the client got.
+ * Reading it once and sending the text on takes a fifth of the time of reading a clone.
+ */
+export async function logRequest(chain: CheckChain, request: Request, response: Response, operation: string): Promise<Response> {
+	const begun = chain.begin(request);
+	const ms = chain.now() - begun.startedAtMs;
+	let answer = response;
+	try {
+		const body = await response.text();
+		answer = new Response(body, { status: response.status, headers: response.headers });
+		const actor = actorOf(chain.identityOf(begun), request);
+		chain.log.request({
+			request_id: begun.requestId,
+			transport: chain.serves,
+			operation: operation.slice(0, MAX_HINT_LENGTH),
+			status: response.status,
+			code: response.ok ? null : codeIn(body),
+			ms,
+			bytes: utf8.encode(body).byteLength,
+			actor_id: actor.actorId,
+			parent_id: actor.parentId,
+			client_id: actor.clientId,
+			session_id: actor.sessionId,
+			path: clamp(new URL(request.url).searchParams.get('path'), MAX_LOGGED_PATH),
+		});
+	} catch (error: unknown) {
+		// The client is owed its answer, whatever happens to the log.
+		chain.log.error('a request could not be logged', { request_id: begun.requestId }, error);
+	}
+	return answer;
+}
+
+/** The error code of this API's envelope, or of the MCP protocol's. Null for a body that is neither. */
+function codeIn(body: string): string | number | null {
+	try {
+		const { error } = JSON.parse(body) as { error?: { code?: unknown } };
+		return typeof error?.code === 'string' || typeof error?.code === 'number' ? error.code : null;
+	} catch {
+		return null;
+	}
 }
 
 /** The requirement every core route on the REST transport declares. */

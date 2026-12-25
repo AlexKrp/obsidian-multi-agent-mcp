@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import pathlib
 import sys
 import urllib.parse
 
@@ -48,6 +49,7 @@ def main() -> int:
         failed += look(load.Client("mcp", status["port"], status["token"], "check"))
         failed += change(status["port"])
         failed += borrow(status["port"])
+        failed += logged(status)
     finally:
         load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(status['role'])}).then(()=>true)")
         load.evaluate(f"{load.PLUGIN}.applyTransportSettings({json.dumps(before)}).then(()=>true)")
@@ -56,6 +58,37 @@ def main() -> int:
         "failed": failed,
     }, indent=2, ensure_ascii=False))
     return 1 if failed else 0
+
+
+def logged(status: dict) -> list[str]:
+    """Every request leaves one line in the request log, and no line holds a token."""
+    rest, mcp = (load.Client(way, status["port"], status["token"], "log check") for way in ("rest", "mcp"))
+    note = "/v1/note?" + urllib.parse.urlencode({"path": "Beta Note.md"})
+    sent = {
+        "a read": (load.request(rest.port, rest.token, "GET", note, None), [200, None, "read_note", "Beta Note.md"]),
+        "a missing note": (load.request(rest.port, rest.token, "GET", "/v1/note?path=No.md", None), [404, "NOTE_NOT_FOUND", "read_note", "No.md"]),
+        "a wrong request": (load.request(rest.port, rest.token, "GET", "/v1/note", None), [400, "INVALID_ARGUMENT", "read_note", None]),
+        "an unknown address": (load.request(rest.port, rest.token, "GET", "/v1/nothing", None), [404, "OPERATION_NOT_FOUND", "GET /v1/nothing", None]),
+        "a tool call": (mcp.call("read_note", {"path": "Beta Note.md"}), [200, None, "read_note", "Beta Note.md"]),
+    }
+    folder = pathlib.Path(load.evaluate(f"{load.PLUGIN}.requestLog.flush().then(()=>{load.PLUGIN}.requestLog.folder)"))
+    text = "".join(path.read_text("utf-8") for path in sorted(folder.glob("api-*.jsonl")))
+    lines = [json.loads(line) for line in text.splitlines()]
+    failed = []
+    for what, ((_, answer), wanted) in sent.items():
+        found = [
+            [line["status"], line["code"], line["operation"], line["path"]]
+            for line in lines if line.get("request_id") == answer["meta"]["request_id"]
+        ]
+        good = found == [wanted]
+        print(f"{'ok  ' if good else 'FAIL'} the request log has one line for {what}" + ("" if good else f": wanted {wanted}, got {found}"))
+        failed += [] if good else [what]
+    clean = status["token"] not in text and rest.token not in text
+    private = folder.stat().st_mode & 0o777 == 0o700
+    for what, good in {"no token is in the request log": clean, "only the user can read the request log": private}.items():
+        print(f"{'ok  ' if good else 'FAIL'} {what}")
+        failed += [] if good else [what]
+    return failed
 
 
 def ask(client: load.Client) -> list[str]:

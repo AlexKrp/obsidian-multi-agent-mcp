@@ -367,6 +367,22 @@ The plugin is installed by **symlink**, so `task build` followed by
 - It launches with `--use-mock-keychain`, so it cannot reach the login keychain
   even if a future feature wants real secret storage.
 
+## Reading the request log
+
+The settings have the folder, under Diagnostics. With [jq](https://jqlang.org), in that folder:
+
+```sh
+# Everything that was refused or failed
+jq -c 'select(.status >= 400 or .level == "error")' api-*.jsonl
+# One request, with the id from its answer. An error in the console has the same id
+jq -c 'select(.request_id == "req_k3v9x2ab")' api-*.jsonl
+# Requests and bytes for each tool, the largest first
+jq -s 'map(select(.event == "request")) | group_by(.operation)
+  | map({operation: .[0].operation, requests: length, bytes: (map(.bytes) | add)}) | sort_by(-.bytes)' api-*.jsonl
+```
+
+`task e2e:load -- --log off` runs the load test without the log, to compare.
+
 ## Toolchain constraints
 
 - `task typecheck` is part of `task check` and must be clean. A type error that

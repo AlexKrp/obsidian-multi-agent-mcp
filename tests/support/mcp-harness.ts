@@ -10,6 +10,7 @@ import { CredentialStore, type RoleCredential } from '../../src/core/auth/creden
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { createObsidianAppPort } from '../../src/integrations/obsidian-app.js';
 import { createSmartConnectionsPort } from '../../src/integrations/obsidian-smart-connections.js';
+import type { ApiLog } from '../../src/core/log.js';
 import type { FeatureId } from '../../src/toggles.js';
 import { mockVaultServices, portsOver } from '../contract/fixtures.js';
 import type { MockFileFixture } from '../mocks/obsidian.js';
@@ -46,7 +47,7 @@ export async function setUp(
 		},
 		() => Date.now(),
 	);
-	const log = { error: vi.fn(), debug: vi.fn() };
+	const log = { request: vi.fn<ApiLog['request']>(), error: vi.fn(), debug: vi.fn() };
 	const services: AppServices = {
 		...mockVaultServices(),
 		log,

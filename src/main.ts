@@ -40,6 +40,8 @@
  * held and the next load reporting `PORT_IN_USE` against itself.
  */
 
+import { join } from 'node:path';
+
 import { FileSystemAdapter, moment, Notice, Plugin } from 'obsidian';
 import { serve } from '@hono/node-server';
 
@@ -54,7 +56,7 @@ import type { ScannedResult } from './core/search/scan.js';
 import type { TextSearchItem } from './core/search/text.js';
 import type { MetadataSearchItem } from './core/search/metadata.js';
 import type { DependencyStatus } from './core/dependencies.js';
-import { createConsoleLog } from './integrations/api-log.js';
+import { createApiLog } from './integrations/api-log.js';
 import { historyFolder, openChangeStore } from './integrations/change-store.js';
 import { createObsidianAppPort } from './integrations/obsidian-app.js';
 import { createSmartConnectionsPort } from './integrations/obsidian-smart-connections.js';
@@ -63,6 +65,7 @@ import { createObsidianDependencyProbe } from './integrations/dependencies-obsid
 import { obsidianNormalise } from './integrations/obsidian-path.js';
 import { createObsidianVaultPorts } from './integrations/obsidian-vault.js';
 import { createObsidianVaultWriter } from './integrations/obsidian-writer.js';
+import { RequestLog } from './integrations/request-log.js';
 import { createApp, servedTransports, type AppServices } from './adapters/http/app.js';
 import type { SearchRuntime } from './adapters/http/routes/search-runtime.js';
 import { nodePortProbe, startListener, type ListenerHandle, type ListenerStatus } from './adapters/http/listener.js';
@@ -79,6 +82,9 @@ import {
 /** How often old note text is looked for while Obsidian stays open, so it never outlives its 90 days by much. */
 const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
+/** How long a line of the request log can wait before it is written. A crash loses at most this much. */
+const LOG_INTERVAL_MS = 1000;
+
 /** Where an unloading plugin leaves its last change for the next load, which shares nothing else with it. */
 const LAST_CHANGE = Symbol.for('agentic-obsidian-api.last-change');
 /** A change that Obsidian never finishes must not keep the plugin from loading. */
@@ -89,7 +95,13 @@ export default class AgenticObsidianPlugin extends Plugin {
 	// narrows it rather than shadowing it.
 	override settings: PluginSettings = { ...DEFAULT_SETTINGS };
 
-	private readonly log = createConsoleLog(() => this.settings.debugLogging);
+	/** Null only if the vault is not a folder on this computer. */
+	requestLog: RequestLog | null = null;
+
+	private readonly log = createApiLog(
+		() => this.settings.debugLogging,
+		(line) => this.requestLog?.write(line),
+	);
 
 	/**
 	 * The live listener, or `null` when both transports are switched off.
@@ -215,7 +227,10 @@ export default class AgenticObsidianPlugin extends Plugin {
 			(this.app as { [LAST_CHANGE]?: Promise<unknown> | undefined })[LAST_CHANGE] = this.changes?.stop();
 			this.bindGeneration += 1;
 			this.closeListener();
+			void this.requestLog?.flush();
 		});
+
+		this.openRequestLog();
 
 		const changes = await this.openChanges();
 		// Obsidian may have unloaded the plugin meanwhile, and nothing would stop a listener bound now.
@@ -233,6 +248,23 @@ export default class AgenticObsidianPlugin extends Plugin {
 			);
 		}
 		await this.startListener();
+	}
+
+	/** Before the change history, so a history that cannot be opened is in the log. */
+	private openRequestLog(): void {
+		const { adapter } = this.app.vault;
+		if (!(adapter instanceof FileSystemAdapter)) {
+			return;
+		}
+		const log = new RequestLog({
+			folder: join(historyFolder(adapter.getBasePath()), 'logs'),
+			isOn: () => this.settings.requestLog,
+			now: () => Date.now(),
+			onProblem: (error) => this.log.error('the request log cannot be written', {}, error),
+		});
+		this.requestLog = log;
+		// With the log switched off this still removes old files.
+		this.registerInterval(window.setInterval(() => void log.flush(), LOG_INTERVAL_MS));
 	}
 
 	/** Open this vault's change history and build the one service that changes notes. */
@@ -283,6 +315,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 		const stored = (await this.loadData()) as {
 			features?: unknown;
 			debugLogging?: unknown;
+			requestLog?: unknown;
 			restEnabled?: unknown;
 			mcpEnabled?: unknown;
 			restHost?: unknown;
@@ -300,6 +333,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 		this.settings = {
 			features: sanitiseFeatureIds(requested),
 			debugLogging: stored?.debugLogging === true,
+			requestLog: stored?.requestLog !== false,
 			restEnabled: stored?.restEnabled === true,
 			mcpEnabled: stored?.mcpEnabled === true,
 			// Host and port are narrowed rather than trusted. A hand-edited file, or one written
@@ -519,7 +553,10 @@ export default class AgenticObsidianPlugin extends Plugin {
 				// sniffed off-host — see AGENTS.md, "Security defaults".
 				tls: TLS_ABSENT,
 				portProbe: nodePortProbe(),
-				report: ({ kind, message }) => this.log.debug(message, { kind }),
+				report: ({ kind, message }) => {
+					this.log.debug(message, { kind });
+					this.requestLog?.write({ level: kind === 'bind_failed' ? 'error' : 'info', event: 'server', kind, message });
+				},
 			},
 		);
 

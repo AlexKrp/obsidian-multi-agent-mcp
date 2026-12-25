@@ -136,8 +136,8 @@ the id of the role credential behind it.
 
 **Not every read is journalled.** The journal records session starts, context
 reads, refusals, and writes. An ordinary note read or search only moves the session's
-counters, because logging each one would bury the writes. The cost: after a session ends,
-you can see what it changed but not every note it read.
+counters, because logging each one would bury the writes. After a session ends, the
+[request log](security.md#request-log) still has a line for each of its requests, for 14 days.
 
 ## There is no admin token
 

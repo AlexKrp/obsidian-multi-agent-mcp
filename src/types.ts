@@ -219,6 +219,8 @@ export interface PluginSettings {
 	readonly features: FeatureId[];
 	/** Emit developer-console diagnostics. Off by default, per the plugin guidelines. */
 	readonly debugLogging: boolean;
+	/** Keep a line for every request on this computer. On by default: a log started after a problem does not explain it. */
+	readonly requestLog: boolean;
 	/**
 	 * Whether the REST listener starts at all.
 	 *
@@ -241,6 +243,7 @@ export interface PluginSettings {
 export const DEFAULT_SETTINGS: PluginSettings = {
 	features: [],
 	debugLogging: false,
+	requestLog: true,
 	restEnabled: false,
 	mcpEnabled: false,
 	restHost: DEFAULT_BINDING_HOST,

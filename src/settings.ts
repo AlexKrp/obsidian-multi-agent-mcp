@@ -96,6 +96,9 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		if (key === 'debugLogging') {
 			return this.plugin.settings.debugLogging;
 		}
+		if (key === 'requestLog') {
+			return this.plugin.settings.requestLog;
+		}
 		if (key === 'restEnabled') {
 			return this.plugin.settings.restEnabled;
 		}
@@ -135,10 +138,10 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 			await this.plugin.setFeatureEnabled(feature, value === true);
 			return;
 		}
-		if (key === 'debugLogging') {
+		if (key === 'debugLogging' || key === 'requestLog') {
 			this.plugin.settings = {
 				...this.plugin.settings,
-				debugLogging: value === true,
+				[key]: value === true,
 			};
 			await this.plugin.saveSettings();
 			return;
@@ -594,15 +597,50 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 	}
 
 	private diagnosticsGroup(): SettingDefinitionItem {
+		const log = this.plugin.requestLog;
+		const problem = log === null ? 'This vault is not a folder on this computer.' : log.problem();
 		return {
 			type: 'group',
 			heading: 'Diagnostics',
 			items: [
 				{
+					name: 'Request log',
+					desc:
+						'Keeps a line on this computer, outside the vault, for each request: which agent, what it asked for, ' +
+						'which note, how it ended, and how long it took. Never note text, search words, or tokens. ' +
+						'Kept for 14 days and at most 50 MB.',
+					control: { type: 'toggle' as const, key: 'requestLog', defaultValue: true },
+				},
+				...(problem === null ? [] : [{ name: 'The request log is not being written', desc: problem }]),
+				...(log === null
+					? []
+					: [
+							{
+								name: 'Copy the request log folder',
+								desc: log.folder,
+								action: () => {
+									this.run(async () => {
+										await navigator.clipboard.writeText(log.folder);
+										new Notice('Folder copied.');
+									});
+								},
+							},
+							{
+								name: 'Clear request log',
+								desc: 'Deletes the log files. Your notes and the change history stay as they are.',
+								action: () => {
+									this.run(async () => {
+										await log.clear();
+										new Notice('Request log cleared.');
+									});
+								},
+							},
+						]),
+				{
 					name: 'Debug logging',
 					desc:
 						'Explains refused requests, searches, and the server in the developer console. It can show the ' +
-						'names of notes and messages from other plugins. Unexpected errors always appear there. Nothing is saved or sent.',
+						'names of notes and messages from other plugins. Unexpected errors always appear there. These details are never saved or sent.',
 					control: { type: 'toggle' as const, key: 'debugLogging', defaultValue: false },
 				},
 			],

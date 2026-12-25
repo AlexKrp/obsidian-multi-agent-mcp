@@ -144,8 +144,26 @@ any future body-supplied path.
 - No credential values, in any field.
 - **The user can still find out why.** An unexpected error always goes to Obsidian's developer console with its
   original cause and the request id the client got. "Debug logging" adds refusals and searches there, at once.
-  Nothing of this is saved. It can quote note names and other plugins' messages, never a token, a request body, or a
-  query string. Files are planned in [the logging plan](plans/2026-12-25-1109-api-logging.md).
+  The console is not saved. It can quote note names and other plugins' messages, never a token, a request body, or a
+  query string. What is saved is the request log, below.
+
+## Request log
+
+On by default, with a switch under Diagnostics in the settings. One JSON line for each finished request, in `logs/`
+beside the [change history](write-model.md), so outside the vault and not synced. The folder is readable only by the user.
+
+- **In a line:** the request id, REST or MCP, the operation or tool, the status and error code, the time it took, the size
+  of the answer, the session and role ids, and the note's path when the request names it in its address.
+- **Never in a line:** tokens, headers other than the client and session hints, bodies, query strings, search words, and
+  note text. An unexpected error is a second line with its type, code, and stack, **without its message**, because
+  messages from Obsidian and other plugins can quote notes. `tests/contract/request-log.test.ts` proves this with marked texts.
+- **Also logged:** addresses and tools that do not exist, requests refused at `/mcp` for their Host or Origin, and the
+  server starting, stopping, and failing to start. Client text is cut to a fixed length and cannot forge a line.
+- **Limits:** 14 days and 50 MB, removed as whole files. Lines are written about once a second, errors at once. A crash can
+  lose the last second, or up to a minute while Obsidian is minimized. When more than 1,000 lines wait, the rest are dropped and counted.
+- When it cannot be written, requests carry on and the settings say so.
+- **No route and no tool reads it**, because one agent could then see what the others read.
+- The format is for the user. It is not part of the API contract, and can change.
 
 ## Secrets at rest
 

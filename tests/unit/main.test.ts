@@ -28,6 +28,8 @@
  * hoisted above the import below, which is why a plain static import is correct.
  */
 
+import { existsSync, readFileSync } from 'node:fs';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FileSystemAdapter, type App } from 'obsidian';
@@ -35,6 +37,7 @@ import { FileSystemAdapter, type App } from 'obsidian';
 import type { CredentialStore } from '../../src/core/auth/credentials.js';
 import type { ChangeService } from '../../src/core/changes/service.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
+import type { RequestLog } from '../../src/integrations/request-log.js';
 import type { PluginSettings } from '../../src/types.js';
 
 import {
@@ -159,6 +162,7 @@ interface LoadedPlugin {
 	settings: PluginSettings;
 	readonly credentials: CredentialStore;
 	readonly changes: ChangeService;
+	readonly requestLog: RequestLog | null;
 	/** `listener` is private on the class; this is the lifecycle fact under test. */
 	listener: unknown;
 }
@@ -438,6 +442,31 @@ describe('the log on the shipped composition', () => {
 		disk.data = { features: ['from-the-future'], debugLogging: true };
 		await load(createMockApp());
 		expect(shown.warn).toHaveBeenCalledWith('Agentic Obsidian:', expect.any(String), { stale: ['from-the-future'] });
+	});
+});
+
+describe('the request log on the shipped composition', () => {
+	it('is written outside the vault, by default, and once more when the plugin unloads', async () => {
+		vi.stubEnv('HOME', temporaryFolder());
+		vi.stubEnv('XDG_DATA_HOME', undefined);
+		vi.stubGlobal('window', { setInterval: () => 0, setTimeout });
+		try {
+			const app = createMockApp();
+			Object.setPrototypeOf(app.vault.adapter, FileSystemAdapter.prototype);
+			const plugin = await load(app);
+			await plugin.applyTransportSettings({ restEnabled: true });
+			await handles.at(-1)?.handler(new Request('http://127.0.0.1:27131/v1/nothing', { headers: { authorization: 'Bearer aic_wrong' } }));
+			registrations.cleanups.forEach((cleanup) => cleanup());
+			const file = `${plugin.requestLog?.folder ?? ''}/api-000001.jsonl`;
+			await vi.waitFor(() => expect(existsSync(file)).toBe(true));
+			await plugin.requestLog?.flush();
+			const text = readFileSync(file, 'utf8');
+			expect(text).toContain('"operation":"GET /v1/nothing"');
+			expect(text).not.toContain('aic_wrong');
+		} finally {
+			vi.unstubAllGlobals();
+			vi.unstubAllEnvs();
+		}
 	});
 });
 

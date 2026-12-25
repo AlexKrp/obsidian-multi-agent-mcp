@@ -24,9 +24,10 @@ import { Hono } from 'hono';
 import { buildOpenApiDocument } from '../../contract/document.js';
 import type { CredentialStore } from '../../core/auth/credentials.js';
 import { MAX_CHANGE_BODY_BYTES } from '../../core/limits.js';
+import { ANONYMOUS_CREDENTIAL_ID } from '../../core/ratelimit.js';
 import { createApp, errorHandlerFor, resolveAppServices, type AppServices } from '../http/app.js';
-import { createCheckChain, type Authenticator, type ChainEnv } from '../http/middleware.js';
-import { guardFor } from '../http/routes/mount.js';
+import { createCheckChain, middlewareFor, type Authenticator, type ChainEnv } from '../http/middleware.js';
+import { journalObserverFor, logRequest } from '../http/routes/mount.js';
 import { buildTools, type McpTool } from './tools.js';
 
 export const MCP_PATH = '/mcp';
@@ -40,6 +41,8 @@ const MAX_UNCLAIMED = 5;
 /** Calls remembered for each session, to notice one that is repeated. */
 const REMEMBERED_CALLS = 20;
 const REPEATS_BEFORE_WARNING = 3;
+/** Of a tool name the caller made up. */
+const MAX_LOGGED_NAME = 120;
 
 export interface McpEndpoint {
 	fetch(request: Request): Promise<Response>;
@@ -136,6 +139,21 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 			server.setRequestHandler('tools/call', async ({ params }) => {
 				const tool = tools.get(params.name);
 				if (tool === undefined || authInfo === undefined) {
+					// It never reaches the inner app, and to the endpoint this answer is a success.
+					resolved.log.request({
+						request_id: resolved.environment.newRequestId(),
+						transport: 'mcp',
+						operation: params.name.slice(0, MAX_LOGGED_NAME),
+						status: 404,
+						code: 'OPERATION_NOT_FOUND',
+						ms: 0,
+						bytes: 0,
+						actor_id: authInfo?.clientId ?? ANONYMOUS_CREDENTIAL_ID,
+						parent_id: null,
+						client_id: null,
+						session_id: null,
+						path: null,
+					});
 					throw new ProtocolError(ProtocolErrorCode.InvalidParams, `There is no tool named ${params.name}.`);
 				}
 				const { session: named, ...rest } = params.arguments ?? {};
@@ -182,15 +200,24 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 			const refused =
 				hostHeaderValidationResponse(c.req.raw, localhostAllowedHostnames()) ??
 				originValidationResponse(c.req.raw, localhostAllowedOrigins());
-			return refused ?? (await next());
+			if (refused === undefined) {
+				await next();
+			}
+			// A tool call is logged by the inner app, under the tool's name. Here only what never became one.
+			const response = refused ?? c.res;
+			if (response.ok) {
+				return undefined;
+			}
+			const answer = await logRequest(chain, c.req.raw, response, 'mcp');
+			c.res = undefined;
+			c.res = answer;
+			return undefined;
 		},
-		guardFor(
+		middlewareFor(
 			chain,
 			// The tool is not known until the body is read. The inner app still holds other tools to the smaller cap.
 			{ transport: 'mcp', feature: null, scopes: [], credential: 'role', maxBodyBytes: MAX_CHANGE_BODY_BYTES },
-			resolved.journal,
-			resolved.environment,
-			'mcp',
+			journalObserverFor(resolved.journal, resolved.environment, 'mcp'),
 		),
 		(c) =>
 			handler.fetch(c.req.raw, {

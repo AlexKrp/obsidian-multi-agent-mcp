@@ -10,6 +10,8 @@
  * has to exist for `addSettingTab` to accept it, and nothing else of Obsidian is involved.
  */
 
+import { readdirSync, rmSync, writeFileSync } from 'node:fs';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { App } from 'obsidian';
@@ -20,8 +22,9 @@ import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { CredentialStore } from '../../src/core/auth/credentials.js';
 import type { ChangeService } from '../../src/core/changes/service.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
+import { RequestLog } from '../../src/integrations/request-log.js';
 import { createMockApp } from '../mocks/obsidian.js';
-import { caller, openChanges } from '../support/changes-harness.js';
+import { caller, openChanges, temporaryFolder } from '../support/changes-harness.js';
 
 const notices: string[] = [];
 
@@ -80,6 +83,9 @@ function pluginOver(initial: Partial<PluginSettings> = {}) {
 			get settings(): PluginSettings {
 				return settings;
 			},
+			set settings(next: PluginSettings) {
+				settings = next;
+			},
 			async saveSettings(): Promise<void> {
 				saved.push({ ...settings });
 			},
@@ -109,6 +115,7 @@ function pluginOver(initial: Partial<PluginSettings> = {}) {
 				() => Date.now(),
 			),
 			changes: null as ChangeService | null,
+			requestLog: null as RequestLog | null,
 			listenerHandle: () => null,
 			serverEnabled: () => settings.restEnabled || settings.mcpEnabled,
 			dependencyStatus: () => NO_DEPENDENCIES,
@@ -397,5 +404,42 @@ describe('recent changes', () => {
 
 	it('shows why agents cannot change notes', () => {
 		expect(rows(tabOver(pluginOver()))[0]?.name).toBe('Agents cannot change notes');
+	});
+});
+
+describe('the request log', () => {
+	const rows = (tab: ReturnType<typeof tabOver>) =>
+		tab.getSettingDefinitions().find(({ heading }) => heading === 'Diagnostics')?.items ?? [];
+
+	it('is on until it is switched off, and the switch is saved', async () => {
+		const plugin = pluginOver();
+		const tab = tabOver(plugin);
+		expect(tab.getControlValue('requestLog')).toBe(true);
+		await tab.setControlValue('requestLog', false);
+		expect(tab.getControlValue('requestLog')).toBe(false);
+		expect(plugin.saved.at(-1)?.requestLog).toBe(false);
+		expect(plugin.saved.at(-1)?.debugLogging).toBe(false);
+	});
+
+	it('says when it cannot be written, and is cleared by its button', async () => {
+		const folder = temporaryFolder();
+		const plugin = pluginOver();
+		const log = new RequestLog({ folder: `${folder}/logs`, isOn: () => true, now: () => Date.now(), onProblem: () => {} });
+		plugin.plugin.requestLog = log;
+		const tab = tabOver(plugin);
+		const names = () => rows(tab).map(({ name }) => name);
+
+		writeFileSync(`${folder}/logs`, 'a file where the folder should be');
+		await log.flush();
+		expect(names()).toContain('The request log is not being written');
+
+		rmSync(`${folder}/logs`);
+		log.write({ level: 'info', event: 'server' });
+		await log.flush();
+		expect(names()).not.toContain('The request log is not being written');
+		expect(readdirSync(`${folder}/logs`)).toHaveLength(1);
+
+		rows(tab).find(({ name }) => name === 'Clear request log')?.action?.();
+		await vi.waitFor(() => expect(readdirSync(`${folder}/logs`)).toEqual([]));
 	});
 });

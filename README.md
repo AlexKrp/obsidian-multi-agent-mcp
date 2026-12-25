@@ -53,6 +53,9 @@ the switch is on. Look through it before you switch it on.
 **Recent changes** in the settings lists what agents changed, each with an Undo button. The history is kept
 outside the vault, so it is not synced.
 
+**Request log**, under Diagnostics, keeps a line for every request beside that history: which agent, which note, and how it
+ended. It never holds note text, search words, or tokens, and lines older than 14 days are removed.
+
 ## What it does not do
 
 - Run Obsidian commands or Dataview queries.

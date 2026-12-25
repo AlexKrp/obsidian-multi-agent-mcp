@@ -272,6 +272,7 @@ def main() -> int:
     parser.add_argument("--hidden-for", type=float, default=0, help="least seconds hidden or minimized before measuring")
     parser.add_argument("--seconds", type=float, default=45, help="when to stop starting new rounds")
     parser.add_argument("--writes", action="store_true", help="change one shared note instead of reading")
+    parser.add_argument("--log", choices=("on", "off"), default="on", help="the request log, to compare its cost")
     options = parser.parse_args()
     if options.writes:
         return importlib.import_module("e2e-load-writes").main(sys.modules[__name__], options)
@@ -280,6 +281,7 @@ def main() -> int:
     status = prepare()
     if status["state"] != "listening":
         sys.exit(f"e2e: the listener did not start: {status}")
+    evaluate(f"({PLUGIN}.settings={{...{PLUGIN}.settings,requestLog:{json.dumps(options.log == 'on')}}},true)")
     set_window(options.window, options.hidden_for)
     before = window_mode()
     prove_freezes_are_seen()
@@ -306,6 +308,7 @@ def main() -> int:
         "await new Promise((r)=>window.setTimeout(r,0));return performance.now()-t})()"
     )
     windows = {before, window_mode()}
+    evaluate(f"({PLUGIN}.settings={{...{PLUGIN}.settings,requestLog:true}},true)")
     # Leaves nothing behind in plugin data, and is the last third of the Phase 3 exit check.
     evaluate(f"{PLUGIN}.credentials.revokeRole({json.dumps(status['role'])}).then(()=>true)")
     for agent in team:
@@ -343,6 +346,7 @@ def main() -> int:
         "obsidian": evaluate("require('electron').ipcRenderer.sendSync('version')"),
         "agents": options.agents,
         "transport": options.transport,
+        "request_log": options.log,
         "window": options.window,
         "hidden_for_s": options.hidden_for,
         "rounds": clock.rounds,

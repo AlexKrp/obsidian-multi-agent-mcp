@@ -12,7 +12,7 @@ import { ChangeJournal } from '../../src/core/journal.js';
 import type { ApiLog } from '../../src/core/log.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
-import { createConsoleLog } from '../../src/integrations/api-log.js';
+import { createApiLog } from '../../src/integrations/api-log.js';
 import { createSmartConnectionsPort } from '../../src/integrations/obsidian-smart-connections.js';
 import { createTemplaterPort } from '../../src/integrations/obsidian-templater.js';
 import { createObsidianVaultPorts } from '../../src/integrations/obsidian-vault.js';
@@ -24,7 +24,7 @@ import { fakeSmartConnections, fakeTemplater, withPlugins } from '../support/plu
 const MARKER = 'SECRET-FROM-A-NOTE';
 
 function recordingLog() {
-	return { error: vi.fn<ApiLog['error']>(), debug: vi.fn<ApiLog['debug']>() };
+	return { request: vi.fn<ApiLog['request']>(), error: vi.fn<ApiLog['error']>(), debug: vi.fn<ApiLog['debug']>() };
 }
 
 /** The real vault adapter, over one note that cannot be read. */
@@ -53,7 +53,7 @@ describe('the console', () => {
 
 	it('always shows errors, and details only from the moment they are switched on', () => {
 		let isOn = false;
-		const log = createConsoleLog(() => isOn);
+		const log = createApiLog(() => isOn, () => {});
 		const error = new Error('why');
 		log.error('it broke', {}, error);
 		log.debug('hidden');

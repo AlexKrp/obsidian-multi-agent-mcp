@@ -729,6 +729,8 @@ export interface CheckChain {
 	/** The transport every route on this chain is served over. */
 	readonly serves: TransportId;
 	readonly log: ApiLog;
+	/** Epoch milliseconds, from the clock `begin` reads. */
+	now(): number;
 	/** The four steps, in the order they run. The order is the contract. */
 	readonly steps: readonly CheckStep[];
 	/**
@@ -786,6 +788,7 @@ export function createCheckChain(services: CheckServices): CheckChain {
 	return {
 		serves: services.serves ?? 'rest',
 		log: services.log ?? NO_LOG,
+		now: () => services.environment.now(),
 		steps,
 		begin(request: Request): RequestBegun {
 			const existing = begunByRequest.get(request);

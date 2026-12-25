@@ -72,6 +72,7 @@ import { registerSemantic } from './routes/semantic.js';
 import { registerSessions } from './routes/sessions.js';
 import { registerContext } from './routes/context.js';
 import type { SearchRuntime } from './routes/search-runtime.js';
+import { logRequest } from './routes/mount.js';
 import { registerNote } from './routes/note.js';
 import { registerNoteProperties } from './routes/properties.js';
 import { registerNoteStructure } from './routes/structure.js';
@@ -412,8 +413,8 @@ export interface ErrorHandlerContext {
  */
 export function notFoundHandlerFor(
 	chain: CheckChain,
-): (context: { readonly req: { readonly raw: Request } }) => Response {
-	return (context) => {
+): (context: { readonly req: { readonly raw: Request } }) => Promise<Response> {
+	return async (context) => {
 		const requestId = chain.begin(context.req.raw).requestId;
 		// The method and path are echoed; they are the caller's own request line, not
 		// anything from the vault, so there is nothing sensitive to withhold.
@@ -430,7 +431,7 @@ export function notFoundHandlerFor(
 			details: { method, path },
 		});
 		logFailure(chain, context.req.raw, error);
-		return errorResponse(error, { requestId });
+		return logRequest(chain, context.req.raw, errorResponse(error, { requestId }), `${method} ${path}`);
 	};
 }
 
