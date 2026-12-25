@@ -127,8 +127,8 @@ describe('an orchestrator and its subagents, over one connection', () => {
 		const writes = String(inX.data['credential_id']);
 
 		expect((await add(lead)).ok).toBe(true);
-		expect((await add(reads)).error).toMatchObject({ code: 'PERMISSION_DENIED', recovery: { action: 'report_to_orchestrator' } });
-		expect((await add(writes)).error).toMatchObject({ code: 'PERMISSION_DENIED', recovery: { action: 'report_to_orchestrator', parameters: { folder: 'X' } } });
+		expect((await add(reads)).error).toMatchObject({ code: 'PERMISSION_DENIED', recovery: { action: 'report_to_opener' } });
+		expect((await add(writes)).error).toMatchObject({ code: 'PERMISSION_DENIED', recovery: { action: 'report_to_opener', parameters: { folder: 'X' } } });
 		const made = await call('change_note', { session: writes, path: 'X/New.md', expected_revision: null, operation: { type: 'create_file', content: 'new' } });
 		expect(made.ok).toBe(true);
 		// Undoing a creation deletes, which is never passed on.

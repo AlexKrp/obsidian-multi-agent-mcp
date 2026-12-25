@@ -17,7 +17,7 @@ export interface SessionLimit {
 const NEXT_STEP: Readonly<Record<SessionLimit['why'], { readonly text: string; readonly recovery: { readonly action: string; readonly tool?: string; readonly parameters?: Readonly<Record<string, unknown>> } }>> = {
 	opener: {
 		text: 'The agent that opened this session decided that. Do not try again: report it to that agent.',
-		recovery: { action: 'report_to_orchestrator' },
+		recovery: { action: 'report_to_opener' },
 	},
 	own: {
 		text: 'It was opened that way. If the task needs more, open another session.',

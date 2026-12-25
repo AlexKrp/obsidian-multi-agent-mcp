@@ -248,7 +248,7 @@ export class CredentialStore {
 		if (opener !== null && opener.openedBy !== null) {
 			throw new ApiError('PERMISSION_DENIED', 'This session was opened for you by another agent, so it cannot open more. Ask that agent.', {
 				retryable: false,
-				recovery: { action: 'report_to_orchestrator' },
+				recovery: { action: 'report_to_opener' },
 			});
 		}
 		const rights = asked.rights ?? (opener === null && role.role !== 'lead' ? 'write' : 'read');

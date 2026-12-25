@@ -430,7 +430,7 @@ describe('a session limited to one folder', () => {
 		const text = (path: string): string | null => changes.text(path);
 		const at = (path: string, operation: Operation) => ({ path, expectedRevision: text(path) === null ? null : revisionOf(TEXT), operation });
 		const denied = async (act: Promise<unknown>): Promise<void> => {
-			await expect(act).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { folder: 'projects/x' }, recovery: { action: 'report_to_orchestrator' } });
+			await expect(act).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { folder: 'projects/x' }, recovery: { action: 'report_to_opener' } });
 			expect([text(IN), text(OUT), text('New.md')]).toEqual([TEXT, TEXT, null]);
 		};
 		return { service, text, at, denied };

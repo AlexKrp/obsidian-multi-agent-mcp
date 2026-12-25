@@ -114,7 +114,7 @@ it('says why a session may not change notes, and never to try again later', asyn
 	store.decide(asking, false);
 	expect(refusal(asking)).toEqual([false, 'report_to_user']);
 	store.decide(asking, true);
-	expect(refusal(store.open(asking, null).session.id)).toEqual([false, 'report_to_orchestrator']);
+	expect(refusal(store.open(asking, null).session.id)).toEqual([false, 'report_to_opener']);
 });
 
 describe('a session opened for another agent', () => {

@@ -5,6 +5,9 @@ get around it with the MCP tools it has.
 
 **Status: built 2026-12-25, all but R-14**, which is asked for separately.
 
+"Orchestrator" here is the main session that starts subagents, not a framework with that name. The recovery action
+planned as `report_to_orchestrator` is now `report_to_opener`, so that no agent takes it for one.
+
 ## Today
 
 - An MCP client holds one role credential, `reader` or `writer`. Each agent gets a session of its own, by itself.

@@ -75,7 +75,7 @@ assumed one becomes data loss the day it stops being true.
 
 ## Rights passed on by an agent
 
-An orchestrator can open sessions with fewer rights for its subagents, and a `lead` credential asks the user before
+The main session can open sessions with fewer rights for its subagents, and a `lead` credential asks the user before
 it changes notes. This limits what a mistaken or misled subagent does. It is **not a boundary between agents of one
 client**: they share a credential, and a session id is not a secret. The credential stays the boundary. The name in
 the question comes from the agent, so it is shown as plain text on one line, next to the credential's own label. See

@@ -72,7 +72,7 @@ belong to no session.
 | --- | --- | --- |
 | `reader` | `vault:read`, `metadata:read`, `search:read`, `links:read` | Research and review agents |
 | `writer` | Everything in `reader`, plus `vault:create`, `vault:update`, `vault:delete`, `metadata:write` | Agents that edit notes |
-| `lead` | The same as `writer`, but each session only reads until the user allows it to change notes | An orchestrator that starts subagents |
+| `lead` | The same as `writer`, but each session only reads until the user allows it to change notes | A main session that starts subagents |
 
 - **Roles are fixed, and there is no per-token scope picker.** The user picks a role
   and a label. Fewer choices means fewer over-wide tokens.
@@ -122,11 +122,11 @@ read budget. Both numbers are provisional.
 
 ### Rights for each subagent
 
-One MCP client has one connection and one credential. An orchestrator still gives each subagent its own rights,
+One MCP client has one connection and one credential. The main session still gives each subagent its own rights,
 by opening the subagent's session and putting the id in its task:
 
 1. The user creates a `lead` credential for the client.
-2. The orchestrator calls `open_session` with a name and `rights: "write"`. The answer says
+2. The main session calls `open_session` with a name and `rights: "write"`. The answer says
    `waiting_for_user: true`, and Obsidian shows a notice with **Allow** and **Don't allow**. The settings tab shows
    the same question. Until the answer, the session only reads.
 3. It calls `open_session` again with its own `session`, once per subagent, with `rights` and, for a writer, a `folder`.
@@ -141,13 +141,13 @@ by opening the subagent's session and putting the id in its task:
 
 - **Asking needs a name**, because the user reads who asks. The agent chose that name, and the notice says so.
 - **One question at a time per credential**, and none for ten minutes after a no.
-- **No refusal says "retry later".** An agent is told to tell the user and stop, or to report to its orchestrator,
+- **No refusal says "retry later".** An agent is told to tell the user and stop, or to report to its main session,
   so that it does not ask in a loop.
 - **Nothing over HTTP or MCP can answer the question.** The answer is journalled as `session_decided`.
-- **A session that has ended is refused**, never replaced by a new one outside its orchestrator's limits.
+- **A session that has ended is refused**, never replaced by a new one outside its main session's limits.
 
 **This guards against mistakes, not against a hostile agent.** All agents of one client hold the same credential, and
-a session id is a name, not a secret. A subagent that learns the id of its orchestrator can use it. Agents that
+a session id is a name, not a secret. A subagent that learns the id of its main session can use it. Agents that
 must be kept apart for certain need separate credentials in separate clients.
 
 ### Agents may share a role credential

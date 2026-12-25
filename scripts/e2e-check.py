@@ -369,12 +369,12 @@ def delegate(port: int) -> list[str]:
         reader = call("open_session", session=boss, name="reads")["data"]["credential_id"]
         helper = call("open_session", session=boss, name="writes", rights="write", folder="Team/A")["data"]["credential_id"]
         expect("a helper that reads", [short(call("read_note", session=reader, path="Beta Note.md")), short(create("Team/R.md", session=reader))],
-               ["ok", ("PERMISSION_DENIED", "report_to_orchestrator")])
+               ["ok", ("PERMISSION_DENIED", "report_to_opener")])
         made = create("Team/A/In.md", session=helper)
         expect("a helper with a folder", [short(made), short(create("Team/Out.md", session=helper))],
-               ["ok", ("PERMISSION_DENIED", "report_to_orchestrator")])
+               ["ok", ("PERMISSION_DENIED", "report_to_opener")])
         expect("a helper never deletes", short(call("undo_changes", session=helper, change_id=made["data"]["change_id"], idempotency_key="u")),
-               ("PERMISSION_DENIED", "report_to_orchestrator"))
+               ("PERMISSION_DENIED", "report_to_opener"))
         expect("a helper that forgets its session", [short(call("read_note", path="Beta Note.md")), short(create("Team/F.md"))],
                ["ok", ("PERMISSION_DENIED", "open_session")])
         expect("only the allowed notes were made",

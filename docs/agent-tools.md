@@ -77,15 +77,15 @@ See [credentials.md](credentials.md).
 
 ## Subagents
 
-An orchestrator gives each subagent a session with its own rights and puts the id in the subagent's task. See
+The main session gives each subagent a session with its own rights and puts the id in the subagent's task. See
 [credentials.md](credentials.md#rights-for-each-subagent). What each refusal tells an agent to do:
 
 | `recovery.action` | When | What the agent does |
 | --- | --- | --- |
-| `open_session` | It never asked to change notes | A lead asks once. A subagent reports to its orchestrator |
+| `open_session` | It never asked to change notes | A lead asks once. A subagent reports to its main session |
 | `ask_user_to_allow_changes` | The user has not answered | Tells the user, then stops |
 | `report_to_user` | The user said no | Reports it, and does not ask again |
-| `report_to_orchestrator` | Its orchestrator gave it fewer rights | Reports it to that agent |
+| `report_to_opener` | Its main session gave it fewer rights | Reports it to that agent |
 
 ## Discovery
 
