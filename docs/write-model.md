@@ -50,6 +50,13 @@ changed since, and it can be undone. It needs `vault:update`. An undo that remov
 undoing `create_file`, needs what deleting needs: the "Delete notes" switch and `vault:delete`. The
 user can undo anything from the settings tab, whatever the switches say.
 
+### One step instead of two
+
+`POST /v1/changes` (`change_note`) plans and applies in one call: the same revision check, history, and undo, and no
+diff. It takes every operation except `replace_file` and `delete_file`, which are worth a look first. It has no
+`idempotency_key`, because the request is its own: when the note has moved on and this session already made exactly
+this change from that revision, it gets the first answer. Another session gets `REVISION_CONFLICT`.
+
 ## Structured operations
 
 One operation in each plan:
@@ -114,7 +121,7 @@ plugin.
 
 ## Idempotency
 
-Every mutating operation carries an `idempotency_key`. A retry after an ambiguous
+Every mutating operation carries an `idempotency_key`, or is its own key (`change_note`). A retry after an ambiguous
 failure must be safe, because that safety is what makes optimistic concurrency
 practical — without it, a retried apply is indistinguishable from a double-apply.
 

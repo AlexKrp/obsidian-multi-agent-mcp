@@ -49,7 +49,7 @@ POST /v1/sessions
 GET  /v1/health
 GET  /v1/audit
 
-GET  /v1/note?path=&content_from=
+GET  /v1/note?path=&content_from=&section=
 GET  /v1/revision?path=
 GET  /v1/note/structure?path=
 GET  /v1/note/properties?path=
@@ -69,6 +69,7 @@ GET  /v1/search/status
 
 POST /v1/context
 
+POST /v1/changes
 POST /v1/changes/plan
 POST /v1/changes/apply
 POST /v1/changes/undo
@@ -125,6 +126,7 @@ Declared, rather than inferred per route:
 | `/v1/folder`, `/v1/daily-note` | `vault:read` | Names files and reads none |
 | `/v1/tags`, `/v1/properties` | `metadata:read` | Names and counts from the index |
 | `/v1/workspace`, `/v1/workspace/open` | `vault:read` | Also needs the `workspace` feature, because it shows what the user is looking at |
+| `/v1/changes` | the scope of the operation | One small change in one step |
 | `/v1/changes/plan` | `vault:read` | Works out a change and makes none |
 | `/v1/changes/apply` | `vault:update`, and the scope of the operation | See [write-model.md](write-model.md#structured-operations) |
 | `/v1/changes/undo` | `vault:update` | Puts back what a change replaced |
@@ -574,7 +576,10 @@ warning. Read it in parts with `?content_from=`, a character offset starting at 
 - A part holds as many whole lines as fit. Only a line longer than the budget is cut inside.
 - While `to` is less than `total`, ask again with `content_from` set to `to`.
 - Each part carries `revision`. If it changes on the way, start again.
-- Offsets are the ones in `headings[].offset`, so one section is read without the rest.
+- `?section=Tasks` reads one section, subsections included. When several headings read "Tasks", put the ones above it
+  first: `?section=Project A > Tasks`. A heading that is not there is refused with the list of headings, so one more
+  call finds it. `total` is then where the section ends.
+- Offsets are the ones in `headings[].offset`.
 - A part carries no properties, headings, or links: the first read gave them.
 
 ## Looking around

@@ -71,8 +71,8 @@ import { createRoute, z } from '@hono/zod-openapi';
 
 import { budgetReport, createBudget, requireAcceptableByteBudget } from '../../../core/budget.js';
 import { scopeExtension } from '../../../core/auth/scopes.js';
+import { findSection, invalidOperation } from '../../../core/changes/operations.js';
 import { successContent } from '../../../core/envelope.js';
-import { ApiError } from '../../../errors.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
 import { contentEnvelope, errorRefusal, jsonBody, readonlyArray, SESSION_REFUSALS } from '../schema.js';
 import { admitVaultRead } from './search-runtime.js';
@@ -147,8 +147,9 @@ const noteReadSchema = z
 			.optional()
 			.openapi({
 				description:
-					'With content_from: which characters `content` holds, and how many the note has. While `to` is ' +
-					'less than `total`, ask again with content_from set to `to`. If `revision` changes on the way, start again.',
+					'With content_from or section: which characters `content` holds, and how many the note has. While `to` is ' +
+					'less than `total`, ask again with content_from set to `to`. If `revision` changes on the way, start again. ' +
+					'With section, `total` is where that section ends, so send section again too.',
 			}),
 		frontmatter_warnings: frontMatterWarningListSchema.openapi({
 			description: 'Why the properties block could not be read as written. Never absent.',
@@ -175,7 +176,7 @@ export const route = createRoute({
 		'index and says so in its own `source` field. Pass include=metadata for the shape of a note ' +
 		'without its body; omit it for everything. Each part of the payload is budgeted and anything ' +
 		'not returned is named in meta.omitted. A note whose text is too long for one answer is read in ' +
-		'parts with content_from.',
+		'parts with content_from, or one section of it with section.',
 	...scopeExtension('vault:read', 'links:read'),
 	request: { query: noteQuerySchema },
 	responses: {
@@ -245,22 +246,30 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 				// One read. `snapshotOf` returns the bytes, the revision of those bytes, and the
 				// structure parsed out of them, so nothing below can reach for a second source.
 				const snapshot = await snapshotOf(vault, path);
-				if (query.content_from !== undefined) {
+				if (query.content_from !== undefined || query.section !== undefined) {
 					const { content } = snapshot;
-					const from = query.content_from;
-					if (include !== undefined || from > content.length) {
-						throw new ApiError(
-							'INVALID_ARGUMENT',
-							include === undefined
-								? `The note has ${String(content.length)} characters, so nothing starts at ${String(from)}.`
-								: 'include=metadata leaves the text out, and content_from asks for it. Send one of them.',
-							{
-								retryable: false,
-								recovery: { action: 'correct_request_parameters', tool: 'read_note', parameters: { field: 'content_from', total: content.length } },
-							},
+					if (include !== undefined) {
+						throw invalidOperation(
+							'include=metadata leaves the text out, and content_from and section ask for it. Send one of them.',
+							{ field: 'include' },
+							'read_note',
 						);
 					}
-					const to = fittingEnd(budget, content, from);
+					const { start, end } =
+						query.section === undefined
+							? { start: 0, end: content.length }
+							: findSection(content, query.section.split(' > '), 'section', 'read_note');
+					const from = query.content_from ?? start;
+					if (from < start || from > end) {
+						throw invalidOperation(
+							query.section === undefined
+								? `The note has ${String(end)} characters, so nothing starts at ${String(from)}.`
+								: `That section runs from ${String(start)} to ${String(end)}, so content_from cannot be ${String(from)}.`,
+							{ field: 'content_from', total: end },
+							'read_note',
+						);
+					}
+					const to = fittingEnd(budget, content.slice(0, end), from);
 					const part = content.slice(from, to);
 					services.sessions?.recordRead(caller.identity.credentialId, path);
 					return c.json(
@@ -271,13 +280,13 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 								mtime: snapshot.file.mtime,
 								size: snapshot.file.size,
 								content: part,
-								content_range: { from, to, total: content.length },
+								content_range: { from, to, total: end },
 								frontmatter_warnings: snapshot.parsed.warnings,
 							},
 							{ requestId: caller.requestId },
 							{
 								report: budgetReport(offer(budget, part).budget),
-								omitted: to < content.length ? [partOmitted(path, 'content', 'max_bytes')] : [],
+								omitted: to < end ? [partOmitted(path, 'content', 'max_bytes')] : [],
 							},
 						),
 						200,
@@ -319,7 +328,7 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 						finalBudget = taken.budget;
 					} else {
 						omissions.push(partOmitted(path, 'content', taken.reason ?? 'max_bytes'));
-						warnings.push('The text does not fit in one answer. Read it in parts: call this again with content_from set to 0.');
+						warnings.push('The text does not fit in one answer. Read one section with section, or all of it in parts with content_from, starting at 0.');
 					}
 				}
 

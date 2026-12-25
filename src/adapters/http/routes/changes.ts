@@ -10,7 +10,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { budgetReport, createBudget, requireAcceptableByteBudget } from '../../../core/budget.js';
 import { scopeExtension, type Scope } from '../../../core/auth/scopes.js';
 import type { ChangeRecord } from '../../../core/changes/history.js';
-import { MAX_PLANS_PER_SESSION, type ChangeCaller, type ChangeResult, type ChangeService } from '../../../core/changes/service.js';
+import { MAX_PLANS_PER_SESSION, type ChangeCaller, type ChangeResult, type ChangeService, type PlanRequest } from '../../../core/changes/service.js';
 import { success, successContent } from '../../../core/envelope.js';
 import { MAX_BYTES_PER_RESPONSE, MAX_CHANGE_BODY_BYTES } from '../../../core/limits.js';
 import { ApiError } from '../../../errors.js';
@@ -39,76 +39,83 @@ const headingField = z
 	});
 
 // Strict objects: a misspelt field is refused, because an ignored one would change the wrong place.
+/** Everything but replacing a whole note and deleting one, which an agent should look at before doing. */
+const oneStepOperations = [
+	z
+		.strictObject({ type: z.literal('create_file'), content: z.string() })
+		.openapi('CreateFile', { description: 'Create a note, and its folders. The path must be free.' }),
+	z
+		.strictObject({
+			type: z.literal('create_from_template'),
+			template: z.string().min(1).openapi({
+				description: "Vault-relative path of a note in the user's templates folder.",
+				example: 'Templates/Meeting.md',
+			}),
+			answers: z.record(z.string(), z.string()).optional().openapi({
+				description:
+					'Answers to what the template asks, by question. Leave it out at first: a refusal names the question and ' +
+					'its choices. Then plan again with that answer and the earlier ones.',
+				example: { 'Choose domain': 'testing' },
+			}),
+		})
+		.openapi('CreateFromTemplate', {
+			description:
+				'Create a note from a Templater template. The template runs while planning, and the diff shows what it ' +
+				'made. Needs the "templates" feature.',
+		}),
+	z
+		.strictObject({ type: z.literal('append_to_section'), heading: headingField.optional(), content: contentField.min(1) })
+		.openapi('AppendToSection', {
+			description:
+				"Add lines after the last line of a heading's own text, before its first subheading. Without a " +
+				'heading, add them at the end of the note.',
+		}),
+	z
+		.strictObject({ type: z.literal('replace_section'), heading: headingField, content: contentField })
+		.openapi('ReplaceSection', { description: 'Replace everything under a heading, subheadings included. The heading stays.' }),
+	z
+		.strictObject({ type: z.literal('insert_before'), heading: headingField, content: contentField.min(1) })
+		.openapi('InsertBefore', { description: 'Add lines directly above a heading.' }),
+	z
+		.strictObject({ type: z.literal('insert_after'), heading: headingField, content: contentField.min(1) })
+		.openapi('InsertAfter', { description: 'Add lines after a whole section, subheadings included.' }),
+	z
+		.strictObject({
+			type: z.literal('replace_text'),
+			find: z.string().min(1).openapi({ description: 'Exact text, not a pattern. Letter case counts.' }),
+			replace: z.string(),
+			expected_count: z.number().int().min(1).openapi({
+				description: 'How many times the text occurs in the note. Every one is replaced; any other count is refused.',
+			}),
+		})
+		.openapi('ReplaceText', { description: 'Replace exact text, anywhere in the note.' }),
+	z
+		.strictObject({
+			type: z.literal('set_properties'),
+			properties: z.record(z.string().min(1), notePropertySchema).refine((given) => Object.keys(given).length > 0),
+		})
+		.openapi('SetProperties', { description: 'Add or replace properties. The ones not named stay as they are.' }),
+	z
+		.strictObject({ type: z.literal('remove_properties'), names: z.array(z.string().min(1)).min(1) })
+		.openapi('RemoveProperties', { description: 'Remove properties by name.' }),
+	z
+		.strictObject({ type: z.literal('move_file'), to_path: z.string().min(1) })
+		.openapi('MoveFile', { description: 'Move or rename a note. Links to it in other notes are not rewritten.' }),
+] as const;
+
 const operationSchema = z
 	.discriminatedUnion('type', [
-		z
-			.strictObject({ type: z.literal('create_file'), content: z.string() })
-			.openapi('CreateFile', { description: 'Create a note, and its folders. The path must be free.' }),
-		z
-			.strictObject({
-				type: z.literal('create_from_template'),
-				template: z.string().min(1).openapi({
-					description: "Vault-relative path of a note in the user's templates folder.",
-					example: 'Templates/Meeting.md',
-				}),
-				answers: z.record(z.string(), z.string()).optional().openapi({
-					description:
-						'Answers to what the template asks, by question. Leave it out at first: a refusal names the question and ' +
-						'its choices. Then plan again with that answer and the earlier ones.',
-					example: { 'Choose domain': 'testing' },
-				}),
-			})
-			.openapi('CreateFromTemplate', {
-				description:
-					'Create a note from a Templater template. The template runs while planning, and the diff shows what it ' +
-					'made. Needs the "templates" feature.',
-			}),
+		...oneStepOperations,
 		z
 			.strictObject({ type: z.literal('replace_file'), content: z.string() })
 			.openapi('ReplaceFile', { description: 'Replace the whole note, properties included.' }),
-		z
-			.strictObject({ type: z.literal('append_to_section'), heading: headingField.optional(), content: contentField.min(1) })
-			.openapi('AppendToSection', {
-				description:
-					"Add lines after the last line of a heading's own text, before its first subheading. Without a " +
-					'heading, add them at the end of the note.',
-			}),
-		z
-			.strictObject({ type: z.literal('replace_section'), heading: headingField, content: contentField })
-			.openapi('ReplaceSection', { description: 'Replace everything under a heading, subheadings included. The heading stays.' }),
-		z
-			.strictObject({ type: z.literal('insert_before'), heading: headingField, content: contentField.min(1) })
-			.openapi('InsertBefore', { description: 'Add lines directly above a heading.' }),
-		z
-			.strictObject({ type: z.literal('insert_after'), heading: headingField, content: contentField.min(1) })
-			.openapi('InsertAfter', { description: 'Add lines after a whole section, subheadings included.' }),
-		z
-			.strictObject({
-				type: z.literal('replace_text'),
-				find: z.string().min(1).openapi({ description: 'Exact text, not a pattern. Letter case counts.' }),
-				replace: z.string(),
-				expected_count: z.number().int().min(1).openapi({
-					description: 'How many times the text occurs in the note. Every one is replaced; any other count is refused.',
-				}),
-			})
-			.openapi('ReplaceText', { description: 'Replace exact text, anywhere in the note.' }),
-		z
-			.strictObject({
-				type: z.literal('set_properties'),
-				properties: z.record(z.string().min(1), notePropertySchema).refine((given) => Object.keys(given).length > 0),
-			})
-			.openapi('SetProperties', { description: 'Add or replace properties. The ones not named stay as they are.' }),
-		z
-			.strictObject({ type: z.literal('remove_properties'), names: z.array(z.string().min(1)).min(1) })
-			.openapi('RemoveProperties', { description: 'Remove properties by name.' }),
-		z
-			.strictObject({ type: z.literal('move_file'), to_path: z.string().min(1) })
-			.openapi('MoveFile', { description: 'Move or rename a note. Links to it in other notes are not rewritten.' }),
 		z
 			.strictObject({ type: z.literal('delete_file') })
 			.openapi('DeleteFile', { description: 'Move a note to the trash. Needs the "delete" feature too.' }),
 	])
 	.openapi('ChangeOperation');
+
+const oneStepOperationSchema = z.discriminatedUnion('type', oneStepOperations).openapi('OneStepOperation');
 
 /** About 1,000 tokens: enough to see where an edit lands. */
 const PLAN_MAX_BYTES = 4_000;
@@ -133,6 +140,11 @@ const planRequestSchema = z
 		}),
 	})
 	.openapi('PlanChangesRequest');
+
+const changeRequestSchema = planRequestSchema
+	.pick({ path: true, expected_revision: true })
+	.extend({ operation: oneStepOperationSchema })
+	.openapi('ChangeNoteRequest');
 
 const revisionOrNull = z.string().nullable();
 
@@ -222,6 +234,27 @@ export const planRoute = createRoute({
 	},
 });
 
+export const changeRoute = createRoute({
+	method: 'post',
+	path: '/v1/changes',
+	operationId: 'change_note',
+	tags: ['changes'],
+	summary: 'Make one change to one note, in one step.',
+	description:
+		'Plan and apply in one call, with the same checks, history, and undo. For a whole new text or a delete, ' +
+		'use plan_changes and apply_changes. After a lost answer send the same request again: the session that ' +
+		'made the change gets the first answer, and nothing is changed twice.',
+	...scopeExtension('vault:update'),
+	request: { body: { required: true, content: { 'application/json': { schema: changeRequestSchema } } } },
+	responses: {
+		200: { description: 'The change, as recorded.', ...jsonBody(successEnvelope(appliedSchema, 'ChangeNoteResponse')) },
+		400: errorRefusal(400, ['INVALID_ARGUMENT', 'INVALID_PATH'], 'The operation does not fit this note, or a bad path.'),
+		404: errorRefusal(404, ['NOTE_NOT_FOUND'], 'The vault holds no note at that path.'),
+		409: errorRefusal(409, ['REVISION_CONFLICT'], 'The note is not at the revision you read, or the new path is taken.'),
+		...REFUSALS,
+	},
+});
+
 export const applyRoute = createRoute({
 	method: 'post',
 	path: '/v1/changes/apply',
@@ -262,6 +295,9 @@ export const undoRoute = createRoute({
 		...REFUSALS,
 	},
 });
+
+const linksWarning = (linkedFrom: number): readonly string[] =>
+	linkedFrom === 0 ? [] : [`${String(linkedFrom)} note(s) link to this one. Their links are not rewritten and may stop resolving.`];
 
 const REPLAYED = 'This was already done, so this is the first answer again. Nothing was changed now.';
 
@@ -313,34 +349,35 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 			admission.release();
 		}
 	};
-	const settled = (c: RouteContext, { record, replayed }: ChangeResult) => {
+	const settled = (c: RouteContext, { record, replayed }: ChangeResult, warnings: readonly string[] = []) => {
 		const { envelope, identity } = c.get('caller');
 		if (!replayed) {
 			services.sessions?.recordWrite(identity.credentialId, record.to ?? record.path);
 		}
-		return success(wireOf(record), { ...envelope, warnings: replayed ? [REPLAYED] : [] });
+		return success(wireOf(record), { ...envelope, warnings: replayed ? [REPLAYED] : warnings });
+	};
+
+	const requested = (
+		operationId: string,
+		{ path, expected_revision, operation }: Pick<z.output<typeof planRequestSchema>, 'path' | 'expected_revision' | 'operation'>,
+	): PlanRequest => {
+		const at = (each: string): string => resolveNotePath(each, services.pathNormaliser, operationId);
+		return {
+			path: at(path),
+			expectedRevision: expected_revision,
+			operation:
+				operation.type === 'move_file'
+					? { ...operation, to_path: at(operation.to_path) }
+					: operation.type === 'create_from_template'
+						? { ...operation, template: at(operation.template) }
+						: operation,
+		};
 	};
 
 	mount.app.openapi({ ...planRoute, middleware: guard('vault:read', 'plan_changes') }, async (c) => {
 		const body = c.req.valid('json');
 		requireAcceptableByteBudget(body.max_response_bytes);
-		const at = (path: string): string => resolveNotePath(path, services.pathNormaliser, 'plan_changes');
-		const { operation } = body;
-		const plan = await admitted(c, (caller) =>
-			requireChanges(services).plan(
-				{
-					path: at(body.path),
-					expectedRevision: body.expected_revision,
-					operation:
-						operation.type === 'move_file'
-							? { ...operation, to_path: at(operation.to_path) }
-							: operation.type === 'create_from_template'
-								? { ...operation, template: at(operation.template) }
-								: operation,
-				},
-				caller,
-			),
-		);
+		const plan = await admitted(c, (caller) => requireChanges(services).plan(requested('plan_changes', body), caller));
 		const { envelope, identity } = c.get('caller');
 		services.sessions?.recordRead(identity.credentialId, plan.path);
 		// The agent sent the text of a new note, and can still read one it is about to delete.
@@ -364,9 +401,7 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 				{
 					...envelope,
 					warnings: [
-						...(plan.linkedFrom === 0
-							? []
-							: [`${String(plan.linkedFrom)} note(s) link to this one. Their links are not rewritten and may stop resolving.`]),
+						...linksWarning(plan.linkedFrom),
 						...(diff.taken ? [] : ['The plan is good: only its diff was too long to show. Apply it, or plan again with a larger max_response_bytes to see it.']),
 					],
 				},
@@ -377,6 +412,12 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 			),
 			200,
 		);
+	});
+
+	mount.app.openapi({ ...changeRoute, middleware: guard('vault:read', 'change_note') }, async (c) => {
+		const body = c.req.valid('json');
+		const result = await admitted(c, (caller) => requireChanges(services).change(requested('change_note', body), caller));
+		return c.json(settled(c, result, linksWarning(result.linkedFrom)), 200);
 	});
 
 	mount.app.openapi({ ...applyRoute, middleware: guard('vault:update', 'apply_changes') }, async (c) => {

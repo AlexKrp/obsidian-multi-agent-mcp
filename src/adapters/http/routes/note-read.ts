@@ -1164,6 +1164,13 @@ export const noteQuerySchema = z
 				'one section, from the offset of its heading. As many whole lines as fit are returned, and ' +
 				'content_range says where they end. Not with include=metadata.',
 		}),
+		section: z.string().min(1).optional().openapi({
+			description:
+				'Read only the text under this heading, subheadings included. The heading without its hashes, compared ' +
+				'exactly. When several headings have that text, put the ones above it first: "Project A > Tasks". ' +
+				'Not with include=metadata.',
+			example: 'Project A > Tasks',
+		}),
 		max_response_bytes: maxBytesQueryField,
 		max_results: maxResultsQueryField,
 	})

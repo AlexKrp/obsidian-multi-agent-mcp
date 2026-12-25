@@ -192,6 +192,33 @@ describe('content_from', () => {
 		expect(part).not.toHaveProperty('headings');
 	});
 
+	it('reads one section by its heading, in parts when it is long', async () => {
+		const long = `### Tasks\n${'- something to do\n'.repeat(20)}`;
+		const text = `# Note\n\n## A\n\n### Tasks\n- one\n\n## B\n\n${long}## C\nlast\n`;
+		const { get } = setUp({ files: [{ path: 'Long.md', content: text }] });
+		const section = async (query: string) => (await readSuccess<Part>(await get(`/v1/note?path=Long.md&${query}`))).data;
+
+		expect(await section('section=A')).toMatchObject({ content: '## A\n\n### Tasks\n- one\n\n' });
+		const start = text.indexOf(long);
+		const first = await section('section=B%20%3E%20Tasks&max_response_bytes=100');
+		expect(first.content_range).toMatchObject({ from: start, total: start + long.length });
+		const rest = await section(`section=B%20%3E%20Tasks&content_from=${String(first.content_range?.to)}`);
+		expect(`${String(first.content)}${String(rest.content)}`).toBe(long);
+	});
+
+	it('names the headings when a section is not there, or there twice', async () => {
+		const { get } = setUp({ files: [{ path: 'Long.md', content: '# A\n## Tasks\n# B\n## Tasks\n' }] });
+		for (const wanted of ['Task', 'Tasks']) {
+			const { error } = await readFailure(await get(`/v1/note?path=Long.md&section=${wanted}`), 400, 'INVALID_ARGUMENT');
+			expect(error.recovery).toMatchObject({
+				tool: 'read_note',
+				parameters: { field: 'section', available_headings: [['A'], ['A', 'Tasks'], ['B'], ['B', 'Tasks']] },
+			});
+		}
+		await readFailure(await get('/v1/note?path=Long.md&section=A&include=metadata'), 400, 'INVALID_ARGUMENT');
+		await readFailure(await get('/v1/note?path=Long.md&section=A&content_from=20'), 400, 'INVALID_ARGUMENT');
+	});
+
 	it('stops rather than loops when nothing fits', async () => {
 		expect(await read('\nabc', 1)).toEqual(['']);
 	});

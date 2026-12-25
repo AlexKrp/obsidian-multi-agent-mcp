@@ -302,8 +302,8 @@
     {
       "path": "src/adapters/http/routes/changes.ts",
       "layer": "adapters",
-      "code_lines": 358,
-      "total_lines": 393,
+      "code_lines": 391,
+      "total_lines": 434,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -437,8 +437,8 @@
     {
       "path": "src/adapters/http/routes/note-read.ts",
       "layer": "adapters",
-      "code_lines": 527,
-      "total_lines": 1231,
+      "code_lines": 534,
+      "total_lines": 1238,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -471,8 +471,8 @@
     {
       "path": "src/adapters/http/routes/note.ts",
       "layer": "adapters",
-      "code_lines": 224,
-      "total_lines": 351,
+      "code_lines": 233,
+      "total_lines": 360,
       "external_imports": [
         "@hono/zod-openapi",
         "it did\n * not fit"
@@ -485,8 +485,8 @@
         "src/adapters/http/schema.ts",
         "src/core/auth/scopes.ts",
         "src/core/budget.ts",
-        "src/core/envelope.ts",
-        "src/errors.ts"
+        "src/core/changes/operations.ts",
+        "src/core/envelope.ts"
       ],
       "importers": [
         "src/adapters/http/app.ts"
@@ -787,8 +787,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 314,
-      "total_lines": 356,
+      "code_lines": 326,
+      "total_lines": 368,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],
@@ -1000,8 +1000,8 @@
     {
       "path": "src/core/changes/operations.ts",
       "layer": "core",
-      "code_lines": 265,
-      "total_lines": 318,
+      "code_lines": 270,
+      "total_lines": 329,
       "external_imports": [
         "js-yaml",
         "node:util"
@@ -1012,6 +1012,7 @@
         "src/errors.ts"
       ],
       "importers": [
+        "src/adapters/http/routes/note.ts",
         "src/core/changes/history.ts",
         "src/core/changes/service.ts",
         "src/integrations/obsidian-writer.ts"
@@ -1020,9 +1021,11 @@
     {
       "path": "src/core/changes/service.ts",
       "layer": "core",
-      "code_lines": 477,
-      "total_lines": 553,
-      "external_imports": [],
+      "code_lines": 510,
+      "total_lines": 597,
+      "external_imports": [
+        "node:crypto"
+      ],
       "internal_imports": [
         "src/core/auth/scopes.ts",
         "src/core/changes/history.ts",
@@ -1528,7 +1531,6 @@
         "src/adapters/http/routes/changes.ts",
         "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/note-read.ts",
-        "src/adapters/http/routes/note.ts",
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/routes/semantic.ts",
         "src/adapters/http/routes/sessions.ts",

@@ -55,7 +55,7 @@ async function setUp(options: Options = {}) {
 		},
 	});
 	const post = async (path: string, body: object): Promise<Response> =>
-		app.request(`/v1/changes/${path}`, {
+		app.request(path === '' ? '/v1/changes' : `/v1/changes/${path}`, {
 			method: 'POST',
 			headers: { authorization: 'Bearer aic_test', 'content-type': 'application/json' },
 			body: JSON.stringify(body),
@@ -68,7 +68,8 @@ async function setUp(options: Options = {}) {
 	const plan = async (operation: object, path?: string) => (await readSuccess<Plan>(await post('plan', planBody(operation, path)))).data;
 	const apply = (change_id: string, idempotency_key: string) => post('apply', { change_id, idempotency_key });
 	const undo = (change_id: string, idempotency_key: string) => post('undo', { change_id, idempotency_key });
-	return { changes, app, post, revision, planBody, plan, apply, undo, scopes, role };
+	const change = (body: object) => post('', body);
+	return { changes, app, post, change, revision, planBody, plan, apply, undo, scopes, role };
 }
 
 afterEach(() => {
@@ -432,5 +433,82 @@ describe('when Obsidian fails', () => {
 		vi.spyOn(changes.mock.fileManager, 'trashFile').mockResolvedValueOnce(false as never);
 		await readFailure(await apply(change_id, 'k1'), 500, 'INTERNAL_ERROR');
 		expect(changes.history.changes().at(-1)?.outcome).toBe('failed');
+	});
+});
+
+describe('a change in one step', () => {
+	it('changes the note, answers without its text, and can be undone', async () => {
+		const { changes, change, planBody, undo } = await setUp();
+		const { data, meta } = await readSuccess<Applied>(await change(planBody(APPEND)));
+		expect(data).toMatchObject({ operation: 'append_to_section', path: 'Alpha.md', previous_revision: revisionOf(TEXT) });
+		expect(JSON.stringify(data)).not.toContain('two');
+		expect(meta.warnings).toEqual([]);
+		expect(changes.text('Alpha.md')).toBe('# Alpha\none\ntwo\n\n## Tasks\n- a\n');
+
+		await readSuccess(await undo(data.change_id, 'k'));
+		expect(changes.text('Alpha.md')).toBe(TEXT);
+	});
+
+	it('writes nothing on an old revision', async () => {
+		const { changes, change, planBody } = await setUp();
+		const before = planBody(APPEND);
+		await readSuccess(await change(before));
+		const now = changes.text('Alpha.md');
+		await readFailure(await change({ ...before, operation: { ...APPEND, content: 'three' } }), 409, 'REVISION_CONFLICT');
+		expect(changes.text('Alpha.md')).toBe(now);
+	});
+
+	it('is made once when the same request comes again, also at the same time', async () => {
+		const { changes, change, planBody } = await setUp();
+		const body = planBody(APPEND);
+		const answers = await Promise.all([change(body), change(body)].map(async (answer) => readSuccess<Applied>(await answer)));
+		const later = await readSuccess<Applied>(await change(body));
+		expect(new Set([...answers, later].map(({ data }) => data.change_id)).size).toBe(1);
+		expect(later.meta.warnings).toEqual([expect.stringContaining('already done')]);
+		expect(changes.text('Alpha.md')?.match(/two/g)).toHaveLength(1);
+	});
+
+	it('is made again when the note is back where it was', async () => {
+		const { changes, change, planBody, undo } = await setUp();
+		const body = planBody(APPEND);
+		const first = (await readSuccess<Applied>(await change(body))).data;
+		await undo(first.change_id, 'k');
+		expect((await readSuccess<Applied>(await change(body))).data.change_id).not.toBe(first.change_id);
+		expect(changes.text('Alpha.md')).toContain('two');
+	});
+
+	it('never passes off the work of another session as its own', async () => {
+		const { changes, change, planBody, role } = await setUp();
+		const body = planBody(APPEND);
+		await readSuccess(await change(body));
+		role.id = 'cred_2';
+		await readFailure(await change(body), 409, 'REVISION_CONFLICT');
+		expect(changes.text('Alpha.md')?.match(/two/g)).toHaveLength(1);
+	});
+
+	it.each([['replace_file', { type: 'replace_file', content: 'x' }], ['delete_file', { type: 'delete_file' }]])(
+		'does not take %s, which needs a look first',
+		async (_, operation) => {
+			const { changes, change, planBody } = await setUp();
+			await readFailure(await change(planBody(operation)), 400, 'INVALID_ARGUMENT');
+			expect(changes.text('Alpha.md')).toBe(TEXT);
+		},
+	);
+
+	it('holds to the scope of each operation, and to the switch', async () => {
+		const { changes, change, planBody, scopes } = await setUp();
+		scopes.held = ROLE_SCOPES.reader;
+		await readFailure(await change(planBody(APPEND)), 403, 'PERMISSION_DENIED');
+		expect(changes.text('Alpha.md')).toBe(TEXT);
+		const off = await setUp({ features: [] });
+		await readFailure(await off.change(off.planBody(APPEND)), 503, 'FEATURE_DISABLED');
+	});
+
+	it('says how many notes link to one it moved', async () => {
+		const { changes, change, planBody } = await setUp({ files: [ALPHA, { path: 'Beta.md', content: '[[Alpha]]', links: ['Alpha'] }] });
+		const { data, meta } = await readSuccess<Applied>(await change(planBody({ type: 'move_file', to_path: 'New/Alpha.md' })));
+		expect(data.to_path).toBe('New/Alpha.md');
+		expect(meta.warnings).toEqual([expect.stringContaining('1 note(s) link')]);
+		expect(changes.text('New/Alpha.md')).toBe(TEXT);
 	});
 });

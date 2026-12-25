@@ -175,11 +175,12 @@ describe('the tool list', () => {
 			['read_workspace', true],
 			['open_note', false],
 			['search_semantic', true],
+			['change_note', false],
 			['plan_changes', true],
 			['apply_changes', false],
 			['undo_changes', false],
 		]);
-		for (const name of ['apply_changes', 'undo_changes']) {
+		for (const name of ['change_note', 'apply_changes', 'undo_changes']) {
 			expect(tools.find((tool) => tool.name === name)?.annotations).toMatchObject({ destructiveHint: true, idempotentHint: true });
 		}
 	});
@@ -314,6 +315,16 @@ describe('changing a note', () => {
 		expect(undone.data).toMatchObject({ undoes: change_id });
 		expect(changes.text('Plan A.md')).toBe(PLAN_A);
 		expect(store.sessions()).toMatchObject([{ id: session, writes: 2, lastNote: 'Plan A.md' }]);
+	});
+
+	it('changes a note in one step after reading one section', async () => {
+		const { changes, connect } = await setUp();
+		const { call, open } = await connect();
+		const session = await open();
+		const { data } = await call('read_note', { session, path: 'Plan A.md', section: 'Plan' });
+		const done = await call('change_note', { session, path: 'Plan A.md', expected_revision: data['revision'], operation: append('Added.') });
+		expect(done.data).toMatchObject({ operation: 'append_to_section', previous_revision: data['revision'] });
+		expect(changes.text('Plan A.md')).toBe(`${PLAN_A}\nAdded.`);
 	});
 
 	it('loses no update when two agents plan on one revision', async () => {

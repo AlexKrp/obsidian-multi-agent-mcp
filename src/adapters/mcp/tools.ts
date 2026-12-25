@@ -169,6 +169,18 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		session: 'required',
 	},
 	{
+		name: 'change_note',
+		description:
+			'Make one change to one note, in one step. Read the note first, or only the section you will change, and ' +
+			'pass its revision. Choose the smallest operation that does the job. The answer confirms the change, so ' +
+			'there is no need to read the note again, and its new_revision is the expected_revision of your next ' +
+			'change to it. On REVISION_CONFLICT nothing was written: read and try again, at most twice, then report ' +
+			'it. After a lost answer send exactly the same call: it is never made twice. Report the change_id, ' +
+			'because undo_changes needs it.',
+		session: 'required',
+		changesNotes: true,
+	},
+	{
 		name: 'plan_changes',
 		description:
 			'Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read ' +

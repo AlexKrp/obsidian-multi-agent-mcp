@@ -49,10 +49,10 @@ export type EditOperation = Exclude<Operation, { readonly type: 'create_file' | 
 
 const MAX_HEADINGS_IN_ERROR = 50;
 
-export function invalidOperation(message: string, parameters: Readonly<Record<string, unknown>>): ApiError {
+export function invalidOperation(message: string, parameters: Readonly<Record<string, unknown>>, tool = 'plan_changes'): ApiError {
 	return new ApiError('INVALID_ARGUMENT', message, {
 		retryable: false,
-		recovery: { action: 'correct_request_parameters', tool: 'plan_changes', parameters },
+		recovery: { action: 'correct_request_parameters', tool, parameters },
 	});
 }
 
@@ -114,8 +114,12 @@ interface Section {
 	readonly end: number;
 }
 
-/** Find one section by its heading, or by the end of its heading path when the heading alone is ambiguous. */
-function sectionOf(content: string, wanted: readonly string[]): Section {
+/**
+ * Find one section by its heading, or by the end of its heading path when the heading alone is ambiguous.
+ *
+ * `field` is the request field a refusal points at.
+ */
+export function findSection(content: string, wanted: readonly string[], field: string, tool: string): Section {
 	const headings = readHeadings(content);
 	const open: { readonly level: number; readonly text: string }[] = [];
 	const paths = headings.map(({ level, text }) => {
@@ -138,28 +142,35 @@ function sectionOf(content: string, wanted: readonly string[]): Section {
 				? `${String(matches.length)} headings match. Name the headings above it too, outermost first.`
 				: 'No heading matches. Headings are compared exactly, without the leading hashes.',
 			{
-				field: 'operation.heading',
+				field,
 				available_headings: paths.slice(0, MAX_HEADINGS_IN_ERROR),
 				headings_not_listed: Math.max(0, paths.length - MAX_HEADINGS_IN_ERROR),
 			},
+			tool,
 		);
 	}
 	const after = headings.slice(index + 1);
 	const lineBreak = content.slice(heading.offset).search(/[\r\n]/);
 	const end = after.find(({ level }) => level <= heading.level)?.offset ?? content.length;
-	if (!sectionIsCertain(content, heading.offset, end)) {
-		throw invalidOperation(
-			'It is not certain where this section ends: it has an underlined heading, or a heading or code ' +
-				'inside a comment, a formula, or code that is not closed. Use replace_text instead.',
-			{ field: 'operation.type', use: 'replace_text' },
-		);
-	}
 	return {
 		start: heading.offset,
 		headingEnd: lineBreak < 0 ? content.length : heading.offset + lineBreak,
 		ownEnd: after[0]?.offset ?? content.length,
 		end,
 	};
+}
+
+/** A section that is about to be changed, so it is refused when its end is not certain. */
+function sectionOf(content: string, wanted: readonly string[]): Section {
+	const section = findSection(content, wanted, 'operation.heading', 'plan_changes');
+	if (!sectionIsCertain(content, section.start, section.end)) {
+		throw invalidOperation(
+			'It is not certain where this section ends: it has an underlined heading, or a heading or code ' +
+				'inside a comment, a formula, or code that is not closed. Use replace_text instead.',
+			{ field: 'operation.type', use: 'replace_text' },
+		);
+	}
+	return section;
 }
 
 /** The end of the last line that holds text before `end`, so blank lines stay below what is added. */

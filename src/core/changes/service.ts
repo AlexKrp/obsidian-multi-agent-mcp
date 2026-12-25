@@ -6,6 +6,8 @@
  * the result. If the intent cannot be stored, the note is not touched.
  */
 
+import { createHash } from 'node:crypto';
+
 import { ApiError } from '../../errors.js';
 import type { Scope } from '../auth/scopes.js';
 import { requireFeature, type GateContext } from '../features/gate.js';
@@ -106,14 +108,7 @@ export class ChangeService {
 
 	async plan(request: PlanRequest, caller: ChangeCaller): Promise<ChangePlan> {
 		const { operation } = request;
-		this.requireAvailable(operation.type, caller.gate);
-		requireNotePath(request.path, operation.type === 'create_file' || operation.type === 'create_from_template');
-		if (operation.type === 'create_from_template') {
-			// A template is a program, so even a plan needs the right to create.
-			requireScope(OPERATION_SCOPES.create_from_template, caller.scopes);
-		}
-		const { effect, diff } = await this.effectOf(request);
-		this.refuseTemplateChange(effect, caller.gate);
+		const { effect, diff } = await this.prepare(request, caller);
 
 		const now = this.deps.now();
 		const session = caller.actor.actorId;
@@ -139,6 +134,38 @@ export class ChangeService {
 		});
 		this.plans.set(plan.change, plan);
 		return plan;
+	}
+
+	/**
+	 * Plan and apply in one step.
+	 *
+	 * The request is its own idempotency key. The same session sending the same operation for the same
+	 * revision again is a retry, so it gets the first answer. That is only looked at after the note turned
+	 * out to have moved on: a note that is back at that revision may be changed the same way again.
+	 */
+	async change(request: PlanRequest, caller: ChangeCaller): Promise<ChangeResult & { readonly linkedFrom: number }> {
+		const { path, expectedRevision, operation } = request;
+		const asked = JSON.stringify([caller.actor.actorId, path, expectedRevision, operation]);
+		const key = `request:${createHash('sha256').update(asked).digest('hex')}`;
+		requireScope(OPERATION_SCOPES[operation.type], caller.scopes);
+		try {
+			const { effect } = await this.prepare(request, caller);
+			const linkedFrom = effect.to === null ? 0 : await this.deps.linkedFrom(path);
+			const change = this.deps.newId();
+			const record = await this.next(caller.deadlineAtMs, () =>
+				this.commit(effect, { change, operation: operation.type, actor: caller.actor, key, requestId: caller.requestId, undoes: null }),
+			);
+			return { record, replayed: false, linkedFrom };
+		} catch (error: unknown) {
+			if (!(error instanceof ApiError) || (error.code !== 'REVISION_CONFLICT' && error.code !== 'NOTE_NOT_FOUND')) {
+				throw error;
+			}
+			const first = this.recent(Number.POSITIVE_INFINITY).find(({ record }) => record.key === key && record.outcome === 'applied');
+			if (first === undefined || first.undone) {
+				throw error;
+			}
+			return { record: first.record, replayed: true, linkedFrom: 0 };
+		}
 	}
 
 	async apply(change: string, key: string, caller: ChangeCaller): Promise<ChangeResult> {
@@ -276,6 +303,23 @@ export class ChangeService {
 		});
 		this.queue = turn.catch(() => undefined);
 		return turn;
+	}
+
+	/** Every check a change must pass before it is planned, and what it would do. */
+	private async prepare(
+		request: PlanRequest,
+		caller: ChangeCaller,
+	): Promise<{ readonly effect: Effect; readonly diff: NoteDiff }> {
+		const { type } = request.operation;
+		this.requireAvailable(type, caller.gate);
+		requireNotePath(request.path, type === 'create_file' || type === 'create_from_template');
+		if (type === 'create_from_template') {
+			// A template is a program, so even a plan needs the right to create.
+			requireScope(OPERATION_SCOPES.create_from_template, caller.scopes);
+		}
+		const worked = await this.effectOf(request);
+		this.refuseTemplateChange(worked.effect, caller.gate);
+		return worked;
 	}
 
 	private requireAvailable(operation: OperationType, gate: GateContext): void {

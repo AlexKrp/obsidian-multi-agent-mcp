@@ -469,6 +469,12 @@
           "minimum": 0,
           "description": "Read only the text, from this character offset on: for a note too long for one answer, or for one section, from the offset of its heading. As many whole lines as fit are returned, and content_range says where they end. Not with include=metadata."
         },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Read only the text under this heading, subheadings included. The heading without its hashes, compared exactly. When several headings have that text, put the ones above it first: \"Project A > Tasks\". Not with include=metadata.",
+          "example": "Project A > Tasks"
+        },
         "max_response_bytes": {
           "type": "integer",
           "minimum": 1,
@@ -701,7 +707,7 @@
             "to",
             "total"
           ],
-          "description": "With content_from: which characters `content` holds, and how many the note has. While `to` is less than `total`, ask again with content_from set to `to`. If `revision` changes on the way, start again."
+          "description": "With content_from or section: which characters `content` holds, and how many the note has. While `to` is less than `total`, ask again with content_from set to `to`. If `revision` changes on the way, start again. With section, `total` is where that section ends, so send section again too."
         },
         "FrontMatterWarning": {
           "type": "string",
@@ -3531,8 +3537,8 @@
     }
   },
   {
-    "name": "plan_changes",
-    "description": "Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read the note first and pass its revision as expected_revision; null is only for creating a note. Choose the smallest operation that does the job: replace_file needs the whole text and is rarely right. create_from_template runs one of the user's own templates; find them with list_folder. If it asks something, the refusal names the question: answer from what the user said, or ask them. One plan is one operation on one note. For another change to the same note, apply the first, then plan with the new_revision it returned. A plan lasts ten minutes.",
+    "name": "change_note",
+    "description": "Make one change to one note, in one step. Read the note first, or only the section you will change, and pass its revision. Choose the smallest operation that does the job. The answer confirms the change, so there is no need to read the note again, and its new_revision is the expected_revision of your next change to it. On REVISION_CONFLICT nothing was written: read and try again, at most twice, then report it. After a lost answer send exactly the same call: it is never made twice. Report the change_id, because undo_changes needs it.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3551,16 +3557,10 @@
             "null"
           ],
           "minLength": 1,
-          "description": "The revision from read_note, or new_revision from your last change to this note. Null means the note must not exist, which only create_file and create_from_template take."
+          "description": "The revision you read, from read_note or read_revision. Null means the note must not exist, which only create_file and create_from_template take."
         },
         "operation": {
-          "$ref": "#/$defs/ChangeOperation"
-        },
-        "max_response_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "default": 4000,
-          "description": "The longest diff to show, in bytes. A longer one is left out, and the plan is just as good. Default 4000, maximum 50000."
+          "$ref": "#/$defs/OneStepOperation"
         }
       },
       "required": [
@@ -3571,16 +3571,13 @@
       ],
       "additionalProperties": false,
       "$defs": {
-        "ChangeOperation": {
+        "OneStepOperation": {
           "oneOf": [
             {
               "$ref": "#/$defs/CreateFile"
             },
             {
               "$ref": "#/$defs/CreateFromTemplate"
-            },
-            {
-              "$ref": "#/$defs/ReplaceFile"
             },
             {
               "$ref": "#/$defs/AppendToSection"
@@ -3605,9 +3602,6 @@
             },
             {
               "$ref": "#/$defs/MoveFile"
-            },
-            {
-              "$ref": "#/$defs/DeleteFile"
             }
           ]
         },
@@ -3663,26 +3657,6 @@
           ],
           "additionalProperties": false,
           "description": "Create a note from a Templater template. The template runs while planning, and the diff shows what it made. Needs the \"templates\" feature."
-        },
-        "ReplaceFile": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "replace_file"
-              ]
-            },
-            "content": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "type",
-            "content"
-          ],
-          "additionalProperties": false,
-          "description": "Replace the whole note, properties included."
         },
         "AppendToSection": {
           "type": "object",
@@ -3979,6 +3953,571 @@
           ],
           "additionalProperties": false,
           "description": "Move or rename a note. Links to it in other notes are not rewritten."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/AppliedChange"
+        },
+        "meta": {
+          "$ref": "#/$defs/ResponseMeta"
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "AppliedChange": {
+          "type": "object",
+          "properties": {
+            "change_id": {
+              "type": "string",
+              "description": "Pass it to undo_changes to undo this."
+            },
+            "operation": {
+              "type": "string",
+              "description": "The operation, or \"undo\"."
+            },
+            "path": {
+              "type": "string"
+            },
+            "to_path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "previous_revision": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "new_revision": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The expected_revision for your next change to this note."
+            },
+            "applied_at": {
+              "type": "string"
+            },
+            "undoes": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The change this one undid, or null."
+            }
+          },
+          "required": [
+            "change_id",
+            "operation",
+            "path",
+            "to_path",
+            "previous_revision",
+            "new_revision",
+            "applied_at",
+            "undoes"
+          ]
+        },
+        "ResponseMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "description": "Server-generated correlation id for this request."
+            },
+            "api_version": {
+              "type": "string",
+              "description": "The API version this build speaks."
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Human-legible advisories. Empty, never absent."
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
+    "name": "plan_changes",
+    "description": "Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read the note first and pass its revision as expected_revision; null is only for creating a note. Choose the smallest operation that does the job: replace_file needs the whole text and is rarely right. create_from_template runs one of the user's own templates; find them with list_folder. If it asks something, the refusal names the question: answer from what the user said, or ask them. One plan is one operation on one note. For another change to the same note, apply the first, then plan with the new_revision it returned. A plan lasts ten minutes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "The data.credential_id your own open_session call returned."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Vault-relative path of the note, ending in .md."
+        },
+        "expected_revision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The revision from read_note, or new_revision from your last change to this note. Null means the note must not exist, which only create_file and create_from_template take."
+        },
+        "operation": {
+          "$ref": "#/$defs/ChangeOperation"
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 4000,
+          "description": "The longest diff to show, in bytes. A longer one is left out, and the plan is just as good. Default 4000, maximum 50000."
+        }
+      },
+      "required": [
+        "session",
+        "path",
+        "expected_revision",
+        "operation"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "ChangeOperation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CreateFile"
+            },
+            {
+              "$ref": "#/$defs/CreateFromTemplate"
+            },
+            {
+              "$ref": "#/$defs/AppendToSection"
+            },
+            {
+              "$ref": "#/$defs/ReplaceSection"
+            },
+            {
+              "$ref": "#/$defs/InsertBefore"
+            },
+            {
+              "$ref": "#/$defs/InsertAfter"
+            },
+            {
+              "$ref": "#/$defs/ReplaceText"
+            },
+            {
+              "$ref": "#/$defs/SetProperties"
+            },
+            {
+              "$ref": "#/$defs/RemoveProperties"
+            },
+            {
+              "$ref": "#/$defs/MoveFile"
+            },
+            {
+              "$ref": "#/$defs/ReplaceFile"
+            },
+            {
+              "$ref": "#/$defs/DeleteFile"
+            }
+          ]
+        },
+        "CreateFile": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "create_file"
+              ]
+            },
+            "content": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Create a note, and its folders. The path must be free."
+        },
+        "CreateFromTemplate": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "create_from_template"
+              ]
+            },
+            "template": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Vault-relative path of a note in the user's templates folder.",
+              "example": "Templates/Meeting.md"
+            },
+            "answers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Answers to what the template asks, by question. Leave it out at first: a refusal names the question and its choices. Then plan again with that answer and the earlier ones.",
+              "example": {
+                "Choose domain": "testing"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "template"
+          ],
+          "additionalProperties": false,
+          "description": "Create a note from a Templater template. The template runs while planning, and the diff shows what it made. Needs the \"templates\" feature."
+        },
+        "AppendToSection": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "append_to_section"
+              ]
+            },
+            "heading": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+              "example": [
+                "Project A",
+                "Tasks"
+              ]
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            }
+          },
+          "required": [
+            "type",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Add lines after the last line of a heading's own text, before its first subheading. Without a heading, add them at the end of the note."
+        },
+        "ReplaceSection": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "replace_section"
+              ]
+            },
+            "heading": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+              "example": [
+                "Project A",
+                "Tasks"
+              ]
+            },
+            "content": {
+              "type": "string",
+              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            }
+          },
+          "required": [
+            "type",
+            "heading",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Replace everything under a heading, subheadings included. The heading stays."
+        },
+        "InsertBefore": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "insert_before"
+              ]
+            },
+            "heading": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+              "example": [
+                "Project A",
+                "Tasks"
+              ]
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            }
+          },
+          "required": [
+            "type",
+            "heading",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Add lines directly above a heading."
+        },
+        "InsertAfter": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "insert_after"
+              ]
+            },
+            "heading": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "description": "The heading, without its hashes, compared exactly. When several headings have that text, put the headings above it first: [\"Project A\", \"Tasks\"].",
+              "example": [
+                "Project A",
+                "Tasks"
+              ]
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Markdown text. Its line endings are changed to the ones the note uses, and one final line break is ignored. Start it with a blank line to begin a new paragraph."
+            }
+          },
+          "required": [
+            "type",
+            "heading",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Add lines after a whole section, subheadings included."
+        },
+        "ReplaceText": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "replace_text"
+              ]
+            },
+            "find": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Exact text, not a pattern. Letter case counts."
+            },
+            "replace": {
+              "type": "string"
+            },
+            "expected_count": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "How many times the text occurs in the note. Every one is replaced; any other count is refused."
+            }
+          },
+          "required": [
+            "type",
+            "find",
+            "replace",
+            "expected_count"
+          ],
+          "additionalProperties": false,
+          "description": "Replace exact text, anywhere in the note."
+        },
+        "SetProperties": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "set_properties"
+              ]
+            },
+            "properties": {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/NoteProperty"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "type",
+            "properties"
+          ],
+          "additionalProperties": false,
+          "description": "Add or replace properties. The ones not named stay as they are."
+        },
+        "NoteProperty": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/NoteProperty"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/NoteProperty"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "RemoveProperties": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "remove_properties"
+              ]
+            },
+            "names": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "type",
+            "names"
+          ],
+          "additionalProperties": false,
+          "description": "Remove properties by name."
+        },
+        "MoveFile": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "move_file"
+              ]
+            },
+            "to_path": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "type",
+            "to_path"
+          ],
+          "additionalProperties": false,
+          "description": "Move or rename a note. Links to it in other notes are not rewritten."
+        },
+        "ReplaceFile": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "replace_file"
+              ]
+            },
+            "content": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Replace the whole note, properties included."
         },
         "DeleteFile": {
           "type": "object",
