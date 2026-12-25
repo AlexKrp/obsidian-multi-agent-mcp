@@ -253,6 +253,21 @@ latencies, refusals, omissions, and a pass or fail per check. Run one at a time 
 otherwise idle machine, then `task e2e:reset`. Results so far are in the
 [phase 2 tracker](phase-2-tracker.md#results).
 
+#### The comparison with the older API
+
+```shell
+task e2e:eval
+task e2e:eval -- --agents 3
+```
+
+It puts the same generated notes in front of the older API with its MCP server and this plugin. The first form measures the
+size of each answer in about 15 seconds. The second also gives Claude four tasks on each system and judges the files and the
+answer, not what the agent claims. That uses the Claude limits of whoever runs it: 24 runs cost about 2.50 USD.
+
+It needs a running instance and the built siblings `../obsidian-api` and `../obsidian-mcp-rest`, which it runs unchanged and
+only in the isolated Obsidian. It removes its own notes at the end. Each agent run gets its own credential, because one credential
+allows 10 sessions and a finished agent keeps its session for ten minutes.
+
 #### The guard, and why it is this shape
 
 Every `e2e-*.sh` sources `scripts/e2e-env.sh`, and the vault policy runs while it

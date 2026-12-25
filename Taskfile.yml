@@ -199,6 +199,11 @@ tasks:
     cmds:
       - sh scripts/e2e-load.sh {{.CLI_ARGS}}
 
+  e2e:eval:
+    desc: Compare the older API and MCP server with this plugin in the isolated Obsidian; add -- --agents 3 to run Claude on the tasks
+    cmds:
+      - sh scripts/e2e-eval.sh {{.CLI_ARGS}}
+
   typecheck:
     desc: Type-check the plugin with no emit
     cmds:
