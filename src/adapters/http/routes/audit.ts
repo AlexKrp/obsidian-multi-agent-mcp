@@ -32,14 +32,9 @@
  *
  * ## The cursor is bound to no vault revision, on purpose
  *
- * `decodeCursor(value, currentVaultRevision)` refuses a cursor minted against a different
- * vault revision, because a search result set is derived from the vault and a moved vault
- * means the position no longer refers to the same set. **The journal is not such a set.**
- * It is append-only: nothing is edited or removed, so a position in it never stops meaning
- * what it meant. Binding an audit cursor to the vault revision would invalidate every cursor
- * on the next write, and would make paging through history impossible exactly when there is
- * something to audit. `APPEND_ONLY_REVISION` is `0`, which no build reaches as a vault
- * revision.
+ * A page of search results warns when the vault changed since the page before. **The journal needs no such
+ * warning.** It is append-only: nothing is edited or removed, so a position in it never stops meaning
+ * what it meant. `APPEND_ONLY_REVISION` is `0`, which no build reaches as a vault revision.
  *
  * ## `successContent`, and why this is the route that needs it
  *
@@ -219,7 +214,7 @@ const auditPageSchema = z
 	.openapi('AuditPage');
 
 /**
- * The revision both encode and decode are given.
+ * The revision in every audit cursor.
  *
  * See the module header. Zero is not a vault revision any build reaches, so a cursor minted
  * here can never be mistaken for one a search route issued.
@@ -547,7 +542,7 @@ export function registerAudit(mount: RouteMount): void {
 			};
 
 			const afterSequence =
-				query.cursor === undefined ? undefined : decodeCursor(query.cursor, APPEND_ONLY_REVISION, AUDIT_SCOPE).offset;
+				query.cursor === undefined ? undefined : decodeCursor(query.cursor, AUDIT_SCOPE).offset;
 			// `exactOptionalPropertyTypes` on: a key present with `undefined` is not the same as
 			// an absent key, and `JournalQuery.afterSequence?` is the latter.
 			const cursorFilter = afterSequence === undefined ? {} : { afterSequence };

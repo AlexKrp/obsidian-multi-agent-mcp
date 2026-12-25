@@ -39,7 +39,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { MAX_BYTES_PER_RESPONSE, MAX_LINK_ROWS_WALKED } from '../../src/core/limits.js';
+import { MAX_BYTES_PER_RESPONSE } from '../../src/core/limits.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { SCOPES } from '../../src/core/auth/scopes.js';
 import { linkSnapshot, type VaultFile, type VaultPorts } from '../../src/core/vault/ports.js';
@@ -311,8 +311,7 @@ describe('GET /v1/note/links', () => {
 	it('counts what links here, from the link index, with one item per source row', async () => {
 		// `Index.md` and `Projects/Research.md` both link here. Three source rows exist, and the
 		// walk visits all three — including the note itself, whose own outbound row it does not
-		// need. That cost is charged to `max_inbound_rows`, and `returned_items` is 0 because a
-		// row is bytes, not an item.
+		// need. That cost is charged to `max_inbound_rows`; `returned_items` counts the links returned.
 		const { app } = appWithMockVault(vault());
 
 		const body = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=in')));
@@ -325,14 +324,14 @@ describe('GET /v1/note/links', () => {
 		// absent rather than empty: they were not asked for.
 		expect('outbound' in body.data).toBe(false);
 		expect('unresolved' in body.data).toBe(false);
-		expect(body.meta.budget?.returned_items).toBe(0);
+		expect(body.meta.budget?.returned_items).toBe(2);
 	});
 
-	it('visits every source row for the count, and spends none of them on the page', async () => {
+	it('visits every source row for the count, and charges the page only for links', async () => {
 		// The walk is unchanged: three source rows exist and all three are visited, because a
 		// count assembled from a partial walk is a wrong count wearing a number. What changed is
 		// who pays. `max_inbound_rows=1` abandons the walk and publishes `null`; the default
-		// walks all three and returns two rows at a cost of one item.
+		// walks all three and returns two rows.
 		const { app } = appWithMockVault(vault());
 
 		const capped = await readSuccess<LinksBody>(
@@ -344,7 +343,7 @@ describe('GET /v1/note/links', () => {
 		const whole = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=in')));
 		expect(whole.data.inbound).toHaveLength(2);
 		expect(whole.meta.omitted).toEqual([]);
-		expect(whole.meta.budget?.returned_items).toBe(0);
+		expect(whole.meta.budget?.returned_items).toBe(2);
 	});
 
 	it('returns both directions at once, and defaults to out', async () => {
@@ -361,9 +360,9 @@ describe('GET /v1/note/links', () => {
 		expect(both.data.unresolved).toHaveLength(1);
 	});
 
-	it('direction=out never touches the link index and spends no items', async () => {
+	it('direction=out never touches the link index', async () => {
 		// The cost claim, measured rather than asserted in prose: the ledger proves which port
-		// method ran, `returned_items` proves the budget was not spent, and the read ledger
+		// method ran, and the read ledger
 		// proves no other note's bytes were read to find out.
 		const { app, mock, ledger } = appWithSpyingPorts(vault());
 
@@ -372,22 +371,15 @@ describe('GET /v1/note/links', () => {
 		expect(ledger.linkSnapshots).toBe(0);
 		expect(mock.reads.total).toBe(1);
 		expect(mock.reads.calls.map((call) => call.path)).toEqual([ROADMAP]);
-		expect(body.meta.budget?.returned_items).toBe(0);
+		expect(body.meta.budget?.returned_items).toBe(2);
 		expect(body.meta.budget?.returned_bytes).toBeGreaterThan(0);
 		expect(body.meta.omitted).toEqual([]);
 
 		// The same request with a direction that needs the index does reach it, which is what
 		// makes the count above meaningful rather than an accident of the fixture.
-		//
-		// `returned_items` is 0 in both directions. An inbound row is a *line in a graph*, not
-		// one of the things a caller asked for, so it costs bytes against the page budget and
-		// nothing else. Before the split the walk charged one item per row visited here, which
-		// made `returned_items` a measure of the server's work and `max_results` a bound on how
-		// many links a graph could hold. This is the assertion that fails if the budgets are
-		// recombined.
 		const inbound = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=in')));
 		expect(ledger.linkSnapshots).toBe(1);
-		expect(inbound.meta.budget?.returned_items).toBe(0);
+		expect(inbound.data.inbound).toHaveLength(2);
 	});
 
 	it('reports a walk that did not finish as null, and names what it dropped', async () => {
@@ -426,17 +418,15 @@ describe('GET /v1/note/links', () => {
 		expect(full.data.inbound).not.toBeNull();
 		expect(full.meta.truncated).toBe(false);
 
-		// A page allowance of 1 does not touch the walk at all.
+		// A page of 1 does not touch the walk at all: the rest is on the next page.
 		const smallPage = await readSuccess<LinksBody>(
 			await app.request(ask(ROADMAP, '&direction=in&max_results=1')),
 		);
-		expect(smallPage.data.inbound).not.toBeNull();
-		expect(smallPage.meta.truncated).toBe(false);
+		expect(smallPage.data.inbound).toEqual(full.data.inbound?.slice(0, 1));
+		expect(smallPage.meta.next_cursor).toBeDefined();
 	});
 
-	it('omits a part that does not fit rather than returning it in part', async () => {
-		// Each part is offered whole. A link list cut in half is a wrong graph wearing an array,
-		// and the caller cannot tell a partial graph from a small one.
+	it('says what a tiny page left out, and where to carry on', async () => {
 		const { app } = appWithMockVault(vault());
 
 		const { body, bytes } = await readSuccessWithSize<LinksBody>(
@@ -445,7 +435,8 @@ describe('GET /v1/note/links', () => {
 
 		expect(body.meta.truncated).toBe(true);
 		expect('inbound' in body.data).toBe(false);
-		expect(body.meta.omitted).toContainEqual({ path: ROADMAP, reason: 'max_bytes', relation: 'inbound' });
+		expect(body.meta.omitted).toEqual([{ path: RESEARCH, reason: 'max_bytes' }]);
+		expect(body.meta.next_cursor).toBeDefined();
 		// Not `toBeLessThanOrEqual(60)`: `max_response_bytes` bounds the *payload*, and this
 		// number is the whole response including the envelope that reports it. What it must be
 		// is the truth — `docs/audit-repository.md` R-006, and the omission above is the
@@ -461,18 +452,40 @@ describe('GET /v1/note/links', () => {
 		expect(body.meta.truncated).toBe(false);
 		expect(body.meta.omitted).toEqual([]);
 		expect('next_cursor' in body.meta).toBe(false);
-		// `returned_items` is 0 with `direction=both`, which is the clearest statement of the
-		// split: outbound, unresolved and inbound are all *parts*, and a part costs bytes. The
-		// walk visited three source rows and charged them to `max_inbound_rows`, so none of that
-		// appears here. Before the split this was 3 — two rows plus the walk's own cost — which
-		// meant `max_results` silently bounded how many links a graph could hold.
 		expect(body.meta.budget).toEqual({
 			requested_bytes: MAX_BYTES_PER_RESPONSE,
 			returned_bytes: body.meta.returned_bytes ?? 0,
-			requested_items: MAX_LINK_ROWS_WALKED,
-			returned_items: 0,
+			requested_items: 100,
+			returned_items: 4,
 		});
 		expect(body.meta.returned_bytes).toBeGreaterThan(0);
+	});
+
+	it('gives every link of a much-linked note once, in small pages, in each direction', async () => {
+		const names = Array.from({ length: 900 }, (_, index) => `Folder ${String(index % 3)}/Note ${String(index)}`);
+		const { app } = appWithMockVault({
+			files: [
+				{ path: 'Star.md', content: names.slice(0, 250).map((name) => `[[${name}]]`).join(' '), links: [] },
+				...names.map((name) => ({ path: `${name}.md`, content: '[[Star]]', links: ['Star'] })),
+			],
+		});
+		for (const [query, expected] of [['&direction=in', 900], ['&direction=out', 250], ['&direction=both', 1_150], ['&direction=in&path_prefix=Folder 1/', 300]] as const) {
+			const seen: string[] = [];
+			let cursor: string | undefined;
+			let pages = 0;
+			do {
+				const { body, bytes } = await readSuccessWithSize<LinksBody>(
+					await app.request(ask('Star.md', `${query}${cursor === undefined ? '' : `&cursor=${cursor}`}`)),
+				);
+				expect(bytes).toBeLessThan(15_000);
+				seen.push(...(body.data.outbound ?? []).map(({ target }) => `out ${target}`), ...(body.data.inbound ?? []).map(({ source }) => `in ${source}`));
+				cursor = body.meta.next_cursor;
+				pages += 1;
+			} while (cursor !== undefined && pages < 20);
+			expect(pages).toBe(Math.ceil(expected / 100));
+			expect(seen).toHaveLength(expected);
+			expect(new Set(seen).size).toBe(expected);
+		}
 	});
 
 	it('reports a note with no links at all as empty rather than absent', async () => {

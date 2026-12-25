@@ -348,7 +348,7 @@ export async function searchMetadata(
 		results: page.items,
 		report: budgetReport(page.budget),
 		omitted: Object.freeze([...scan.omitted, ...page.omitted]),
-		warnings: scan.warnings,
+		warnings: Object.freeze([...scan.warnings, ...page.warnings]),
 		scan: scanReport({
 			files_considered: scan.files_considered,
 			// Always zero, and present rather than absent: this endpoint reads nothing, and a

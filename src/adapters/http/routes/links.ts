@@ -47,8 +47,7 @@
  * one round trip instead of two."
  *
  * The default is `out`, and `out` **does not pay for the inbound scan at all**: `linkSnapshot` is
- * never called, the item budget is never spent, and the response's `returned_items` is `0`. That is
- * assertable rather than aspirational, and it is asserted.
+ * never called. That is assertable rather than aspirational, and it is asserted.
  *
  * `out` also skips the resolver work, because it has no link to resolve.
  *
@@ -56,19 +55,18 @@
  *
  * | State | Meaning |
  * | --- | --- |
- * | key absent | `direction=out`, so inbound was not asked for. Not an omission: nothing requested was refused |
- * | `null` | Asked for, and the walk did not finish inside `max_results`. A lower bound is not a count, so none is published, and `meta.omitted` names it with `relation: "inbound"` |
- * | an array | Asked for, and the walk finished. Every source in it genuinely links here |
+ * | key absent | `direction=out`, so inbound was not asked for, or this page holds none of it |
+ * | `null` | Asked for, and the walk did not finish inside `max_inbound_rows`. A lower bound is not a count, so none is published, and `meta.omitted` names it with `relation: "inbound"` |
+ * | an array | Asked for, and the walk finished. This page's part of the sources that genuinely link here |
  *
  * An empty array and `null` are different answers and are never collapsed: `[]` means "nothing
  * points here", `null` means "not counted".
  *
  * ## Budget
  *
- * Each part is offered **whole or not at all**, in the order `outbound`, `unresolved`, `inbound` —
- * ascending cost, and the expensive whole-vault part last, so a caller who asked for `both` and
- * could not afford everything still gets what the note itself says. A refused part is **absent**
- * rather than empty and is named in `meta.omitted`, which is what makes `meta.truncated` honest.
+ * The three lists are one sequence, `outbound`, `unresolved`, then `inbound`, and a page is a stretch of it. A
+ * list that this page holds nothing of is **absent**; an empty one means the note has none. Every page says in
+ * `meta.next_cursor` whether more follows.
  *
  * The inbound walk is charged one **item** per source row it visits and zero bytes, checked
  * *before* each visit, so it stops before the row that will not fit rather than after. That rule
@@ -104,14 +102,14 @@ import { ApiError } from '../../../errors.js';
 import { readOutboundLinks } from '../../../core/vault/markdown.js';
 import type { VaultPorts } from '../../../core/vault/ports.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
-import { maxBytesQueryField } from '../budget.js';
+import { isWithinPrefix } from '../../../core/vault/paths.js';
+import { pageOf } from '../../../core/search/scan.js';
+import { pageFields } from '../search-schema.js';
 import { contentEnvelope, errorRefusal, jsonBody, readonlyArray, SESSION_REFUSALS } from '../schema.js';
 import { admitVaultRead } from './search-runtime.js';
 import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 import {
 	maxInboundRowsQueryField,
-	maxResultsQueryField,
-	offer,
 	partOmitted,
 	pathQueryField,
 	resolveNotePath,
@@ -285,12 +283,9 @@ const unresolvedLinkSchema = z
 /**
  * The body.
  *
- * Every part that can be absent is **absent rather than empty**, and the schema keeps the two
- * apart: `outbound: []` means "this note links to nothing", an absent `outbound` means "not
- * returned, see `meta.omitted`". Only `meta.omitted` can tell them apart, and that distinction is
- * the entire reason the omission list exists.
+ * `outbound: []` means "this note links to nothing". An absent `outbound` means "none on this page".
  *
- * `inbound` has three states — absent (not asked for), `null` (asked for, walk cut short), and an
+ * `inbound` has three states — absent (not asked for, or none on this page), `null` (walk cut short), and an
  * array — and none of them is a lower bound published as a count.
  */
 const noteLinksSchema = z
@@ -304,20 +299,20 @@ const noteLinksSchema = z
 		outbound: readonlyArray(outboundLinkSchema).optional().openapi({
 			description:
 				'What this note links to, parsed from the bytes this request read and resolved ' +
-				'relative to this note, so each entry names a file in the vault. Absent for ' +
-				'direction=in, and absent when the budget refused it.',
+				'relative to this note, so each entry names a file in the vault. Empty when it links to ' +
+				'nothing. Absent for direction=in, and when this page holds none of them.',
 		}),
 		inbound: readonlyArray(inboundLinkSchema).nullable().optional().openapi({
 			description:
 				'What links here, from the whole-vault link index, which is the only place backlinks ' +
-				'exist. Absent for direction=out and when the budget refused it. Null means the walk ' +
-				'did not finish inside max_results, which is why meta.omitted then names this path with ' +
+				'exist. Absent for direction=out, and when this page holds none of them. Null means the walk ' +
+				'did not finish inside max_inbound_rows, which is why meta.omitted then names this path with ' +
 				'relation "inbound" — null is not zero and not a lower bound.',
 		}),
 		unresolved: readonlyArray(unresolvedLinkSchema).optional().openapi({
 			description:
 				'One entry per distinct target this note writes that resolves to no note, in ' +
-				'first-appearance order. Absent for direction=in, and absent when the budget refused it.',
+				'first-appearance order. Absent for direction=in, with path_prefix, and when this page holds none of them.',
 		}),
 	})
 	.openapi('NoteLinks');
@@ -327,8 +322,11 @@ const noteLinksQuerySchema = z
 	.object({
 		path: pathQueryField,
 		direction: directionQueryField,
-		max_response_bytes: maxBytesQueryField,
-		max_results: maxResultsQueryField,
+		path_prefix: z.string().optional().openapi({
+			description: 'Only links to or from notes in this folder, subfolders included.',
+			example: 'Projects/',
+		}),
+		...pageFields,
 		// Spent on index rows the response never serialises. Absent from `noteQuerySchema`,
 		// which serves the two note operations that have no inbound walk.
 		max_inbound_rows: maxInboundRowsQueryField,
@@ -350,8 +348,8 @@ export const route = createRoute({
 		'eventually-consistent cache currently believes, and each resolved entry names the file in ' +
 		'the vault it resolves to. `inbound` cannot be: Obsidian indexes links only forwards, so ' +
 		'counting backlinks means walking every source row of the index, and that walk is charged ' +
-		'one item per row against max_results. Each part is offered whole or not at all, a refused ' +
-		'part is absent rather than partial and is named in meta.omitted, and an inbound walk that ' +
+		'one item per row against max_inbound_rows. The links come in pages: outbound, then ' +
+		'unresolved, then inbound, with the rest behind meta.next_cursor. An inbound walk that ' +
 		'did not finish returns null rather than a lower bound. direction=out is the cheap ' +
 		'direction: it reads the note, resolves nothing, and never touches the link index.',
 	...scopeExtension('vault:read', 'links:read'),
@@ -483,77 +481,56 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 				// existence check here would be a second rule for the same refusal.
 				const snapshot = await snapshotOf(vault, path);
 
-				// Two budgets, because the walk is work and the response is a page. `budget` is
-				// spent only on parts the caller receives; `walk` is spent only on rows the response
-				// never serialises. One budget serving both meant asking for more items silently
-				// raised the walk ceiling, and capping the walk silently capped the page.
-				let budget = createBudget(query.max_response_bytes, query.max_results);
+				// The walk is work and the response is a page, so each has its own budget. One budget for both
+				// meant that asking for a smaller page silently abandoned the walk.
 				const walk = createBudget(query.max_response_bytes, query.max_inbound_rows);
 				const omissions: OmittedItem[] = [];
+				const { path_prefix } = query;
+				const inFolder = (other: string): boolean =>
+					path_prefix === undefined || isWithinPrefix(other, path_prefix, services.pathNormaliser);
 
-				// Ascending cost, and the whole-vault part last. Each part is offered whole: a
-				// truncated link list is a wrong graph wearing an array.
 				let outbound: readonly OutboundLinkValue[] | undefined;
 				let unresolved: readonly UnresolvedLinkValue[] | undefined;
 				let inbound: readonly InboundLinkRow[] | null | undefined;
 
 				if (direction !== 'in') {
 					const graph = await outboundFor(vault, snapshot.path, snapshot.content);
-
-					const takenOutbound = offer(budget, graph.outbound);
-					budget = takenOutbound.budget;
-					if (takenOutbound.taken) {
-						outbound = graph.outbound;
-					} else {
-						omissions.push(partOmitted(path, 'outbound', takenOutbound.reason ?? 'max_bytes'));
-					}
-
-					const takenUnresolved = offer(budget, graph.unresolved);
-					budget = takenUnresolved.budget;
-					if (takenUnresolved.taken) {
-						unresolved = graph.unresolved;
-					} else {
-						omissions.push(partOmitted(path, 'unresolved', takenUnresolved.reason ?? 'max_bytes'));
-					}
+					outbound = graph.outbound.filter(({ target }) => inFolder(target));
+					// A target that resolves to nothing is in no folder.
+					unresolved = path_prefix === undefined ? graph.unresolved : undefined;
 				}
 
 				if (direction !== 'out') {
-					// The only call that touches the vault-wide index. It is charged to `walk`,
-					// never to `budget`, so the rows it visits cost the caller the walk allowance
-					// and not one item of the page they asked for. `direction=out` never reaches
-					// it, which is why its `returned_items` is zero.
-					const walked = walkInboundRows(
-						await vault.structure.linkSnapshot(),
-						snapshot.path,
-						walk,
-					);
-
-					if (walked.rows === null) {
-						// A question the walk could not afford to answer, not a part that
-						// failed to fit — so it is declared after the byte passes rather than
-						// among them, and the field is null rather than a partial list.
+					// The only call that touches the vault-wide index.
+					const walked = walkInboundRows(await vault.structure.linkSnapshot(), snapshot.path, walk);
+					inbound = walked.rows?.filter(({ source }) => inFolder(source)) ?? null;
+					if (inbound === null) {
 						omissions.push(partOmitted(path, 'inbound', 'max_items'));
-						inbound = null;
-					} else {
-						// Bytes against the page budget, because rows are part of the payload.
-						//
-						// **No item charge, and that is the point of the split.** Before it, the walk
-						// spent this budget one item per *row visited* — including rows whose count was
-						// zero and rows that were never returned — so `returned_items` described the
-						// server's work rather than the caller's answer, and `max_results` silently
-						// bounded how many links a graph could contain. Now the visit is paid to
-						// `max_inbound_rows` and this budget pays only for bytes.
-						const takenInbound = offer(budget, walked.rows);
-						budget = takenInbound.budget;
-						if (takenInbound.taken) {
-							inbound = walked.rows;
-						} else {
-							omissions.push(partOmitted(path, 'inbound', takenInbound.reason ?? 'max_bytes'));
-						}
 					}
 				}
 
-				const warnings = linkWarnings(inbound === null);
+				const page = pageOf<OutboundLinkValue | UnresolvedLinkValue | InboundLinkRow>(
+					[...(outbound ?? []), ...(unresolved ?? []), ...(inbound ?? [])],
+					{
+						max_response_bytes: query.max_response_bytes,
+						max_results: query.max_results,
+						...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+						vault_revision: services.runtime.vaultRevision(),
+						scope: `read_note_links ${JSON.stringify([snapshot.path, direction, path_prefix ?? ''])}`,
+					},
+					(link) => ('target' in link ? link.target : 'source' in link ? link.source : link.linktext),
+				);
+				const held = new Set<object>(page.items);
+				/** This page's part of one list, or undefined when the list has entries and none are here. */
+				const onPage = <T extends object>(links: readonly T[] | undefined): readonly T[] | undefined => {
+					const here = links?.filter((link) => held.has(link));
+					return here?.length === 0 && links?.length !== 0 ? undefined : here;
+				};
+				const parts = {
+					outbound: onPage(outbound),
+					inbound: inbound === null ? null : onPage(inbound),
+					unresolved: onPage(unresolved),
+				};
 
 				services.sessions?.recordRead(caller.identity.credentialId, path);
 				return c.json(
@@ -561,12 +538,16 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 						{
 							path: snapshot.path,
 							direction,
-							...(outbound === undefined ? {} : { outbound }),
-							...(inbound === undefined ? {} : { inbound }),
-							...(unresolved === undefined ? {} : { unresolved }),
+							...(parts.outbound === undefined ? {} : { outbound: parts.outbound }),
+							...(parts.inbound === undefined ? {} : { inbound: parts.inbound }),
+							...(parts.unresolved === undefined ? {} : { unresolved: parts.unresolved }),
 						},
-						{ requestId: caller.requestId, ...(warnings.length === 0 ? {} : { warnings }) },
-						{ report: budgetReport(budget), omitted: omissions },
+						{ requestId: caller.requestId, warnings: [...linkWarnings(inbound === null), ...page.warnings] },
+						{
+							report: budgetReport(page.budget),
+							omitted: [...omissions, ...page.omitted],
+							...(page.next_cursor === undefined ? {} : { next_cursor: page.next_cursor }),
+						},
 					),
 					200,
 				);
@@ -594,7 +575,7 @@ function linkWarnings(inboundIncomplete: boolean): readonly string[] {
 	return Object.freeze([
 		'Inbound links are null rather than a list: Obsidian indexes links in one direction, so ' +
 			'counting backlinks means walking every source row in the index, and the walk did not ' +
-			'finish within max_results. Raise max_results, or ask for direction=out if you only need ' +
+			'finish within max_inbound_rows. Raise max_inbound_rows, or ask for direction=out if you only need ' +
 			'what this note points at.',
 	]);
 }

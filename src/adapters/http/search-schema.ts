@@ -47,6 +47,7 @@
 
 import { z } from '@hono/zod-openapi';
 
+import { maxBytesQueryField } from './budget.js';
 import { contentMetaSchema, readonlyArray } from './schema.js';
 
 /* ------------------------------------------------------------------------- *
@@ -62,6 +63,15 @@ export const cursorField = z
 			'Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.',
 		example: 'eyJ2IjpbMSwyXSwicCI6MTd9',
 	});
+
+/** The query parameters of a GET route that answers in pages. */
+export const pageFields = {
+	max_response_bytes: maxBytesQueryField,
+	max_results: z.coerce.number().int().min(1).optional().default(100).openapi({
+		description: 'Most entries one page may hold. The rest follow with meta.next_cursor.',
+	}),
+	cursor: cursorField,
+};
 
 /* ------------------------------------------------------------------------- *
  * `meta.search`

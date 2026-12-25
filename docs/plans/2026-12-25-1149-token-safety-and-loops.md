@@ -108,10 +108,10 @@ Contract first in each: the schema and its description, then the test that fails
 
 | Task | What | Proof | State |
 | --- | --- | --- | --- |
-| T-6 | `decodeCursor` no longer refuses another revision. `pageOf` compares it and returns a warning, which its callers pass on: text search, metadata search, folders, tags, and properties. The journal's own cursor keeps its fixed revision. A cursor for another question is still refused | An edit between pages: page 2 arrives with the warning. The tests that expect a refusal, in `cursor`, `search-text`, and `search-metadata`, change | open |
-| T-7 | `pageOf` moves past an entry that is over the limit when the page is otherwise empty | With a limit of 50 bytes, no two cursors are the same and the last page ends. "Resumes exactly there" in `search-text.test.ts` still passes | open |
-| T-8 | `read_note_links` takes `cursor` and defaults to 100 links. The three lists are paged together with `pageOf`: outgoing, unresolved, then incoming. `returned_items` counts links. An unfinished index walk is still null. MCP gets `max_results` and `cursor` for this tool | 900 backlinks: 9 pages, each one once, each page under 15 KB, for all three directions | open |
-| T-9 | Two hints name the wrong setting: "Raise max_results" becomes `max_inbound_rows` for links, and `read_note_links` for a note read. In `links.ts` and `note-read.ts` | A test reads both warnings | open |
+| T-6 | `decodeCursor` no longer refuses another revision. `pageOf` compares it and returns a warning, which its callers pass on: text search, metadata search, folders, tags, and properties. The journal's own cursor keeps its fixed revision. A cursor for another question is still refused | An edit between pages: page 2 arrives with the warning. The tests that expect a refusal, in `cursor`, `search-text`, and `search-metadata`, change | done |
+| T-7 | `pageOf` moves past an entry that is over the limit when the page is otherwise empty | With a limit of 50 bytes, no two cursors are the same and the last page ends. "Resumes exactly there" in `search-text.test.ts` still passes | done |
+| T-8 | `read_note_links` takes `cursor` and defaults to 100 links. The three lists are paged together with `pageOf`: outgoing, unresolved, then incoming. `returned_items` counts links. An unfinished index walk is still null. MCP gets `max_results` and `cursor` for this tool | 900 backlinks: 9 pages, each one once, each page under 15 KB, for all three directions | done |
+| T-9 | Two hints name the wrong setting: "Raise max_results" becomes `max_inbound_rows` for links, and `read_note_links` for a note read. In `links.ts` and `note-read.ts` | A test reads both warnings | done |
 
 ### Part 4 — unknown arguments
 
@@ -132,7 +132,7 @@ Contract first in each: the schema and its description, then the test that fails
 | T-19 | `change_note`: plan and apply one small edit in one call, with the same revision check, idempotency, journal, and undo. Rewriting a whole note and deleting one keep the two steps | A stale revision writes nothing. The same key applies once. Undo works. `plan_changes` stays read-only | open |
 | T-20 | A `reader` credential does not see the tools that change notes. This reverses decision 4 of the [Phase 5b plan](2026-12-24-2258-phase-5b-mcp-write-tools.md) for roles only: switches can change while a client is connected, a role cannot | The list for each role. A call to a hidden tool still answers `PERMISSION_DENIED` | open |
 | T-21 | An agent can read one section of a long note, and is told how before it reads all of it | One section of a 30 KB note: under 3 KB | open |
-| T-22 | `read_note_links` takes `path_prefix`, for "which notes in this folder link here" | The eval's `links` task needs one read | open |
+| T-22 | `read_note_links` takes `path_prefix`, for "which notes in this folder link here" | The eval's `links` task needs one read | done |
 | T-23 | The third identical call in a session with the same answer carries a warning. It is never refused | Two calls: no warning. Three: a warning. An edit in between starts the count again | open |
 | T-24 | Loop tasks in the eval: a note that changes halfway, a search without results, a note that is cut off, and a feature that is off. Each has a most number of calls | All pass within it | open |
 

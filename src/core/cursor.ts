@@ -1,45 +1,15 @@
 /**
- * Opaque, vault-revision-bound pagination cursors.
+ * Opaque pagination cursors.
  *
- * A cursor is a position in a result set, and a result set is derived from the
- * vault. Search results are cached under `(query, filters, budget,
- * vault_revision)` and invalidated **wholesale** on any vault change, so a cursor
- * that outlived a vault revision points at a set that no longer exists. Following
- * it would silently skip or repeat results, which is exactly the failure mode
- * this repository treats as its worst: an agent confidently acting on a half
- * answer.
+ * A cursor is a position in the answer to one question. It is refused for another question, whose results it says
+ * nothing about. It also carries the vault revision it was made at. When the vault changed since, the position is
+ * still followed, and `pageOf` says so in a warning: every edit in the vault makes a new revision, so a refusal
+ * would send an agent back to the first page for as long as the user types.
  *
- * So a cursor carries the `vaultRevision` it was minted against, and decoding
- * one against a different current revision is refused rather than honoured.
+ * The encoding is deterministic: no randomness, no timestamp, and a fixed key order. It is opaque to the client but
+ * not a secret, and it carries nothing about the vault beyond an offset, a revision, and the question.
  *
- * The encoding is deterministic: no randomness, no timestamp, no counter, and a
- * fixed key order. The same cursor therefore encodes to the same string every
- * time, which is what makes a cursor safe to cache, log, and compare. It is
- * opaque to the client — a caller must echo it back verbatim and never parse it —
- * but it is not a secret, and it carries nothing about the vault beyond an offset
- * and a revision number.
- *
- * ## Why a version mismatch is `INVALID_ARGUMENT`
- *
- * Every other code in the registry is wrong for this condition, and picking one
- * of them would send an agent to fix the wrong thing:
- *
- * - `REVISION_CONFLICT` is a *write* precondition: note content changed between
- *   an agent's read and its write. No write is happening here.
- * - `PLAN_EXPIRED` is about change plans. A cursor is not a plan.
- * - `RESULT_LIMIT_EXCEEDED` is about a request that exceeded a bound. Nothing was
- *   exceeded; the results simply moved.
- * - `RATE_LIMITED` is about contention. The vault is not busy.
- *
- * A cursor is a caller-supplied argument that is no longer a well-formed
- * argument: a position is only meaningful relative to the result set it was taken
- * from, and that set no longer exists. That is an argument problem, so the code
- * is `INVALID_ARGUMENT`, with `retryable: false` — retrying the identical request
- * would fail identically — and a recovery action that names the restart.
- *
- * This module imports nothing from `obsidian`, so it is testable without an
- * Obsidian runtime. See docs/concurrency.md, "Shared result cache", and
- * docs/api-contract.md, "Pagination, limits, and truncation".
+ * This module imports nothing from `obsidian`. See docs/api-contract.md, "Pagination, limits, and truncation".
  */
 
 import { ApiError } from '../errors.js';
@@ -95,13 +65,7 @@ function malformedCursor(): ApiError {
 	});
 }
 
-/**
- * A cursor that belongs to a different question.
- *
- * Distinct from `staleCursor` because the remedy differs in what the caller must remember:
- * a stale revision is fixed by refetching, while a foreign scope means the caller has two
- * paginations interleaved and must not page one from the other's cursor.
- */
+/** A cursor that belongs to a different question: the caller has two paginations interleaved. */
 function foreignScope(): ApiError {
 	return new ApiError(
 		'INVALID_ARGUMENT',
@@ -113,24 +77,6 @@ function foreignScope(): ApiError {
 				parameters: { parameter: 'cursor' },
 			},
 			details: { reason: 'scope_mismatch' },
-		},
-	);
-}
-
-function staleCursor(cursorRevision: number, currentVaultRevision: number): ApiError {
-	return new ApiError(
-		'INVALID_ARGUMENT',
-		'The cursor was issued against a different vault revision, so its position no longer refers to the same results.',
-		{
-			retryable: false,
-			recovery: {
-				action: 'refetch_first_page',
-				parameters: { parameter: 'cursor' },
-			},
-			details: {
-				cursor_vault_revision: String(cursorRevision),
-				current_vault_revision: String(currentVaultRevision),
-			},
 		},
 	);
 }
@@ -168,16 +114,15 @@ export function encodeCursor(cursor: Cursor): string {
 }
 
 /**
- * Decode a cursor and check it against the current vault revision.
+ * Decode a cursor and check that it belongs to this question. Whether the vault changed since is for the caller
+ * to compare and say.
  *
- * Three failures are distinguishable, with three distinct messages and three
- * distinct recovery actions, because they call for different responses:
+ * The failures have distinct messages, because they call for different responses:
  *
  * | Failure | Meaning | Recovery |
  * | --- | --- | --- |
  * | `restart_pagination` | Not a cursor at all: bad charset, bad JSON, wrong shape, or a field of the wrong type | Re-issue the request without a cursor |
  * | `revalidate_offset` | A cursor we issued, carrying an offset that is negative, fractional, or otherwise not a position | Start again from the first page; do not page from this offset |
- * | `refetch_first_page` | A valid cursor for a different vault revision | Fetch the first page; later pages are only valid within the new revision |
  * | `restart_pagination` | A valid cursor for a different query, filter set, or budget | Drop the cursor and page this question from its first page |
  *
  * Decoding is tolerant of trailing `=` padding on the way in, because a client
@@ -186,8 +131,7 @@ export function encodeCursor(cursor: Cursor): string {
  * payload fields are ignored rather than rejected, so a cursor minted by a future
  * build that adds one is still readable by this one.
  */
-export function decodeCursor(value: string, currentVaultRevision: number, expectedScope: string): Cursor {
-	requireCount('currentVaultRevision', currentVaultRevision, REVISION_FAILURE);
+export function decodeCursor(value: string, expectedScope: string): Cursor {
 	if (!/^[A-Za-z0-9_-]+={0,2}$/.test(value)) {
 		throw malformedCursor();
 	}
@@ -233,10 +177,6 @@ export function decodeCursor(value: string, currentVaultRevision: number, expect
 			details: { offset: String(offset) },
 		});
 	}
-	if (vaultRevision !== currentVaultRevision) {
-		throw staleCursor(vaultRevision, currentVaultRevision);
-	}
-
 	const scope = parsed['s'];
 	// Absent rather than mismatched, so a cursor minted before this field existed reads as
 	// the *foreign* one and is refused with the recovery that applies — dropping it and

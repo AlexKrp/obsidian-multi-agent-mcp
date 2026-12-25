@@ -451,13 +451,14 @@ describe('paging', () => {
 		expect(second.next_cursor).toBeUndefined();
 	});
 
-	it('refuses a cursor from another vault revision', async () => {
+	it('follows a cursor from another vault revision, with a warning', async () => {
 		const { services } = harness(mixedVault(), alwaysPermit());
 		const first = await searchMetadata(request({ max_results: 1 }), services);
 
-		await expect(
-			searchMetadata(request({ max_results: 1, cursor: cursorOf(first), vault_revision: 9 }), services),
-		).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+		const second = await searchMetadata(request({ max_results: 1, cursor: cursorOf(first), vault_revision: 9 }), services);
+		expect(second.results).toHaveLength(1);
+		expect(second.results).not.toEqual(first.results);
+		expect(second.warnings.at(-1)).toContain('The vault changed since');
 	});
 });
 

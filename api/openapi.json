@@ -1597,7 +1597,7 @@
             "items": {
               "$ref": "#/components/schemas/OutboundLink"
             },
-            "description": "What this note links to, parsed from the bytes this request read and resolved relative to this note, so each entry names a file in the vault. Absent for direction=in, and absent when the budget refused it."
+            "description": "What this note links to, parsed from the bytes this request read and resolved relative to this note, so each entry names a file in the vault. Empty when it links to nothing. Absent for direction=in, and when this page holds none of them."
           },
           "inbound": {
             "type": [
@@ -1607,14 +1607,14 @@
             "items": {
               "$ref": "#/components/schemas/InboundLink"
             },
-            "description": "What links here, from the whole-vault link index, which is the only place backlinks exist. Absent for direction=out and when the budget refused it. Null means the walk did not finish inside max_results, which is why meta.omitted then names this path with relation \"inbound\" — null is not zero and not a lower bound."
+            "description": "What links here, from the whole-vault link index, which is the only place backlinks exist. Absent for direction=out, and when this page holds none of them. Null means the walk did not finish inside max_inbound_rows, which is why meta.omitted then names this path with relation \"inbound\" — null is not zero and not a lower bound."
           },
           "unresolved": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UnresolvedLink"
             },
-            "description": "One entry per distinct target this note writes that resolves to no note, in first-appearance order. Absent for direction=in, and absent when the budget refused it."
+            "description": "One entry per distinct target this note writes that resolves to no note, in first-appearance order. Absent for direction=in, with path_prefix, and when this page holds none of them."
           }
         },
         "required": [
@@ -4271,7 +4271,7 @@
           "notes"
         ],
         "summary": "Report what one note links to, what links to it, and what it points at that does not exist.",
-        "description": "`outbound` and `unresolved` are parsed from the bytes this request read and resolved relative to this note, so they describe the note as stored rather than whatever the eventually-consistent cache currently believes, and each resolved entry names the file in the vault it resolves to. `inbound` cannot be: Obsidian indexes links only forwards, so counting backlinks means walking every source row of the index, and that walk is charged one item per row against max_results. Each part is offered whole or not at all, a refused part is absent rather than partial and is named in meta.omitted, and an inbound walk that did not finish returns null rather than a lower bound. direction=out is the cheap direction: it reads the note, resolves nothing, and never touches the link index.",
+        "description": "`outbound` and `unresolved` are parsed from the bytes this request read and resolved relative to this note, so they describe the note as stored rather than whatever the eventually-consistent cache currently believes, and each resolved entry names the file in the vault it resolves to. `inbound` cannot be: Obsidian indexes links only forwards, so counting backlinks means walking every source row of the index, and that walk is charged one item per row against max_inbound_rows. The links come in pages: outbound, then unresolved, then inbound, with the rest behind meta.next_cursor. An inbound walk that did not finish returns null rather than a lower bound. direction=out is the cheap direction: it reads the note, resolves nothing, and never touches the link index.",
         "x-scopes": [
           "vault:read",
           "links:read"
@@ -4301,6 +4301,17 @@
           },
           {
             "schema": {
+              "type": "string",
+              "description": "Only links to or from notes in this folder, subfolders included.",
+              "example": "Projects/"
+            },
+            "required": false,
+            "description": "Only links to or from notes in this folder, subfolders included.",
+            "name": "path_prefix",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "integer",
               "minimum": 1,
               "default": 50000,
@@ -4315,12 +4326,23 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "default": 50000,
-              "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 50000. No published ceiling."
+              "default": 100,
+              "description": "Most entries one page may hold. The rest follow with meta.next_cursor."
             },
             "required": false,
-            "description": "Page allowance for this response. It does **not** cap items: a note route returns one note, so `meta.budget.returned_items` is always 0 and raising this returns no more data. On `GET /v1/note` it bounds the inbound link walk only; on the other note routes it bounds nothing and is accepted for symmetry. Use `max_response_bytes` to bound a response. Default 50000. No published ceiling.",
+            "description": "Most entries one page may hold. The rest follow with meta.next_cursor.",
             "name": "max_results",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+              "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
+            },
+            "required": false,
+            "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
+            "name": "cursor",
             "in": "query"
           },
           {
@@ -5521,7 +5543,7 @@
             }
           },
           "400": {
-            "description": "A bad limit, or a cursor from another question or an older vault state. One of: INVALID_ARGUMENT.",
+            "description": "A bad limit, or a cursor from another question. One of: INVALID_ARGUMENT.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5665,7 +5687,7 @@
             }
           },
           "400": {
-            "description": "A bad limit, or a cursor from another question or an older vault state. One of: INVALID_ARGUMENT.",
+            "description": "A bad limit, or a cursor from another question. One of: INVALID_ARGUMENT.",
             "content": {
               "application/json": {
                 "schema": {

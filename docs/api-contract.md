@@ -302,8 +302,12 @@ means one thing everywhere it appears:
 | Knob | Bounds | Unit | Default |
 | --- | --- | --- | --- |
 | `max_response_bytes` | the **payload** — `data`, not the envelope | bytes | `max_bytes_per_response`, also its ceiling. 4,000 on `plan_changes`, where only the diff counts |
-| `max_results` | the items one response carries | items | 20 on search and context, `max_link_rows_walked` (50000) on the note routes |
+| `max_results` | the items one response carries | items | 20 on search and context, 100 on links, folders, tags, and properties |
 | `max_inbound_rows` | the indexed rows the **inbound link walk** may visit | rows | `max_link_rows_walked` (50000) |
+
+**A page never sends an agent in a circle.** A cursor still works after the vault changed, and a warning then says
+that an entry may be missing or appear twice. Refusing it would start the agent again at every edit. An entry that is
+too big for a whole page is named in `omitted`, and the cursor moves past it. A cursor for another question is refused.
 
 **Only `max_response_bytes` has a published ceiling**, and exceeding it is
 `RESULT_LIMIT_EXCEEDED`. The other two are defaults, not ceilings: a larger value is honoured.
@@ -609,6 +613,11 @@ The daily note follows the core Daily notes plugin only. When that is off, the a
   "meta": { "request_id": "req_7", "api_version": "v1", "warnings": [] }
 }
 ```
+
+The links come in pages, 100 at a time unless `max_results` says otherwise: `outbound`, then `unresolved`, then
+`inbound`, with the rest behind `meta.next_cursor`. A list that the page holds nothing of is absent, and an empty
+one means the note has none. `path_prefix` keeps only the links to or from notes in one folder. It leaves out
+`unresolved`, because a target that does not exist is in no folder.
 
 `unresolved` is a first-class signal. Broken references are frequently exactly
 what an agent is looking for, and they are trivially cheap to expose.

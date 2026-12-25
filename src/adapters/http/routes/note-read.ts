@@ -946,7 +946,7 @@ export interface InboundLinkRow {
 /**
  * The inbound walk: every source row, in sorted order, one item each.
  *
- * `rows` is `null` — not a partial list — when the walk did not finish inside `max_results`, for the
+ * `rows` is `null` — not a partial list — when the walk did not finish inside its budget, for the
  * reason `linkCountsFor` gives: a walk that stopped halfway has a lower bound, and publishing a
  * lower bound as an answer is a wrong answer wearing a number. Sources whose count is zero are
  * left out entirely, so every row returned is a source that genuinely links here.
@@ -1126,7 +1126,7 @@ export function advisoryWarnings(input: {
 		lines.push(
 			'Inbound link count is null rather than a number: Obsidian indexes links in one direction, ' +
 				'so counting backlinks means walking every source row in the index, and the walk did not ' +
-				'finish within max_results. Raise max_results, or read this note\u2019s links for one direction.',
+				'finish. Use read_note_links with direction=in for the links themselves.',
 		);
 	}
 

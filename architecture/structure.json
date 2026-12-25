@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 9
     },
-    "internal_edges": 391,
+    "internal_edges": 394,
     "known_cycles": 2,
     "over_size_threshold": 16
   },
@@ -151,11 +151,11 @@
       "importers": [
         "src/adapters/http/routes/browse.ts",
         "src/adapters/http/routes/context.ts",
-        "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search.ts",
         "src/adapters/http/routes/semantic.ts",
-        "src/adapters/http/schema.ts"
+        "src/adapters/http/schema.ts",
+        "src/adapters/http/search-schema.ts"
       ]
     },
     {
@@ -230,7 +230,7 @@
       "path": "src/adapters/http/routes/audit.ts",
       "layer": "adapters",
       "code_lines": 279,
-      "total_lines": 612,
+      "total_lines": 607,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -252,8 +252,8 @@
     {
       "path": "src/adapters/http/routes/browse.ts",
       "layer": "adapters",
-      "code_lines": 340,
-      "total_lines": 369,
+      "code_lines": 334,
+      "total_lines": 362,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -375,22 +375,24 @@
     {
       "path": "src/adapters/http/routes/links.ts",
       "layer": "adapters",
-      "code_lines": 308,
-      "total_lines": 600,
+      "code_lines": 313,
+      "total_lines": 581,
       "external_imports": [
         "@hono/zod-openapi"
       ],
       "internal_imports": [
         "src/adapters/http/app.ts",
-        "src/adapters/http/budget.ts",
         "src/adapters/http/routes/mount.ts",
         "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/schema.ts",
+        "src/adapters/http/search-schema.ts",
         "src/core/auth/scopes.ts",
         "src/core/budget.ts",
         "src/core/envelope.ts",
+        "src/core/search/scan.ts",
         "src/core/vault/markdown.ts",
+        "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
         "src/errors.ts"
       ],
@@ -730,16 +732,18 @@
     {
       "path": "src/adapters/http/search-schema.ts",
       "layer": "adapters",
-      "code_lines": 118,
-      "total_lines": 248,
+      "code_lines": 126,
+      "total_lines": 258,
       "external_imports": [
         "@hono/zod-openapi"
       ],
       "internal_imports": [
+        "src/adapters/http/budget.ts",
         "src/adapters/http/schema.ts"
       ],
       "importers": [
         "src/adapters/http/routes/browse.ts",
+        "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/search-status.ts",
         "src/adapters/http/routes/search.ts",
         "src/adapters/http/routes/semantic.ts"
@@ -1081,8 +1085,8 @@
     {
       "path": "src/core/cursor.ts",
       "layer": "core",
-      "code_lines": 122,
-      "total_lines": 250,
+      "code_lines": 101,
+      "total_lines": 190,
       "external_imports": [],
       "internal_imports": [
         "src/errors.ts"
@@ -1326,8 +1330,8 @@
     {
       "path": "src/core/search/scan.ts",
       "layer": "core",
-      "code_lines": 131,
-      "total_lines": 427,
+      "code_lines": 134,
+      "total_lines": 432,
       "external_imports": [],
       "internal_imports": [
         "src/core/budget.ts",
@@ -1338,6 +1342,7 @@
       ],
       "importers": [
         "src/adapters/http/routes/browse.ts",
+        "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/routes/search.ts",
@@ -1375,7 +1380,7 @@
       "path": "src/core/search/text.ts",
       "layer": "core",
       "code_lines": 389,
-      "total_lines": 781,
+      "total_lines": 780,
       "external_imports": [
         " +\n\t\t\t\t`${outcome.stoppedAt} onward were never narrowed and could match.`,\n\t\t);\n\t}\n\n\tif (outcome.unindexed > 0) {\n\t\twarnings.push(\n\t\t\t`${String(outcome.unindexed)} file(s) had no metadata-cache entry, so a tag or property ` +\n\t\t\t\t"
       ],
@@ -1448,6 +1453,7 @@
       "importers": [
         "src/adapters/http/app.ts",
         "src/adapters/http/routes/context.ts",
+        "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/note-read.ts",
         "src/core/changes/service.ts",
         "src/core/search/metadata.ts",

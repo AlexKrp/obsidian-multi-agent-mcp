@@ -730,13 +730,33 @@ describe('paging under the item budget', () => {
 		expect(assembly.next_cursor).toBeDefined();
 	});
 
-	it('refuses a cursor minted against another vault revision', async () => {
+	it('carries on after the vault changed, and says so once', async () => {
 		const { services } = harness(threeNotes(), harnessReads());
+		const all = await searchText(request(), services);
 		const first = await searchText(request({ max_results: 1 }), services);
+		expect(first.warnings).toEqual([]);
 
-		await expect(
-			searchText(request({ max_results: 1, cursor: cursorOf(first), vault_revision: 2 }), services),
-		).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+		const second = await searchText(request({ max_results: 1, cursor: cursorOf(first), vault_revision: 2 }), services);
+		expect(second.results).toEqual([all.results[1]]);
+		expect(second.warnings).toEqual([expect.stringContaining('The vault changed since')]);
+	});
+
+	it('never gives the same page twice, even when nothing fits', async () => {
+		const { services } = harness(threeNotes(), harnessReads());
+		const { length } = (await searchText(request(), services)).results;
+		const cursors: (string | undefined)[] = [];
+		const left: string[] = [];
+		let cursor: string | undefined;
+		do {
+			const page = await searchText(request({ max_response_bytes: 50, ...(cursor === undefined ? {} : { cursor }) }), services);
+			expect(page.results).toEqual([]);
+			left.push(...page.omitted.map(({ path }) => path));
+			cursor = page.next_cursor;
+			cursors.push(cursor);
+		} while (cursor !== undefined && cursors.length < 10);
+		expect(length).toBeGreaterThan(1);
+		expect(cursors).toHaveLength(length);
+		expect(new Set(left).size).toBe(length);
 	});
 });
 

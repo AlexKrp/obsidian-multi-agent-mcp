@@ -272,9 +272,8 @@ export function byteCostOf(value: unknown): number {
 /**
  * The budget and position a page is taken from.
  *
- * `vault_revision` is here rather than looked up, because the cursor is validated against
- * it: `decodeCursor` refuses a cursor minted against a superseded revision rather than
- * honouring a position in a set that no longer exists.
+ * `vault_revision` is here rather than looked up, because the cursor is compared with it: a page that continues
+ * from before a change carries a warning.
  */
 export interface PageRequest {
 	readonly max_response_bytes: number;
@@ -302,7 +301,13 @@ export interface Page<T> {
 	readonly omitted: readonly OmittedItem[];
 	/** Absent on the last page. `undefined` rather than `null`, see the module header. */
 	readonly next_cursor: string | undefined;
+	/** Says when the vault changed since the page before. */
+	readonly warnings: readonly string[];
 }
+
+const VAULT_CHANGED =
+	'The vault changed since the page before, so an entry may be missing or appear twice. For an exact list, ask for ' +
+	'more at once with max_results instead of paging.';
 
 /**
  * Slice a ranked set into one page, under both budgets.
@@ -341,10 +346,8 @@ export function takePage<T extends { readonly path: string }>(
 /** `takePage` for things that are not files. `nameOf` is how an item that did not fit is named. */
 export function pageOf<T>(items: readonly T[], request: PageRequest, nameOf: (item: T) => string): Page<T> {
 	let budget = createBudget(request.max_response_bytes, request.max_results);
-	const offset =
-		request.cursor === undefined
-			? 0
-			: decodeCursor(request.cursor, request.vault_revision, request.scope).offset;
+	const cursor = request.cursor === undefined ? undefined : decodeCursor(request.cursor, request.scope);
+	const offset = cursor?.offset ?? 0;
 
 	const taken: T[] = [];
 	const omissions: OmittedItem[] = [];
@@ -365,7 +368,8 @@ export function pageOf<T>(items: readonly T[], request: PageRequest, nameOf: (it
 			// `max_results` cannot be the blocker here — the loop bound above already refused
 			// that — so this is a byte refusal, and `max_response_bytes` is the honest reason to name.
 			omissions.push(omitted(nameOf(item), blocked.includes('max_bytes') ? 'max_bytes' : 'max_items'));
-			next = index;
+			// Alone on the page, it would be the next page too, and the one after. It is named, so move past it.
+			next = taken.length === 0 ? index + 1 : index;
 			break;
 		}
 		budget = spend(budget, cost, 1);
@@ -382,6 +386,7 @@ export function pageOf<T>(items: readonly T[], request: PageRequest, nameOf: (it
 			more === true
 				? encodeCursor({ offset: next, vaultRevision: request.vault_revision, scope: request.scope })
 				: undefined,
+		warnings: Object.freeze(cursor === undefined || cursor.vaultRevision === request.vault_revision ? [] : [VAULT_CHANGED]),
 	});
 }
 

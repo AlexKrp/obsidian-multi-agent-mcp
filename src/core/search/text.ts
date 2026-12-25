@@ -69,11 +69,10 @@
  * small YAML parses, which is the same work Obsidian's own search results view does, and
  * the request deadline is what bounds it.
  *
- * ## The cursor is a position in a ranked set that a revision pins
+ * ## The cursor is a position in a ranked set
  *
- * `next_cursor` comes from `src/core/cursor.ts`, so a cursor minted against a superseded
- * vault revision is refused rather than followed: following it would silently skip or
- * repeat results, which is the failure this repository treats as its worst. An item that did
+ * `next_cursor` comes from `src/core/cursor.ts`. After a change in the vault it is still followed, and a warning
+ * says that results may be missing or repeated. An item that did
  * not fit the byte budget is **both** named in `omitted` *and* pointed at by the cursor, so
  * a caller raising `max_response_bytes` resumes exactly there.
  *
@@ -456,7 +455,7 @@ export async function searchText(
 		results: page.items,
 		report: budgetReport(page.budget),
 		omitted: Object.freeze(omissions),
-		warnings: scan.warnings,
+		warnings: Object.freeze([...scan.warnings, ...page.warnings]),
 		scan: scanReport({
 			files_considered: scan.files_considered,
 			// A hit read nothing. Reporting the count the original scan made would tell an

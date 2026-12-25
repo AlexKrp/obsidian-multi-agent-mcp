@@ -69,9 +69,9 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		description:
 			'List the links of one note. direction="out", the default, is what it links to; "in" is what links ' +
 			'to it; "both" is both. Use it to walk from one note to related ones. Incoming links walk the ' +
-			'whole link index, so ask for them only when you need them. It returns paths, not note text.',
+			'whole link index, so ask for them only when you need them. path_prefix keeps the notes of one folder. ' +
+			'It returns paths, not note text, paged with meta.next_cursor.',
 		session: 'required',
-		without: ['max_results'],
 		wording: { path: NOTE_PATH },
 	},
 	{

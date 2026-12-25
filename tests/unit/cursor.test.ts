@@ -15,9 +15,9 @@ function forge(payload: unknown): string {
 	return Buffer.from(json, 'utf8').toString('base64url');
 }
 
-function decodeFailure(value: string, currentVaultRevision = 7): ApiError {
+function decodeFailure(value: string): ApiError {
 	try {
-		decodeCursor(value, currentVaultRevision, Q);
+		decodeCursor(value, Q);
 	} catch (error) {
 		expect(error).toBeInstanceOf(ApiError);
 		const api = error as ApiError;
@@ -33,16 +33,16 @@ describe('cursor round trip', () => {
 
 	it.each(offsets)('decodes back to offset %i', (offset) => {
 		const cursor: Cursor = { offset, vaultRevision: 7, scope: Q };
-		expect(decodeCursor(encodeCursor(cursor), 7, Q)).toEqual(cursor);
+		expect(decodeCursor(encodeCursor(cursor), Q)).toEqual(cursor);
 	});
 
 	it('decodes a cursor minted against revision zero', () => {
 		const cursor: Cursor = { offset: 3, vaultRevision: 0, scope: Q };
-		expect(decodeCursor(encodeCursor(cursor), 0, Q)).toEqual(cursor);
+		expect(decodeCursor(encodeCursor(cursor), Q)).toEqual(cursor);
 	});
 
 	it('returns a frozen value', () => {
-		const decoded = decodeCursor(encodeCursor({ offset: 5, vaultRevision: 7, scope: Q }), 7, Q);
+		const decoded = decodeCursor(encodeCursor({ offset: 5, vaultRevision: 7, scope: Q }), Q);
 		expect(Object.isFrozen(decoded)).toBe(true);
 	});
 
@@ -104,7 +104,7 @@ describe('the cursor is bound to its question', () => {
 		const awkward = 'search_text|q="he said "hi""';
 		const encoded = encodeCursor({ offset: 1, vaultRevision: 7, scope: awkward });
 
-		expect(decodeCursor(encoded, 7, awkward).scope).toBe(awkward);
+		expect(decodeCursor(encoded, awkward).scope).toBe(awkward);
 	});
 });
 
@@ -136,37 +136,30 @@ describe('cursor rejection', () => {
 		expect(decodeFailure(forge({ o: null, r: 7 })).recovery?.action).toBe('restart_pagination');
 	});
 
-	it('rejects a cursor minted against a different vault revision', () => {
-		const behind = decodeFailure(forge({ o: 0, r: 6 }), 7);
-		expect(behind.recovery?.action).toBe('refetch_first_page');
-		expect(behind.details).toEqual({ cursor_vault_revision: '6', current_vault_revision: '7' });
-
-		const ahead = decodeFailure(forge({ o: 0, r: 8 }), 7);
-		expect(ahead.recovery?.action).toBe('refetch_first_page');
-		expect(ahead.details).toEqual({ cursor_vault_revision: '8', current_vault_revision: '7' });
+	it('follows a cursor from another vault revision, and leaves saying so to the page', () => {
+		expect(decodeCursor(forge({ o: 5, r: 6, s: Q }), Q)).toMatchObject({ offset: 5, vaultRevision: 6 });
 	});
 
 	it('gives each distinguishable failure its own message', () => {
 		const malformed = decodeFailure('!!! not base64 !!!');
 		const badOffset = decodeFailure(forge({ o: -1, r: 7, s: Q }));
-		const stale = decodeFailure(encodeCursor({ offset: 0, vaultRevision: 6, scope: Q }), 7);
-		const foreign = decodeFailure(encodeCursor({ offset: 0, vaultRevision: 7, scope: 'other' }), 7);
+		const foreign = decodeFailure(encodeCursor({ offset: 0, vaultRevision: 7, scope: 'other' }));
 
-		const all = [malformed, badOffset, stale, foreign];
-		expect(new Set(all.map((error) => error.message)).size).toBe(4);
-		// Three distinct *actions*, not four: a foreign scope and a malformed cursor are both
+		const all = [malformed, badOffset, foreign];
+		expect(new Set(all.map((error) => error.message)).size).toBe(3);
+		// Two distinct *actions*, not three: a foreign scope and a malformed cursor are both
 		// fixed by dropping the cursor, and a caller told two different things about that is
 		// worse than a caller told one thing twice.
-		expect(new Set(all.map((error) => error.recovery?.action)).size).toBe(3);
+		expect(new Set(all.map((error) => error.recovery?.action)).size).toBe(2);
 	});
 
 	it('tolerates padding on the way in and ignores unknown fields', () => {
 		const padded = `${encodeCursor({ offset: 4, vaultRevision: 7, scope: Q })}==`;
-		expect(decodeCursor(padded, 7, Q)).toEqual({ offset: 4, vaultRevision: 7, scope: Q });
+		expect(decodeCursor(padded, Q)).toEqual({ offset: 4, vaultRevision: 7, scope: Q });
 		// A field this build does not know about is still ignored — which is why the
 		// fingerprint is matched, not the field *set*. A cursor minted by a build with one
 		// more field must keep working.
-		expect(decodeCursor(forge({ o: 4, r: 7, s: Q, future: true }), 7, Q)).toEqual({
+		expect(decodeCursor(forge({ o: 4, r: 7, s: Q, future: true }), Q)).toEqual({
 			offset: 4,
 			vaultRevision: 7,
 			scope: Q,

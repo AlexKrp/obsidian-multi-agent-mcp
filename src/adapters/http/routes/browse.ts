@@ -15,21 +15,13 @@ import { countLabels, dailyNote, folderEntries, openNotes, showNote } from '../.
 import type { AppPort, CachedStructure } from '../../../core/vault/ports.js';
 import { ApiError } from '../../../errors.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
-import { maxBytesQueryField, requestDeadlineMsHeader } from '../budget.js';
+import { requestDeadlineMsHeader } from '../budget.js';
 import { REQUEST_DEADLINE_MS_HEADER } from '../middleware.js';
 import { contentEnvelope, errorRefusal, jsonBody, readonlyArray, SESSION_REFUSALS, successEnvelope } from '../schema.js';
-import { cursorField } from '../search-schema.js';
+import { pageFields } from '../search-schema.js';
 import { deadlineRequirement, guardFor, routeRequirement, type RouteContext, type RouteMount } from './mount.js';
 import { noteNotFound, resolveNotePath } from './note-read.js';
 import { admitVaultRead, type SearchAdmission } from './search-runtime.js';
-
-const pageFields = {
-	max_response_bytes: maxBytesQueryField,
-	max_results: z.coerce.number().int().min(1).optional().default(100).openapi({
-		description: 'Most entries one page may hold. The rest follow with meta.next_cursor.',
-	}),
-	cursor: cursorField,
-};
 
 const REFUSALS = {
 	429: errorRefusal(429, ['RATE_LIMITED'], 'The in-flight cap refused on arrival.'),
@@ -38,7 +30,7 @@ const REFUSALS = {
 };
 const LISTENER_OFF = errorRefusal(503, ['TRANSPORT_DISABLED'], 'The listener is switched off.');
 const FEATURE_OFF = errorRefusal(503, ['TRANSPORT_DISABLED', 'FEATURE_DISABLED'], 'The listener or the feature is switched off.');
-const BAD_PAGE = errorRefusal(400, ['INVALID_ARGUMENT'], 'A bad limit, or a cursor from another question or an older vault state.');
+const BAD_PAGE = errorRefusal(400, ['INVALID_ARGUMENT'], 'A bad limit, or a cursor from another question.');
 const TOO_MUCH = errorRefusal(413, ['RESULT_LIMIT_EXCEEDED'], 'A budget above the published ceiling.');
 
 const folderEntrySchema = z
@@ -280,7 +272,7 @@ export function registerBrowse(mount: RouteMount, services: ResolvedAppServices)
 				? entry
 				: { kind: entry.kind, path: entry.path, name: entry.name, size: entry.size, updated_at: new Date(entry.mtime).toISOString() },
 		);
-		const { items, budget, omitted: left, next_cursor } = pageOf(
+		const { items, budget, omitted: left, next_cursor, warnings: moved } = pageOf(
 			wire,
 			{
 				max_response_bytes: page.max_response_bytes,
@@ -292,7 +284,7 @@ export function registerBrowse(mount: RouteMount, services: ResolvedAppServices)
 			(entry) => entry.path,
 		);
 		return c.json(
-			successContent({ path, entries: items }, c.get('caller').envelope, {
+			successContent({ path, entries: items }, { ...c.get('caller').envelope, warnings: moved }, {
 				report: budgetReport(budget),
 				omitted: left,
 				...(next_cursor === undefined ? {} : { next_cursor }),
@@ -314,7 +306,7 @@ export function registerBrowse(mount: RouteMount, services: ResolvedAppServices)
 				yieldToEventLoop: () => services.yieldToEventLoop(),
 			}),
 		);
-		const { items, budget, omitted: left, next_cursor } = pageOf(
+		const { items, budget, omitted: left, next_cursor, warnings: moved } = pageOf(
 			counts.labels,
 			{
 				max_response_bytes: page.max_response_bytes,
@@ -326,6 +318,7 @@ export function registerBrowse(mount: RouteMount, services: ResolvedAppServices)
 			({ name }) => name,
 		);
 		const warnings = [
+			...moved,
 			...(counts.stoppedAt === null ? [] : ['The deadline came before every note was counted, so counts are too low and names may be missing.']),
 			...(counts.unindexed === 0 ? [] : [`${String(counts.unindexed)} note(s) are not indexed by Obsidian yet and are not counted.`]),
 		];
