@@ -10,14 +10,18 @@ import {
 	ROLE_SCOPES,
 	SESSION_IDLE_MS,
 	SESSION_STALE_MS,
+	REFUSAL_LASTS_MS,
+	type LiveSession,
 	type RoleCredential,
 } from '../../src/core/auth/credentials.js';
+import { requireScopes } from '../../src/core/auth/session-limit.js';
 import { ApiError } from '../../src/errors.js';
 
 const READER = { label: 'reader', role: 'reader', neverExpires: false } as const;
 
 function storeAt(startMs = 1_000) {
 	const clock = { now: startMs };
+	const asked: LiveSession[] = [];
 	let saved: readonly RoleCredential[] = [];
 	const store = new CredentialStore(
 		{
@@ -28,9 +32,90 @@ function storeAt(startMs = 1_000) {
 			},
 		},
 		() => clock.now,
+		(session) => void asked.push(session),
 	);
-	return { store, clock, saved: () => saved };
+	return { store, clock, asked, saved: () => saved };
 }
+
+const code = (act: () => unknown): unknown => {
+	try {
+		return act();
+	} catch (error: unknown) {
+		return (error as ApiError).code;
+	}
+};
+
+describe('a lead credential', () => {
+	const start = async () => {
+		const at = storeAt();
+		const role = (await at.store.createRole({ label: 'claude', role: 'lead', neverExpires: false })).credential.id;
+		const scopes = (id: string) => at.store.identifySession(role, id)?.scopes;
+		return { ...at, role, scopes };
+	};
+	const WRITE = { rights: 'write' } as const;
+
+	it('only reads until a session asked by name and the user allowed it', async () => {
+		const { store, asked, role, scopes } = await start();
+		const plain = store.open(role, null).session;
+		expect(plain).toMatchObject({ scopes: ROLE_SCOPES.reader, asked: null, limit: { why: 'unasked' } });
+		expect(store.decide(plain.id, true)).toBeNull();
+		expect(scopes(plain.id)).toEqual(ROLE_SCOPES.reader);
+
+		expect(code(() => store.open(role, null, WRITE))).toBe('INVALID_ARGUMENT');
+		expect(code(() => store.open(role, ' \u202e\n ', WRITE))).toBe('INVALID_ARGUMENT');
+		const { session } = store.open(role, 'lead\n\u202eevil', WRITE);
+		expect(asked).toEqual([session]);
+		expect(session).toMatchObject({ name: 'lead evil', scopes: ROLE_SCOPES.reader, asked: 'waiting', limit: { why: 'waiting' } });
+		expect(code(() => store.open(session.id, null, WRITE))).toBe('PERMISSION_DENIED');
+		// One question at a time, and no second notice.
+		expect(code(() => store.open(role, 'other', WRITE))).toBe('RATE_LIMITED');
+		expect(asked).toHaveLength(1);
+
+		expect(store.decide(session.id, true)).toMatchObject({ scopes: ROLE_SCOPES.lead, limit: null });
+		expect(scopes(session.id)).toEqual(ROLE_SCOPES.writer);
+		expect(scopes(plain.id)).toEqual(ROLE_SCOPES.reader);
+		expect(store.open(session.id, 'w1', { ...WRITE, folder: 'A' }).session).toMatchObject({ asked: null, limit: { folder: 'A', why: 'opener' } });
+	});
+
+	it('stays quiet for a while after a no', async () => {
+		const { store, clock, asked, role, scopes } = await start();
+		const { session } = store.open(role, 'lead', WRITE);
+		expect(store.decide(session.id, false)).toMatchObject({ limit: { why: 'refused' } });
+		expect(scopes(session.id)).toEqual(ROLE_SCOPES.reader);
+		clock.now += REFUSAL_LASTS_MS - 1;
+		expect(code(() => store.open(role, 'lead', WRITE))).toBe('PERMISSION_DENIED');
+		expect(asked).toHaveLength(1);
+		clock.now += 1;
+		store.open(role, 'lead', WRITE);
+		expect(asked).toHaveLength(2);
+	});
+
+	it('is forgotten by a build that does not know the role, never taken for a writer', () => {
+		const saved = { id: 'cred_1', token_hash: 'a'.repeat(64), prefix: 'aic_', label: 'x', scopes: [], issued_at: 1, last_used_at: null, expires_at: null };
+		expect(parseRoleCredentials([{ ...saved, role: 'lead' }, { ...saved, role: 'owner' }, { ...saved, role: 'toString' }])).toHaveLength(1);
+	});
+});
+
+it('says why a session may not change notes, and never to try again later', async () => {
+	const { store } = storeAt();
+	const lead = (await store.createRole({ label: 'claude', role: 'lead', neverExpires: false })).credential.id;
+	const refusal = (id: string): unknown => {
+		const { scopes, limit } = store.sessions().find((each) => each.id === id) as LiveSession;
+		try {
+			return requireScopes(['vault:update'], scopes, limit);
+		} catch (error: unknown) {
+			const { retryable, recovery } = error as ApiError;
+			return [retryable, recovery?.action];
+		}
+	};
+	const plain = store.open(lead, null).session.id;
+	const asking = store.open(lead, 'lead', { rights: 'write' }).session.id;
+	expect([refusal(plain), refusal(asking)]).toEqual([[false, 'open_session'], [false, 'ask_user_to_allow_changes']]);
+	store.decide(asking, false);
+	expect(refusal(asking)).toEqual([false, 'report_to_user']);
+	store.decide(asking, true);
+	expect(refusal(store.open(asking, null).session.id)).toEqual([false, 'report_to_orchestrator']);
+});
 
 describe('a session opened for another agent', () => {
 	const WRITER = { label: 'team', role: 'writer', neverExpires: false } as const;
@@ -39,14 +124,6 @@ describe('a session opened for another agent', () => {
 		const role = (await at.store.createRole(WRITER)).credential.id;
 		return { ...at, role, lead: at.store.open(role, 'lead').session.id };
 	};
-	const code = (act: () => unknown): unknown => {
-		try {
-			return act();
-		} catch (error: unknown) {
-			return (error as ApiError).code;
-		}
-	};
-
 	it('reads only unless told otherwise, and never deletes', async () => {
 		const { store, lead } = await team();
 		expect(store.open(lead, null).session).toMatchObject({ openedBy: lead, scopes: ROLE_SCOPES.reader, limit: { folder: null, why: 'opener' } });

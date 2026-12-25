@@ -114,6 +114,9 @@ function pluginOver(initial: Partial<PluginSettings> = {}) {
 				},
 				() => Date.now(),
 			),
+			decide(id: string, allowed: boolean): void {
+				this.credentials.decide(id, allowed);
+			},
 			changes: null as ChangeService | null,
 			requestLog: null as RequestLog | null,
 			listenerHandle: () => null,
@@ -329,6 +332,26 @@ describe('credentials', () => {
 		}
 	});
 
+	it('asks again about a session that waits, for a user who closed the notice', async () => {
+		const plugin = pluginOver();
+		const tab = tabOver(plugin);
+		const store = plugin.plugin.credentials;
+		const { credential } = await store.createRole({ label: 'claude', role: 'lead', neverExpires: true });
+		const heading = 'Waiting for your answer';
+		expect(tab.getSettingDefinitions().some((each) => each.heading === heading)).toBe(false);
+		const { session } = store.open(credential.id, 'lead', { rights: 'write' });
+
+		expect(groupOf(tab, heading).items?.map(({ name }) => name)).toEqual(['Allow: lead', "Don't allow: lead"]);
+		expect(groupOf(tab, 'Live sessions').items?.[0]?.desc).toContain('reads, and waits for you');
+		(groupOf(tab, heading).items?.[0] as unknown as { action(): void }).action();
+		store.open(session.id, 'w1', { rights: 'write', folder: 'Projects' });
+
+		expect(tab.getSettingDefinitions().some((each) => each.heading === heading)).toBe(false);
+		const rows = groupOf(tab, 'Live sessions').items?.map(({ desc }) => desc);
+		expect(rows?.[0]).toContain('may change notes');
+		expect(rows?.[1]).toContain('may change notes in Projects · opened by lead');
+	});
+
 	it('lists live sessions, ends the chosen one, and revokes a role with the rest', async () => {
 		const plugin = pluginOver();
 		const tab = tabOver(plugin);
@@ -341,6 +364,8 @@ describe('credentials', () => {
 		const drawn = groupOf(tab, 'Live sessions');
 		expect(drawn.items?.map((item) => item.name)).toEqual(['team: lead', 'team: research-2']);
 		expect(drawn.items?.[1]?.desc).toContain('1 reads · 0 changes · last note Alpha.md');
+
+		expect(drawn.items?.[1]?.desc).toContain('only reads');
 
 		drawn.onDelete?.(0);
 		expect(store.sessions().map((each) => each.name)).toEqual(['research-2']);

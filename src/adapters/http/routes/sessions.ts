@@ -24,8 +24,9 @@ const requestSchema = z
 		}),
 		rights: z.enum(['read', 'write']).optional().openapi({
 			description:
-				'"read" for a session that cannot change notes. Left out: everything the role credential holds, or ' +
-				'"read" when a session opens this one for another agent. Such a session never deletes.',
+				'"read" for a session that cannot change notes. Left out: everything the role credential holds, but ' +
+				'"read" with a "lead" credential, or when a session opens this one for another agent, which never deletes. ' +
+				'With a "lead" credential, "write" needs a name and asks the user, and the session only reads until they agree.',
 		}),
 		folder: z.string().min(1).optional().openapi({
 			description: 'Changes are only possible in this folder. Needs rights to be "write". Reading is not limited.',
@@ -42,6 +43,7 @@ const sessionSchema = z
 		name: z.string().nullable(),
 		scopes: readonlyArray(z.string()),
 		folder: z.string().nullable().openapi({ description: 'The only folder it can change notes in. Null is no limit.' }),
+		waiting_for_user: z.boolean().openapi({ description: 'True until the user allows or refuses it to change notes. Until then it only reads.' }),
 		expires_at: z.string().openapi({
 			description: 'ISO 8601. Moves forward with each request, up to the expiry of the role credential.',
 		}),
@@ -72,12 +74,12 @@ export const route = createRoute({
 			description: 'The new session and its token.',
 			...jsonBody(successEnvelope(sessionSchema, 'SessionResponse')),
 		},
-		400: errorRefusal(400, ['INVALID_ARGUMENT', 'INVALID_PATH'], 'A body that is not valid JSON, a name that is too long, a bad folder, or a folder without rights "write".'),
+		400: errorRefusal(400, ['INVALID_ARGUMENT', 'INVALID_PATH'], 'A body that is not valid JSON, a name that is too long, a bad folder, a folder without rights "write", or "write" asked without a name.'),
 		401: errorRefusal(401, ['AUTH_REQUIRED'], 'The token is not a live role credential or session.'),
-		403: errorRefusal(403, ['PERMISSION_DENIED'], 'More rights than the caller may pass on, or a session that was itself opened by one.'),
+		403: errorRefusal(403, ['PERMISSION_DENIED'], 'More rights than the caller may pass on, a session that was itself opened by one, or a user who said no.'),
 		413: errorRefusal(413, ['FILE_TOO_LARGE'], 'A body over the body limit.'),
 		415: errorRefusal(415, ['UNSUPPORTED_MEDIA_TYPE'], 'A Content-Type other than application/json.'),
-		429: errorRefusal(429, ['RATE_LIMITED'], 'The role credential has too many live sessions.'),
+		429: errorRefusal(429, ['RATE_LIMITED'], 'The role credential has too many live sessions, or one that waits for the user.'),
 		503: errorRefusal(503, ['TRANSPORT_DISABLED'], 'The REST listener is switched off.'),
 		500: errorRefusal(500, ['INTERNAL_ERROR'], 'A fault on this side.'),
 	},
@@ -129,6 +131,7 @@ export function registerSessions(mount: RouteMount, services: ResolvedAppService
 						name: session.name,
 						scopes: session.scopes,
 						folder: session.limit?.folder ?? null,
+						waiting_for_user: session.asked === 'waiting',
 						expires_at: new Date(session.expiresAt).toISOString(),
 						token,
 					},

@@ -13,17 +13,21 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { ApiError } from '../../errors.js';
 import { isScope, type Scope } from './scopes.js';
-import { requireFolder, requireScopes, type SessionLimit } from './session-limit.js';
+import { refusedByUser, requireFolder, requireScopes, type SessionLimit } from './session-limit.js';
 
-export type Role = 'reader' | 'writer';
+/** `lead` holds what `writer` does, but its sessions only read until the user allows one to change notes. */
+export type Role = 'reader' | 'writer' | 'lead';
 /** What a session asks for. `write` is everything the one who opens it may pass on. */
 export type Rights = 'read' | 'write';
 
 const READER_SCOPES: readonly Scope[] = ['vault:read', 'metadata:read', 'search:read', 'links:read'];
 
+const WRITER_SCOPES: readonly Scope[] = [...READER_SCOPES, 'vault:create', 'vault:update', 'vault:delete', 'metadata:write'];
+
 export const ROLE_SCOPES: Readonly<Record<Role, readonly Scope[]>> = {
 	reader: READER_SCOPES,
-	writer: [...READER_SCOPES, 'vault:create', 'vault:update', 'vault:delete', 'metadata:write'],
+	writer: WRITER_SCOPES,
+	lead: WRITER_SCOPES,
 };
 
 export const ROLE_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
@@ -33,6 +37,8 @@ export const SESSION_IDLE_MS = 60 * 60 * 1000;
 export const MAX_SESSIONS_PER_ROLE = 30;
 /** At the cap, a session unused this long gives way to a new one. */
 export const SESSION_STALE_MS = 10 * 60 * 1000;
+/** After the user said no, a credential does not ask again for this long. */
+export const REFUSAL_LASTS_MS = 10 * 60 * 1000;
 
 /** A role credential as saved in plugin data. That file may sync, so it never holds a token. */
 export interface RoleCredential {
@@ -62,6 +68,8 @@ export interface CredentialIdentity {
 	readonly limit: SessionLimit | null;
 }
 
+type Asked = 'waiting' | 'allowed' | 'refused';
+
 /** One live session, as the settings tab shows it. */
 export interface LiveSession {
 	readonly id: string;
@@ -74,6 +82,8 @@ export interface LiveSession {
 	readonly openedBy: string | null;
 	readonly scopes: readonly Scope[];
 	readonly limit: SessionLimit | null;
+	/** Whether it asked the user for the right to change notes, and the answer. */
+	readonly asked: Asked | null;
 	readonly openedAt: number;
 	readonly lastUsedAt: number;
 	readonly expiresAt: number;
@@ -90,6 +100,7 @@ interface StoredSession {
 	readonly openedBy: string | null;
 	readonly rights: Rights;
 	readonly folder: string | null;
+	asked: Asked | null;
 	readonly openedAt: number;
 	lastUsedAt: number;
 	reads: number;
@@ -134,7 +145,8 @@ function isRoleCredential(value: unknown): value is RoleCredential {
 		/^[0-9a-f]{64}$/.test(record.token_hash) &&
 		typeof record.prefix === 'string' &&
 		typeof record.label === 'string' &&
-		(record.role === 'reader' || record.role === 'writer') &&
+		typeof record.role === 'string' &&
+		Object.hasOwn(ROLE_SCOPES, record.role) &&
 		Array.isArray(record.scopes) &&
 		record.scopes.every(isScope) &&
 		typeof record.issued_at === 'number' &&
@@ -155,10 +167,14 @@ export function parseRoleCredentials(value: unknown): readonly RoleCredential[] 
 
 export class CredentialStore {
 	private readonly openSessions = new Map<string, StoredSession>();
+	/** Until when a role may not ask the user again. */
+	private readonly quietUntil = new Map<string, number>();
 
 	constructor(
 		private readonly storage: RoleStorage,
 		private readonly now: () => number,
+		/** Shows the user that this session asks for the right to change notes. */
+		private readonly onAsked: (session: LiveSession) => void = () => undefined,
 	) {}
 
 	/** Create a role credential. The token is returned here once and is not recoverable. */
@@ -217,7 +233,7 @@ export class CredentialStore {
 	 */
 	open(
 		openerId: string,
-		name: string | null,
+		givenName: string | null,
 		asked: { readonly rights?: Rights | undefined; readonly folder?: string | undefined } = {},
 	): { readonly session: LiveSession; readonly token: string } {
 		const [opener, itsRole] = this.live().find(([each]) => each.id === openerId) ?? [null, this.liveRole(openerId)];
@@ -226,6 +242,8 @@ export class CredentialStore {
 		}
 		const role = itsRole;
 		const roleId = role.id;
+		// The user reads it on a line that asks for trust, so nothing in it may break or reorder that line.
+		const name = givenName?.replace(/[\p{C}\s]+/gu, ' ').trim() || null;
 		const openerLimit = opener === null ? null : this.describe(opener, role).limit;
 		if (opener !== null && opener.openedBy !== null) {
 			throw new ApiError('PERMISSION_DENIED', 'This session was opened for you by another agent, so it cannot open more. Ask that agent.', {
@@ -233,7 +251,8 @@ export class CredentialStore {
 				recovery: { action: 'report_to_orchestrator' },
 			});
 		}
-		const rights = asked.rights ?? (opener === null ? 'write' : 'read');
+		const rights = asked.rights ?? (opener === null && role.role !== 'lead' ? 'write' : 'read');
+		const asksUser = opener === null && role.role === 'lead' && rights === 'write';
 		if (asked.folder !== undefined && rights === 'read') {
 			throw new ApiError('INVALID_ARGUMENT', 'folder limits changes, not reading, so it needs rights to be "write".', {
 				retryable: false,
@@ -246,6 +265,9 @@ export class CredentialStore {
 		const folder = asked.folder ?? (rights === 'write' ? (openerLimit?.folder ?? null) : null);
 		if (folder !== null) {
 			requireFolder([`${folder}/any`], openerLimit);
+		}
+		if (asksUser) {
+			this.requireMayAsk(roleId, name);
 		}
 		const now = this.now();
 		const siblings = this.sessions().filter((session) => session.parentId === roleId);
@@ -279,6 +301,7 @@ export class CredentialStore {
 			openedBy: opener?.id ?? null,
 			rights,
 			folder,
+			asked: asksUser ? 'waiting' : null,
 			openedAt: now,
 			lastUsedAt: now,
 			reads: 0,
@@ -292,12 +315,48 @@ export class CredentialStore {
 			.write(this.storage.read().map((each) => (each.id === roleId ? { ...each, last_used_at: now } : each)))
 			.catch(() => undefined);
 
-		return { session: this.describe(session, role), token };
+		const live = this.describe(session, role);
+		if (asksUser) {
+			this.onAsked(live);
+		}
+		return { session: live, token };
 	}
 
 	/** Every live session, oldest first. */
 	sessions(): readonly LiveSession[] {
 		return this.live().map(([session, role]) => this.describe(session, role));
+	}
+
+	/** The user's answer to a session that asked. Null when it did not, or has ended. */
+	decide(sessionId: string, allowed: boolean): LiveSession | null {
+		const [session, role] = this.live().find(([each]) => each.id === sessionId) ?? [];
+		if (session === undefined || role === undefined || session.asked === null) {
+			return null;
+		}
+		session.asked = allowed ? 'allowed' : 'refused';
+		if (!allowed) {
+			this.quietUntil.set(role.id, this.now() + REFUSAL_LASTS_MS);
+		}
+		return this.describe(session, role);
+	}
+
+	/** One question at a time, from somebody with a name, and none for a while after a no. */
+	private requireMayAsk(roleId: string, name: string | null): void {
+		if (name === null) {
+			throw new ApiError('INVALID_ARGUMENT', 'Asking for rights "write" needs a name, because the user is shown who asks.', {
+				retryable: false,
+				recovery: { action: 'correct_request_parameters', tool: 'open_session', parameters: { field: 'name' } },
+			});
+		}
+		if (this.now() < (this.quietUntil.get(roleId) ?? 0)) {
+			throw refusedByUser();
+		}
+		if (this.live().some(([session]) => session.parentId === roleId && session.asked === 'waiting')) {
+			throw new ApiError('RATE_LIMITED', 'Another session of this credential is already waiting for the user. Tell them to answer it in Obsidian, then stop.', {
+				retryable: false,
+				recovery: { action: 'ask_user_to_allow_changes' },
+			});
+		}
 	}
 
 	/** Sessions it opened for other agents end with it. */
@@ -363,11 +422,18 @@ export class CredentialStore {
 	private scopesOf(session: StoredSession, role: RoleCredential): readonly Scope[] {
 		const opener = this.openSessions.get(session.openedBy ?? '');
 		const from = opener === undefined ? role.scopes : this.scopesOf(opener, role).filter((scope) => scope !== 'vault:delete');
-		return session.rights === 'read' ? from.filter((scope) => READER_SCOPES.includes(scope)) : from;
+		return session.rights === 'read' || session.asked === 'waiting' || session.asked === 'refused' ? from.filter((scope) => READER_SCOPES.includes(scope)) : from;
+	}
+
+	private whyLimited({ openedBy, asked }: StoredSession, { role }: RoleCredential): SessionLimit['why'] {
+		if (openedBy !== null) {
+			return 'opener';
+		}
+		return role !== 'lead' || asked === 'allowed' ? 'own' : (asked ?? 'unasked');
 	}
 
 	private describe(session: StoredSession, role: RoleCredential): LiveSession {
-		const { id, parentId, name, openedBy, folder, openedAt, lastUsedAt, reads, writes, lastNote } = session;
+		const { id, parentId, name, openedBy, folder, asked, openedAt, lastUsedAt, reads, writes, lastNote } = session;
 		const scopes = this.scopesOf(session, role);
 		return {
 			id,
@@ -376,7 +442,8 @@ export class CredentialStore {
 			name,
 			openedBy,
 			scopes,
-			limit: folder === null && scopes.length === role.scopes.length ? null : { folder, why: openedBy === null ? 'own' : 'opener' },
+			limit: folder === null && scopes.length === role.scopes.length ? null : { folder, why: this.whyLimited(session, role) },
+			asked,
 			openedAt,
 			lastUsedAt,
 			expiresAt: Math.min(lastUsedAt + SESSION_IDLE_MS, role.expires_at ?? Number.POSITIVE_INFINITY),

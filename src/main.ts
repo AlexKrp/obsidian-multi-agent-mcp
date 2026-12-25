@@ -56,6 +56,7 @@ import type { ScannedResult } from './core/search/scan.js';
 import type { TextSearchItem } from './core/search/text.js';
 import type { MetadataSearchItem } from './core/search/metadata.js';
 import type { DependencyStatus } from './core/dependencies.js';
+import { askUser, questionOf } from './integrations/ask-user.js';
 import { createApiLog } from './integrations/api-log.js';
 import { historyFolder, openChangeStore } from './integrations/change-store.js';
 import { createObsidianAppPort } from './integrations/obsidian-app.js';
@@ -143,7 +144,34 @@ export default class AgenticObsidianPlugin extends Plugin {
 			},
 		},
 		() => Date.now(),
+		(session) => {
+			this.questions.set(session.id, askUser(questionOf(session), (allowed) => this.decide(session.id, allowed)));
+		},
 	);
+
+	/** Notices that wait for an answer, by session. */
+	private readonly questions = new Map<string, { hide(): void }>();
+
+	/** The user's answer to an agent that asks to change notes. Only the notice and the settings tab call this. */
+	decide(sessionId: string, allowed: boolean): void {
+		this.questions.get(sessionId)?.hide();
+		this.questions.delete(sessionId);
+		const session = this.credentials.decide(sessionId, allowed);
+		if (session === null) {
+			new Notice('That session has ended.');
+			return;
+		}
+		this.journal.append(
+			{
+				operation: 'session_decided',
+				actor: { actorId: 'user', parentId: null, tier: 'user', clientId: null, sessionId: null },
+				path: null,
+				result: allowed ? 'accepted' : 'refused',
+				detail: { credential_id: session.id, credential_label: session.label, session_name: session.name, folder: session.limit?.folder ?? null },
+			},
+			Date.now(),
+		);
+	}
 
 	/** Advanced by every bind and by unload, so a bind that finishes late knows it was replaced. */
 	private bindGeneration = 0;
@@ -227,6 +255,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 			(this.app as { [LAST_CHANGE]?: Promise<unknown> | undefined })[LAST_CHANGE] = this.changes?.stop();
 			this.bindGeneration += 1;
 			this.closeListener();
+			this.questions.forEach((notice) => notice.hide());
 			void this.requestLog?.flush();
 		});
 

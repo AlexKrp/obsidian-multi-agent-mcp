@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CredentialStore, type Role, type RoleCredential } from '../../src/core/auth/credentials.js';
+import { buildOpenApiDocument } from '../../src/contract/document.js';
 import { createRuntime } from '../../src/core/runtime.js';
 import { appWithMockVault, defaultSearchRuntime, fixedEnvironment, readFailure, readSuccess } from './fixtures.js';
 
@@ -136,6 +137,11 @@ describe('a session opened with a session', () => {
 		await readFailure(await post('/v1/sessions', lead.token, {}), 401, 'AUTH_REQUIRED');
 		await readFailure(await get(NOTE, data.token), 401, 'AUTH_REQUIRED');
 	});
+});
+
+it('has no route that answers for the user', () => {
+	const paths = buildOpenApiDocument().paths ?? {};
+	expect(Object.entries(paths).filter(([path]) => path.includes('session')).map(([path, item]) => [path, Object.keys(item as object)])).toEqual([['/v1/sessions', ['post']]]);
 });
 
 describe('revoking the role credential', () => {

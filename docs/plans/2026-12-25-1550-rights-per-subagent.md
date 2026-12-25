@@ -98,16 +98,16 @@ Contract first in each: the schema, then the failing test, then the code. Each p
 | R-1 | `StoredSession` gets `rights`, `folder`, and `openedBy`. `describe` works out the scopes from the credential, who opened it, and the rights. A live session needs a live opener, and use by a subagent counts for its opener. `src/core/auth/credentials.ts` | `tests/unit/credentials.test.ts`: never more than the opener, no delete, one level, ends with the opener, an hour of work by a subagent keeps the opener alive | done |
 | R-2 | `rights` and `folder` in the request, `folder` in the answer, and the route takes a role **or** a session. `routes/sessions.ts`, and the `authenticate` step in `middleware.ts` | `tests/contract/sessions.test.ts`: both ways in, `folder` without `write` refused, an ended id refused | done |
 | R-3 | `ChangeCaller` gets `folder`, checked by one function in `prepare`, `apply`, and `undoNow`. `src/core/changes/service.ts` | `tests/contract/changes.test.ts`: every operation outside the folder is refused and writes nothing, also when another session made the plan, and both ends of a move | done |
-| R-4 | Refusals name why and what to do, from the table above. `scopeStep` in `middleware.ts` | One test for each row | open |
+| R-4 | Refusals name why and what to do, from the table above. `scopeStep` in `middleware.ts` | One test for each row | done |
 
 ### Part 2 — the lead role and the user's yes
 
 | Task | What | Proof | State |
 | --- | --- | --- | --- |
-| R-5 | Role `lead`, with the scopes of `writer`. Its sessions read only, until allowed. `rights: "write"` needs a name, and puts the session on hold: one waiting for each credential, and ten quiet minutes after a no | An unnamed session can never be allowed. A second request makes no second notice | open |
-| R-6 | `allow` and `refuse` on the credential store, which only the plugin's own screens call. No route and no tool reaches them | A test reads the generated document and finds no such operation | open |
-| R-7 | The notice, and the buttons, rights, folder, and opener under "Live sessions". "Lead" in the role list, with one sentence. `main.ts`, `settings.ts` | `tests/unit/settings.test.ts` and `main.test.ts`: a name with HTML and line breaks shows as plain text | open |
-| R-8 | The answer of the user goes in the journal, on a new kind of entry, `session_decided` | `tests/contract/audit.test.ts` | open |
+| R-5 | Role `lead`, with the scopes of `writer`. Its sessions read only, until allowed. `rights: "write"` needs a name, and puts the session on hold: one waiting for each credential, and ten quiet minutes after a no | An unnamed session can never be allowed. A second request makes no second notice | done |
+| R-6 | `allow` and `refuse` on the credential store, which only the plugin's own screens call. No route and no tool reaches them | A test reads the generated document and finds no such operation | done |
+| R-7 | The notice, and the buttons, rights, folder, and opener under "Live sessions". "Lead" in the role list, with one sentence. `main.ts`, `settings.ts` | `tests/unit/settings.test.ts` and `main.test.ts`: a name with HTML and line breaks shows as plain text | done |
+| R-8 | The answer of the user goes in the journal, on a new kind of entry, `session_decided` | `tests/unit/main.test.ts` | done |
 
 ### Part 3 — MCP
 

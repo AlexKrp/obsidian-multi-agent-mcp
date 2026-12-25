@@ -10,16 +10,16 @@
     "entry": "src root"
   },
   "counts": {
-    "modules": 82,
+    "modules": 83,
     "by_layer": {
       "adapters": 31,
       "contract": 5,
       "core": 31,
       "entry": 5,
       "features": 0,
-      "integrations": 10
+      "integrations": 11
     },
-    "internal_edges": 405,
+    "internal_edges": 408,
     "known_cycles": 2,
     "over_size_threshold": 18
   },
@@ -283,8 +283,8 @@
     {
       "path": "src/adapters/http/routes/capabilities.ts",
       "layer": "adapters",
-      "code_lines": 179,
-      "total_lines": 372,
+      "code_lines": 181,
+      "total_lines": 374,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -647,8 +647,8 @@
     {
       "path": "src/adapters/http/routes/sessions.ts",
       "layer": "adapters",
-      "code_lines": 126,
-      "total_lines": 141,
+      "code_lines": 129,
+      "total_lines": 144,
       "external_imports": [
         " +\n\t\t",
         "@hono/zod-openapi"
@@ -893,8 +893,8 @@
     {
       "path": "src/core/auth/credentials.ts",
       "layer": "core",
-      "code_lines": 313,
-      "total_lines": 412,
+      "code_lines": 367,
+      "total_lines": 479,
       "external_imports": [
         "node:crypto"
       ],
@@ -906,6 +906,7 @@
       "importers": [
         "src/adapters/http/app.ts",
         "src/adapters/mcp/endpoint.ts",
+        "src/integrations/ask-user.ts",
         "src/main.ts",
         "src/settings.ts",
         "src/types.ts"
@@ -945,8 +946,8 @@
     {
       "path": "src/core/auth/session-limit.ts",
       "layer": "core",
-      "code_lines": 46,
-      "total_lines": 55,
+      "code_lines": 63,
+      "total_lines": 77,
       "external_imports": [],
       "internal_imports": [
         "src/core/auth/scopes.ts",
@@ -1196,8 +1197,8 @@
     {
       "path": "src/core/journal.ts",
       "layer": "core",
-      "code_lines": 204,
-      "total_lines": 473,
+      "code_lines": 205,
+      "total_lines": 475,
       "external_imports": [],
       "internal_imports": [
         "src/core/context/includes.ts",
@@ -1604,6 +1605,22 @@
       ]
     },
     {
+      "path": "src/integrations/ask-user.ts",
+      "layer": "integrations",
+      "code_lines": 14,
+      "total_lines": 19,
+      "external_imports": [
+        "obsidian"
+      ],
+      "internal_imports": [
+        "src/core/auth/credentials.ts"
+      ],
+      "importers": [
+        "src/main.ts",
+        "src/settings.ts"
+      ]
+    },
+    {
       "path": "src/integrations/change-store.ts",
       "layer": "integrations",
       "code_lines": 463,
@@ -1765,8 +1782,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 372,
-      "total_lines": 649,
+      "code_lines": 397,
+      "total_lines": 678,
       "external_imports": [
         "@hono/node-server",
         "node:path",
@@ -1790,6 +1807,7 @@
         "src/core/search/scan.ts",
         "src/core/search/text.ts",
         "src/integrations/api-log.ts",
+        "src/integrations/ask-user.ts",
         "src/integrations/change-store.ts",
         "src/integrations/dependencies-obsidian.ts",
         "src/integrations/obsidian-app.ts",
@@ -1810,8 +1828,8 @@
     {
       "path": "src/settings.ts",
       "layer": "entry",
-      "code_lines": 562,
-      "total_lines": 651,
+      "code_lines": 592,
+      "total_lines": 684,
       "external_imports": [
         "obsidian"
       ],
@@ -1819,6 +1837,7 @@
         "src/core/auth/credentials.ts",
         "src/core/changes/history.ts",
         "src/errors.ts",
+        "src/integrations/ask-user.ts",
         "src/main.ts",
         "src/toggles.ts"
       ],

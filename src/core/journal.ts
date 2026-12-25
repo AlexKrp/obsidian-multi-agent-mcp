@@ -120,6 +120,8 @@ export const JOURNAL_OPERATIONS = [
 	'undo_applied',
 	'context_served',
 	'session_opened',
+	/** The user allowed a session to change notes, or did not. */
+	'session_decided',
 ] as const;
 
 export type JournalOperation = (typeof JOURNAL_OPERATIONS)[number];

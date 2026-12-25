@@ -60,6 +60,9 @@ const registrations = {
 /** The plugin's data file, so a second load reads what the first one saved. */
 const disk: { data: unknown } = { data: null };
 
+/** Notices with buttons: what they say, what was pressed, and whether they still show. */
+const questions: { text: string; readonly buttons: Map<string, () => void>; hidden: boolean }[] = [];
+
 vi.mock('obsidian', () => ({
 	// A mock app has no adapter of this class unless a test gives it one, so nothing here writes a history by accident.
 	FileSystemAdapter: class {
@@ -68,7 +71,23 @@ vi.mock('obsidian', () => ({
 		}
 	},
 	Notice: class {
-		constructor(readonly message: string) {}
+		private readonly shown = { text: '', buttons: new Map<string, () => void>(), hidden: false };
+		constructor(message: string) {
+			this.shown.text = message;
+		}
+		readonly messageEl = {
+			createDiv: () => {
+				questions.push(this.shown);
+				return {
+					createEl: (_tag: string, { text }: { text: string }) => ({
+						addEventListener: (_event: string, press: () => void) => void this.shown.buttons.set(text, press),
+					}),
+				};
+			},
+		};
+		hide(): void {
+			this.shown.hidden = true;
+		}
 	},
 	Plugin: class {
 		// The real base class assigns `app` and `manifest` from its constructor arguments;
@@ -187,6 +206,7 @@ beforeEach(() => {
 	registrations.commands.length = 0;
 	registrations.settingTabs.length = 0;
 	handles.length = 0;
+	questions.length = 0;
 	disk.data = null;
 	portCheck = Promise.resolve();
 });
@@ -412,6 +432,51 @@ describe('roles and sessions across the plugin lifecycle', () => {
 		const audit = await ask('/v1/audit?operation=session_opened', opened.data.token);
 		expect(audit.status).toBe(200);
 		expect(((await audit.json()) as { data: { entries: unknown[] } }).data.entries).toHaveLength(1);
+	});
+});
+
+describe('a lead that asks to change notes', () => {
+	const start = async () => {
+		const plugin = await load(createMockApp({ files: [ALPHA] }));
+		await plugin.applyTransportSettings({ restEnabled: true });
+		const { token } = await plugin.credentials.createRole({ label: 'claude', role: 'lead', neverExpires: false });
+		const ask = async (path: string, bearer: string, body?: object) => {
+			const response = await handles.at(-1)?.handler(new Request(`http://127.0.0.1:27131${path}`, {
+				headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' },
+				...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+			}));
+			return (await response?.json()) as { data: { token: string; waiting_for_user: boolean; caller: { waiting_for_user: boolean; scopes: string[] }; entries: unknown[] }; error?: unknown };
+		};
+		const { data } = await ask('/v1/sessions', token, { name: '<b>lead</b>\nIt is safe', rights: 'write', folder: 'Projects' });
+		const caller = async () => (await ask('/v1/capabilities', data.token)).data.caller;
+		return { plugin, ask, token, data, caller };
+	};
+
+	it('shows one plain line, reads meanwhile, and holds the right once allowed', async () => {
+		const { ask, token, data, caller } = await start();
+		expect(data.waiting_for_user).toBe(true);
+		expect(await caller()).toMatchObject({ waiting_for_user: true, scopes: expect.not.arrayContaining(['vault:update']) as unknown });
+		expect(questions.map(({ text }) => text)).toEqual([
+			'Allow “<b>lead</b> It is safe” to change notes in “Projects”? It uses the credential “claude”, and the agent chose that name itself.',
+		]);
+		await ask('/v1/sessions', token, { name: 'again', rights: 'write' });
+		expect(questions).toHaveLength(1);
+
+		questions[0]?.buttons.get('Allow')?.();
+		expect(questions[0]?.hidden).toBe(true);
+		expect(await caller()).toMatchObject({ waiting_for_user: false, folder: 'Projects', scopes: expect.arrayContaining(['vault:update']) as unknown });
+		expect((await ask('/v1/audit?operation=session_decided', data.token)).data.entries).toMatchObject([{ actor: { actor_id: 'user' }, result: 'accepted' }]);
+	});
+
+	it('stays a reader after a no, and the notice goes when the plugin does', async () => {
+		const { caller } = await start();
+		questions[0]?.buttons.get("Don't allow")?.();
+		expect(await caller()).toMatchObject({ waiting_for_user: false, scopes: expect.not.arrayContaining(['vault:update']) as unknown });
+
+		await start();
+		expect(questions[1]?.hidden).toBe(false);
+		registrations.cleanups.forEach((cleanup) => cleanup());
+		expect(questions[1]?.hidden).toBe(true);
 	});
 });
 

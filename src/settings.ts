@@ -21,7 +21,8 @@ import {
 	type SettingDefinitionItem,
 } from 'obsidian';
 
-import type { Role } from './core/auth/credentials.js';
+import type { LiveSession, Role } from './core/auth/credentials.js';
+import { questionOf } from './integrations/ask-user.js';
 import type { ChangeRecord } from './core/changes/history.js';
 import type AgenticObsidianPlugin from './main.js';
 import { isApiError } from './errors.js';
@@ -44,6 +45,13 @@ function featureIdFromKey(key: string): FeatureId | null {
 
 function when(epochMs: number): string {
 	return new Date(epochMs).toLocaleString();
+}
+
+function rightsOf({ scopes, limit, asked }: LiveSession): string {
+	if (!scopes.includes('vault:update')) {
+		return asked === 'waiting' ? 'reads, and waits for you' : 'only reads';
+	}
+	return limit?.folder == null ? 'may change notes' : `may change notes in ${limit.folder}`;
 }
 
 const RECENT_CHANGES = 20;
@@ -158,7 +166,7 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 			this.draft = { ...this.draft, label: value };
 			return;
 		}
-		if (key === 'credentialRole' && (value === 'reader' || value === 'writer')) {
+		if (key === 'credentialRole' && (value === 'reader' || value === 'writer' || value === 'lead')) {
 			this.draft = { ...this.draft, role: value };
 			return;
 		}
@@ -183,6 +191,7 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 			this.serverGroup(),
 			this.newCredentialGroup(),
 			this.credentialsList(),
+			...this.questionsGroup(),
 			this.sessionsList(),
 			this.changesGroup(),
 			this.featuresGroup(),
@@ -291,12 +300,13 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 					name: 'Role',
 					desc: 
 						'A reader can read and search notes. A writer can also create, edit, and move them once ' +
-						'"Change notes" is on, and delete them once "Delete notes" is on too.',
+						'"Change notes" is on, and delete them once "Delete notes" is on too. A lead reads, and asks you in ' +
+						'Obsidian before it changes notes. It can then let its helper agents do less than itself.',
 					control: {
 						type: 'dropdown' as const,
 						key: 'credentialRole',
 						defaultValue: 'reader',
-						options: { reader: 'Reader', writer: 'Writer' },
+						options: { reader: 'Reader', writer: 'Writer', lead: 'Lead' },
 					},
 				},
 				{
@@ -380,6 +390,27 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		};
 	}
 
+	/** The same question as in the notice, for a user who closed that. Only there while something waits. */
+	private questionsGroup(): readonly SettingDefinitionItem[] {
+		const waiting = this.plugin.credentials.sessions().filter(({ asked }) => asked === 'waiting');
+		const answer = (id: string, allowed: boolean) => () => {
+			this.plugin.decide(id, allowed);
+			this.update();
+		};
+		return waiting.length === 0
+			? []
+			: [
+					{
+						type: 'group',
+						heading: 'Waiting for your answer',
+						items: waiting.flatMap((session) => [
+							{ name: `Allow: ${session.name ?? ''}`, desc: questionOf(session), action: answer(session.id, true) },
+							{ name: `Don't allow: ${session.name ?? ''}`, desc: 'It keeps reading, and cannot ask again for ten minutes.', action: answer(session.id, false) },
+						]),
+					},
+				];
+	}
+
 	private sessionsList(): SettingDefinitionItem {
 		const sessions = this.plugin.credentials.sessions();
 		return {
@@ -390,6 +421,8 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 				name: session.name === null ? session.label : `${session.label}: ${session.name}`,
 				desc: [
 					session.id,
+					rightsOf(session),
+					...sessions.filter(({ id }) => id === session.openedBy).map(({ id, name }) => `opened by ${name ?? id}`),
 					`started ${when(session.openedAt)}`,
 					`last used ${when(session.lastUsedAt)}`,
 					`${String(session.reads)} reads`,

@@ -7,11 +7,14 @@ import type { Scope } from './scopes.js';
 export interface SessionLimit {
 	/** Changes are only possible in this folder. Null is the whole vault. */
 	readonly folder: string | null;
-	/** Who set it: the agent that opened this session for another one, or the agent that uses it. */
-	readonly why: 'opener' | 'own';
+	/**
+	 * Where it comes from: the agent that opened this session for another one, the agent that uses it, or
+	 * a `lead` credential, whose sessions only read until one asked by name and the user allowed it.
+	 */
+	readonly why: 'opener' | 'own' | 'unasked' | 'waiting' | 'refused';
 }
 
-const NEXT_STEP: Readonly<Record<SessionLimit['why'], { readonly text: string; readonly recovery: { readonly action: string; readonly tool?: string } }>> = {
+const NEXT_STEP: Readonly<Record<SessionLimit['why'], { readonly text: string; readonly recovery: { readonly action: string; readonly tool?: string; readonly parameters?: Readonly<Record<string, unknown>> } }>> = {
 	opener: {
 		text: 'The agent that opened this session decided that. Do not try again: report it to that agent.',
 		recovery: { action: 'report_to_orchestrator' },
@@ -20,7 +23,26 @@ const NEXT_STEP: Readonly<Record<SessionLimit['why'], { readonly text: string; r
 		text: 'It was opened that way. If the task needs more, open another session.',
 		recovery: { action: 'open_session', tool: 'open_session' },
 	},
+	unasked: {
+		text:
+			'If you lead this task, call open_session with a name and rights "write", and the user decides in Obsidian. ' +
+			'If another agent started you, report it to that agent.',
+		recovery: { action: 'open_session', tool: 'open_session', parameters: { rights: 'write' } },
+	},
+	// Not "retry later": an agent told that would ask again and again.
+	waiting: {
+		text: 'The user has not allowed it yet. Tell them to press Allow in Obsidian, then stop until they answer you.',
+		recovery: { action: 'ask_user_to_allow_changes' },
+	},
+	refused: {
+		text: 'The user said no in Obsidian. Report that, and do not ask again.',
+		recovery: { action: 'report_to_user' },
+	},
 };
+
+export function refusedByUser(): ApiError {
+	return new ApiError('PERMISSION_DENIED', NEXT_STEP.refused.text, { retryable: false, recovery: NEXT_STEP.refused.recovery });
+}
 
 export function requireScopes(needed: readonly Scope[], held: readonly Scope[], limit: SessionLimit | null): void {
 	const missing = needed.filter((scope) => !held.includes(scope));
