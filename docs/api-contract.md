@@ -34,6 +34,10 @@ to call it: percent-encode the whole path as a single query value.
 Opaque single-segment identifiers, such as `template_id`, use ordinary path
 parameters.
 
+**An unknown field is refused**, with `INVALID_ARGUMENT` and its name, in a query and in a body. Ignoring a misspelt
+limit would cost an agent the whole answer it tried to avoid. The two routes without parameters,
+`GET /v1/capabilities` and `GET /v1/workspace`, ignore everything they are sent.
+
 **No trailing slashes, anywhere.** Inconsistent trailing slashes are a reliable
 source of unexplained 404s.
 

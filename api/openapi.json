@@ -127,7 +127,8 @@
         "required": [
           "change_id",
           "idempotency_key"
-        ]
+        ],
+        "additionalProperties": false
       },
       "ApplyChangesResponse": {
         "type": "object",
@@ -759,7 +760,8 @@
           "path",
           "purpose",
           "include"
-        ]
+        ],
+        "additionalProperties": false
       },
       "ContextResponse": {
         "type": "object",
@@ -1458,7 +1460,8 @@
         "required": [
           "name",
           "equals"
-        ]
+        ],
+        "additionalProperties": false
       },
       "MetadataSearchResult": {
         "type": "object",
@@ -1973,7 +1976,8 @@
         },
         "required": [
           "path"
-        ]
+        ],
+        "additionalProperties": false
       },
       "OpenNoteResponse": {
         "type": "object",
@@ -2014,7 +2018,8 @@
             "maxLength": 64,
             "description": "What to call this session, such as \"lead\" or \"research-2\". Shown to the user and journalled as an untrusted hint; it decides nothing."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "OutboundLink": {
         "type": "object",
@@ -2069,7 +2074,8 @@
           "path",
           "expected_revision",
           "operation"
-        ]
+        ],
+        "additionalProperties": false
       },
       "PlanChangesResponse": {
         "type": "object",
@@ -2474,7 +2480,8 @@
             "description": "Opaque cursor from a previous response, echoed back verbatim. Never parse it. Absent on the first page.",
             "example": "eyJ2IjpbMSwyXSwicCI6MTd9"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "SearchMetadataResponse": {
         "type": "object",
@@ -2672,7 +2679,8 @@
             "default": 50000,
             "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "SearchSemanticResponse": {
         "type": "object",
@@ -2829,7 +2837,8 @@
         },
         "required": [
           "query"
-        ]
+        ],
+        "additionalProperties": false
       },
       "SearchTextResponse": {
         "type": "object",
@@ -3135,7 +3144,8 @@
             "minimum": 0,
             "description": "Epoch milliseconds; a candidate must have been modified at or after this. A number rather than an ISO string because this is a comparison and core holds no date-format opinion."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "TextSearchResult": {
         "type": "object",
@@ -3227,7 +3237,8 @@
         "required": [
           "change_id",
           "idempotency_key"
-        ]
+        ],
+        "additionalProperties": false
       },
       "UndoChangesResponse": {
         "type": "object",

@@ -18,7 +18,7 @@ import { offer, resolveNotePath } from './note-read.js';
 import { admitVaultRead } from './search-runtime.js';
 
 const requestSchema = z
-	.object({
+	.strictObject({
 		query: z.string().max(2_000).optional().openapi({
 			description: 'What to look for, as a question or a sentence. Send this or related_to.',
 			example: 'how we decide what goes into a release',

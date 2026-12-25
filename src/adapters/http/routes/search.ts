@@ -117,7 +117,7 @@ const tagFilterList = z.array(z.string()).max(MAX_TAG_FILTER_VALUES).readonly();
  * `createFilters` sorts the map's keys, so property order does not fork the cache key.
  */
 const textFiltersSchema = z
-	.object({
+	.strictObject({
 		path_prefix: z.string().optional().openapi({
 			description:
 				'Vault-relative prefix, normalised in the delegated form before comparison, so a prefix ' +
@@ -157,7 +157,7 @@ const textFiltersSchema = z
 	.openapi('TextSearchFilters');
 
 const searchTextRequestSchema = z
-	.object({
+	.strictObject({
 		query: z.string().openapi({
 			description:
 				'Space-separated words, all of which must appear. Refused when empty rather than treated ' +
@@ -179,7 +179,7 @@ const searchTextRequestSchema = z
 
 /** One equality on a frontmatter property. */
 const metadataPropertySchema = z
-	.object({
+	.strictObject({
 		name: z.string().min(1).openapi({
 			description: 'Property name. An empty name is refused rather than matching every note.',
 		}),
@@ -193,7 +193,7 @@ const metadataPropertySchema = z
 	.openapi('MetadataPropertyCondition', { required: ['name', 'equals'] });
 
 const searchMetadataRequestSchema = z
-	.object({
+	.strictObject({
 		property: metadataPropertySchema.optional(),
 		tags: tagFilterList.optional().openapi({
 			description:

@@ -1151,11 +1151,11 @@ export function advisoryWarnings(input: {
  * ------------------------------------------------------------------------- */
 
 /** The parameters of `GET /v1/revision`: a path and nothing else. */
-export const pathQuerySchema = z.object({ path: pathQueryField }).openapi('VaultPathQuery');
+export const pathQuerySchema = z.strictObject({ path: pathQueryField }).openapi('VaultPathQuery');
 
 /** `GET /v1/note`'s parameters: a path, an `include`, and both budgets. */
 export const noteQuerySchema = z
-	.object({
+	.strictObject({
 		path: pathQueryField,
 		include: includeQueryField,
 		content_from: z.coerce.number().int().min(0).optional().openapi({
@@ -1176,7 +1176,7 @@ export const noteQuerySchema = z
  * able to price it.
  */
 export const structureQuerySchema = z
-	.object({
+	.strictObject({
 		path: pathQueryField,
 		max_response_bytes: maxBytesQueryField,
 		max_results: maxResultsQueryField,
@@ -1198,7 +1198,7 @@ export const structureQuerySchema = z
  * whereas a parameter that promises a walk it will never perform is a promise it cannot keep.
  */
 export const propertiesQuerySchema = z
-	.object({
+	.strictObject({
 		path: pathQueryField,
 		max_response_bytes: maxBytesQueryField,
 		max_results: maxResultsQueryField,

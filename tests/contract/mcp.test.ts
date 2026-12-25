@@ -398,6 +398,17 @@ describe('changing a note', () => {
 		]);
 	});
 
+	it('names a field that does not exist, instead of ignoring it', async () => {
+		const { connect } = await setUp();
+		const { tools, call, open } = await connect();
+		expect(tools.every(({ inputSchema }) => inputSchema['additionalProperties'] === false)).toBe(true);
+		const session = await open();
+		for (const [name, args] of [['read_note', { path: 'Beta.md', limit: 5 }], ['search_text', { query: 'x', limit: 5 }]] as const) {
+			const { error } = await call(name, { session, ...args });
+			expect(error).toMatchObject({ code: 'INVALID_ARGUMENT', message: 'Not a field of this request: limit.' });
+		}
+	});
+
 	it('takes a long note text, but holds other tools to the smaller limit', async () => {
 		const { connect } = await setUp();
 		const { call, open } = await connect();

@@ -58,7 +58,7 @@ export const folderRoute = createRoute({
 	...scopeExtension('vault:read'),
 	request: {
 		query: z
-			.object({
+			.strictObject({
 				path: z.string().optional().default('').openapi({
 					description: 'The folder, as a vault-relative path. Leave it out for the top of the vault.',
 					example: 'Projects',
@@ -106,7 +106,7 @@ const labelsResponse = (name: string) => ({
 });
 
 const labelsRequest = {
-	query: z.object(pageFields).openapi('LabelQuery'),
+	query: z.strictObject(pageFields).openapi('LabelQuery'),
 	headers: z.object({ [REQUEST_DEADLINE_MS_HEADER]: requestDeadlineMsHeader.optional() }),
 };
 
@@ -159,7 +159,7 @@ export const dailyNoteRoute = createRoute({
 	...scopeExtension('vault:read'),
 	request: {
 		query: z
-			.object({
+			.strictObject({
 				date: z
 					.string()
 					.regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -220,7 +220,7 @@ export const openNoteRoute = createRoute({
 			content: {
 				'application/json': {
 					schema: z
-						.object({ path: z.string().min(1).openapi({ description: 'Vault-relative path, with its extension.' }) })
+						.strictObject({ path: z.string().min(1).openapi({ description: 'Vault-relative path, with its extension.' }) })
 						.openapi('OpenNoteRequest'),
 				},
 			},

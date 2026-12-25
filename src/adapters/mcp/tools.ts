@@ -303,6 +303,8 @@ function inputOf(operation: Operation, text: ToolText, components: Readonly<Reco
 			...query.filter(({ required }) => required === true).map(({ name }) => name),
 			...((body['required'] as readonly string[] | undefined) ?? []),
 		],
+		// As the routes answer: a misspelt limit that is ignored costs an agent the whole note.
+		additionalProperties: false,
 	};
 }
 

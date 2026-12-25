@@ -114,7 +114,7 @@ const operationSchema = z
 const PLAN_MAX_BYTES = 4_000;
 
 const planRequestSchema = z
-	.object({
+	.strictObject({
 		path: z.string().min(1).openapi({ description: 'Vault-relative path of the note, ending in .md.' }),
 		expected_revision: z
 			.string()
@@ -169,11 +169,11 @@ const keyField = z
 const changeIdField = z.string().min(1).max(100);
 
 const applyRequestSchema = z
-	.object({ change_id: changeIdField.openapi({ description: 'From plan_changes.' }), idempotency_key: keyField })
+	.strictObject({ change_id: changeIdField.openapi({ description: 'From plan_changes.' }), idempotency_key: keyField })
 	.openapi('ApplyChangesRequest');
 
 const undoRequestSchema = z
-	.object({ change_id: changeIdField.openapi({ description: 'The applied change to undo.' }), idempotency_key: keyField })
+	.strictObject({ change_id: changeIdField.openapi({ description: 'The applied change to undo.' }), idempotency_key: keyField })
 	.openapi('UndoChangesRequest');
 
 const appliedSchema = z

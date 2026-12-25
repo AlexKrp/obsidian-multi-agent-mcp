@@ -161,8 +161,8 @@
     {
       "path": "src/adapters/http/errors.ts",
       "layer": "adapters",
-      "code_lines": 110,
-      "total_lines": 362,
+      "code_lines": 115,
+      "total_lines": 370,
       "external_imports": [
         "something failed at runtime"
       ],
@@ -787,8 +787,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 313,
-      "total_lines": 354,
+      "code_lines": 314,
+      "total_lines": 356,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],

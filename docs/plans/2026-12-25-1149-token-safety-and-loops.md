@@ -117,8 +117,8 @@ Contract first in each: the schema and its description, then the test that fails
 
 | Task | What | Proof | State |
 | --- | --- | --- | --- |
-| T-10 | `z.strictObject` for the 18 request schemas whose name ends in `Query` or `Request`, and the filters and conditions inside them. MCP input schemas say `additionalProperties: false` | One test goes through every route in the OpenAPI document that takes input, sends an unknown field, and expects 400. A new route is then covered by itself | open |
-| T-11 | `invalidArgumentFromValidation` names unknown fields, such as `operation.position`. At most 10 names of 80 characters, because they are the caller's text | A misspelt field is named over HTTP and MCP. 1,000 unknown fields: a refusal under 2 KB | open |
+| T-10 | `z.strictObject` for the 18 request schemas whose name ends in `Query` or `Request`, and the filters and conditions inside them. MCP input schemas say `additionalProperties: false` | One test goes through every route in the OpenAPI document that takes input, sends an unknown field, and expects 400. A new route is then covered by itself | done |
+| T-11 | `invalidArgumentFromValidation` names unknown fields, such as `operation.position`. At most 10 names of 80 characters, because they are the caller's text | A misspelt field is named over HTTP and MCP. 1,000 unknown fields: a refusal under 2 KB | done |
 
 `read_capabilities` and `read_workspace` take no parameters over HTTP, so an extra one still does nothing there.
 

@@ -270,8 +270,14 @@ export interface ValidationFailure {
 	readonly issues: readonly {
 		readonly path: readonly PropertyKey[];
 		readonly message: string;
+		/** The fields nobody asked for, when that is what is wrong. */
+		readonly keys?: readonly string[];
 	}[];
 }
+
+/** Field names are the caller's own text, so neither their number nor their length is trusted. */
+const MAX_FIELDS = 10;
+const MAX_FIELD_CHARS = 80;
 
 /**
  * The one `INVALID_ARGUMENT` every rejected request gets.
@@ -298,14 +304,16 @@ export interface ValidationFailure {
  * `validationHookFor` in `app.ts`, which is where the hook is registered.
  */
 export function invalidArgumentFromValidation(failure: ValidationFailure): ApiError {
-	const fields = [
-		...new Set(
-			failure.issues.map((issue) =>
-				issue.path.length === 0 ? '(request)' : issue.path.map((segment) => String(segment)).join('.'),
-			),
-		),
-	];
-	return new ApiError('INVALID_ARGUMENT', `The request does not satisfy the schema. Check: ${fields.join(', ')}.`, {
+	const named = (each: (issue: ValidationFailure['issues'][number]) => readonly (readonly PropertyKey[])[]): readonly string[] =>
+		[...new Set(failure.issues.flatMap(each).map((path) => (path.length === 0 ? '(request)' : path.map(String).join('.').slice(0, MAX_FIELD_CHARS))))].slice(0, MAX_FIELDS);
+	const unknown = named(({ path, keys }) => (keys ?? []).map((key) => [...path, key]));
+	const wrong = named(({ path, keys }) => (keys === undefined ? [path] : []));
+	const fields = [...unknown, ...wrong].slice(0, MAX_FIELDS);
+	const message = [
+		...(unknown.length === 0 ? [] : [`Not a field of this request: ${unknown.join(', ')}.`]),
+		...(wrong.length === 0 ? [] : [`The request does not satisfy the schema. Check: ${wrong.join(', ')}.`]),
+	].join(' ');
+	return new ApiError('INVALID_ARGUMENT', message, {
 		retryable: false,
 		recovery: {
 			action: 'correct_request_parameters',

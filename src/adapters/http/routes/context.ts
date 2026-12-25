@@ -89,7 +89,7 @@ import { requireVault, type ResolvedAppServices } from '../app.js';
  * ------------------------------------------------------------------------- */
 
 const requestSchema = z
-	.object({
+	.strictObject({
 		/**
 		 * The note to assemble context for.
 		 *

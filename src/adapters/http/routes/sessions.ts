@@ -15,7 +15,7 @@ import { errorRefusal, jsonBody, readonlyArray, successEnvelope } from '../schem
 import { actorOf, coreRouteRequirement, guardFor, type RouteMount } from './mount.js';
 
 const requestSchema = z
-	.object({
+	.strictObject({
 		name: z.string().trim().min(1).max(64).optional().openapi({
 			description:
 				'What to call this session, such as "lead" or "research-2". Shown to the user and ' +

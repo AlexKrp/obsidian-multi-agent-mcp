@@ -319,7 +319,7 @@ const noteLinksSchema = z
 
 /** The parameters: a path, a direction, and both budgets. */
 const noteLinksQuerySchema = z
-	.object({
+	.strictObject({
 		path: pathQueryField,
 		direction: directionQueryField,
 		path_prefix: z.string().optional().openapi({

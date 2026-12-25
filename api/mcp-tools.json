@@ -12,7 +12,8 @@
           "description": "What to call this session, such as \"lead\" or \"research-2\". Shown to the user and journalled as an untrusted hint; it decides nothing."
         }
       },
-      "required": []
+      "required": [],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -122,7 +123,8 @@
           "description": "The data.credential_id your own open_session call returned."
         }
       },
-      "required": []
+      "required": [],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -477,7 +479,8 @@
       "required": [
         "session",
         "path"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -870,7 +873,8 @@
       "required": [
         "session",
         "path"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -1152,6 +1156,7 @@
         "session",
         "query"
       ],
+      "additionalProperties": false,
       "$defs": {
         "TextSearchFilters": {
           "type": "object",
@@ -1182,7 +1187,8 @@
               "minimum": 0,
               "description": "Epoch milliseconds; a candidate must have been modified at or after this. A number rather than an ISO string because this is a comparison and core holds no date-format opinion."
             }
-          }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -1556,6 +1562,7 @@
       "required": [
         "session"
       ],
+      "additionalProperties": false,
       "$defs": {
         "MetadataPropertyCondition": {
           "type": "object",
@@ -1572,7 +1579,8 @@
           "required": [
             "name",
             "equals"
-          ]
+          ],
+          "additionalProperties": false
         }
       }
     },
@@ -1940,7 +1948,8 @@
         "path",
         "purpose",
         "include"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -2296,7 +2305,8 @@
       },
       "required": [
         "session"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -2512,7 +2522,8 @@
       },
       "required": [
         "session"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -2704,7 +2715,8 @@
       },
       "required": [
         "session"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -2885,7 +2897,8 @@
       },
       "required": [
         "session"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -2985,7 +2998,8 @@
       },
       "required": [
         "session"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -3085,7 +3099,8 @@
       "required": [
         "session",
         "path"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -3196,7 +3211,8 @@
       },
       "required": [
         "session"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -3553,6 +3569,7 @@
         "expected_revision",
         "operation"
       ],
+      "additionalProperties": false,
       "$defs": {
         "ChangeOperation": {
           "oneOf": [
@@ -4215,7 +4232,8 @@
         "session",
         "change_id",
         "idempotency_key"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",
@@ -4357,7 +4375,8 @@
         "session",
         "change_id",
         "idempotency_key"
-      ]
+      ],
+      "additionalProperties": false
     },
     "outputSchema": {
       "type": "object",

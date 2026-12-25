@@ -181,7 +181,7 @@ const journalEntrySchema = z
  * request. `min(1)` still catches the empty string, which coerces to `0`.
  */
 const auditQuerySchema = z
-	.object({
+	.strictObject({
 		credential_id: z.string().min(1).optional().openapi({ description: 'Only entries from this actor.' }),
 		path: z.string().min(1).optional().openapi({ description: 'Only entries naming this vault path.' }),
 		operation: z.enum(JOURNAL_OPERATIONS).optional().openapi({ description: 'Only entries for this operation.' }),
