@@ -146,6 +146,7 @@ describe('properties', () => {
 	});
 
 	it('adds a block where there is none', () => {
+		expect(editNote('---\nmade: 2026-01-02\n---\n', { type: 'set_properties', properties: { due: '2026-12-25' } })).toBe('---\nmade: 2026-01-02\ndue: 2026-12-25\n---\n');
 		expect(editNote('text\n', { type: 'set_properties', properties: { a: [1, 'b'] } })).toBe('---\na:\n  - 1\n  - b\n---\ntext\n');
 	});
 

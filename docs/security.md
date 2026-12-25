@@ -93,9 +93,11 @@ A Templater template can run any code on the user's computer, so whoever writes 
   undoing. Letter case does not matter. Before the switch is on they can, so the settings text tells the user to
   look through the folder first.
 - **An include** may only name a note in that folder, because an included note runs too.
-- **Functions that act outside the text, or wait for a person, are refused** by name: moving, renaming, and creating
-  files, prompts, the clipboard, and hooks. This keeps honest templates previewable. It does not contain a hostile
-  one, and the first two rules are what prevents that.
+- **Functions that act outside the text are refused** by name: moving, renaming, and creating files, the clipboard,
+  and hooks. So are the writing functions of `tp.app`, because a script that creates the note by itself would skip
+  the preview. A script that uses the global `app` instead is not stopped. This keeps honest templates previewable.
+  It does not contain a hostile one, and the first two rules are what prevents that.
+- **A question is never shown to the user.** The agent gets it as a refusal and answers it in `answers`.
 - **An unknown version of Templater is refused**, rather than run with a guard missing.
 
 **Notes agents create never run as templates.** With "Trigger Templater on new file creation" on, Templater runs

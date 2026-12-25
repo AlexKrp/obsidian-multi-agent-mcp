@@ -114,35 +114,47 @@ describe('GET /v1/note/properties', () => {
 		expect(body.data.properties).toEqual({ weights: [1, 'two'] });
 	});
 
-	it('nulls a value JSON cannot represent, and says how many', async () => {
-		// `js-yaml` builds a `Date` for `2024-01-01`. Returning an ISO string would report a value
-		// the author never wrote; returning `0` would report a different wrong value. `null` plus a
-		// declared count is the only answer that does not invent one.
+	it('gives dates as the note writes them, at every depth', async () => {
 		const { app } = appWithMockVault(
-			noteWith('---\ncreated: 2024-01-01\nstatus: active\n---\n'),
+			noteWith('---\ncreated: 2024-01-01\nat: 2024-01-01T10:00:00Z\nmeta:\n  days: [2025-06-01]\n---\n'),
 		);
 
 		const body = await readSuccess<PropertiesBody>(
 			await app.request(`/v1/note/properties?path=${encodeURIComponent(ROADMAP)}`),
 		);
 
-		expect(body.data.properties).toEqual({ created: null, status: 'active' });
+		expect(body.data.properties).toEqual({ created: '2024-01-01', at: '2024-01-01T10:00:00Z', meta: { days: ['2025-06-01'] } });
+		expect(body.meta.warnings).toEqual([]);
+	});
+
+	it('nulls a value JSON cannot represent, and says how many', async () => {
+		// Returning `0` or a text would report a value the author never wrote. `null` plus a declared
+		// count is the only answer that does not invent one.
+		const { app } = appWithMockVault(
+			noteWith('---\nratio: .nan\nstatus: active\n---\n'),
+		);
+
+		const body = await readSuccess<PropertiesBody>(
+			await app.request(`/v1/note/properties?path=${encodeURIComponent(ROADMAP)}`),
+		);
+
+		expect(body.data.properties).toEqual({ ratio: null, status: 'active' });
 		expect(body.meta.warnings.join(' ')).toContain('1 property value(s)');
 	});
 
 	it('counts an unrepresentable value at every depth, not only at the root', async () => {
-		// The counter is threaded through the recursion. A `Date` inside `meta` and one at the root
+		// The counter is threaded through the recursion. A `NaN` inside `meta` and one at the root
 		// are the same defect and must be reported the same way, or `meta.warnings` says "1 value"
 		// when two values became null.
 		const { app } = appWithMockVault(
-			noteWith('---\ncreated: 2024-01-01\nmeta:\n  touched: 2025-06-01\n  owner: gin\n---\n'),
+			noteWith('---\nratio: .nan\nmeta:\n  touched: .inf\n  owner: gin\n---\n'),
 		);
 
 		const body = await readSuccess<PropertiesBody>(
 			await app.request(`/v1/note/properties?path=${encodeURIComponent(ROADMAP)}`),
 		);
 
-		expect(body.data.properties).toEqual({ created: null, meta: { owner: 'gin', touched: null } });
+		expect(body.data.properties).toEqual({ ratio: null, meta: { owner: 'gin', touched: null } });
 		expect(body.meta.warnings.join(' ')).toContain('2 property value(s)');
 	});
 

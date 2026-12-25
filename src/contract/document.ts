@@ -119,7 +119,27 @@ export function buildContract(services: AppServices = {}): Contract {
 		},
 	);
 
+	allowNullTwice(document);
 	return { document, routes: registeredRoutes(app) };
+}
+
+/**
+ * Turn "exactly one of this reference or null" into "any of".
+ *
+ * The generator always writes `oneOf` there. A property may itself be null, so null matched twice and clients that
+ * check the schema refused every note with an empty property.
+ */
+function allowNullTwice(node: unknown): void {
+	if (typeof node !== 'object' || node === null) {
+		return;
+	}
+	const schema = node as Record<string, unknown>;
+	const branches = schema['oneOf'] as readonly Record<string, unknown>[] | undefined;
+	if (branches?.length === 2 && branches[0]?.['$ref'] !== undefined && branches[1]?.['type'] === 'null') {
+		schema['anyOf'] = branches;
+		delete schema['oneOf'];
+	}
+	Object.values(schema).forEach(allowNullTwice);
 }
 
 /**

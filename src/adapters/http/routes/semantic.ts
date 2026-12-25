@@ -123,6 +123,7 @@ export function registerSemantic(mount: RouteMount, services: ResolvedAppService
 				},
 				{
 					semantic,
+					yieldToEventLoop: () => services.yieldToEventLoop(),
 					files: requireVault(services).files,
 					gate: { enabled: services.features.enabled(), dependencies: services.features.dependencies() },
 					charge: () => admission.stopReason() === null && admission.charge(),

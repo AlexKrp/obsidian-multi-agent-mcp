@@ -10,11 +10,11 @@ import { dump } from 'js-yaml';
 
 import { ApiError } from '../../errors.js';
 import type { Scope } from '../auth/scopes.js';
-import { readHeadings, readProperties, sectionIsCertain, splitFrontMatter } from '../vault/markdown.js';
+import { PROPERTY_SCHEMA, readHeadings, readProperties, sectionIsCertain, splitFrontMatter } from '../vault/markdown.js';
 
 export type Operation =
 	| { readonly type: 'create_file'; readonly content: string }
-	| { readonly type: 'create_from_template'; readonly template: string }
+	| { readonly type: 'create_from_template'; readonly template: string; readonly answers?: Readonly<Record<string, string>> | undefined }
 	| { readonly type: 'replace_file'; readonly content: string }
 	| { readonly type: 'append_to_section'; readonly heading?: readonly string[] | undefined; readonly content: string }
 	| { readonly type: 'replace_section'; readonly heading: readonly string[]; readonly content: string }
@@ -204,7 +204,7 @@ function editProperties(content: string, changes: ReadonlyMap<string, unknown>, 
 	}
 	const written = (name: string): string => {
 		const value = changes.get(name);
-		return value === undefined ? '' : dump({ [name]: value }, { lineWidth: -1 }).replace(/\n/g, eol);
+		return value === undefined ? '' : dump({ [name]: value }, { lineWidth: -1, schema: PROPERTY_SCHEMA }).replace(/\n/g, eol);
 	};
 	const present = new Set(blocks.map(({ key }) => key));
 	const raw = [

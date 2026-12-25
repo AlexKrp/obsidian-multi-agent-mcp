@@ -29,7 +29,9 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | Smart Connections 4.7.2 stops working when it is switched off and on again in one session, and semantic search then says it is not ready. Restarting Obsidian helps | Not ours |
 | After an update, Templater or Smart Connections may work differently inside, and the feature then answers `INTEGRATION_UNAVAILABLE`. `task e2e:check` shows it | By design |
 | A plugin that another plugin starts later, without enabling it in Obsidian, counts as missing for semantic search and templates | Open, unlikely |
-| Semantic search is tested with five to nine notes, not with a large vault | Open |
+| Semantic search takes about 0.7 seconds with 580 notes and 21,000 sections, because Smart Connections looks up each section slowly. It works in short slices, so Obsidian stays usable | Open, grows with the vault |
+| `create_from_template` cannot use a template whose script writes files, such as one that takes the next number from a list | By design |
+| When a script in a template fails, the agent is not told why, because the text comes from another program | By design |
 | An agent cannot end its own session. It times out, or the user ends it | Open |
 | Moving a note does not rewrite links to it. The plan warns, with the number of notes | By design: undo could not take the rewrites back |
 | An edit made outside this API in the instant before a move or a delete can be missed. Obsidian has no single step for either | Open, unlikely |

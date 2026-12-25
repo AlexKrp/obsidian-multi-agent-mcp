@@ -32,6 +32,7 @@ export interface SemanticDependencies {
 	readonly semantic: SemanticPort;
 	readonly files: VaultReader;
 	readonly gate: GateContext;
+	readonly yieldToEventLoop: () => Promise<void>;
 	/** False when the read budget is used up. */
 	readonly charge: () => boolean;
 }
@@ -63,7 +64,7 @@ export async function searchSemantic(request: SemanticRequest, deps: SemanticDep
 	}
 	const { hits, indexed } = await deps.semantic.nearest(
 		request.related_to === undefined ? { query } : { path: request.related_to },
-		{ prefix: request.path_prefix, limit: request.max_results },
+		{ prefix: request.path_prefix, limit: request.max_results, yieldToEventLoop: deps.yieldToEventLoop },
 	);
 
 	// One hit for each note: its best score, and its closest section, because that says where to look.

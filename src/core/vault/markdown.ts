@@ -53,7 +53,7 @@
  *    `ParsedNote`.
  */
 
-import { load as loadYaml, YAMLException } from 'js-yaml';
+import { DEFAULT_SCHEMA, load as loadYaml, Type, YAMLException } from 'js-yaml';
 
 /* ------------------------------------------------------------------------- *
  * Lines
@@ -461,6 +461,11 @@ export interface PropertiesResult {
 	readonly warnings: readonly FrontMatterWarning[];
 }
 
+/** YAML as Obsidian reads it: a date stays the text the author wrote. `js-yaml` would make a `Date`, which JSON cannot carry. */
+export const PROPERTY_SCHEMA = DEFAULT_SCHEMA.extend({
+	implicit: [new Type('tag:yaml.org,2002:timestamp', { kind: 'scalar', resolve: () => false })],
+});
+
 /**
  * Parse the properties of a note.
  *
@@ -501,7 +506,7 @@ export function readProperties(content: string): PropertiesResult {
 
 	let loaded: unknown;
 	try {
-		loaded = loadYaml(split.raw);
+		loaded = loadYaml(split.raw, { schema: PROPERTY_SCHEMA });
 	} catch (error: unknown) {
 		if (!(error instanceof YAMLException)) {
 			throw error;
@@ -521,8 +526,7 @@ export function readProperties(content: string): PropertiesResult {
 		return { present: true, properties: NO_PROPERTIES, warnings: ['not_a_mapping'] };
 	}
 
-	// `js-yaml` builds a `Date` for `2024-01-01` and a `Map` for `!!omap`; neither is
-	// a plain property bag, and spreading one into a `Record` would stringify its
+	// `js-yaml` builds a `Map` for `!!omap`, which is not a plain property bag, and spreading one into a `Record` would stringify its
 	// guts rather than expose them.
 	const prototype: unknown = Object.getPrototypeOf(loaded);
 	if (prototype !== Object.prototype && prototype !== null) {

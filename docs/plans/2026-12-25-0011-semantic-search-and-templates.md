@@ -42,5 +42,21 @@ list of files to leave alone.
 - One Claude Code agent (Opus 5.6) was asked what to do "when our website is unreachable", and for a note about it
   from the meeting template. It took 13 turns, 20 seconds, and $0.25. Its word search for "website" found nothing;
   `search_semantic` found the note at once.
-- Not tested: a large vault, an online model in Smart Connections, the user's own templates, and other versions of
-  Obsidian or of the two plugins.
+
+## Trial on a copy of a real vault, 2026-12-25
+
+580 notes, 21,000 indexed sections, 38 templates, Templater 2.25.0. The copy was deleted afterwards. What it showed:
+
+| Found | Done |
+| --- | --- |
+| 34 of 38 templates were refused, because they ask something | Agents can answer. 36 work now. The other two write files themselves and stay refused |
+| With answers, a script could have created notes while planning | The writing functions of `tp.app` are refused |
+| Each semantic search froze Obsidian for 0.6 seconds | The search works in slices of 12 ms |
+| A date without quotes came back as null | It comes back as the note writes it |
+| Over MCP, a note with an empty property could not be read, because null matched the published schema twice | The schema says "any of". All 579 notes were read through the official client |
+
+- One agent answered a question from the notes and wrote a runbook from a template that asks two things. It took
+  35 turns, 68 seconds, and $1.52, and met the date and null faults above.
+- `task e2e:check` passes with the new questions.
+- Not tested: an online model in Smart Connections, several agents searching at once, a much larger vault, and other
+  versions of Obsidian or of the two plugins.

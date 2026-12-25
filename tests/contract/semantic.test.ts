@@ -31,7 +31,7 @@ function setUp(options: { features?: readonly FeatureId[]; installed?: boolean }
 	});
 	const smart = fakeSmartConnections(
 		[
-			{ path: 'Home/Garden.md', vec: [0.95, 0], mtime: 5, sections: [{ line: 1, vec: [0.2, 0] }, { line: 5, vec: [0.9, 0.1] }] },
+			{ path: 'Home/Garden.md', vec: [0.95, 0], mtime: 5, sections: [{ line: 1, vec: [0.2, 0.9] }, { line: 5, vec: [0.9, 0.1] }] },
 			{ path: 'Home/Kitchen.md', vec: [0.6, 0], mtime: 5 },
 			{ path: 'Work/Plan.md', vec: [0.1, 0.9], mtime: 7 },
 			{ path: 'Deleted.md', vec: [1, 1], mtime: 5 },
@@ -81,6 +81,28 @@ describe('POST /v1/search/semantic', () => {
 		const { results } = setUp();
 		expect((await results({ query: 'vegetables', path_prefix: 'Work/' })).map(({ path }) => path)).toEqual(['Work/Plan.md']);
 		expect(await results({ query: 'vegetables', max_results: 1 })).toHaveLength(1);
+	});
+
+	it('pauses while it goes through a large index, so that Obsidian stays usable', async () => {
+		const items = Object.fromEntries(Array.from({ length: 40 }, (_, at) => [String(at), {
+			path: `${String(at)}.md`,
+			filter: () => true,
+			get vec() {
+				const until = performance.now() + 2;
+				while (performance.now() < until);
+				return [1, 0];
+			},
+		}]));
+		const mock = withPlugins(createMockApp({ files: [] }), {
+			'smart-connections': { env: { state: 'loaded', smart_sources: { items, embed_model: { embed: async () => ({ vec: [1, 0] }) } } } },
+		});
+		let pauses = 0;
+		const { hits } = await createSmartConnectionsPort(mock as unknown as App).nearest(
+			{ query: 'x' },
+			{ prefix: '', limit: 10, yieldToEventLoop: async () => void (pauses += 1) },
+		);
+		expect(hits).toHaveLength(40);
+		expect(pauses).toBeGreaterThan(3);
 	});
 
 	it('refuses both, neither, an empty query, and a missing note', async () => {

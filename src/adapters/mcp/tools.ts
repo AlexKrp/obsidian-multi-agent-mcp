@@ -174,7 +174,8 @@ const TOOL_TEXTS: readonly ToolText[] = [
 			'Work out one change to one note and see it as a diff. Nothing is written until apply_changes. Read ' +
 			'the note first and pass its revision as expected_revision; null is only for creating a note. Choose the ' +
 			'smallest operation that does the job: replace_file needs the whole text and is rarely right. ' +
-			'create_from_template runs one of the user\'s own templates; find them with list_folder. One ' +
+			'create_from_template runs one of the user\'s own templates; find them with list_folder. If it ' +
+			'asks something, the refusal names the question: answer from what the user said, or ask them. One ' +
 			'plan is one operation on one note. For another change to the same note, apply the first, then plan ' +
 			'with the new_revision it returned. A plan lasts ten minutes.',
 		session: 'required',

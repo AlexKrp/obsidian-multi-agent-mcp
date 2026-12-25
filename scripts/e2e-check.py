@@ -330,12 +330,23 @@ def borrow(port: int) -> list[str]:
         expect("a template, applied", load.evaluate("app.vault.adapter.read('People/New/Kim.md').catch(String)"), wanted)
         expect("an include from outside the folder", plan("Kim.md", type="create_from_template", template="Templates/Out.md")["code"],
                "INVALID_ARGUMENT")
-        for name in ("file.move", "file.rename", "file.create_new", "file.cursor_append", "system.prompt", "system.suggester",
-                     "system.multi_suggester", "system.clipboard", "hooks.on_all_templates_executed"):
+        for name in ("file.move", "file.rename", "file.create_new", "file.cursor_append", "system.multi_suggester",
+                     "system.clipboard", "hooks.on_all_templates_executed"):
             path = f"Templates/{name}.md"
             write(path, f"<%* await tp.{name}('Oops') %>")
             answer = plan("Kim.md", type="create_from_template", template=path)
             expect(f"a template with tp.{name}", (answer.get("code"), f"tp.{name}," in answer.get("message", "")), ("INVALID_ARGUMENT", True))
+        write("Templates/Ask.md", "<% await tp.system.prompt('Who?') %> <% await tp.system.suggester((x) => x + '!', ['a', 'b'], false, 'Which?') %>")
+        asked = []
+        for answers in ({}, {"Who?": "Kim"}, {"Who?": "Kim", "Which?": "b!"}):
+            answer = plan("Kim.md", type="create_from_template", template="Templates/Ask.md", answers=answers)
+            asked.append(((answer.get("recovery") or {}).get("parameters") or {}).get("question") or answer.get("new_revision"))
+        expect("a template that asks, and the note made from the answers", asked,
+               ["Who?", "Which?", "sha256:" + hashlib.sha256(b"Kim b").hexdigest()])
+        write("Templates/Write.md", "<%* try { await tp.app.vault.create('Oops.md', '') } catch {} %>")
+        answer = plan("Kim.md", type="create_from_template", template="Templates/Write.md")
+        expect("a template that writes a file by itself", (answer.get("code"), load.evaluate("!!app.vault.getFileByPath('Oops.md')")),
+               ("INVALID_ARGUMENT", False))
         expect("an agent cannot write a template", plan("Templates/Mine.md", type="create_file", content="x").get("code"), "PERMISSION_DENIED")
         expect("the user's own Templater is untouched", load.evaluate(
             f"{templater}.templater.functions_generator.internal_functions.modules_array.some((m)=>Object.keys(m).some((k)=>k.startsWith('generate_')))"), False)

@@ -484,9 +484,7 @@ describe('the declared schema', () => {
  * `/v1/context` narrows its frontmatter, as the note routes do.
  *
  * `docs/audit-repository.md` R-009: the assembler returns the raw YAML map and the route
- * published it unchanged, so `created: 2024-01-01` left as `"2024-01-01T00:00:00.000Z"`
- * — an instant the author never wrote — and `!!omap` left as `{}`. Both are wrong values
- * wearing the shape of correct ones.
+ * published it unchanged, so `!!omap` left as `{}`, a wrong value wearing the shape of a correct one.
  *
  * `appWithMockVault` directly rather than `contextApp`, because the fixture has to be the
  * note under test; `contextApp` serves the shared `VAULT`.
@@ -503,17 +501,15 @@ describe('POST /v1/context — frontmatter is narrowed to what JSON can carry', 
 		return await app.request(post(requestBody('Alpha.md', { include: ['properties'] })));
 	}
 
-	it('turns a YAML date into null and says how many values it could not represent', async () => {
-		const response = await askAbout('created: 2024-01-01');
+	it('turns a YAML number JSON cannot carry into null and says how many values it could not represent', async () => {
+		const response = await askAbout('ratio: .nan\ncreated: 2024-01-01');
 		const body = (await response.json()) as {
 			data: { properties: Record<string, unknown> };
 			meta: { warnings: string[] };
 		};
 
 		expect(response.status).toBe(200);
-		// Not the instant. `null` plus a warning is the honest answer; the ISO string was a
-		// value nobody in the note wrote.
-		expect(body.data.properties.created).toBeNull();
+		expect(body.data.properties).toEqual({ ratio: null, created: '2024-01-01' });
 		expect(body.meta.warnings.join(' ')).toContain('could not be represented');
 	});
 

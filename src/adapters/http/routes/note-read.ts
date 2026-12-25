@@ -537,9 +537,8 @@ export interface NotePropertyMap {
  * defects.
  *
  * What is **not** here is `Date`, `Map`, `Set`, `NaN`, `Infinity`, a function, a symbol, or a
- * bigint. `js-yaml` builds a `Date` for `2024-01-01` and `!!omap` builds a `Map`, so those are
- * reachable through a nested value; `JSON.stringify` would render a `Date` as an ISO string the
- * author never wrote, which is the silent coercion the boundary narrowers exist to prevent. They
+ * bigint. `!!omap` builds a `Map` and `.nan` a `NaN`, so those are reachable; `JSON.stringify` would
+ * change them silently, which is what the boundary narrowers exist to prevent. They
  * are returned as `null` and counted, and the count is reported in `meta.warnings` — see
  * `narrowProperties`.
  */
@@ -576,7 +575,7 @@ export const notePropertySchema: z.ZodType<NoteProperty> = z.lazy(() =>
  * One property map, and how many of its values could not be represented.
  *
  * `unrepresentable` is reported rather than absorbed. A caller reading `created: null` needs to
- * know whether the note wrote `created:` or wrote `created: 2024-01-01` and this API could not say;
+ * know whether the note wrote `created:` or wrote `created: .nan` and this API could not say;
  * those are different notes and only one of them is an answer.
  */
 export interface NarrowedProperties {

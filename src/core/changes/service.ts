@@ -364,7 +364,7 @@ export class ChangeService {
 			}
 			await this.requireState(path, null);
 			const newText = withoutBom(
-				operation.type === 'create_file' ? operation.content : await this.requireTemplates().render(operation.template, path),
+				operation.type === 'create_file' ? operation.content : await this.requireTemplates().render(operation.template, path, operation.answers ?? {}),
 			);
 			return {
 				effect: { path, to: null, before: null, after: revisionOf(newText), newText },

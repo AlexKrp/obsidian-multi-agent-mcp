@@ -457,8 +457,8 @@ export interface AppPort {
 export interface TemplatePort {
 	/** Where templates are kept. Null when none is set. */
 	folder(): string | null;
-	/** The text a template gives for a note at `path`. Writes nothing. */
-	render(template: string, path: string): Promise<string>;
+	/** The text a template gives for a note at `path`. Writes nothing. `answers` are by question. */
+	render(template: string, path: string, answers: Readonly<Record<string, string>>): Promise<string>;
 }
 
 /** One note or one section of it, as the semantic index knows it. */
@@ -474,7 +474,7 @@ export interface SemanticHit {
 export interface SemanticPort {
 	nearest(
 		to: { readonly query: string } | { readonly path: string },
-		options: { readonly prefix: string; readonly limit: number },
+		options: { readonly prefix: string; readonly limit: number; readonly yieldToEventLoop: () => Promise<void> },
 	): Promise<{ readonly hits: readonly SemanticHit[]; readonly indexed: (path: string) => boolean }>;
 }
 

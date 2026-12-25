@@ -301,8 +301,8 @@
     {
       "path": "src/adapters/http/routes/changes.ts",
       "layer": "adapters",
-      "code_lines": 343,
-      "total_lines": 375,
+      "code_lines": 349,
+      "total_lines": 381,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -436,7 +436,7 @@
       "path": "src/adapters/http/routes/note-read.ts",
       "layer": "adapters",
       "code_lines": 527,
-      "total_lines": 1232,
+      "total_lines": 1231,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -614,8 +614,8 @@
     {
       "path": "src/adapters/http/routes/semantic.ts",
       "layer": "adapters",
-      "code_lines": 166,
-      "total_lines": 175,
+      "code_lines": 167,
+      "total_lines": 176,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -783,8 +783,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 312,
-      "total_lines": 353,
+      "code_lines": 313,
+      "total_lines": 354,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],
@@ -832,8 +832,8 @@
     {
       "path": "src/contract/document.ts",
       "layer": "contract",
-      "code_lines": 47,
-      "total_lines": 159,
+      "code_lines": 60,
+      "total_lines": 179,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -1339,8 +1339,8 @@
     {
       "path": "src/core/search/semantic.ts",
       "layer": "core",
-      "code_lines": 112,
-      "total_lines": 127,
+      "code_lines": 113,
+      "total_lines": 128,
       "external_imports": [],
       "internal_imports": [
         "src/core/features/gate.ts",
@@ -1404,8 +1404,8 @@
     {
       "path": "src/core/vault/markdown.ts",
       "layer": "core",
-      "code_lines": 496,
-      "total_lines": 1147,
+      "code_lines": 499,
+      "total_lines": 1151,
       "external_imports": [
         "js-yaml"
       ],
@@ -1609,8 +1609,8 @@
     {
       "path": "src/integrations/obsidian-smart-connections.ts",
       "layer": "integrations",
-      "code_lines": 84,
-      "total_lines": 94,
+      "code_lines": 108,
+      "total_lines": 122,
       "external_imports": [
         "obsidian"
       ],
@@ -1626,8 +1626,8 @@
     {
       "path": "src/integrations/obsidian-templater.ts",
       "layer": "integrations",
-      "code_lines": 178,
-      "total_lines": 206,
+      "code_lines": 222,
+      "total_lines": 255,
       "external_imports": [
         "obsidian"
       ],

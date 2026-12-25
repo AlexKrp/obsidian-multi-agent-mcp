@@ -219,16 +219,13 @@ describe('GET /v1/note/structure', () => {
 	});
 
 	it('nulls a property JSON cannot represent and counts it', async () => {
-		// `js-yaml` builds a `Date` for `2024-01-01`. `JSON.stringify` would render it as an ISO
-		// string the author never wrote — the silent coercion the boundary narrowers exist to
-		// prevent — so it is null, and `meta.warnings` says how many were.
 		const { app } = appWithMockVault({
-			files: [{ path: ROADMAP, content: '---\ncreated: 2024-01-01\nstatus: active\n---\n# Goals\n' }],
+			files: [{ path: ROADMAP, content: '---\nratio: .nan\nstatus: active\n---\n# Goals\n' }],
 		});
 
 		const body = await readSuccess<StructureBody>(await app.request(`/v1/note/structure?path=${encodeURIComponent(ROADMAP)}`));
 
-		expect(body.data.properties).toEqual({ created: null, status: 'active' });
+		expect(body.data.properties).toEqual({ ratio: null, status: 'active' });
 		expect(body.meta.warnings.join(' ')).toContain('could not be represented as JSON');
 	});
 

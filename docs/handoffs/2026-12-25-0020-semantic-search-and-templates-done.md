@@ -7,7 +7,7 @@ Written 2026-12-25. Branch `main`. No remote is configured and nothing is pushed
 1. Run `git status`. If this work is not committed yet, ask the user before committing.
 2. Read the [plan](../plans/2026-12-25-0011-semantic-search-and-templates.md), with its results.
 3. Ask the user what comes next. Choices that are theirs:
-   - Try it on a copy of the real vault, with their own templates. That is the best next test.
+   - Install it in the real vault and use it for some days. A trial on a copy is done, see the plan.
    - A private remote. All work exists on one computer only.
    - A license, before anybody else uses the code.
 

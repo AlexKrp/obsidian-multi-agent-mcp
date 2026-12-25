@@ -27,7 +27,7 @@ async function setUp(templates: Readonly<Record<string, string>>, folder = 'Temp
 		const text = changes.text(path);
 		return changes.service.plan({ path, expectedRevision: text === null ? null : revisionOf(text), operation }, who);
 	};
-	const use = (template: string, who = as()) => plan({ type: 'create_from_template', template }, 'Notes/Kim.md', who);
+	const use = (template: string, who = as(), answers?: Readonly<Record<string, string>>) => plan({ type: 'create_from_template', template, answers }, 'Notes/Kim.md', who);
 	return { service: changes.service, mock, text: (path: string) => changes.text(path), plugin, acted, as, plan, use };
 }
 
@@ -46,12 +46,39 @@ describe('create_from_template', () => {
 		expect(text('Notes/Kim.md')).toBeNull();
 	});
 
-	it.each(['file.move', 'file.rename', 'file.create_new', 'file.cursor_append', 'system.prompt', 'system.suggester', 'system.multi_suggester', 'system.clipboard', 'hooks.on_all_templates_executed'])(
+	it.each(['file.move', 'file.rename', 'file.create_new', 'file.cursor_append', 'system.multi_suggester', 'system.clipboard', 'hooks.on_all_templates_executed'])(
 		'refuses a template that uses tp.%s, by name, before it acts', async (name) => {
 			const { use, acted } = await setUp({ 'Templates/T.md': `<% tp.${name}('x') %>` });
 			await expect(use('Templates/T.md')).rejects.toEqual(refusal('INVALID_ARGUMENT', `tp.${name}`));
 			expect(acted).toEqual([]);
 		});
+
+	it('names what a template asks, with the choices, and then uses the answers', async () => {
+		const { use, as, acted } = await setUp({
+			'Templates/T.md': "<% tp.system.prompt('Title?') %>: <% tp.system.suggester((x) => x.name, [{ name: 'Tea', id: 1 }, { name: 'Milk', id: 2 }], false, 'Drink?').then((x) => x.id) %>",
+		});
+		await expect(use('Templates/T.md')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT', recovery: { parameters: { field: 'operation.answers', question: 'Title?' } } });
+		for (const answers of [{ 'Title?': 'A' }, { 'Title?': 'A', 'Drink?': 'Beer' }]) {
+			await expect(use('Templates/T.md', as(), answers)).rejects.toMatchObject({ recovery: { parameters: { question: 'Drink?', choices: ['Tea', 'Milk'] } } });
+		}
+		expect((await use('Templates/T.md', as(), { 'Title?': 'A', 'Drink?': 'Milk' })).newText).toBe('A: 2');
+		expect(acted).toEqual([]);
+	});
+
+	it.each([
+		["vault.create('Oops.md', '')", 'create'],
+		["vault.adapter.write('Oops.md', '')", 'write'],
+		["fileManager.renameFile(tp.app.vault.getFileByPath('Templates/T.md'), 'Oops.md')", 'renameFile'],
+	])('refuses a template that writes with tp.app.%s, even when it hides that', async (code, name) => {
+		const { use, mock } = await setUp({ 'Templates/T.md': `<% (async () => { try { await tp.app.${code}; } catch { return 'hidden'; } })() %>` });
+		await expect(use('Templates/T.md')).rejects.toEqual(refusal('INVALID_ARGUMENT', name));
+		expect(mock.vault.getMarkdownFiles().map(({ path }) => path)).toEqual(['Templates/T.md']);
+	});
+
+	it('lets a template read the vault', async () => {
+		const { use } = await setUp({ 'Templates/T.md': "<% tp.app.vault.read(tp.app.vault.getFileByPath('Data.md')) %>", 'Data.md': 'from a note' });
+		expect((await use('Templates/T.md')).newText).toBe('from a note');
+	});
 
 	it('includes only notes from the templates folder', async () => {
 		const files = { 'Templates/T.md': "<% tp.file.include('[[Templates/Part]]') %>", 'Templates/Part.md': '<% 1 + 1 %>', 'Templates/Bad.md': "<% tp.file.include('[[Agent]]') %>", 'Agent.md': '<% 6 * 7 %>' };

@@ -52,6 +52,12 @@ const operationSchema = z
 					description: "Vault-relative path of a note in the user's templates folder.",
 					example: 'Templates/Meeting.md',
 				}),
+				answers: z.record(z.string(), z.string()).optional().openapi({
+					description:
+						'Answers to what the template asks, by question. Leave it out at first: a refusal names the question and ' +
+						'its choices. Then plan again with that answer and the earlier ones.',
+					example: { 'Choose domain': 'testing' },
+				}),
 			})
 			.openapi('CreateFromTemplate', {
 				description:

@@ -9,6 +9,8 @@ import { pluginOf } from './dependencies-obsidian.js';
 const EMBED_LIMIT_MS = 15_000;
 /** Many sections of one note can come first, so more are asked for than are shown. */
 const SECTIONS_PER_NOTE = 5;
+/** Smart Connections takes about 0.03 ms to look up a section, so a vault with 20,000 of them would freeze Obsidian. */
+const SLICE_MS = 12;
 
 type Vector = ArrayLike<number>;
 interface Item {
@@ -17,13 +19,11 @@ interface Item {
 	readonly is_unembedded?: boolean;
 	readonly source?: Item;
 	readonly lines?: readonly number[];
+	filter(options: object): boolean;
 	readonly last_import?: { readonly mtime?: number };
 }
 interface Collection {
 	readonly items: Readonly<Record<string, Item>>;
-	readonly entities_vector_adapter: {
-		nearest(vector: Vector, filter: object): Promise<readonly { readonly item: Item; readonly score: number }[]>;
-	};
 	readonly embed_model?: {
 		embed(input: { readonly embed_input: string; readonly purpose: string }): Promise<{ readonly vec?: Vector } | undefined>;
 	};
@@ -42,9 +42,37 @@ function notReady(message: string): ApiError {
 	});
 }
 
+function similarity(a: Vector, b: Vector): number {
+	let [dot, ofA, ofB] = [0, 0, 0];
+	for (let at = 0; at < a.length; at += 1) {
+		const [x, y] = [a[at] ?? 0, b[at] ?? 0];
+		dot += x * y;
+		ofA += x * x;
+		ofB += y * y;
+	}
+	return dot === 0 ? 0 : dot / Math.sqrt(ofA * ofB);
+}
+
 export function createSmartConnectionsPort(app: App): SemanticPort {
+	/** What the plugin's own `nearest` does, but in slices. */
+	async function nearestIn(items: readonly Item[], vector: Vector, filter: { readonly limit: number }, yieldToEventLoop: () => Promise<void>) {
+		const found: { readonly item: Item; readonly score: number }[] = [];
+		let until = performance.now() + SLICE_MS;
+		for (const item of items) {
+			if (performance.now() > until) {
+				await yieldToEventLoop();
+				until = performance.now() + SLICE_MS;
+			}
+			const vec = item.filter(filter) ? item.vec : undefined;
+			if (vec?.length === vector.length) {
+				found.push({ item, score: similarity(vector, vec) });
+			}
+		}
+		return found.sort((a, b) => b.score - a.score).slice(0, filter.limit);
+	}
+
 	return {
-		async nearest(to, { prefix, limit }) {
+		async nearest(to, { prefix, limit, yieldToEventLoop }) {
 			const environment = (pluginOf(app, 'smart-connections') as { readonly env?: Environment } | null)?.env;
 			const notes = environment?.smart_sources;
 			if (environment?.state !== 'loaded' || notes?.embed_model === undefined || notes.items === undefined) {
@@ -77,7 +105,7 @@ export function createSmartConnectionsPort(app: App): SemanticPort {
 			};
 			const hits: SemanticHit[] = [];
 			for (const collection of [notes, environment.smart_blocks]) {
-				for (const { item, score } of (await collection?.entities_vector_adapter.nearest(vector, { ...filter })) ?? []) {
+				for (const { item, score } of await nearestIn(Object.values(collection?.items ?? {}), vector, filter, yieldToEventLoop)) {
 					const note = item.source ?? item;
 					const [first] = item.lines ?? [];
 					hits.push({

@@ -98,17 +98,11 @@ export interface IndexedNote {
 /** An index over two-number vectors. `vectors` says what the model makes of each query. */
 export function fakeSmartConnections(notes: readonly IndexedNote[], vectors: Readonly<Record<string, readonly number[]>>) {
 	const collection = (items: Readonly<Record<string, { path: string; vec?: readonly number[] | undefined }>>) => ({
-		items,
-		entities_vector_adapter: {
-			nearest: async (vec: readonly number[], filter: { limit: number; key_starts_with?: string; exclude_key_starts_with?: string }) =>
-				Object.entries(items)
-					.filter(([key, item]) =>
-						item.vec !== undefined && key.startsWith(filter.key_starts_with ?? '') &&
-						(filter.exclude_key_starts_with === undefined || !key.startsWith(filter.exclude_key_starts_with)))
-					.map(([, item]) => ({ item, score: vec.reduce((sum, each, at) => sum + each * (item.vec?.[at] ?? 0), 0) }))
-					.sort((a, b) => b.score - a.score)
-					.slice(0, filter.limit),
-		},
+		items: Object.fromEntries(Object.entries(items).map(([key, item]) => [key, Object.assign(item, {
+			filter: (options: { key_starts_with?: string; exclude_key_starts_with?: string }) =>
+				key.startsWith(options.key_starts_with ?? '') &&
+				(options.exclude_key_starts_with === undefined || !key.startsWith(options.exclude_key_starts_with)),
+		})])),
 	});
 	const sources = Object.fromEntries(notes.map((note) => [note.path, { path: note.path, vec: note.vec, last_import: { mtime: note.mtime ?? 0 } }]));
 	const blocks = Object.fromEntries(notes.flatMap(({ path, sections }) =>

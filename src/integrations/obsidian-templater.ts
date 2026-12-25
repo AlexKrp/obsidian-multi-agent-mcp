@@ -14,9 +14,17 @@ const HOLD_MS = 2_000;
 /** Functions that act outside the text being made, or wait for a person. */
 const REFUSED: Readonly<Record<string, readonly string[]>> = {
 	file: ['move', 'rename', 'create_new', 'cursor_append'],
-	system: ['prompt', 'suggester', 'multi_suggester', 'clipboard'],
+	system: ['multi_suggester', 'clipboard'],
 	hooks: ['on_all_templates_executed'],
 };
+
+/** What `tp.app` may not do: the plan would then write before anybody saw it. */
+const WRITES: ReadonlySet<string | symbol> = new Set([
+	'create', 'createBinary', 'createFolder', 'modify', 'modifyBinary', 'append', 'appendBinary', 'process', 'delete', 'trash', 'rename', 'copy',
+	'write', 'writeBinary', 'mkdir', 'rmdir', 'remove', 'trashLocal', 'trashSystem',
+	'renameFile', 'trashFile', 'processFrontMatter', 'createNewMarkdownFile',
+]);
+const MAX_CHOICES_IN_ERROR = 50;
 
 type Module = Record<string, unknown> & { readonly name?: string };
 
@@ -47,10 +55,26 @@ function unsupported(): ApiError {
 	});
 }
 
-function invalid(message: string): ApiError {
+function invalid(message: string, parameters: Readonly<Record<string, unknown>> = { field: 'operation' }): ApiError {
 	return new ApiError('INVALID_ARGUMENT', message, {
 		retryable: false,
-		recovery: { action: 'correct_request_parameters', tool: 'plan_changes', parameters: { field: 'operation' } },
+		recovery: { action: 'correct_request_parameters', tool: 'plan_changes', parameters },
+	});
+}
+
+/** `target` without its writing functions. `parts` stand in for the properties of the same name. */
+function readOnly<T extends object>(target: T, refuse: (what: string) => never, parts: Readonly<Record<string | symbol, unknown>> = {}): T {
+	return new Proxy(target, {
+		get(from, name) {
+			if (Object.hasOwn(parts, name)) {
+				return parts[name];
+			}
+			if (WRITES.has(name)) {
+				return () => refuse(`app…${String(name)}`);
+			}
+			const value: unknown = Reflect.get(from, name);
+			return typeof value === 'function' ? (value.bind(from) as unknown) : value;
+		},
 	});
 }
 
@@ -95,7 +119,7 @@ export function createTemplaterPort(app: App): TemplatePort {
 		});
 	}
 
-	async function run(plugin: TemplaterPlugin, template: TFile, target: TFile, inFolder: string): Promise<string> {
+	async function run(plugin: TemplaterPlugin, template: TFile, target: TFile, inFolder: string, answers: Readonly<Record<string, string>>): Promise<string> {
 		const templater = plugin.templater as Templater | undefined;
 		const Own = templater?.functions_generator?.constructor;
 		if (templater === undefined || typeof Own !== 'function' || typeof templater.parser?.parse_commands !== 'function') {
@@ -110,10 +134,28 @@ export function createTemplaterPort(app: App): TemplatePort {
 			}
 			return found;
 		};
-		let refused: string | null = null;
-		const refuse = (what: string): never => {
-			refused ??= what;
-			throw new Error(what);
+		let refused: ApiError | null = null;
+		const stop = (error: ApiError): never => {
+			// Kept, because a template can catch what is thrown.
+			refused ??= error;
+			throw error;
+		};
+		const refuse = (what: string): never =>
+			stop(invalid(`This template uses ${what}, which cannot be previewed or undone. Read the template and use create_file instead.`));
+		const answerTo = (asked: unknown, choices?: readonly string[]): string => {
+			const question = typeof asked === 'string' && asked !== '' ? asked : 'Choose';
+			const answer = Object.hasOwn(answers, question) ? answers[question] : undefined;
+			if (answer !== undefined && (choices === undefined || choices.includes(answer))) {
+				return answer;
+			}
+			const some = choices?.slice(0, MAX_CHOICES_IN_ERROR);
+			return stop(
+				invalid(
+					`This template asks ${JSON.stringify(question)}. Put the answer in operation.answers under that question` +
+						(some === undefined ? '.' : `. It must be one of the choices, of which ${String(some.length)} of ${String(choices?.length)} are listed.`),
+					{ field: 'operation.answers', question, ...(some === undefined ? {} : { choices: some }) },
+				),
+			);
 		};
 		const replace = (module: Module, name: string, value: unknown): void => {
 			// A function that was renamed would run unguarded, so an unknown Templater is refused whole.
@@ -127,6 +169,12 @@ export function createTemplaterPort(app: App): TemplatePort {
 				replace(moduleOf(name), each, () => async () => refuse(`tp.${name}.${each}`));
 			}
 		}
+		const system = moduleOf('system');
+		replace(system, 'prompt', () => async (question: unknown) => answerTo(question));
+		replace(system, 'suggester', () => async (labels: readonly unknown[] | ((item: unknown) => unknown), items: readonly unknown[], _throws: unknown, question: unknown) => {
+			const choices = items.map((item, at) => String(typeof labels === 'function' ? labels(item) : labels[at]));
+			return items[choices.indexOf(answerTo(question, choices))];
+		});
 		const file = moduleOf('file');
 		const include = (file['generate_include'] as (() => (target: unknown) => Promise<string>) | undefined)?.bind(file);
 		replace(file, 'content', async () => '');
@@ -145,7 +193,10 @@ export function createTemplaterPort(app: App): TemplatePort {
 
 		try {
 			await own.init();
-			const functions = await own.generate_object(templater.create_running_config(template, target, 0));
+			const vaultOnly = readOnly(vault, refuse, { adapter: readOnly(vault.adapter, refuse) });
+			const functions = Object.assign(await own.generate_object(templater.create_running_config(template, target, 0)), {
+				app: readOnly(app, refuse, { vault: vaultOnly, fileManager: readOnly(app.fileManager, refuse) }),
+			});
 			// Templater sets this on every run too. `tp.file.include` reads it.
 			templater.current_functions_object = functions;
 			const text = await templater.parser.parse_commands(await vault.read(template), functions);
@@ -159,15 +210,13 @@ export function createTemplaterPort(app: App): TemplatePort {
 		} finally {
 			await own.teardown();
 		}
-		throw invalid(
-			`This template uses ${refused ?? 'something'}, which cannot be previewed or undone. Read the template and use create_file instead.`,
-		);
+		throw (refused as ApiError | null) ?? invalid('Templater gave no text for this template.');
 	}
 
 	return {
 		folder,
 
-		async render(templatePath, path) {
+		async render(templatePath, path, answers) {
 			const plugin = templaterOf(app);
 			if (plugin === null) {
 				throw unsupported();
@@ -190,14 +239,14 @@ export function createTemplaterPort(app: App): TemplatePort {
 			let timer: ReturnType<typeof setTimeout> | undefined;
 			try {
 				return await Promise.race([
-					run(plugin, template, noteToBe(path, template), inFolder),
+					run(plugin, template, noteToBe(path, template), inFolder, answers),
 					new Promise<never>((_, reject) => {
 						timer = setTimeout(() => reject(invalid('The template did not finish within ten seconds.')), RENDER_LIMIT_MS);
 					}),
 				]);
 			} catch (error: unknown) {
 				// Templater's own message can quote anything in the vault, so it stays here.
-				throw error instanceof ApiError ? error : invalid('Templater could not run this template. The user can see why by using it in Obsidian.');
+				throw error instanceof ApiError ? error : invalid('Templater could not run this template. It may expect another path, title, or answer. The user can see why by using it in Obsidian.');
 			} finally {
 				clearTimeout(timer);
 			}

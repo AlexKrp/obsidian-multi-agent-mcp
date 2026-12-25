@@ -195,6 +195,14 @@ describe('the tool list', () => {
 		expect(JSON.stringify(tools.map(({ inputSchema }) => inputSchema))).not.toMatch(/percent-encoded|\/v1\//);
 	});
 
+	it('fits a note with empty properties and dates, which the client checks', async () => {
+		const { changes, connect } = await setUp();
+		await changes.mock.vault.create('Dated.md', '---\ndue:\ncreated: 2026-12-25\nlist: [a, null]\n---\nText');
+		const { call, open } = await connect();
+		const session = await open();
+		expect((await call('read_note', { session, path: 'Dated.md' })).data['properties']).toEqual({ due: null, created: '2026-12-25', list: ['a', null] });
+	});
+
 	it('is self-contained: every reference resolves inside its own schema', async () => {
 		const { tools } = await (await setUp()).connect();
 		for (const { inputSchema, outputSchema } of tools) {

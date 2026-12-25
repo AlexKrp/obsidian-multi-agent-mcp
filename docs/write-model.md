@@ -69,7 +69,9 @@ certain, because a missed heading would delete text: use `replace_text` there. L
 stay as the note has them.
 
 `create_from_template` runs the template while planning, so the diff shows its result and apply writes exactly that.
-It needs the "Templates" switch. What a template may do is in [security.md](security.md#templates-are-programs).
+It needs the "Templates" switch. A template that asks something (`tp.system.prompt` or `suggester`) is refused with the
+question and its choices in `recovery`; plan again with `answers`, by question. One question comes at a time, and two
+questions with the same text get the same answer. What a template may do is in [security.md](security.md#templates-are-programs).
 
 Changing several notes takes several plans. Undoing `create_file` leaves the folders it made.
 
