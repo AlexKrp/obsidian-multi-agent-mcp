@@ -113,7 +113,7 @@ export async function openChanges(options: {
 }
 
 export function caller(
-	options: { readonly role?: string; readonly session?: string; readonly features?: readonly FeatureId[]; readonly scopes?: readonly Scope[] } = {},
+	options: { readonly role?: string; readonly session?: string; readonly features?: readonly FeatureId[]; readonly scopes?: readonly Scope[]; readonly folder?: string } = {},
 ): ChangeCaller {
 	return {
 		actor: {
@@ -124,6 +124,7 @@ export function caller(
 			sessionId: null,
 		},
 		scopes: options.scopes ?? ROLE_SCOPES.writer,
+		limit: options.folder === undefined ? null : { folder: options.folder, why: 'opener' },
 		gate: { enabled: options.features ?? ['changes', 'delete'], dependencies: NO_DEPENDENCIES },
 		requestId: 'req_1',
 		deadlineAtMs: Number.POSITIVE_INFINITY,

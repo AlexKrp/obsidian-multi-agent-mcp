@@ -232,6 +232,13 @@
               "null"
             ],
             "description": "ISO 8601, or null when it does not expire. A session's moves forward with each request."
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The only folder this session can change notes in. Null is no limit."
           }
         },
         "required": [
@@ -239,7 +246,8 @@
           "label",
           "tier",
           "scopes",
-          "expires_at"
+          "expires_at",
+          "folder"
         ]
       },
       "CapabilityReport": {
@@ -2094,6 +2102,20 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "What to call this session, such as \"lead\" or \"research-2\". Shown to the user and journalled as an untrusted hint; it decides nothing."
+          },
+          "rights": {
+            "type": "string",
+            "enum": [
+              "read",
+              "write"
+            ],
+            "description": "\"read\" for a session that cannot change notes. Left out: everything the role credential holds, or \"read\" when a session opens this one for another agent. Such a session never deletes."
+          },
+          "folder": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Changes are only possible in this folder. Needs rights to be \"write\". Reading is not limited.",
+            "example": "Projects/Roadmap"
           }
         },
         "additionalProperties": false
@@ -3076,6 +3098,13 @@
               "type": "string"
             }
           },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The only folder it can change notes in. Null is no limit."
+          },
           "expires_at": {
             "type": "string",
             "description": "ISO 8601. Moves forward with each request, up to the expiry of the role credential."
@@ -3091,6 +3120,7 @@
           "label",
           "name",
           "scopes",
+          "folder",
           "expires_at",
           "token"
         ]
@@ -3443,7 +3473,7 @@
           "sessions"
         ],
         "summary": "Open a session with a role credential.",
-        "description": "Send the role credential the user created in settings, once, and use the returned token from then on. Every other route except GET /v1/capabilities needs a session. One session per agent: limits and the audit journal are kept per session. A session has the scopes of its role, ends after one hour unused or when the plugin reloads, and dies with its role credential.",
+        "description": "Send the role credential the user created in settings, once, and use the returned token from then on. Every other route except GET /v1/capabilities needs a session. One session per agent: limits and the audit journal are kept per session. A session has the scopes of its role, ends after one hour unused or when the plugin reloads, and dies with its role credential. Send a session token instead of the role credential to open a session for another agent, with the same rights or fewer. It ends with the session that opened it, and cannot open others.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3466,7 +3496,7 @@
             }
           },
           "400": {
-            "description": "A body that is not valid JSON, or a name that is too long. One of: INVALID_ARGUMENT.",
+            "description": "A body that is not valid JSON, a name that is too long, a bad folder, or a folder without rights \"write\". One of: INVALID_ARGUMENT, INVALID_PATH.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3476,7 +3506,17 @@
             }
           },
           "401": {
-            "description": "The token is not a live role credential. One of: AUTH_REQUIRED.",
+            "description": "The token is not a live role credential or session. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "More rights than the caller may pass on, or a session that was itself opened by one. One of: PERMISSION_DENIED.",
             "content": {
               "application/json": {
                 "schema": {

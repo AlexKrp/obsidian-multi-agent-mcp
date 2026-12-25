@@ -99,5 +99,7 @@ describe('what an answer costs', () => {
 			} while (cursor !== undefined);
 			expect(seen.size).toBeGreaterThan(2);
 		},
+		// Reads every note several times. It is about the pages, not the time, and a busy computer needs longer.
+		20_000,
 	);
 });

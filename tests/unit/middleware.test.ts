@@ -179,7 +179,7 @@ function identityWith(scopes: readonly Scope[]): CallerIdentity {
 	return Object.freeze({
 		credentialId: 'cred_test',
 		label: 'test agent',
-		tier: 'session' as const, parentId: 'cred_parent', expiresAt: null,
+		tier: 'session' as const, parentId: 'cred_parent', expiresAt: null, limit: null,
 		scopes: Object.freeze([...scopes]),
 	});
 }

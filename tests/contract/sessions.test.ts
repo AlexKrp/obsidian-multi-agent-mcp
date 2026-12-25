@@ -15,6 +15,7 @@ interface SessionBody {
 	readonly parent_id: string;
 	readonly name: string | null;
 	readonly scopes: readonly string[];
+	readonly folder: string | null;
 	readonly expires_at: string;
 	readonly token: string;
 }
@@ -116,6 +117,27 @@ describe('scopes', () => {
 	});
 });
 
+describe('a session opened with a session', () => {
+	it('holds what its opener passed on, and says so', async () => {
+		const { post, get, open, journal, store } = await appWithRole('writer');
+		const lead = await open('lead');
+		const response = await post('/v1/sessions', lead.token, { name: 'w1', rights: 'write', folder: 'Projects/X/' });
+		expect(response.status).toBe(201);
+		const { data } = (await response.json()) as { data: SessionBody };
+		expect(data).toMatchObject({ folder: 'Projects/X', parent_id: lead.parent_id });
+		expect(data.scopes).not.toContain('vault:delete');
+		expect((await readSuccess<{ caller: unknown }>(await get('/v1/capabilities', data.token))).data.caller).toMatchObject({ folder: 'Projects/X', scopes: data.scopes });
+		expect(journal.query({ limit: 1, operation: 'session_opened' }).entries[0]?.detail).toMatchObject({ opened_by: lead.credential_id, folder: 'Projects/X' });
+
+		await readFailure(await post('/v1/sessions', data.token, {}), 403, 'PERMISSION_DENIED');
+		await readFailure(await post('/v1/sessions', lead.token, { folder: 'Projects' }), 400, 'INVALID_ARGUMENT');
+		await readFailure(await post('/v1/sessions', lead.token, { rights: 'write', folder: '../x' }), 400, 'INVALID_PATH');
+		store.end(lead.credential_id);
+		await readFailure(await post('/v1/sessions', lead.token, {}), 401, 'AUTH_REQUIRED');
+		await readFailure(await get(NOTE, data.token), 401, 'AUTH_REQUIRED');
+	});
+});
+
 describe('revoking the role credential', () => {
 	it('ends every session it opened on their next request', async () => {
 		const { store, credential, roleToken, get, post, open } = await appWithRole();
@@ -154,10 +176,9 @@ describe('the login check', () => {
 		expect(JSON.stringify(entry)).not.toContain(roleToken);
 	});
 
-	it('does not let a session open another', async () => {
-		const { post, open } = await appWithRole();
-		const { token } = await open();
-		const body = await readFailure(await post('/v1/sessions', token, {}), 401, 'AUTH_REQUIRED');
+	it('opens no session for a token it does not know', async () => {
+		const { post } = await appWithRole();
+		const body = await readFailure(await post('/v1/sessions', 'aic_wrong', {}), 401, 'AUTH_REQUIRED');
 		expect(body.error.recovery?.action).toBe('mint_credential');
 	});
 

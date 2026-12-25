@@ -575,7 +575,7 @@ const CALLER_WITHOUT_METADATA_READ = {
 			Promise.resolve({
 				credentialId: 'cred_narrow',
 				label: 'narrow agent',
-				tier: 'session' as const, parentId: 'cred_parent', expiresAt: null,
+				tier: 'session' as const, parentId: 'cred_parent', expiresAt: null, limit: null,
 				scopes: SCOPES.filter((scope) => scope !== 'metadata:read'),
 			}),
 	},

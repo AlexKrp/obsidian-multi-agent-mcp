@@ -66,6 +66,7 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 
 import type { Scope } from '../../core/auth/scopes.js';
 import { isScope, SCOPES } from '../../core/auth/scopes.js';
+import { requireScopes, type SessionLimit } from '../../core/auth/session-limit.js';
 import { NO_DEPENDENCIES, type DependencyStatus } from '../../core/dependencies.js';
 import { REQUEST_DEADLINE_MS_CEILING, REQUEST_DEADLINE_MS_DEFAULT } from '../../core/limits.js';
 import { requireFeature, type GateContext } from '../../core/features/gate.js';
@@ -132,6 +133,8 @@ export interface CallerIdentity {
 	readonly scopes: readonly Scope[];
 	/** Epoch milliseconds, or null when it does not expire. */
 	readonly expiresAt: number | null;
+	/** What a session may not do although its credential may. */
+	readonly limit: SessionLimit | null;
 }
 
 /**
@@ -223,6 +226,7 @@ export const ANONYMOUS_CALLER: CallerIdentity = Object.freeze({
 	tier: null,
 	scopes: Object.freeze([...SCOPES]),
 	expiresAt: null,
+	limit: null,
 });
 
 /** Who a public route sees when the token is missing or unusable: nobody, holding nothing. */
@@ -300,7 +304,7 @@ export interface CheckRequirement {
 	 * Which kind of credential the route takes. Absent means `session`, so a route that says
 	 * nothing is protected.
 	 */
-	readonly credential?: 'session' | 'role' | 'optional';
+	readonly credential?: 'session' | 'role' | 'role_or_session' | 'optional';
 	/** The body ceiling for this route. Absent means the published `max_request_body_bytes`. */
 	readonly maxBodyBytes?: number;
 }
@@ -517,10 +521,11 @@ function authenticateStep(services: CheckServices): CheckStep {
 				run.identity ??= UNIDENTIFIED_CALLER;
 				return;
 			}
-			if (run.identity !== null && (run.identity.tier === 'scoped') === (needs === 'role')) {
+			const tier = run.identity?.tier ?? null;
+			if (needs === 'role_or_session' ? tier !== null : run.identity !== null && (tier === 'scoped') === (needs === 'role')) {
 				return;
 			}
-			throw needs === 'role' ? roleRequired() : sessionRequired(run.requirement.transport);
+			throw needs !== 'session' ? roleRequired() : sessionRequired(run.requirement.transport);
 		},
 	};
 }
@@ -646,22 +651,7 @@ function scopeStep(): CheckStep {
 		run(run) {
 			const identity = run.identity ?? missingEstablishment('authenticate', run.begun.requestId);
 			const required = unionScopes(run.requirement.scopes, run.featureScopes);
-			const missing = required.filter((scope) => !identity.scopes.includes(scope));
-			if (missing.length === 0) {
-				return;
-			}
-			throw new ApiError(
-				'PERMISSION_DENIED',
-				`This credential does not hold ${missing.length === 1 ? 'the scope' : 'the scopes'} ${missing.join(', ')}.`,
-				{
-					retryable: false,
-					recovery: {
-						action: 'mint_credential',
-						parameters: { scopes: missing },
-					},
-					details: { missing_scopes: missing },
-				},
-			);
+			requireScopes(required, identity.scopes, identity.limit);
 		},
 	};
 }

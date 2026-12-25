@@ -18,7 +18,7 @@ const TAKES_INPUT = Object.entries(buildOpenApiDocument().paths ?? {}).flatMap((
 );
 
 /** Opening a session is the one thing that takes a role credential. */
-const ROLE = { credentialId: 'cred_1', parentId: null, label: 'team', tier: 'scoped', scopes: [], expiresAt: null } as const;
+const ROLE = { credentialId: 'cred_1', parentId: null, label: 'team', tier: 'scoped', scopes: [], expiresAt: null, limit: null } as const;
 
 const ask = async (path: string, method: string, body: object | null, query = ''): Promise<Response> =>
 	appWithMockVault({}, path === '/v1/sessions' ? { auth: { identify: () => Promise.resolve(ROLE) } } : {}).app.request(`${path}${query}`, {

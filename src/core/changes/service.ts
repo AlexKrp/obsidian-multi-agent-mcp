@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 
 import { ApiError } from '../../errors.js';
 import type { Scope } from '../auth/scopes.js';
+import { requireFolder, requireScopes, type SessionLimit } from '../auth/session-limit.js';
 import { requireFeature, type GateContext } from '../features/gate.js';
 import type { JournalActor } from '../journal.js';
 import { isInside } from '../vault/paths.js';
@@ -35,6 +36,7 @@ const BUSY_RETRY_MS = 250;
 export interface ChangeCaller {
 	readonly actor: JournalActor;
 	readonly scopes: readonly Scope[];
+	readonly limit: SessionLimit | null;
 	readonly gate: GateContext;
 	readonly requestId: string;
 	readonly deadlineAtMs: number;
@@ -147,7 +149,7 @@ export class ChangeService {
 		const { path, expectedRevision, operation } = request;
 		const asked = JSON.stringify([caller.actor.actorId, path, expectedRevision, operation]);
 		const key = `request:${createHash('sha256').update(asked).digest('hex')}`;
-		requireScope(OPERATION_SCOPES[operation.type], caller.scopes);
+		requireScopes([OPERATION_SCOPES[operation.type]], caller.scopes, caller.limit);
 		try {
 			const { effect } = await this.prepare(request, caller);
 			const linkedFrom = effect.to === null ? 0 : await this.deps.linkedFrom(path);
@@ -185,7 +187,9 @@ export class ChangeService {
 				throw this.planGone(change);
 			}
 			this.requireAvailable(plan.operation, caller.gate);
-			requireScope(plan.scope, caller.scopes);
+			requireScopes([plan.scope], caller.scopes, caller.limit);
+			// The plan may be another session's.
+			requireFolder([plan.path, plan.to], caller.limit);
 			this.refuseTemplateChange(plan, caller.gate);
 			const record = await this.commit(plan, {
 				change,
@@ -261,7 +265,7 @@ export class ChangeService {
 		if (agent !== undefined && done.to === null && done.before === null) {
 			// Undoing a create, or somebody's undo of a delete, is a delete.
 			requireFeature('delete', agent.gate);
-			requireScope(OPERATION_SCOPES.delete_file, agent.scopes);
+			requireScopes([OPERATION_SCOPES.delete_file], agent.scopes, agent.limit);
 		}
 		const newText = done.to !== null || done.before === null ? null : await this.deps.history.text(done.before);
 		if (done.to === null && done.before !== null && newText === null) {
@@ -275,6 +279,7 @@ export class ChangeService {
 			newText,
 		};
 		if (agent !== undefined) {
+			requireFolder([effect.path, effect.to], agent.limit);
 			this.refuseTemplateChange(effect, agent.gate);
 		}
 		const id = this.deps.newId();
@@ -310,12 +315,14 @@ export class ChangeService {
 		request: PlanRequest,
 		caller: ChangeCaller,
 	): Promise<{ readonly effect: Effect; readonly diff: NoteDiff }> {
-		const { type } = request.operation;
+		const { operation } = request;
+		const { type } = operation;
 		this.requireAvailable(type, caller.gate);
 		requireNotePath(request.path, type === 'create_file' || type === 'create_from_template');
+		requireFolder([request.path, operation.type === 'move_file' ? operation.to_path : null], caller.limit);
 		if (type === 'create_from_template') {
 			// A template is a program, so even a plan needs the right to create.
-			requireScope(OPERATION_SCOPES.create_from_template, caller.scopes);
+			requireScopes([OPERATION_SCOPES.create_from_template], caller.scopes, caller.limit);
 		}
 		const worked = await this.effectOf(request);
 		this.refuseTemplateChange(worked.effect, caller.gate);
@@ -567,16 +574,6 @@ export function journalUnavailable(message?: string): ApiError {
 		message ?? 'Changes cannot be recorded, so none are made. The user can see why in Obsidian settings → Agentic Obsidian.',
 		{ retryable: false, recovery: { action: 'ask_user_to_check_change_history' } },
 	);
-}
-
-function requireScope(scope: Scope, held: readonly Scope[]): void {
-	if (!held.includes(scope)) {
-		throw new ApiError('PERMISSION_DENIED', `This credential does not hold the scope ${scope}.`, {
-			retryable: false,
-			recovery: { action: 'mint_credential', parameters: { scopes: [scope] } },
-			details: { missing_scopes: [scope] },
-		});
-	}
 }
 
 /** Characters some system refuses in a file name, or that break a link to the note. */

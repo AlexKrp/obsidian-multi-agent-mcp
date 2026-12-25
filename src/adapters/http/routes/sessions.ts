@@ -9,6 +9,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 
 import { success } from '../../../core/envelope.js';
+import { normalizeVaultPath } from '../../../core/vault/paths.js';
 import { ApiError } from '../../../errors.js';
 import type { ResolvedAppServices } from '../app.js';
 import { errorRefusal, jsonBody, readonlyArray, successEnvelope } from '../schema.js';
@@ -21,6 +22,15 @@ const requestSchema = z
 				'What to call this session, such as "lead" or "research-2". Shown to the user and ' +
 				'journalled as an untrusted hint; it decides nothing.',
 		}),
+		rights: z.enum(['read', 'write']).optional().openapi({
+			description:
+				'"read" for a session that cannot change notes. Left out: everything the role credential holds, or ' +
+				'"read" when a session opens this one for another agent. Such a session never deletes.',
+		}),
+		folder: z.string().min(1).optional().openapi({
+			description: 'Changes are only possible in this folder. Needs rights to be "write". Reading is not limited.',
+			example: 'Projects/Roadmap',
+		}),
 	})
 	.openapi('OpenSessionRequest');
 
@@ -31,6 +41,7 @@ const sessionSchema = z
 		label: z.string().openapi({ description: "The role credential's label." }),
 		name: z.string().nullable(),
 		scopes: readonlyArray(z.string()),
+		folder: z.string().nullable().openapi({ description: 'The only folder it can change notes in. Null is no limit.' }),
 		expires_at: z.string().openapi({
 			description: 'ISO 8601. Moves forward with each request, up to the expiry of the role credential.',
 		}),
@@ -50,7 +61,9 @@ export const route = createRoute({
 		'Send the role credential the user created in settings, once, and use the returned token from ' +
 		'then on. Every other route except GET /v1/capabilities needs a session. One session per agent: ' +
 		'limits and the audit journal are kept per session. A session has the scopes of its role, ends ' +
-		'after one hour unused or when the plugin reloads, and dies with its role credential.',
+		'after one hour unused or when the plugin reloads, and dies with its role credential. ' +
+		'Send a session token instead of the role credential to open a session for another agent, with the same ' +
+		'rights or fewer. It ends with the session that opened it, and cannot open others.',
 	request: {
 		body: { required: true, content: { 'application/json': { schema: requestSchema } } },
 	},
@@ -59,8 +72,9 @@ export const route = createRoute({
 			description: 'The new session and its token.',
 			...jsonBody(successEnvelope(sessionSchema, 'SessionResponse')),
 		},
-		400: errorRefusal(400, ['INVALID_ARGUMENT'], 'A body that is not valid JSON, or a name that is too long.'),
-		401: errorRefusal(401, ['AUTH_REQUIRED'], 'The token is not a live role credential.'),
+		400: errorRefusal(400, ['INVALID_ARGUMENT', 'INVALID_PATH'], 'A body that is not valid JSON, a name that is too long, a bad folder, or a folder without rights "write".'),
+		401: errorRefusal(401, ['AUTH_REQUIRED'], 'The token is not a live role credential or session.'),
+		403: errorRefusal(403, ['PERMISSION_DENIED'], 'More rights than the caller may pass on, or a session that was itself opened by one.'),
 		413: errorRefusal(413, ['FILE_TOO_LARGE'], 'A body over the body limit.'),
 		415: errorRefusal(415, ['UNSUPPORTED_MEDIA_TYPE'], 'A Content-Type other than application/json.'),
 		429: errorRefusal(429, ['RATE_LIMITED'], 'The role credential has too many live sessions.'),
@@ -75,7 +89,7 @@ export function registerSessions(mount: RouteMount, services: ResolvedAppService
 			...route,
 			middleware: guardFor(
 				mount.chain,
-				{ ...coreRouteRequirement(), credential: 'role' },
+				{ ...coreRouteRequirement(), credential: 'role_or_session' },
 				mount.journal,
 				mount.environment,
 				'open_session',
@@ -86,10 +100,11 @@ export function registerSessions(mount: RouteMount, services: ResolvedAppService
 				throw new ApiError('INTERNAL_ERROR', 'No session store is composed into this app.', { retryable: false });
 			}
 			const caller = c.get('caller');
-			const { session, token } = services.sessions.open(
-				caller.identity.credentialId,
-				c.req.valid('json').name ?? null,
-			);
+			const { name, rights, folder } = c.req.valid('json');
+			const { session, token } = services.sessions.open(caller.identity.credentialId, name ?? null, {
+				rights,
+				folder: folder === undefined ? undefined : normalizeVaultPath(folder.replace(/\/$/, ''), services.pathNormaliser, 'open_session'),
+			});
 
 			mount.journal.append(
 				{
@@ -100,7 +115,7 @@ export function registerSessions(mount: RouteMount, services: ResolvedAppService
 					),
 					path: null,
 					result: 'accepted',
-					detail: { request_id: caller.requestId, credential_label: session.label, session_name: session.name },
+					detail: { request_id: caller.requestId, credential_label: session.label, session_name: session.name, opened_by: session.openedBy, folder: session.limit?.folder ?? null },
 				},
 				mount.environment.now(),
 			);
@@ -113,6 +128,7 @@ export function registerSessions(mount: RouteMount, services: ResolvedAppService
 						label: session.label,
 						name: session.name,
 						scopes: session.scopes,
+						folder: session.limit?.folder ?? null,
 						expires_at: new Date(session.expiresAt).toISOString(),
 						token,
 					},

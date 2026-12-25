@@ -32,6 +32,75 @@ function storeAt(startMs = 1_000) {
 	return { store, clock, saved: () => saved };
 }
 
+describe('a session opened for another agent', () => {
+	const WRITER = { label: 'team', role: 'writer', neverExpires: false } as const;
+	const team = async () => {
+		const at = storeAt();
+		const role = (await at.store.createRole(WRITER)).credential.id;
+		return { ...at, role, lead: at.store.open(role, 'lead').session.id };
+	};
+	const code = (act: () => unknown): unknown => {
+		try {
+			return act();
+		} catch (error: unknown) {
+			return (error as ApiError).code;
+		}
+	};
+
+	it('reads only unless told otherwise, and never deletes', async () => {
+		const { store, lead } = await team();
+		expect(store.open(lead, null).session).toMatchObject({ openedBy: lead, scopes: ROLE_SCOPES.reader, limit: { folder: null, why: 'opener' } });
+		const { scopes } = store.open(lead, null, { rights: 'write' }).session;
+		expect(scopes).toEqual(ROLE_SCOPES.writer.filter((scope) => scope !== 'vault:delete'));
+	});
+
+	it('never gets more than its opener has', async () => {
+		const { store, role } = await team();
+		const reading = store.open(role, null, { rights: 'read' }).session;
+		expect(reading).toMatchObject({ scopes: ROLE_SCOPES.reader, limit: { why: 'own' } });
+		expect(code(() => store.open(reading.id, null, { rights: 'write' }))).toBe('PERMISSION_DENIED');
+		const reader = (await store.createRole(READER)).credential.id;
+		expect(code(() => store.open(reader, null, { rights: 'write' }))).toBe('PERMISSION_DENIED');
+
+		const inFolder = store.open(role, null, { rights: 'write', folder: 'Projects/X' }).session.id;
+		expect(store.open(inFolder, null, { rights: 'write' }).session.limit).toEqual({ folder: 'Projects/X', why: 'opener' });
+		expect(store.open(inFolder, null, { rights: 'write', folder: 'projects/x/Sub' }).session.limit?.folder).toBe('projects/x/Sub');
+		for (const folder of ['Projects', 'Projects/X2', 'Other']) {
+			expect(code(() => store.open(inFolder, null, { rights: 'write', folder }))).toBe('PERMISSION_DENIED');
+		}
+		expect(code(() => store.open(inFolder, null, { folder: 'Projects/X' }))).toBe('INVALID_ARGUMENT');
+	});
+
+	it('opens no others', async () => {
+		const { store, lead } = await team();
+		expect(code(() => store.open(store.open(lead, null, { rights: 'write' }).session.id, null))).toBe('PERMISSION_DENIED');
+	});
+
+	it('keeps its opener alive by working, and ends with it', async () => {
+		const { store, clock, role, lead } = await team();
+		const { session, token } = store.open(lead, null);
+		for (let half = 0; half < 4; half += 1) {
+			clock.now += SESSION_IDLE_MS / 2;
+			expect(await store.identify(token)).not.toBeNull();
+		}
+		expect(store.sessions().map(({ id }) => id)).toEqual([lead, session.id]);
+		store.end(lead);
+		expect(store.identifySession(role, session.id)?.tier).toBe('scoped');
+		expect(await store.identify(token)).toBeNull();
+	});
+
+	it('gives way before its opener does', async () => {
+		const { store, clock, role, lead } = await team();
+		for (let opened = 1; opened < MAX_SESSIONS_PER_ROLE; opened += 1) {
+			clock.now += 1;
+			store.identifySession(role, store.open(lead, null).session.id);
+		}
+		clock.now += SESSION_STALE_MS;
+		store.open(role, null);
+		expect(store.sessions().map(({ id }) => id)).toContain(lead);
+	});
+});
+
 describe('sessions', () => {
 	it('ends an hour after its last use, not after it opened', async () => {
 		const { store, clock } = storeAt();

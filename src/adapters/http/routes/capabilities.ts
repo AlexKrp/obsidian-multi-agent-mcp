@@ -205,6 +205,7 @@ const callerSchema = z
 		expires_at: z.string().nullable().openapi({
 			description: 'ISO 8601, or null when it does not expire. A session\'s moves forward with each request.',
 		}),
+		folder: z.string().nullable().openapi({ description: 'The only folder this session can change notes in. Null is no limit.' }),
 	})
 	.openapi('Caller');
 
@@ -336,6 +337,7 @@ function capabilityData(services: ResolvedAppServices, caller: CallerState) {
 			tier: caller.identity.tier,
 			scopes: caller.identity.scopes,
 			expires_at: caller.identity.expiresAt === null ? null : new Date(caller.identity.expiresAt).toISOString(),
+			folder: caller.identity.limit?.folder ?? null,
 		},
 	};
 }

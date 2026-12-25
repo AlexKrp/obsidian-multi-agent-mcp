@@ -62,6 +62,13 @@
                 "type": "string"
               }
             },
+            "folder": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The only folder it can change notes in. Null is no limit."
+            },
             "expires_at": {
               "type": "string",
               "description": "ISO 8601. Moves forward with each request, up to the expiry of the role credential."
@@ -73,6 +80,7 @@
             "label",
             "name",
             "scopes",
+            "folder",
             "expires_at"
           ]
         },
@@ -394,6 +402,13 @@
                 "null"
               ],
               "description": "ISO 8601, or null when it does not expire. A session's moves forward with each request."
+            },
+            "folder": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The only folder this session can change notes in. Null is no limit."
             }
           },
           "required": [
@@ -401,7 +416,8 @@
             "label",
             "tier",
             "scopes",
-            "expires_at"
+            "expires_at",
+            "folder"
           ]
         },
         "ResponseMeta": {

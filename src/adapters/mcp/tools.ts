@@ -51,6 +51,7 @@ const TOOL_TEXTS: readonly ToolText[] = [
 			'user will see, such as "research-2". Pass data.credential_id as "session" on every later call. Every ' +
 			'agent, subagents included, has its own: never hand one over.',
 		session: 'none',
+		without: ['rights', 'folder'],
 		acts: true,
 		wording: { name: 'What the user sees, such as "research-2".' },
 	},

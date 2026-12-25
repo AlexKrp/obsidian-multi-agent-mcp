@@ -313,6 +313,7 @@ function callerOf(state: CallerState, request: Request, services: ResolvedAppSer
 	return {
 		actor: actorOf(state.identity, request),
 		scopes: state.identity.scopes,
+		limit: state.identity.limit,
 		gate: { enabled: services.features.enabled(), dependencies: services.features.dependencies() },
 		requestId: state.requestId,
 		deadlineAtMs: state.deadlineAtMs,

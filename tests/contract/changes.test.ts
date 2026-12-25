@@ -4,13 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Scope } from '../../src/core/auth/scopes.js';
 import { ROLE_SCOPES } from '../../src/core/auth/credentials.js';
+import { OPERATION_SCOPES } from '../../src/core/changes/operations.js';
 import { PLAN_LIFETIME_MS } from '../../src/core/changes/service.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { MAX_CHANGE_BODY_BYTES, MAX_REQUEST_BODY_BYTES } from '../../src/core/limits.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
 import type { FeatureId } from '../../src/toggles.js';
 import type { MockFileFixture } from '../mocks/obsidian.js';
-import { openChanges, type Changes } from '../support/changes-harness.js';
+import { caller, openChanges, type Changes } from '../support/changes-harness.js';
+import type { Operation } from '../../src/core/changes/operations.js';
 import { appWithMockVault, portsOver, readFailure, readSuccess } from './fixtures.js';
 
 const TEXT = '# Alpha\none\n\n## Tasks\n- a\n';
@@ -50,7 +52,7 @@ async function setUp(options: Options = {}) {
 			identify: () =>
 				Promise.resolve({
 					credentialId: `sess_of_${role.id}`, parentId: role.id, label: 'team', tier: 'session',
-					scopes: scopes.held, expiresAt: null,
+					scopes: scopes.held, expiresAt: null, limit: null,
 				}),
 		},
 	});
@@ -414,6 +416,69 @@ describe('who may change notes', () => {
 		await readFailure(await post('plan', planBody(APPEND)), 503, 'JOURNAL_UNAVAILABLE');
 		const report = await readSuccess<{ features: { id: string; unavailable_reason: string | null }[] }>(await app.request('/v1/capabilities'));
 		expect(report.data.features.find(({ id }) => id === 'changes')?.unavailable_reason).toBe('JOURNAL_UNAVAILABLE');
+	});
+});
+
+describe('a session limited to one folder', () => {
+	const IN = 'Projects/X/A.md';
+	const OUT = 'Projects/X2/B.md';
+	const limited = caller({ session: 'sess_2', folder: 'projects/x' });
+	const free = caller({ session: 'sess_1' });
+	const start = async () => {
+		const changes = await openChanges({ files: [{ path: IN, content: TEXT }, { path: OUT, content: TEXT }] });
+		const { service } = changes;
+		const text = (path: string): string | null => changes.text(path);
+		const at = (path: string, operation: Operation) => ({ path, expectedRevision: text(path) === null ? null : revisionOf(TEXT), operation });
+		const denied = async (act: Promise<unknown>): Promise<void> => {
+			await expect(act).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { folder: 'projects/x' }, recovery: { action: 'report_to_orchestrator' } });
+			expect([text(IN), text(OUT), text('New.md')]).toEqual([TEXT, TEXT, null]);
+		};
+		return { service, text, at, denied };
+	};
+	const OPERATIONS: readonly (readonly [string, Operation])[] = [
+		['New.md', { type: 'create_file', content: 'x' }],
+		['New.md', { type: 'create_from_template', template: 'T.md', answers: undefined }],
+		[OUT, { type: 'replace_file', content: 'x' }],
+		[OUT, { type: 'append_to_section', heading: ['Alpha'], content: 'x' }],
+		[OUT, { type: 'replace_section', heading: ['Tasks'], content: 'x' }],
+		[OUT, { type: 'insert_before', heading: ['Tasks'], content: 'x' }],
+		[OUT, { type: 'insert_after', heading: ['Tasks'], content: 'x' }],
+		[OUT, { type: 'replace_text', find: 'one', replace: 'x', expected_count: 1 }],
+		[OUT, { type: 'set_properties', properties: { a: 1 } }],
+		[OUT, { type: 'remove_properties', names: ['a'] }],
+		[OUT, { type: 'delete_file' }],
+		[OUT, { type: 'move_file', to_path: 'Projects/X/B.md' }],
+		[IN, { type: 'move_file', to_path: 'New.md' }],
+	];
+
+	it('covers every operation', () => {
+		expect(new Set(OPERATIONS.map(([, { type }]) => type))).toEqual(new Set(Object.keys(OPERATION_SCOPES)));
+	});
+
+	it.each(OPERATIONS)('refuses a change to %s: %o', async (path, operation) => {
+		const { service, at, denied } = await start();
+		const features = { ...limited, gate: { enabled: ['changes', 'delete', 'templates'] as const, dependencies: { ...NO_DEPENDENCIES, templater: true } } };
+		await denied(service.plan(at(path, operation), features));
+		await denied(service.change(at(path, operation), features));
+	});
+
+	it('refuses to apply a plan another session made, and to undo a change outside', async () => {
+		const { service, text, at, denied } = await start();
+		const append: Operation = { type: 'append_to_section', heading: ['Alpha'], content: 'x' };
+		const plan = await service.plan(at(OUT, append), free);
+		await denied(service.apply(plan.change, 'k1', limited));
+		const moved = await service.plan(at(IN, { type: 'move_file', to_path: 'New.md' }), free);
+		await denied(service.apply(moved.change, 'k2', limited));
+
+		await service.apply(moved.change, 'k3', free);
+		await expect(service.undo(moved.change, 'k4', limited)).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+		expect(text('New.md')).toBe(TEXT);
+	});
+
+	it('changes notes in it, and moves them within it', async () => {
+		const { service, text, at } = await start();
+		await service.change(at(IN, { type: 'move_file', to_path: 'Projects/X/Sub/A.md' }), limited);
+		expect(text('Projects/X/Sub/A.md')).toBe(TEXT);
 	});
 });
 

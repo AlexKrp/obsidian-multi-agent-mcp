@@ -656,7 +656,7 @@ describe('GET /v1/note/links', () => {
 		// reads the note's own bytes: the question asked is about the graph.
 		const withScopes = (scopes: readonly (typeof SCOPES)[number][]) => ({
 			identify: (): Promise<CallerIdentity | null> =>
-				Promise.resolve({ credentialId: 'cred_narrow', label: 'narrow', tier: 'session' as const, parentId: 'cred_parent', expiresAt: null, scopes }),
+				Promise.resolve({ credentialId: 'cred_narrow', label: 'narrow', tier: 'session' as const, parentId: 'cred_parent', expiresAt: null, limit: null, scopes }),
 		});
 
 		for (const scopes of [[], ['metadata:read'], ['vault:read'], ['links:read']] as const) {
@@ -673,7 +673,7 @@ describe('GET /v1/note/links', () => {
 		const identity: CallerIdentity = {
 			credentialId: 'cred_reader',
 			label: 'reader',
-			tier: 'session', parentId: 'cred_parent', expiresAt: null,
+			tier: 'session', parentId: 'cred_parent', expiresAt: null, limit: null,
 			scopes: ['vault:read', 'links:read'],
 		};
 		const { app, journal, mock } = appWithMockVault(vault(), {

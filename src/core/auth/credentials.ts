@@ -13,8 +13,11 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { ApiError } from '../../errors.js';
 import { isScope, type Scope } from './scopes.js';
+import { requireFolder, requireScopes, type SessionLimit } from './session-limit.js';
 
 export type Role = 'reader' | 'writer';
+/** What a session asks for. `write` is everything the one who opens it may pass on. */
+export type Rights = 'read' | 'write';
 
 const READER_SCOPES: readonly Scope[] = ['vault:read', 'metadata:read', 'search:read', 'links:read'];
 
@@ -55,6 +58,8 @@ export interface CredentialIdentity {
 	readonly tier: 'scoped' | 'session';
 	readonly scopes: readonly Scope[];
 	readonly expiresAt: number | null;
+	/** What this session may not do although its credential may. Null when it may do all of it. */
+	readonly limit: SessionLimit | null;
 }
 
 /** One live session, as the settings tab shows it. */
@@ -65,7 +70,10 @@ export interface LiveSession {
 	readonly label: string;
 	/** What the client called itself. An untrusted hint, never used to decide anything. */
 	readonly name: string | null;
+	/** The session of the agent that opened this one for another agent. Null when it was opened with the role. */
+	readonly openedBy: string | null;
 	readonly scopes: readonly Scope[];
+	readonly limit: SessionLimit | null;
 	readonly openedAt: number;
 	readonly lastUsedAt: number;
 	readonly expiresAt: number;
@@ -79,6 +87,9 @@ interface StoredSession {
 	readonly tokenHash: string;
 	readonly parentId: string;
 	readonly name: string | null;
+	readonly openedBy: string | null;
+	readonly rights: Rights;
+	readonly folder: string | null;
 	readonly openedAt: number;
 	lastUsedAt: number;
 	reads: number;
@@ -196,19 +207,50 @@ export class CredentialStore {
 	}
 
 	/**
-	 * Open a session for a role credential. At the cap, the stalest session is ended to make room.
+	 * Open a session with a role credential, or with a session, for another agent. The second kind never
+	 * holds more than the first, cannot delete, opens no others, and ends with it. At the cap, the
+	 * stalest session is ended to make room.
 	 *
-	 * @throws ApiError `AUTH_REQUIRED` when the role was revoked after the login check, and
-	 * `RATE_LIMITED` when it already has as many live sessions as it may and all are in use.
+	 * @throws ApiError `AUTH_REQUIRED` when the opener ended after the login check, `PERMISSION_DENIED`
+	 * when it asks for more than it may pass on, and `RATE_LIMITED` when its role already has as many live
+	 * sessions as it may and all are in use.
 	 */
-	open(roleId: string, name: string | null): { readonly session: LiveSession; readonly token: string } {
-		const role = this.liveRole(roleId);
-		if (role === undefined) {
-			throw new ApiError('AUTH_REQUIRED', 'This role credential is no longer valid.');
+	open(
+		openerId: string,
+		name: string | null,
+		asked: { readonly rights?: Rights | undefined; readonly folder?: string | undefined } = {},
+	): { readonly session: LiveSession; readonly token: string } {
+		const [opener, itsRole] = this.live().find(([each]) => each.id === openerId) ?? [null, this.liveRole(openerId)];
+		if (itsRole === undefined) {
+			throw new ApiError('AUTH_REQUIRED', 'This credential is no longer valid.');
+		}
+		const role = itsRole;
+		const roleId = role.id;
+		const openerLimit = opener === null ? null : this.describe(opener, role).limit;
+		if (opener !== null && opener.openedBy !== null) {
+			throw new ApiError('PERMISSION_DENIED', 'This session was opened for you by another agent, so it cannot open more. Ask that agent.', {
+				retryable: false,
+				recovery: { action: 'report_to_orchestrator' },
+			});
+		}
+		const rights = asked.rights ?? (opener === null ? 'write' : 'read');
+		if (asked.folder !== undefined && rights === 'read') {
+			throw new ApiError('INVALID_ARGUMENT', 'folder limits changes, not reading, so it needs rights to be "write".', {
+				retryable: false,
+				recovery: { action: 'correct_request_parameters', tool: 'open_session', parameters: { field: 'folder' } },
+			});
+		}
+		if (asked.rights === 'write') {
+			requireScopes(['vault:update'], opener === null ? role.scopes : this.scopesOf(opener, role), openerLimit);
+		}
+		const folder = asked.folder ?? (rights === 'write' ? (openerLimit?.folder ?? null) : null);
+		if (folder !== null) {
+			requireFolder([`${folder}/any`], openerLimit);
 		}
 		const now = this.now();
 		const siblings = this.sessions().filter((session) => session.parentId === roleId);
-		const [stalest] = [...siblings].sort((left, right) => left.lastUsedAt - right.lastUsedAt);
+		// Of two that are equally stale the newer one goes, because ending an opener ends its whole team.
+		const [stalest] = [...siblings].sort((left, right) => left.lastUsedAt - right.lastUsedAt || right.openedAt - left.openedAt);
 		if (stalest !== undefined && siblings.length >= MAX_SESSIONS_PER_ROLE) {
 			const retryAfterMs = stalest.lastUsedAt + SESSION_STALE_MS - now;
 			if (retryAfterMs <= 0) {
@@ -234,6 +276,9 @@ export class CredentialStore {
 			tokenHash: hashOf(token),
 			parentId: roleId,
 			name,
+			openedBy: opener?.id ?? null,
+			rights,
+			folder,
 			openedAt: now,
 			lastUsedAt: now,
 			reads: 0,
@@ -247,14 +292,15 @@ export class CredentialStore {
 			.write(this.storage.read().map((each) => (each.id === roleId ? { ...each, last_used_at: now } : each)))
 			.catch(() => undefined);
 
-		return { session: describe(session, role), token };
+		return { session: this.describe(session, role), token };
 	}
 
 	/** Every live session, oldest first. */
 	sessions(): readonly LiveSession[] {
-		return this.live().map(([session, role]) => describe(session, role));
+		return this.live().map(([session, role]) => this.describe(session, role));
 	}
 
+	/** Sessions it opened for other agents end with it. */
 	end(sessionId: string): void {
 		this.openSessions.delete(sessionId);
 	}
@@ -298,22 +344,57 @@ export class CredentialStore {
 					tier: 'scoped',
 					scopes: role.scopes,
 					expiresAt: role.expires_at,
+					limit: null,
 				};
 	}
 
 	private useSession(session: StoredSession, parent: RoleCredential): CredentialIdentity {
 		session.lastUsedAt = this.now();
-		const { id, parentId, label, scopes, expiresAt } = describe(session, parent);
-		return { credentialId: id, parentId, label, tier: 'session', scopes, expiresAt };
+		const opener = this.openSessions.get(session.openedBy ?? '');
+		if (opener !== undefined) {
+			// An agent that waits for its helpers is not idle.
+			opener.lastUsedAt = session.lastUsedAt;
+		}
+		const { id, parentId, label, scopes, expiresAt, limit } = this.describe(session, parent);
+		return { credentialId: id, parentId, label, tier: 'session', scopes, expiresAt, limit };
+	}
+
+	/** Worked out at every use, so a session never holds more than its opener does now. */
+	private scopesOf(session: StoredSession, role: RoleCredential): readonly Scope[] {
+		const opener = this.openSessions.get(session.openedBy ?? '');
+		const from = opener === undefined ? role.scopes : this.scopesOf(opener, role).filter((scope) => scope !== 'vault:delete');
+		return session.rights === 'read' ? from.filter((scope) => READER_SCOPES.includes(scope)) : from;
+	}
+
+	private describe(session: StoredSession, role: RoleCredential): LiveSession {
+		const { id, parentId, name, openedBy, folder, openedAt, lastUsedAt, reads, writes, lastNote } = session;
+		const scopes = this.scopesOf(session, role);
+		return {
+			id,
+			parentId,
+			label: role.label,
+			name,
+			openedBy,
+			scopes,
+			limit: folder === null && scopes.length === role.scopes.length ? null : { folder, why: openedBy === null ? 'own' : 'opener' },
+			openedAt,
+			lastUsedAt,
+			expiresAt: Math.min(lastUsedAt + SESSION_IDLE_MS, role.expires_at ?? Number.POSITIVE_INFINITY),
+			reads,
+			writes,
+			lastNote,
+		};
 	}
 
 	/** Live sessions with the role behind each one. Forgets the ones that ended. */
 	private live(): readonly (readonly [StoredSession, RoleCredential])[] {
 		const now = this.now();
 		const live: (readonly [StoredSession, RoleCredential])[] = [];
+		// An opener is always older than what it opened, so it is looked at first.
 		for (const session of this.openSessions.values()) {
 			const role = this.liveRole(session.parentId);
-			if (role === undefined || now >= session.lastUsedAt + SESSION_IDLE_MS) {
+			const orphaned = session.openedBy !== null && !this.openSessions.has(session.openedBy);
+			if (role === undefined || orphaned || now >= session.lastUsedAt + SESSION_IDLE_MS) {
 				this.openSessions.delete(session.id);
 			} else {
 				live.push([session, role]);
@@ -328,21 +409,4 @@ export class CredentialStore {
 			? undefined
 			: role;
 	}
-}
-
-function describe(session: StoredSession, role: RoleCredential): LiveSession {
-	const { id, parentId, name, openedAt, lastUsedAt, reads, writes, lastNote } = session;
-	return {
-		id,
-		parentId,
-		label: role.label,
-		name,
-		scopes: role.scopes,
-		openedAt,
-		lastUsedAt,
-		expiresAt: Math.min(lastUsedAt + SESSION_IDLE_MS, role.expires_at ?? Number.POSITIVE_INFINITY),
-		reads,
-		writes,
-		lastNote,
-	};
 }
