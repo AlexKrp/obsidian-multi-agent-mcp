@@ -33,6 +33,10 @@ export const PLAN_LIFETIME_MS = 10 * 60 * 1000;
 /** Per session, so one agent cannot push out another's plans. */
 export const MAX_PLANS_PER_SESSION = 20;
 const BUSY_RETRY_MS = 250;
+/** In place of a revision: add text to the note as it is now, whoever changed it last. */
+export const ANY_REVISION = 'any';
+/** How often text is added again after somebody else changed the note in that instant. */
+const MAX_ADD_ATTEMPTS = 3;
 
 export interface ChangeCaller {
 	readonly actor: JournalActor;
@@ -45,7 +49,7 @@ export interface ChangeCaller {
 
 export interface PlanRequest {
 	readonly path: string;
-	/** The revision the agent read, or null when the note must not exist yet. */
+	/** The revision the agent read, null when the note must not exist yet, or `ANY_REVISION`. */
 	readonly expectedRevision: string | null;
 	readonly operation: Operation;
 }
@@ -111,6 +115,9 @@ export class ChangeService {
 
 	async plan(request: PlanRequest, caller: ChangeCaller): Promise<ChangePlan> {
 		const { operation } = request;
+		if (request.expectedRevision === ANY_REVISION) {
+			throw invalidOperation('A plan is made for one exact revision. Use change_note for "any".', { field: 'expected_revision' }, 'change_note');
+		}
 		const { effect, diff } = await this.prepare(request, caller);
 
 		const now = this.deps.now();
@@ -151,6 +158,9 @@ export class ChangeService {
 		const asked = JSON.stringify([caller.actor.actorId, path, expectedRevision, operation]);
 		const key = `request:${createHash('sha256').update(asked).digest('hex')}`;
 		requireScopes(scopesOf(operation), caller.scopes, caller.limit);
+		if (expectedRevision === ANY_REVISION) {
+			return this.add(request, key, caller);
+		}
 		try {
 			const { effect } = await this.prepare(request, caller);
 			const linkedFrom = effect.to === null ? 0 : await this.deps.linkedFrom(path);
@@ -169,6 +179,41 @@ export class ChangeService {
 			}
 			return { record: first.record, replayed: true, linkedFrom: 0 };
 		}
+	}
+
+	/**
+	 * Add text to a note the agent has not read. All of it is one turn in the queue, so agents never collide.
+	 *
+	 * The revision always fits here, so a repeated request is looked for first: it would add its text twice.
+	 */
+	private add(request: PlanRequest, key: string, caller: ChangeCaller): Promise<ChangeResult & { readonly linkedFrom: number }> {
+		requireFeature('changes', caller.gate);
+		return this.next(caller.deadlineAtMs, async () => {
+			const first = this.recent(Number.POSITIVE_INFINITY).find(
+				({ record }) => record.key === key && (record.outcome === 'applied' || record.outcome === 'unknown'),
+			);
+			if (first?.record.outcome === 'unknown') {
+				throw unconfirmed(request.path);
+			}
+			if (first !== undefined && !first.undone) {
+				return { record: first.record, replayed: true, linkedFrom: 0 };
+			}
+			const about = { operation: request.operation.type, actor: caller.actor, key, requestId: caller.requestId, undoes: null };
+			for (let attempt = 1; ; attempt += 1) {
+				const change = this.deps.newId();
+				try {
+					const { effect } = await this.prepare(request, caller);
+					return { record: await this.commit(effect, { ...about, change }), replayed: false, linkedFrom: 0 };
+				} catch (error: unknown) {
+					const conflicted = error instanceof ApiError && error.code === 'REVISION_CONFLICT';
+					// The same code says that it is not known what was written, and then the text may be there already.
+					const unsure = this.newest((record) => record.change === change)?.outcome === 'unknown';
+					if (!conflicted || unsure || attempt === MAX_ADD_ATTEMPTS) {
+						throw error;
+					}
+				}
+			}
+		});
 	}
 
 	async apply(change: string, key: string, caller: ChangeCaller): Promise<ChangeResult> {
@@ -433,6 +478,11 @@ export class ChangeService {
 				field: 'expected_revision',
 			});
 		}
+		if (expectedRevision === ANY_REVISION && operation.type !== 'append_to_section') {
+			throw invalidOperation('Only append_to_section takes "any", because it only adds. Read the note and pass its revision.', {
+				field: 'expected_revision',
+			});
+		}
 		const oldText = (await this.requireState(path, expectedRevision)) ?? '';
 		if (operation.type === 'move_file') {
 			requireNotePath(operation.to_path, true);
@@ -453,12 +503,12 @@ export class ChangeService {
 			throw invalidOperation('This would change nothing: the note already reads that way.', { field: 'operation' });
 		}
 		return {
-			effect: { path, to: null, before: expectedRevision, after: revisionOf(newText), newText },
+			effect: { path, to: null, before: revisionOf(oldText), after: revisionOf(newText), newText },
 			diff: diffOf(oldText, newText),
 		};
 	}
 
-	/** Refuse unless the note is at this revision, or absent for null. Returns its text. */
+	/** Refuse unless the note is at this revision, absent for null, or there for `ANY_REVISION`. Returns its text. */
 	private async requireState(path: string, revision: string | null): Promise<string | null> {
 		const file = await this.deps.files.getFile(path);
 		if (file === null) {
@@ -471,7 +521,7 @@ export class ChangeService {
 			return null;
 		}
 		const { content } = await this.deps.files.read(path);
-		if (revisionOf(content) !== revision) {
+		if (revision !== ANY_REVISION && revisionOf(content) !== revision) {
 			throw conflict(path, revisionOf(content));
 		}
 		return content;

@@ -71,7 +71,7 @@
               "string",
               "null"
             ],
-            "description": "The expected_revision for your next change to this note."
+            "description": "The expected_revision for your next change to this note. Null after adding text with \"any\": you have not seen the rest of the note, so read it before any other change."
           },
           "applied_at": {
             "type": "string"
@@ -339,7 +339,7 @@
               "null"
             ],
             "minLength": 1,
-            "description": "The revision you read, from read_note or read_revision. Null means the note must not exist, which only create_file and create_from_template take."
+            "description": "The revision you read, from read_note or read_revision. Null means the note must not exist, which only create_file and create_from_template take. \"any\" is for append_to_section in change_note: it adds the text to the note as it is now, without reading it first."
           },
           "operation": {
             "$ref": "#/components/schemas/OneStepOperation"
@@ -2233,7 +2233,7 @@
               "null"
             ],
             "minLength": 1,
-            "description": "The revision you read, from read_note or read_revision. Null means the note must not exist, which only create_file and create_from_template take."
+            "description": "The revision you read, from read_note or read_revision. Null means the note must not exist, which only create_file and create_from_template take. \"any\" is for append_to_section in change_note: it adds the text to the note as it is now, without reading it first."
           },
           "operation": {
             "$ref": "#/components/schemas/ChangeOperation"

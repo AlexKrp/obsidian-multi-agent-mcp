@@ -66,7 +66,7 @@ collide.
 | What if the user types in that note at that instant? | The check inside the write still catches it. The plugin then reads again and tries again, at most three times, and after that answers `REVISION_CONFLICT` | The user's text is never overwritten |
 | `plan_changes` with `"any"`? | Refused, with a pointer to `change_note` | A plan is made for one exact revision |
 
-### Two traps, and how they are closed
+### Three traps, and how they are closed
 
 1. **The same line twice.** Today a repeated `change_note` is recognised because the note has moved on, so the revision no longer fits.
    With `"any"` it always fits, and an agent that lost the answer would add its line again. So the same request from the same session
@@ -75,6 +75,9 @@ collide.
 2. **Overwriting text nobody read.** The answer normally carries `new_revision`, "the `expected_revision` for your next change". After a
    blind append the agent has not seen what others wrote, so that revision would let it replace a section it never read. So
    `new_revision` is `null` there, and the agent has to read before any other change. The history keeps the real revision.
+3. **Trying again when the text may be there already.** Found while building. When Obsidian fails halfway and the note then matches neither
+   side, the answer is `REVISION_CONFLICT` too, like for a plain conflict. The plugin looks in its history which of the two it was, and
+   does not try again after the first kind.
 
 ### The rule that changes
 
@@ -103,7 +106,7 @@ describes them exactly, and the plugin checks them exactly for both.
 | E-1 | `edit_note` in `operations.ts`: the loop, the index in refusals, the rights of all edits | Unit tests: order, all or nothing, each refusal names its edit, nothing changed is refused, line endings kept | done |
 | E-2 | The contract and routes, in both tools; "edited" in settings | Contract tests: one history entry, one undo, a folder limit, a repeated call, a create or delete inside `edits` refused; `task contract:check` | done |
 | E-3 | The tool list under 20,000 bytes, and one sentence in `change_note` that says when to use it | The size test | done |
-| E-4 | `"any"` in `service.ts`: inside the queue, with three tries, and the two traps | Tests: two at once, a repeat, a repeat after undo, an edit by the user in between, `new_revision` null, all other operations refused, a folder limit, the templates folder | open |
+| E-4 | `"any"` in `service.ts`: inside the queue, with three tries, and the traps | Tests: two at once, a repeat, a repeat after undo, an edit by the user in between, `new_revision` null, all other operations refused, a folder limit, the templates folder | done |
 | E-5 | `task e2e:check`: both parts in real Obsidian, undo included | All checks pass | open |
 | E-6 | `task e2e:load -- --writes --append`: five agents add to one note with lost answers, over HTTP and MCP | No line lost, none twice, **none given up** | open |
 | E-7 | `write-model.md`, `agent-tools.md`, `concurrency.md`, `open-decisions.md`, `known-issues.md`, `AGENTS.md` | `task docs:check` | open |

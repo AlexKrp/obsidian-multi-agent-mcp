@@ -3512,7 +3512,7 @@
             "string",
             "null"
           ],
-          "description": "The revision you read, or new_revision of your last change to this note. Null only to create a note."
+          "description": "The revision you read, or new_revision of your last change to this note. Null only to create a note. \"any\" to append to a log without reading it."
         },
         "operation": {
           "$ref": "#/$defs/OneStepOperation"
@@ -3891,7 +3891,7 @@
                 "string",
                 "null"
               ],
-              "description": "The expected_revision for your next change to this note."
+              "description": "The expected_revision for your next change to this note. Null after adding text with \"any\": you have not seen the rest of the note, so read it before any other change."
             },
             "applied_at": {
               "type": "string"
@@ -4284,7 +4284,7 @@
                 "string",
                 "null"
               ],
-              "description": "The expected_revision for your next change to this note."
+              "description": "The expected_revision for your next change to this note. Null after adding text with \"any\": you have not seen the rest of the note, so read it before any other change."
             },
             "applied_at": {
               "type": "string"
@@ -4424,7 +4424,7 @@
                 "string",
                 "null"
               ],
-              "description": "The expected_revision for your next change to this note."
+              "description": "The expected_revision for your next change to this note. Null after adding text with \"any\": you have not seen the rest of the note, so read it before any other change."
             },
             "applied_at": {
               "type": "string"

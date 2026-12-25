@@ -10,7 +10,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { budgetReport, createBudget, requireAcceptableByteBudget } from '../../../core/budget.js';
 import { scopeExtension, type Scope } from '../../../core/auth/scopes.js';
 import type { ChangeRecord } from '../../../core/changes/history.js';
-import { MAX_PLANS_PER_SESSION, type ChangeCaller, type ChangeResult, type ChangeService, type PlanRequest } from '../../../core/changes/service.js';
+import { ANY_REVISION, MAX_PLANS_PER_SESSION, type ChangeCaller, type ChangeResult, type ChangeService, type PlanRequest } from '../../../core/changes/service.js';
 import { success, successContent } from '../../../core/envelope.js';
 import { MAX_BYTES_PER_RESPONSE, MAX_CHANGE_BODY_BYTES } from '../../../core/limits.js';
 import { ApiError } from '../../../errors.js';
@@ -149,7 +149,8 @@ const planRequestSchema = z
 			.openapi({
 				description:
 					'The revision you read, from read_note or read_revision. Null means the note must not exist, ' +
-					'which only create_file and create_from_template take.',
+					'which only create_file and create_from_template take. "any" is for append_to_section in change_note: it adds ' +
+					'the text to the note as it is now, without reading it first.',
 			}),
 		operation: operationSchema,
 		max_response_bytes: z.number().int().min(1).optional().default(PLAN_MAX_BYTES).openapi({
@@ -214,7 +215,11 @@ const appliedSchema = z
 		path: z.string(),
 		to_path: z.string().nullable(),
 		previous_revision: revisionOrNull,
-		new_revision: revisionOrNull.openapi({ description: 'The expected_revision for your next change to this note.' }),
+		new_revision: revisionOrNull.openapi({
+			description:
+				'The expected_revision for your next change to this note. Null after adding text with "any": you have not seen ' +
+				'the rest of the note, so read it before any other change.',
+		}),
 		applied_at: z.string(),
 		undoes: z.string().nullable().openapi({ description: 'The change this one undid, or null.' }),
 	})
@@ -369,12 +374,12 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 			admission.release();
 		}
 	};
-	const settled = (c: RouteContext, { record, replayed }: ChangeResult, warnings: readonly string[] = []) => {
+	const settled = (c: RouteContext, { record, replayed }: ChangeResult, warnings: readonly string[] = [], unread = false) => {
 		const { envelope, identity } = c.get('caller');
 		if (!replayed) {
 			services.sessions?.recordWrite(identity.credentialId, record.to ?? record.path);
 		}
-		return success(wireOf(record), { ...envelope, warnings: replayed ? [REPLAYED] : warnings });
+		return success({ ...wireOf(record), ...(unread ? { new_revision: null } : {}) }, { ...envelope, warnings: replayed ? [REPLAYED] : warnings });
 	};
 
 	const requested = (
@@ -437,7 +442,8 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 	mount.app.openapi({ ...changeRoute, middleware: guard('vault:read', 'change_note') }, async (c) => {
 		const body = c.req.valid('json');
 		const result = await admitted(c, (caller) => requireChanges(services).change(requested('change_note', body), caller));
-		return c.json(settled(c, result, linksWarning(result.linkedFrom)), 200);
+		// Handing out the revision of a text the agent never read would let it replace that text.
+		return c.json(settled(c, result, linksWarning(result.linkedFrom), body.expected_revision === ANY_REVISION), 200);
 	});
 
 	mount.app.openapi({ ...applyRoute, middleware: guard('vault:update', 'apply_changes') }, async (c) => {

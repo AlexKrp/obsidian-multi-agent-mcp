@@ -32,6 +32,8 @@ interface ToolText {
 
 // Every agent pays for every word below at every step, so each one is here because an agent goes wrong without it.
 
+const EXPECTED_REVISION = 'The revision you read, or new_revision of your last change to this note. Null only to create a note.';
+
 /** Inputs that mean the same in every tool that takes them. */
 const SHARED_WORDING: Readonly<Record<string, string>> = {
 	path: 'Vault-relative path, such as "Projects/Roadmap.md".',
@@ -39,7 +41,7 @@ const SHARED_WORDING: Readonly<Record<string, string>> = {
 	max_response_bytes: 'Largest answer, in bytes.',
 	max_results: 'Most entries a page.',
 	cursor: 'meta.next_cursor of the page before.',
-	expected_revision: 'The revision you read, or new_revision of your last change to this note. Null only to create a note.',
+	expected_revision: EXPECTED_REVISION,
 	idempotency_key: 'Use the change_id. The same key again never does it twice.',
 };
 
@@ -201,6 +203,7 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		session: 'opened',
 		changesNotes: true,
 		forWriters: true,
+		wording: { expected_revision: `${EXPECTED_REVISION} "any" to append to a log without reading it.` },
 	},
 	{
 		name: 'plan_changes',

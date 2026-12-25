@@ -9,6 +9,7 @@ import { PLAN_LIFETIME_MS } from '../../src/core/changes/service.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { MAX_CHANGE_BODY_BYTES, MAX_REQUEST_BODY_BYTES } from '../../src/core/limits.js';
 import { revisionOf } from '../../src/core/vault/revision.js';
+import type { TemplatePort } from '../../src/core/vault/ports.js';
 import type { FeatureId } from '../../src/toggles.js';
 import type { MockFileFixture } from '../mocks/obsidian.js';
 import { caller, openChanges, type Changes } from '../support/changes-harness.js';
@@ -503,6 +504,125 @@ describe('when Obsidian fails', () => {
 		vi.spyOn(changes.mock.fileManager, 'trashFile').mockResolvedValueOnce(false as never);
 		await readFailure(await apply(change_id, 'k1'), 500, 'INTERNAL_ERROR');
 		expect(changes.history.changes().at(-1)?.outcome).toBe('failed');
+	});
+});
+
+describe('adding text without reading first', () => {
+	const LINE = { type: 'append_to_section', heading: ['Tasks'], content: '- b' } as const;
+	const ADD = { path: 'Alpha.md', expected_revision: 'any', operation: LINE };
+	const count = (changes: Changes) => changes.text('Alpha.md')?.split('\n').filter((each) => each === '- b').length;
+	/** Obsidian saves something else just before the plugin writes, this many times. */
+	const interrupt = (changes: Changes, times: number) => {
+		const process = changes.mock.vault.process.bind(changes.mock.vault);
+		const spy = vi.spyOn(changes.mock.vault, 'process');
+		for (let time = 1; time <= times; time += 1) {
+			spy.mockImplementationOnce(async (file, change) => {
+				await process(file, (text) => `${text}by hand ${String(time)}\n`);
+				return process(file, change);
+			});
+		}
+	};
+
+	it('adds to the note as it is, never hands out a revision nobody read, and can be undone', async () => {
+		const { changes, change, undo } = await setUp();
+		const { data } = await readSuccess<Applied>(await change(ADD));
+		expect(data).toMatchObject({ operation: 'append_to_section', previous_revision: revisionOf(TEXT), new_revision: null });
+		expect(changes.text('Alpha.md')).toBe(`${TEXT}- b\n`);
+		expect(changes.service.recent(1)[0]?.record).toMatchObject({ before: revisionOf(TEXT), after: revisionOf(`${TEXT}- b\n`) });
+		await readSuccess(await undo(data.change_id, 'k'));
+		expect(changes.text('Alpha.md')).toBe(TEXT);
+	});
+
+	it('loses nothing and refuses nobody when five agents add at once', async () => {
+		const { changes } = await setUp();
+		const { service } = changes;
+		const jobs = Array.from({ length: 25 }, (_, index) =>
+			service.change({ path: 'Alpha.md', expectedRevision: 'any', operation: { ...LINE, content: `- ${String(index)}` } }, caller({ session: `sess_${String(index % 5)}` })));
+		await Promise.all(jobs);
+		expect(changes.text('Alpha.md')).toBe(`${TEXT}${jobs.map((_, index) => `- ${String(index)}\n`).join('')}`);
+	});
+
+	it('is made once when the same request comes again, and again after an undo', async () => {
+		const { changes, change, undo, role } = await setUp();
+		const answers = await Promise.all([change(ADD), change(ADD)].map(async (answer) => readSuccess<Applied>(await answer)));
+		expect(answers[1]?.data).toEqual(answers[0]?.data);
+		expect(answers[1]?.meta.warnings).toEqual([expect.stringContaining('already done')]);
+		await readSuccess(await change({ ...ADD, operation: { ...LINE, content: '- c' } }));
+		expect((await readSuccess<Applied>(await change(ADD))).data).toEqual(answers[0]?.data);
+		expect(count(changes)).toBe(1);
+
+		await undo(changes.service.recent(1)[0]?.record.change ?? '', 'k1');
+		await readSuccess(await undo(answers[0]?.data.change_id ?? '', 'k2'));
+		expect(count(changes)).toBe(0);
+		await readSuccess(await change(ADD));
+		expect(count(changes)).toBe(1);
+
+		// Another agent that adds the same line means it.
+		role.id = 'cred_2';
+		await readSuccess(await change(ADD));
+		expect(count(changes)).toBe(2);
+	});
+
+	it('keeps what the user typed in that instant, and gives up after three tries', async () => {
+		const { changes, change } = await setUp();
+		interrupt(changes, 2);
+		await readSuccess(await change(ADD));
+		expect(changes.text('Alpha.md')).toBe(`${TEXT}by hand 1\nby hand 2\n- b\n`);
+
+		const busy = await setUp();
+		interrupt(busy.changes, 3);
+		await readFailure(await busy.change(ADD), 409, 'REVISION_CONFLICT');
+		expect(busy.changes.text('Alpha.md')).toBe(`${TEXT}by hand 1\nby hand 2\nby hand 3\n`);
+	});
+
+	it('does not try again when nobody knows whether the text was written', async () => {
+		const { changes, change } = await setUp();
+		const process = changes.mock.vault.process.bind(changes.mock.vault);
+		const spy = vi.spyOn(changes.mock.vault, 'process').mockImplementationOnce(async (file, edit) => {
+			await process(file, edit);
+			await process(file, (text) => `${text}by hand\n`);
+			throw new Error('disk');
+		});
+		await readFailure(await change(ADD), 409, 'REVISION_CONFLICT');
+		await readFailure(await change(ADD), 409, 'REVISION_CONFLICT');
+		expect(spy).toHaveBeenCalledTimes(1);
+		expect(count(changes)).toBe(1);
+	});
+
+	it.each<[string, object]>([
+		['replace_section', { type: 'replace_section', heading: ['Tasks'], content: 'x' }],
+		['insert_after', { type: 'insert_after', heading: ['Tasks'], content: 'x' }],
+		['set_properties', { type: 'set_properties', properties: { a: 1 } }],
+		['edit_note', { type: 'edit_note', edits: [LINE] }],
+		['move_file', { type: 'move_file', to_path: 'B.md' }],
+		['create_file', { type: 'create_file', content: 'x' }],
+		['a heading that is not there', { ...LINE, heading: ['No'] }],
+	])('is refused for %s', async (_, operation) => {
+		const { changes, change } = await setUp();
+		await readFailure(await change({ ...ADD, operation }), 400, 'INVALID_ARGUMENT');
+		expect(changes.text('Alpha.md')).toBe(TEXT);
+	});
+
+	it('is refused for a plan, a missing note, a reader, and with the switch off', async () => {
+		const { changes, change, post, scopes } = await setUp();
+		const { error } = await readFailure(await post('plan', ADD), 400, 'INVALID_ARGUMENT');
+		expect(error.recovery).toMatchObject({ tool: 'change_note', parameters: { field: 'expected_revision' } });
+		await readFailure(await change({ ...ADD, path: 'No.md' }), 404, 'NOTE_NOT_FOUND');
+		scopes.held = ROLE_SCOPES.reader;
+		await readFailure(await change(ADD), 403, 'PERMISSION_DENIED');
+		expect(changes.text('Alpha.md')).toBe(TEXT);
+		await readFailure(await (await setUp({ features: [] })).change(ADD), 503, 'FEATURE_DISABLED');
+	});
+
+	it('holds to a folder, and leaves templates alone', async () => {
+		const files = [{ path: 'Templates/T.md', content: TEXT }];
+		const templates: TemplatePort = { folder: () => 'Templates', render: () => Promise.reject(new Error('not used')) };
+		const changes = await openChanges({ files, templates });
+		const add = (options: Parameters<typeof caller>[0]) =>
+			changes.service.change({ path: 'Templates/T.md', expectedRevision: 'any', operation: LINE }, caller(options));
+		await expect(add({ folder: 'Projects' })).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { folder: 'Projects' } });
+		await expect(add({ features: ['changes', 'templates'] })).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { folder: 'Templates' } });
+		expect(changes.text('Templates/T.md')).toBe(TEXT);
 	});
 });
 
