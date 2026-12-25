@@ -467,9 +467,10 @@ the token is the entire boundary.
   to unauthenticated callers. Do not copy the reference project's certificate
   handling.
 - Role credentials rather than one god token. Two kinds only: role credentials
-  (tier `scoped`), created by a person with a fixed role of `reader` or `writer`,
+  (tier `scoped`), created by a person with a fixed role of `reader`, `writer`, or `lead`,
   and sessions (tier `session`), opened automatically per agent session so every
-  vault action has an owner. A session never exceeds its role. There is
+  vault action has an owner. A session never exceeds its role. It may open sessions with the same
+  rights or fewer for subagents, and a `lead` session changes notes only after the user allows it. There is
   **no admin credential at all** — credential management is a local settings-UI
   capability, so there is no root secret to leak. See
   [docs/credentials.md](docs/credentials.md).

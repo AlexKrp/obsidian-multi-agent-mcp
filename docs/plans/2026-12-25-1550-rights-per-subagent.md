@@ -3,7 +3,7 @@
 Goal: one MCP connection with one credential. The orchestrator decides what each of its subagents may do, and a subagent cannot
 get around it with the MCP tools it has.
 
-**Status: approved 2026-12-25, being built.** R-14 is asked for separately.
+**Status: built 2026-12-25, all but R-14**, which is asked for separately.
 
 ## Today
 
@@ -120,9 +120,9 @@ Contract first in each: the schema, then the failing test, then the code. Each p
 
 | Task | What | Proof | State |
 | --- | --- | --- | --- |
-| R-11 | `scripts/e2e-check.py`: the whole path in real Obsidian, with the notice answered through the plugin, not by a click | `task e2e:check` | open |
-| R-12 | The five-agent load run again, with rights per agent | `task e2e:load`: no lost update, no freeze over the limit | open |
-| R-13 | `credentials.md`, `security.md`, `agent-tools.md`, `concurrency.md`, `open-decisions.md`, `AGENTS.md`, and the README, with a prompt the user can give an orchestrator | `task docs:check` | open |
+| R-11 | `scripts/e2e-check.py`: the whole path in real Obsidian, with the notice answered through the plugin, not by a click | `task e2e:check` | done |
+| R-12 | The five-agent load run again, with rights per agent | `task e2e:load`: no lost update, no freeze over the limit | done |
+| R-13 | `credentials.md`, `security.md`, `agent-tools.md`, `concurrency.md`, `open-decisions.md`, `AGENTS.md`, and the README, with a prompt the user can give an orchestrator | `task docs:check` | done |
 | R-14 | A real Claude orchestrator with two subagents in the isolated Obsidian: does it ask once, stop, pass on ids, and stay within the rights? Costs usage, so it is asked for separately | Calls, bytes, and refusals, written down here | open |
 
 Parts 1 and 2 are useful over REST by themselves. Nothing goes to the real vault without the user's yes.
@@ -150,3 +150,23 @@ Parts 1 and 2 are useful over REST by themselves. Nothing goes to the real vault
 
 Own sets of rights, limits on time or number of changes, deeper chains, allowing from a phone, and rights on `open_note`, which any
 agent can call while "Open notes" is on.
+
+## Results in real Obsidian
+
+Measured on 2026-12-25 in the isolated Obsidian 1.16.2.
+
+- `task e2e:check`: 147 checks passed, 14 of them new. The notice was answered with its own button, pressed by a script.
+- `task e2e:load -- --writes --seconds 30`, five agents with rights from one lead, all limited to one folder:
+
+| | HTTP | MCP |
+| --- | --- | --- |
+| Changes applied | 557 | 528 |
+| Conflicts | 615 | 594 |
+| Given up after three conflicts | 133 | 132 |
+| Updates lost or applied twice | 0 | 0 |
+| Apply, 95% within | 112 ms | 106 ms |
+| Slowest apply | 2,295 ms | 224 ms |
+| Freezes over 50 ms | 0 | 0 |
+
+The one slow apply over HTTP was not looked into. The run makes all agents write to one note at the same moment, so the
+many conflicts are intended.

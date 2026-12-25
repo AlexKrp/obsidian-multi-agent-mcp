@@ -24,7 +24,8 @@ Restart Obsidian and switch on **Agentic Obsidian** under Settings, Community pl
 ## Connect Claude Code
 
 1. In the plugin's settings, switch on **Enable MCP**.
-2. Under **New credential**, enter a label and choose a role: `reader`, or `writer` to change notes.
+2. Under **New credential**, enter a label and choose a role: `reader`, `writer` to change notes, or `lead` for an agent
+   that starts helpers.
 3. Press **Copy MCP client config** and save the text as a file outside any project. It holds a secret token.
 4. Start Claude Code with it:
 
@@ -34,6 +35,18 @@ claude --mcp-config /path/to/that-file.json
 
 Then ask something like "What did I write about the relaunch?"
 
+## Let one agent lead others
+
+All helpers of one Claude Code session share its connection. With a `lead` credential they can still have different
+rights: everyone only reads, until the leading agent asks to change notes and you press **Allow** in Obsidian. It can then
+give each helper the right to read, or to change notes in one folder. Switch on **Change notes** and try:
+
+> Open a session named "lead" with the right to change notes, then wait until I have allowed it. Then start two
+> helpers and open a session for each one: one that only reads, and one that may change notes in "Projects/Relaunch".
+> Put its session id in each helper's task, and never give them yours.
+
+This protects you from a helper's mistakes. It does not stop a hostile one, because they all share one credential.
+
 ## Switches
 
 All are off until you switch them on, under **Features** in the settings.
@@ -41,7 +54,7 @@ All are off until you switch them on, under **Features** in the settings.
 | Switch | Lets agents |
 | --- | --- |
 | Context assembly | Get a note and its links in one answer |
-| Change notes | Create, edit, and move notes, with a `writer` credential |
+| Change notes | Create, edit, and move notes, with a `writer` or `lead` credential |
 | Delete notes | Move notes to the trash, together with "Change notes" |
 | Semantic search | Search by meaning and find related notes. Needs the Smart Connections plugin |
 | Templates | Create notes from your Templater templates, together with "Change notes" |

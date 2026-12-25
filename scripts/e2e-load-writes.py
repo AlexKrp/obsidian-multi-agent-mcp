@@ -5,6 +5,8 @@ note, then all of them plan and apply together, so nearly every round has a conf
 line of its own, retries twice after a conflict, and gives up after that, as docs/write-model.md tells it
 to. Some answers are thrown away and asked for again with the same key.
 
+The agents hold what an orchestrator gave them: sessions of its own, which change notes in one folder only.
+
 The proof is the note itself: every line that was reported as applied is there once, and no other line is.
 """
 
@@ -103,7 +105,7 @@ def main(load, options) -> int:
     features = f"{load.PLUGIN}.settings.features"
     was_on = load.evaluate(f"{features}.includes('changes')")
     load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('changes',true).then(()=>true)")
-    status = load.prepare("writer")
+    status = load.prepare("lead")
     if status["state"] != "listening":
         raise SystemExit(f"e2e: the listener did not start: {status}")
     load.set_window(options.window, options.hidden_for)
@@ -111,8 +113,11 @@ def main(load, options) -> int:
     load.evaluate("(window.__load.long.length=0,true)")
 
     run = Run(options.agents, options.seconds)
+    way = (options.transport, status["port"], status["token"])
+    lead = load.Client(*way, "lead", rights="write")
+    load.evaluate(f"({load.PLUGIN}.decide({json.dumps(lead.id)},true),true)")
     team = [
-        Writer(index, load.Client(options.transport, status["port"], status["token"], f"writer-{index}"), run)
+        Writer(index, load.Client(*way, f"writer-{index}", lead, rights="write", folder=run.folder), run)
         for index in range(options.agents)
     ]
     for note in [run.shared, *(run.own(index) for index in range(options.agents))]:
@@ -125,6 +130,11 @@ def main(load, options) -> int:
     for writer in team:
         writer.join()
 
+    outside = [
+        writer.call("plan_changes", {
+            "path": "Outside.md", "expected_revision": None, "operation": {"type": "create_file", "content": "x"},
+        })[1] for writer in team
+    ]
     time.sleep(0.5)
     long = load.evaluate("window.__load.long")
     # From the disk, not through the API that is being tested.
@@ -154,6 +164,7 @@ def main(load, options) -> int:
         "each applied change recorded once": recorded == len(applied),
         "conflicts really happened": conflicts > 0,
         "answers were really lost": sum(writer.lost for writer in team) > 0,
+        "nobody leaves the folder": all(not each["ok"] and each["error"]["code"] == "PERMISSION_DENIED" for each in outside),
         "nothing unexpected": not any(writer.wrong for writer in team),
         "each session counts its writes": writes >= len(applied),
         f"95% of applies within {APPLY_P95_MS} ms": load.percentile(took, 95) <= APPLY_P95_MS,

@@ -73,6 +73,14 @@ an in-process lock cannot see a change arriving from outside the process.
 This is stated rather than assumed. It is a load-bearing premise, and a silently
 assumed one becomes data loss the day it stops being true.
 
+## Rights passed on by an agent
+
+An orchestrator can open sessions with fewer rights for its subagents, and a `lead` credential asks the user before
+it changes notes. This limits what a mistaken or misled subagent does. It is **not a boundary between agents of one
+client**: they share a credential, and a session id is not a secret. The credential stays the boundary. The name in
+the question comes from the agent, so it is shown as plain text on one line, next to the credential's own label. See
+[credentials.md](credentials.md#rights-for-each-subagent).
+
 ## Privileged operations
 
 Command execution and extension management are not built. Template use is behind its own feature toggle, off by

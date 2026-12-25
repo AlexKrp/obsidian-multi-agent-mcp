@@ -14,7 +14,7 @@ There are eighteen. Four change notes, `open_note` changes what the user sees, a
 
 | Tool | `session` argument | Scope | Core or feature |
 | --- | --- | --- | --- |
-| `open_session` | no | any role credential | Core |
+| `open_session` | the opener's, to open one for a subagent | any role credential or its session | Core |
 | `read_capabilities` | optional | none | Core |
 | `read_note` | opened when missing | `vault:read`, `links:read` | Core |
 | `read_note_links` | opened when missing | `vault:read`, `links:read` | Core |
@@ -70,10 +70,22 @@ disk, which makes it the least trusted component in the chain. It receives the
 narrowest credential that does the job, not a broad one.
 
 The settings tab provides a **Copy MCP client config** action that mints a fresh
-role credential, `reader` unless the user picks `writer`, and copies a ready-made client
+role credential, `reader` unless the user picks another role, and copies a ready-made client
 configuration snippet. Rotating an MCP credential is a button press.
 
 See [credentials.md](credentials.md).
+
+## Subagents
+
+An orchestrator gives each subagent a session with its own rights and puts the id in the subagent's task. See
+[credentials.md](credentials.md#rights-for-each-subagent). What each refusal tells an agent to do:
+
+| `recovery.action` | When | What the agent does |
+| --- | --- | --- |
+| `open_session` | It never asked to change notes | A lead asks once. A subagent reports to its orchestrator |
+| `ask_user_to_allow_changes` | The user has not answered | Tells the user, then stops |
+| `report_to_user` | The user said no | Reports it, and does not ask again |
+| `report_to_orchestrator` | Its orchestrator gave it fewer rights | Reports it to that agent |
 
 ## Discovery
 

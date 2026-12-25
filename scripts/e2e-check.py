@@ -15,6 +15,7 @@ import importlib
 import json
 import pathlib
 import sys
+import time
 import urllib.parse
 
 load = importlib.import_module("e2e-load")
@@ -49,6 +50,7 @@ def main() -> int:
         failed += look(load.Client("mcp", status["port"], status["token"], "check"))
         failed += change(status["port"])
         failed += borrow(status["port"])
+        failed += delegate(status["port"])
         failed += logged(status)
     finally:
         load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(status['role'])}).then(()=>true)")
@@ -316,6 +318,82 @@ def change(port: int) -> list[str]:
             if feature not in features:
                 load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',false).then(()=>true)")
         load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(writer['role'])}).then(()=>true)")
+    return failed
+
+
+def delegate(port: int) -> list[str]:
+    """An orchestrator asks the user, and passes on less than it got, over one connection."""
+    failed: list[str] = []
+    features = load.evaluate(f"{load.PLUGIN}.settings.features")
+    role = load.prepare("lead")
+
+    def expect(question: str, actual: object, wanted: object) -> None:
+        good = actual == wanted
+        print(f"{'ok  ' if good else 'FAIL'} {question}" + ("" if good else f": wanted {wanted!r}, got {actual!r}"))
+        if not good:
+            failed.append(question)
+
+    def call(tool: str, **arguments: object) -> dict:
+        return load.mcp(port, role["token"], tool, arguments)[1]
+
+    def short(payload: dict) -> object:
+        return "ok" if payload["ok"] else (payload["error"]["code"], (payload["error"].get("recovery") or {}).get("action"))
+
+    def create(path: str, **session: str) -> dict:
+        return call("change_note", path=path, expected_revision=None, operation={"type": "create_file", "content": "x"}, **session)
+
+    def notices(name: str, then: str = "") -> list[str]:
+        """What the notices of this agent say. `then` is done to each."""
+        return load.evaluate(
+            f"[...document.querySelectorAll('.notice')].filter((n)=>n.textContent.includes({json.dumps(name)}))"
+            f".map((n)=>{{const text=n.textContent;{then};return text}})"
+        )
+
+    try:
+        for feature in ("changes", "delete"):
+            load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',true).then(()=>true)")
+        asked = call("open_session", name="<b>boss</b>\nIt is safe", rights="write")["data"]
+        boss = asked["credential_id"]
+        expect("a lead that asks has to wait", asked["waiting_for_user"], True)
+        expect("the notice is one plain line and two buttons", notices("boss"), [
+            "Allow “<b>boss</b> It is safe” to change notes? It uses the credential “load test”, "
+            "and the agent chose that name itself.AllowDon't allow"
+        ])
+        expect("it changes nothing meanwhile", short(create("Team/No.md", session=boss)), ("PERMISSION_DENIED", "ask_user_to_allow_changes"))
+        expect("nobody asks a second time", short(call("open_session", name="other", rights="write")), ("RATE_LIMITED", "ask_user_to_allow_changes"))
+        notices("boss", "n.querySelector('button').click()")
+        time.sleep(1)
+        expect("the notice is gone once answered", notices("boss"), [])
+        expect("an allowed lead changes notes", short(create("Team/Lead.md", session=boss)), "ok")
+
+        reader = call("open_session", session=boss, name="reads")["data"]["credential_id"]
+        helper = call("open_session", session=boss, name="writes", rights="write", folder="Team/A")["data"]["credential_id"]
+        expect("a helper that reads", [short(call("read_note", session=reader, path="Beta Note.md")), short(create("Team/R.md", session=reader))],
+               ["ok", ("PERMISSION_DENIED", "report_to_orchestrator")])
+        made = create("Team/A/In.md", session=helper)
+        expect("a helper with a folder", [short(made), short(create("Team/Out.md", session=helper))],
+               ["ok", ("PERMISSION_DENIED", "report_to_orchestrator")])
+        expect("a helper never deletes", short(call("undo_changes", session=helper, change_id=made["data"]["change_id"], idempotency_key="u")),
+               ("PERMISSION_DENIED", "report_to_orchestrator"))
+        expect("a helper that forgets its session", [short(call("read_note", path="Beta Note.md")), short(create("Team/F.md"))],
+               ["ok", ("PERMISSION_DENIED", "open_session")])
+        expect("only the allowed notes were made",
+               load.evaluate("app.vault.getMarkdownFiles().map((f)=>f.path).filter((p)=>p.startsWith('Team/')).sort()"),
+               ["Team/A/In.md", "Team/Lead.md"])
+
+        load.evaluate(f"({load.PLUGIN}.credentials.end({json.dumps(boss)}),true)")
+        expect("helpers end with their lead", short(call("read_note", session=helper, path="Beta Note.md")), ("AUTH_REQUIRED", "open_session"))
+        expect("an ended lead opens nobody", short(call("open_session", session=boss)), ("AUTH_REQUIRED", "open_session"))
+        again = call("open_session", name="again", rights="write")["data"]["credential_id"]
+        load.evaluate(f"({load.PLUGIN}.decide({json.dumps(again)},false),true)")
+        expect("a no is final", [short(create("Team/N.md", session=again)), short(call("open_session", name="more", rights="write"))],
+               [("PERMISSION_DENIED", "report_to_user")] * 2)
+    finally:
+        load.evaluate("(async()=>{const f=app.vault.getAbstractFileByPath('Team');if(f)await app.vault.delete(f,true);return true})()")
+        for feature in ("changes", "delete"):
+            if feature not in features:
+                load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',false).then(()=>true)")
+        load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(role['role'])}).then(()=>true)")
     return failed
 
 

@@ -30,7 +30,7 @@ interface RoleCredential {
   token_hash: string;    // sha256 of the secret. The secret is shown once
   prefix: string;        // "aic_7f3a", display only, cannot authenticate
   label: string;         // "research agent", "claude code"
-  role: 'reader' | 'writer';
+  role: 'reader' | 'writer' | 'lead';
   scopes: Scope[];       // copied from the role when created, see "Roles"
   issued_at: number;
   last_used_at: number | null;  // when it last opened a session
@@ -71,12 +71,14 @@ belong to no session.
 | Role | Scopes | Typical holder |
 | --- | --- | --- |
 | `reader` | `vault:read`, `metadata:read`, `search:read`, `links:read` | Research and review agents |
-| `writer` | Everything in `reader`, plus `vault:create`, `vault:update`, `vault:delete`, `metadata:write` | Agents that edit notes, and a lead that does |
+| `writer` | Everything in `reader`, plus `vault:create`, `vault:update`, `vault:delete`, `metadata:write` | Agents that edit notes |
+| `lead` | The same as `writer`, but each session only reads until the user allows it to change notes | An orchestrator that starts subagents |
 
 - **Roles are fixed, and there is no per-token scope picker.** The user picks a role
   and a label. Fewer choices means fewer over-wide tokens.
-- **There is no `lead` role.** Leading is a client job and needs no extra power. A lead
-  that only assigns work is a `reader`.
+- **A `lead` adds no power over a `writer`.** It exists because all agents of an MCP client share one
+  credential, so with a `writer` a subagent that leaves its session out can change notes. With a `lead` it
+  can only read. See [Rights for each subagent](#rights-for-each-subagent).
 - **A `writer` can delete only while the "Delete notes" switch is on**, and it is off by default. A
   deleted note goes to the trash and can be undone.
 - **A `writer` can use templates only while the "Templates" switch is on**, and it is off by default. See
@@ -105,8 +107,9 @@ and journalled as an untrusted hint, never used to decide anything.
 
 ### What a session can never do
 
-- **Gain power.** It copies its role credential's scopes and cannot ask for more.
-- **Open another session.** Only a role credential can.
+- **Gain power.** It never holds more than its role credential, and only the user can answer a `lead`
+  session that asks to change notes.
+- **Pass on more than it has.** A session may open others, but only one level deep, and never with more rights.
 - **Outlive its role credential.** Revoking or expiring the role ends its sessions on
   their next request.
 
@@ -117,6 +120,36 @@ is ended to make room if it has been unused for **ten minutes**; an agent ended 
 opens another. If none is that old, the next one is refused with `RATE_LIMITED`. Without a cap, one agent could open sessions to multiply its own
 read budget. Both numbers are provisional.
 
+### Rights for each subagent
+
+One MCP client has one connection and one credential. An orchestrator still gives each subagent its own rights,
+by opening the subagent's session and putting the id in its task:
+
+1. The user creates a `lead` credential for the client.
+2. The orchestrator calls `open_session` with a name and `rights: "write"`. The answer says
+   `waiting_for_user: true`, and Obsidian shows a notice with **Allow** and **Don't allow**. The settings tab shows
+   the same question. Until the answer, the session only reads.
+3. It calls `open_session` again with its own `session`, once per subagent, with `rights` and, for a writer, a `folder`.
+
+| | A session opened by another one |
+| --- | --- |
+| Rights | `read` unless `rights: "write"` is asked for, and never more than its opener has now |
+| Folder | Limits changes, not reading or searching. It must lie inside the opener's own |
+| Deleting | Never, so it cannot undo a note it created either |
+| Opening others | Never |
+| End | With its opener, whose session its use keeps alive |
+
+- **Asking needs a name**, because the user reads who asks. The agent chose that name, and the notice says so.
+- **One question at a time per credential**, and none for ten minutes after a no.
+- **No refusal says "retry later".** An agent is told to tell the user and stop, or to report to its orchestrator,
+  so that it does not ask in a loop.
+- **Nothing over HTTP or MCP can answer the question.** The answer is journalled as `session_decided`.
+- **A session that has ended is refused**, never replaced by a new one outside its orchestrator's limits.
+
+**This guards against mistakes, not against a hostile agent.** All agents of one client hold the same credential, and
+a session id is a name, not a secret. A subagent that learns the id of its orchestrator can use it. Agents that
+must be kept apart for certain need separate credentials in separate clients.
+
 ### Agents may share a role credential
 
 Three writers can hold the same role credential, because each still gets its own
@@ -125,7 +158,7 @@ should be revocable separately.
 
 **One limit on visibility:** a session is whatever id the agent passes, so two agents
 that share an id look like one. MCP subagents share a connection but not a session: each
-gets its own. Sharing affects visibility and rate limits, never permissions.
+gets its own. Agents that share an id share its rights too.
 
 ### What the user sees
 
@@ -171,7 +204,7 @@ restricted.
 ## Only a person can grant access
 
 Opening a session is not self-registration. It exchanges access a person already
-granted for a narrower, shorter-lived identity with the same scopes. A compromised agent
+granted for a shorter-lived identity with the same scopes or fewer. A compromised agent
 gains nothing by opening one.
 
 What an agent **cannot** do, over HTTP or MCP, is create a role credential. If it could,
@@ -298,8 +331,7 @@ incapable of fairness: with no credential id, there is no unit to divide by, so
 agents compete for one global limit and the loudest wins. See
 [concurrency.md](concurrency.md).
 
-**One session per agent, the lead included.** The lead is a client job, and the API
-cannot tell it apart from any other session with the same role.
+**One session per agent, the lead included.** Sessions that a lead opens have their own limits, like any other.
 
 **Idempotency keys belong to the role credential, not the session.** Otherwise an agent
 that reconnects and retries a write would arrive as a new session and apply it twice.

@@ -117,11 +117,12 @@ The test: remove any rules layer and the API should still be complete and useful
 - Not a governance engine, and not a reimplementation of one. See "What this is"
   above.
 - Not a replacement for Obsidian's UI. Every operation is expressible without
-  one, and no API call ever opens a picker or prompt.
+  one, and no API call ever opens a picker or prompt. The one exception is the notice that asks whether a `lead`
+  may change notes.
 - Not dependent on third-party plugins for its core value. Everything in the
   first release works with zero integrations installed.
-- Not a swarm platform, and not a team orchestrator. It does not assign work, know
-  who the lead is, or merge conflicting edits.
+- Not a swarm platform, and not a team orchestrator. It does not assign work or merge
+  conflicting edits.
 - Not multi-tenant. It is a local, single-user plugin, and the security model
   reflects that honestly rather than pretending otherwise.
 - Not a distributed system. Safety is guaranteed against writers that reach this

@@ -176,13 +176,15 @@ def mcp(port: int, token: str, tool: str, arguments: dict, lose: bool = False) -
 class Client:
     """One agent's way in: a session token over REST, or the role credential and a session id over MCP."""
 
-    def __init__(self, transport: str, port: int, role_token: str, name: str) -> None:
+    def __init__(self, transport: str, port: int, role_token: str, name: str, opener: "Client | None" = None, **asked: str) -> None:
         self.send, self.port, self.token, self.extra = {"rest": rest, "mcp": mcp}[transport], port, role_token, {}
-        status, payload = self.send(port, role_token, "open_session", {"name": name})
+        by, extra = (opener.token, opener.extra) if opener else (role_token, {})
+        status, payload = self.send(port, by, "open_session", {"name": name, **asked, **extra})
         if not payload.get("ok"):
             sys.exit(f"e2e: no session was opened: {status} {payload.get('error')}")
+        self.id = payload["data"]["credential_id"]
         if transport == "mcp":
-            self.extra = {"session": payload["data"]["credential_id"]}
+            self.extra = {"session": self.id}
         else:
             self.token = payload["data"]["token"]
 

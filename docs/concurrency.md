@@ -9,13 +9,14 @@ guarantees, and the failure behaviour that follow from it.
 
 - **Up to five agents, one of them the lead.** Each has its own session,
   opened automatically; see [credentials.md](credentials.md#two-kinds-role-and-session).
-- **The lead splits the work** so that two agents rarely write the same note.
+- **The lead splits the work** so that two agents rarely write the same note. It can give each one a session that
+  only changes notes in one folder; see [credentials.md](credentials.md#rights-for-each-subagent).
 - **A conflict is retried at most twice**, re-reading each time, then goes to the
   lead. See [write-model.md](write-model.md#after-a-conflict).
 
 Five is the supported target, not an enforced cap. The API does not count agents or
 refuse the sixth; it applies the same limits and makes no promise about how useful
-the result is. Nor does it know who the lead is.
+the result is. A `lead` credential changes who may write, not how writes are kept apart.
 
 **Coordination is never a safety mechanism.** Two agents are enough to lose an
 update, so every write guarantee below holds with no lead at all. What the lead
