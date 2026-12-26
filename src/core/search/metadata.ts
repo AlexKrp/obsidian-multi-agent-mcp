@@ -61,6 +61,7 @@ import { ApiError } from '../../errors.js';
 import { budgetReport, requireAcceptableByteBudget, type BudgetReport, type OmittedItem } from '../budget.js';
 import type { CachedStructure, VaultFile, VaultPorts } from '../vault/ports.js';
 import { canonicalKey, type ResultCache } from './cache.js';
+import { folded } from './matcher.js';
 import {
 	describeFilterValue,
 	normaliseTag,
@@ -115,6 +116,8 @@ export interface MetadataSearchRequest {
 	 * matches `#project` and `#project/obsidian`, never `#projectile`.
 	 */
 	readonly tags?: readonly string[];
+	/** Part of the file name without `.md`. Letter case and accents do not count. */
+	readonly name?: string;
 	/** One folder, compared as text search compares it. Raw: it is normalised here. */
 	readonly path_prefix?: string;
 	readonly max_response_bytes: number;
@@ -196,6 +199,8 @@ export interface MetadataSearchServices {
 export interface MetadataConditions {
 	readonly property: PropertyFilter | null;
 	readonly tags: readonly string[];
+	/** Folded as text search folds it, or null when no name was asked for. */
+	readonly name: string | null;
 	/** Empty when no folder was asked for. */
 	readonly pathPrefix: string;
 }
@@ -228,7 +233,18 @@ export function normaliseConditions(
 		});
 	}
 
+	// An agent that knows a file name often sends it whole.
+	const name = request.name === undefined ? null : folded(request.name.replace(/\.md\s*$/i, '').trim());
+	if (name === '') {
+		throw new ApiError('INVALID_ARGUMENT', 'name must hold part of a file name. Leave it out to list every note.', {
+			retryable: false,
+			recovery: { action: 'correct_request_parameters', parameters: { parameter: 'name' } },
+			details: { parameter: 'name' },
+		});
+	}
+
 	return Object.freeze({
+		name,
 		property:
 			requested === undefined
 				? null
@@ -252,7 +268,7 @@ export function describeConditions(conditions: MetadataConditions): string | nul
 			: describeClause(`properties.${conditions.property.name}`, conditions.property.equals);
 	const tags =
 		conditions.tags.length === 0 ? null : describeClause('tags', conditions.tags.join(','));
-	const parts = [describeClause('path_prefix', conditions.pathPrefix), property, tags].filter((part) => part !== null);
+	const parts = [describeClause('path_prefix', conditions.pathPrefix), describeClause('name', conditions.name ?? ''), property, tags].filter((part) => part !== null);
 	return parts.length === 0 ? null : parts.join(', ');
 }
 
@@ -277,6 +293,7 @@ export function metadataSearchQuestion(
 		property_name: conditions.property?.name ?? null,
 		property_equals: conditions.property?.equals ?? null,
 		tags: conditions.tags,
+		name: conditions.name,
 		path_prefix: conditions.pathPrefix,
 	};
 }
@@ -392,6 +409,8 @@ async function walkIndex(
 	const files = await services.vault.files.listMarkdownFiles();
 	const candidates = files
 		.filter(({ path }) => isWithinPrefix(path, conditions.pathPrefix, services.normalise))
+		// From the listing and not the index, so a note that is not indexed yet is found too.
+		.filter(({ basename }) => conditions.name === null || folded(basename).includes(conditions.name))
 		.sort(byPath);
 
 	const items: MetadataSearchItem[] = [];

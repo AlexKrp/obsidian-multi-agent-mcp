@@ -78,12 +78,11 @@ import {
 } from '../../../core/budget.js';
 import { MAX_BYTES_PER_RESPONSE, MAX_LINK_ROWS_WALKED } from '../../../core/limits.js';
 import { parseNote, type FrontMatterWarning, type ParsedNote } from '../../../core/vault/markdown.js';
-import { normalizeVaultPath, type PathNormaliser } from '../../../core/vault/paths.js';
+import { normalizeVaultPath, noteNotFound, type PathNormaliser } from '../../../core/vault/paths.js';
 import { frontMatterWarnings } from '../advisories.js';
 import { maxBytesQueryField } from '../budget.js';
 import { revisionOf } from '../../../core/vault/revision.js';
 import { byteCostOf } from '../../../core/search/scan.js';
-import { MAX_QUERY_CHARS } from '../../../core/search/text.js';
 import {
 	linkedSources,
 	propertyBoolean,
@@ -415,28 +414,6 @@ export async function revisionProbeOf(ports: VaultPorts, path: string): Promise<
 		path,
 		file: Object.freeze({ ...file, mtime: snapshot.mtime, size: snapshot.size }),
 		revision: revisionOf(snapshot.content),
-	});
-}
-
-/**
- * `NOTE_NOT_FOUND`, with a remedy the caller can actually take.
- * The message names the path because it has already passed `normalizeVaultPath`: it is
- * vault-relative and contains no host directory, so echoing it reveals nothing the caller does not
- * know — the opposite of `invalidPath`, which refuses to echo a string that failed the policy.
- *
- * `search_text` is the tool name docs/agent-tools.md publishes, not one invented here: a caller
- * holding a stale path is best served by the search that finds the note that replaced it.
- */
-export function noteNotFound(path: string): ApiError {
-	const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '') || path;
-	return new ApiError('NOTE_NOT_FOUND', `The vault holds no note at ${path}.`, {
-		retryable: false,
-		recovery: {
-			action: 'search_text',
-			tool: 'search_text',
-			parameters: { query: name.slice(0, MAX_QUERY_CHARS) },
-		},
-		details: { path },
 	});
 }
 

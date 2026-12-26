@@ -251,7 +251,8 @@ task e2e:load -- --writes --append
 It needs a running instance, fills the vault with 2,000 generated notes, creates one role
 credential, gives each agent its own session, revokes the credential at the end, and prints
 latencies, refusals, omissions, and a pass or fail per check. Run one at a time on an
-otherwise idle machine, then `task e2e:reset`. Results so far are in the
+otherwise idle machine, then `task e2e:reset`. After `task e2e:check`, restart the instance first: that check leaves Smart
+Connections running, which then indexes the generated notes and freezes the window for up to a second. Results so far are in the
 [phase 2 tracker](phase-2-tracker.md#results).
 
 #### The comparison with the older API

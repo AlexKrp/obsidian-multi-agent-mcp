@@ -302,6 +302,65 @@ describe('conditions', () => {
 });
 
 /* ------------------------------------------------------------------------- *
+ * The file name
+ * ------------------------------------------------------------------------- */
+
+describe('part of the file name', () => {
+	const vault = (): MockApp =>
+		vaultOf([
+			{ path: 'Trips/Cafe\u0301 List.md', content: 'a', tags: ['#food'] },
+			{ path: 'Work/CAFE rules.md', content: 'b', tags: ['#food'] },
+			{ path: 'Work/Fresh cafe.md', content: 'c', cached: false },
+			{ path: 'Cafe/Other.md', content: 'cafe' },
+		]);
+	const ALL = ['Trips/Cafe\u0301 List.md', 'Work/CAFE rules.md', 'Work/Fresh cafe.md'];
+	const found = (assembly: { readonly results: readonly MetadataSearchItem[] }) => assembly.results.map(({ path }) => path);
+
+	it.each(['cafe', 'CAFE', 'caf\u00e9', 'cafe\u0301', ' cafe '])(
+		'is found whatever its letter case and accents, without a read, and in a note not indexed yet: %j',
+		async (name) => {
+			const mock = vault();
+			const assembly = await searchMetadata(listing({ name }), harness(mock, alwaysPermit()).services);
+			expect(found(assembly)).toEqual(ALL);
+			expect(assembly.scan).toMatchObject({ files_matched: 3, pre_filter: 'name=cafe' });
+			expect(mock.reads.total).toBe(0);
+		},
+	);
+
+	it('is found with .md, and never in the folder', async () => {
+		const { services } = harness(vault(), alwaysPermit());
+		expect(found(await searchMetadata(listing({ name: 'Fresh cafe.md' }), services))).toEqual(['Work/Fresh cafe.md']);
+		expect(found(await searchMetadata(listing({ name: 'work' }), services))).toEqual([]);
+	});
+
+	it('narrows together with a folder and a tag', async () => {
+		const { services } = harness(vault(), alwaysPermit());
+		expect(found(await searchMetadata(listing({ name: 'cafe', path_prefix: 'Work' }), services))).toEqual(ALL.slice(1));
+		expect(found(await searchMetadata(listing({ name: 'cafe', path_prefix: 'Work', tags: ['food'] }), services))).toEqual(['Work/CAFE rules.md']);
+	});
+
+	it('is part of the question: for the stored answers, and for the cursor', async () => {
+		const { services } = harness(vault(), alwaysPermit());
+		const first = await searchMetadata(listing({ name: 'cafe', max_results: 2 }), services);
+		expect(found(first)).toEqual(ALL.slice(0, 2));
+		expect(found(await searchMetadata(listing({ name: 'other', max_results: 2 }), services))).toEqual(['Cafe/Other.md']);
+
+		const cursor = cursorOf(first);
+		expect(found(await searchMetadata(listing({ name: 'cafe', max_results: 2, cursor }), services))).toEqual(ALL.slice(2));
+		for (const name of ['other', undefined]) {
+			await expect(searchMetadata(listing({ name, max_results: 2, cursor }), services)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+		}
+	});
+
+	it.each(['', '  ', '.md'])('is refused when nothing is left of it: %j', async (name) => {
+		await expect(searchMetadata(listing({ name }), harness(vault(), alwaysPermit()).services)).rejects.toMatchObject({
+			code: 'INVALID_ARGUMENT',
+			details: { parameter: 'name' },
+		});
+	});
+});
+
+/* ------------------------------------------------------------------------- *
  * The declared staleness
  * ------------------------------------------------------------------------- */
 

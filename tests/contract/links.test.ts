@@ -624,7 +624,7 @@ describe('GET /v1/note/links', () => {
 		const body = await readFailure(await app.request(ask('Projects/Gone.md')), 404, 'NOTE_NOT_FOUND');
 
 		expect(body.error.retryable).toBe(false);
-		expect(body.error.recovery).toMatchObject({ action: 'search_text', tool: 'search_text' });
+		expect(body.error.recovery).toMatchObject({ action: 'search_metadata', tool: 'search_metadata' });
 	});
 
 	it('refuses a budget above the published ceiling with 413', async () => {

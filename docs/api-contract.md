@@ -639,7 +639,7 @@ Separate endpoints rather than one endpoint with a mode parameter:
 | Endpoint | Availability | Notes |
 | --- | --- | --- |
 | `POST /v1/search/text` | Core | Lexical. No third-party plugin. |
-| `POST /v1/search/metadata` | Core | Structured property and tag matching |
+| `POST /v1/search/metadata` | Core | File name, property, and tag matching |
 | `POST /v1/search/semantic` | `search` feature | By meaning, or related to a note. Needs Smart Connections |
 | `GET /v1/search/status` | Core | Reports the first two |
 

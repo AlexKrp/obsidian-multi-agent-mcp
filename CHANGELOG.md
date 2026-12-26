@@ -3,6 +3,14 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## 0.3.0
+
+Nothing in `v1` was removed or renamed.
+
+- **Find a note by its file name:** `search_metadata` takes `name`, part of the file name. Letter case and accents do not count,
+  no file is read, and it works together with folder, tags, and property.
+- A note that is not there: the refusal now points to that search with the file name filled in, instead of to a text search.
+
 ## 0.2.1
 
 From the second use by a team of eight agents. Nothing in `v1` was removed or renamed.

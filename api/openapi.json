@@ -2610,6 +2610,13 @@
       "SearchMetadataRequest": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Part of the file name, without its folder and .md. Letter case and accents do not count. Refused when empty: leave it out to list every note.",
+            "example": "release plan"
+          },
           "property": {
             "$ref": "#/components/schemas/MetadataPropertyCondition"
           },
@@ -4804,8 +4811,8 @@
         "tags": [
           "search"
         ],
-        "summary": "Find notes by property or tag, without reading any file.",
-        "description": "The cheap path, and the one to reach for when the question is structured — \"every note where status is active\". Served entirely from the in-memory metadata cache, so meta.scan.files_read is 0 and this is cheap under a swarm of agents. Returns identities and matching properties rather than note bodies, so a caller can page a large result set cheaply and then read only what it needs; there is deliberately no revision here, because nothing was read to hash. With neither a property nor tags this is a bounded, paged listing of the vault, which is a legitimate thing to want. The cache is eventually consistent, so a note whose frontmatter changed moments ago may be missing; that staleness is reported in meta.scan.",
+        "summary": "Find notes by file name, property, or tag, without reading any file.",
+        "description": "The cheap path, and the one to reach for when the question is structured — \"every note where status is active\". Served entirely from the in-memory metadata cache, so meta.scan.files_read is 0 and this is cheap under a swarm of agents. Returns identities and matching properties rather than note bodies, so a caller can page a large result set cheaply and then read only what it needs; there is deliberately no revision here, because nothing was read to hash. With no name, property, or tags this is a bounded, paged listing of the vault, which is a legitimate thing to want. The cache is eventually consistent, so a note whose frontmatter changed moments ago may be missing; that staleness is reported in meta.scan.",
         "x-scopes": [
           "search:read"
         ],
@@ -4844,7 +4851,7 @@
             }
           },
           "400": {
-            "description": "A body that is not valid JSON, an empty property name, or a field this API does not accept. One of: INVALID_ARGUMENT.",
+            "description": "A body that is not valid JSON, an empty name or property name, or a field this API does not accept. One of: INVALID_ARGUMENT.",
             "content": {
               "application/json": {
                 "schema": {
