@@ -138,8 +138,9 @@ const noteReadSchema = z
 		}),
 		content: z.string().optional().openapi({
 			description:
-				'The note body, verbatim. Absent when include=metadata was asked for, or when it did ' +
-				'not fit; in the latter case meta.omitted names this path with reason max_response_bytes.',
+				'The note body, verbatim. When it does not fit, its first part, with content_range, and ' +
+				'meta.omitted names this path with relation "content". Absent when include=metadata was asked ' +
+				'for, or when not even one character fits.',
 		}),
 		content_range: z
 			.object({ from: z.number().int().nonnegative(), to: z.number().int().nonnegative(), total: z.number().int().nonnegative() })
@@ -147,7 +148,7 @@ const noteReadSchema = z
 			.optional()
 			.openapi({
 				description:
-					'With content_from or section: which characters `content` holds, and how many the note has. While `to` is ' +
+					'With content_from or section, or when the note did not fit: which characters `content` holds, and how many the note has. While `to` is ' +
 					'less than `total`, ask again with content_from set to `to`. If `revision` changes on the way, start again. ' +
 					'With section, `total` is where that section ends, so send section again too.',
 			}),
@@ -321,6 +322,7 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 				// dropped would be inventing a fact about their request.
 				let finalBudget = fit.budget;
 				let body: string | undefined;
+				let bodyEnd: number | undefined;
 				if (include === undefined) {
 					const taken = offer(fit.budget, snapshot.content);
 					if (taken.taken) {
@@ -328,7 +330,18 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 						finalBudget = taken.budget;
 					} else {
 						omissions.push(partOmitted(path, 'content', taken.reason ?? 'max_bytes'));
-						warnings.push('The text does not fit in one answer. Read one section with section, or all of it in parts with content_from, starting at 0.');
+						const total = snapshot.content.length;
+						const to = fittingEnd(fit.budget, snapshot.content, 0);
+						if (to > 0) {
+							body = snapshot.content.slice(0, to);
+							bodyEnd = to;
+							finalBudget = offer(fit.budget, body).budget;
+						}
+						warnings.push(
+							to > 0
+								? `This is only the first part of the text, ${String(to)} of ${String(total)} characters. Go on with content_from=${String(to)}, or read one section with section.`
+								: 'The text does not fit in one answer. Read one section with section, or all of it in parts with content_from, starting at 0.',
+						);
 					}
 				}
 
@@ -345,6 +358,7 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 							...(fit.tags === undefined ? {} : { tags: fit.tags }),
 							...(fit.links === undefined ? {} : { links: fit.links }),
 							...(body === undefined ? {} : { content: body }),
+							...(bodyEnd === undefined ? {} : { content_range: { from: 0, to: bodyEnd, total: snapshot.content.length } }),
 							frontmatter_warnings: snapshot.parsed.warnings,
 						},
 						{ requestId: caller.requestId, ...(warnings.length === 0 ? {} : { warnings }) },

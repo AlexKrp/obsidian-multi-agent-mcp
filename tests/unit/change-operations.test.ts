@@ -164,6 +164,11 @@ describe('properties', () => {
 		expect(editNote(text, { type: 'set_properties', properties: { a: 2, b: 'x' } })).toBe('---\na: 2\n\n  # note\nb: x\nc: 1\n---\n');
 	});
 
+	it('writes a hash with quotes, so Obsidian does not read it as a number', () => {
+		const next = editNote('---\nold: 85310e5\n---\n', { type: 'set_properties', properties: { hash: '12e7', count: 1e21 } });
+		expect(next).toBe("---\nold: 85310e5\nhash: '12e7'\ncount: 1e+21\n---\n");
+	});
+
 	it('never touches the text below, whatever the line endings', () => {
 		const text = '---\ra: 1\r---\rbody\nrest of the note';
 		expect(editNote(text, { type: 'set_properties', properties: { a: 2 } })).toMatch(/\r---\rbody\nrest of the note$|\n---\rbody\nrest of the note$/);

@@ -53,7 +53,7 @@
  *    `ParsedNote`.
  */
 
-import { DEFAULT_SCHEMA, load as loadYaml, Type, YAMLException } from 'js-yaml';
+import { DEFAULT_SCHEMA, load as loadYaml, Type, types, YAMLException } from 'js-yaml';
 
 /* ------------------------------------------------------------------------- *
  * Lines
@@ -461,9 +461,29 @@ export interface PropertiesResult {
 	readonly warnings: readonly FrontMatterWarning[];
 }
 
-/** YAML as Obsidian reads it: a date stays the text the author wrote. `js-yaml` would make a `Date`, which JSON cannot carry. */
+declare module 'js-yaml' {
+	/** Exported since 4.1, and missing from its type definitions. */
+	const types: { readonly float: Type };
+}
+
+/**
+ * YAML as Obsidian reads it: a date stays the text the author wrote. `js-yaml` would make a `Date`, which JSON cannot carry.
+ *
+ * For writing. Text that looks like a number gets quotes here, or Obsidian would read it as one.
+ */
 export const PROPERTY_SCHEMA = DEFAULT_SCHEMA.extend({
 	implicit: [new Type('tag:yaml.org,2002:timestamp', { kind: 'scalar', resolve: () => false })],
+});
+
+/** For reading: digits, an `e`, and digits are far more often a commit hash than a number, and `85310e5` as 8531000000 is lost. */
+const READING_SCHEMA = PROPERTY_SCHEMA.extend({
+	implicit: [
+		new Type('tag:yaml.org,2002:float', {
+			kind: 'scalar',
+			resolve: (text: string) => types.float.resolve(text) && !/^\d+e\d+$/i.test(text),
+			construct: (text: string) => types.float.construct(text) as unknown,
+		}),
+	],
 });
 
 /**
@@ -506,7 +526,7 @@ export function readProperties(content: string): PropertiesResult {
 
 	let loaded: unknown;
 	try {
-		loaded = loadYaml(split.raw, { schema: PROPERTY_SCHEMA });
+		loaded = loadYaml(split.raw, { schema: READING_SCHEMA });
 	} catch (error: unknown) {
 		if (!(error instanceof YAMLException)) {
 			throw error;

@@ -577,7 +577,7 @@
           "to",
           "total"
         ],
-        "description": "With content_from or section: which characters `content` holds, and how many the note has. While `to` is less than `total`, ask again with content_from set to `to`. If `revision` changes on the way, start again. With section, `total` is where that section ends, so send section again too."
+        "description": "With content_from or section, or when the note did not fit: which characters `content` holds, and how many the note has. While `to` is less than `total`, ask again with content_from set to `to`. If `revision` changes on the way, start again. With section, `total` is where that section ends, so send section again too."
       },
       "ContextBundle": {
         "type": "object",
@@ -1916,7 +1916,7 @@
           },
           "content": {
             "type": "string",
-            "description": "The note body, verbatim. Absent when include=metadata was asked for, or when it did not fit; in the latter case meta.omitted names this path with reason max_response_bytes."
+            "description": "The note body, verbatim. When it does not fit, its first part, with content_range, and meta.omitted names this path with relation \"content\". Absent when include=metadata was asked for, or when not even one character fits."
           },
           "content_range": {
             "$ref": "#/components/schemas/ContentRange"
@@ -2780,7 +2780,7 @@
           },
           "pre_filter_stale": {
             "type": "boolean",
-            "description": "True when a cache-backed narrower ran, so the answer can miss a file whose properties changed since Obsidian indexed it. Absent otherwise."
+            "description": "Text search only. True when a tag or property filter ran, so the answer can miss a file whose properties changed since Obsidian indexed it. Absent otherwise. Metadata search always answers from that index."
           },
           "unindexed": {
             "type": "integer",
@@ -2970,7 +2970,7 @@
         "properties": {
           "query": {
             "type": "string",
-            "description": "Space-separated words, all of which must appear. Refused when empty rather than treated as \"match everything\": that is the most expensive request this API serves, and a caller who wants the whole vault has /v1/search/metadata.",
+            "description": "Space-separated words, all of which must appear, in any order. Words in double quotes must stand together in that order, and any spaces or line breaks between them count as one space. Refused when empty rather than treated as \"match everything\": that is the most expensive request this API serves, and a caller who wants the whole vault has /v1/search/metadata.",
             "example": "release plan"
           },
           "filters": {

@@ -989,6 +989,48 @@ describe('the fallback matcher', () => {
 	it('splits a query into distinct lower-cased words', () => {
 		expect(queryTerms('  Plan   RELEASE plan ')).toEqual(['plan', 'release']);
 	});
+
+	it.each([
+		['"No  Scores" yet', ['no scores', 'yet']],
+		['a "b c" "d e" a', ['b c', 'd e', 'a']],
+		['"plan"', ['plan']],
+		['say "hello', ['say', '"hello']],
+		['5" pipe 6" pipe', ['5"', 'pipe', '6"']],
+		['"" " "', ['""', '"']],
+	])('reads %j as words and phrases', (query, terms) => {
+		expect(queryTerms(query)).toEqual(terms);
+	});
+
+	it.each([
+		['one after the other', 'there are no scores yet', true],
+		['over a line break and several spaces', 'there are no  \r\n  scores', true],
+		['with accents and capitals', 'N\u00d3 Score\u0301s', true],
+		['apart', 'no good scores', false],
+		['the other way round', 'scores no', false],
+	])('finds a phrase whose words are %s only when they stand together', (_, text, found) => {
+		expect(matcher.match('"no scores"')(text) !== null).toBe(found);
+	});
+
+	it('takes every special character in a phrase as it is', () => {
+		const phrase = String.raw`a.b* (c+ d) [e] ^$ \w | {2}`;
+		expect(matcher.match(`"${phrase}"`)(`x ${phrase} y`)?.positions).toEqual([2]);
+		expect(matcher.match('"a.b c"')('axb c')).toBeNull();
+	});
+
+	it('scores a phrase that comes twice above one that comes once', () => {
+		const once = matcher.match('"a b"')('a b');
+		expect(matcher.match('"a b"')('a b a\nb')?.score).toBeGreaterThan(once?.score ?? 1);
+	});
+
+	it.each([
+		['the longest word, not the first', 'no scores', 'nobody has scores', 11],
+		['a phrase before a word', '"no scores" nobody', 'nobody: no scores', 8],
+		['the text before the properties', 'plan', '---\nstatus: plan\n---\nthe plan', 25],
+		['the properties when nothing else has it', 'plan', '---\nstatus: plan\n---\ntext', 12],
+		['the right place behind stored accents', 'plan', '---\na: e\u0301e\u0301 plan\n---\ne\u0301 plan', 24],
+	])('shows %s', (_, query, text, at) => {
+		expect(matcher.match(query)(text)?.best).toBe(at);
+	});
 });
 
 describe('narrowing what a provider reported', () => {

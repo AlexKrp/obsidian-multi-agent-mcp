@@ -26,10 +26,9 @@
  * This is the one place in the core where the **cache is the answer** rather than a filter in
  * front of one. docs/concurrency.md permits exactly that: "The cache serves pre-filtering and
  * graph queries — backlinks, tag listings — where the whole-vault view is the point and slight
- * staleness is acceptable", and a tag listing is a tag listing. So every response carries
- * `meta.scan.pre_filter_stale: true`, **always** — not only when a condition ran — because the
- * `tags` it published came from an eventually-consistent index whether or not the request
- * narrowed on them.
+ * staleness is acceptable", and a tag listing is a tag listing. That is true of every answer, so it
+ * is documented and not sent: `meta.scan.pre_filter_stale` was `true` each time and told nobody
+ * anything. `unindexed`, the count of notes that could be missing, is sent.
  *
  * A caller needing exactness reads the note, which parses its properties from its own bytes
  * (docs/concurrency.md, "Snapshot consistency").
@@ -356,9 +355,6 @@ export async function searchMetadata(
 			files_read: 0,
 			files_matched: scan.items.length,
 			pre_filter: described,
-			// Always true here, and the reason is the module header: every tag published came
-			// from an index that is eventually consistent.
-			pre_filter_stale: true,
 			unindexed: scan.unindexed,
 			elapsed_ms: Math.max(0, services.now() - startedAt),
 			result_cache: cached === undefined ? 'miss' : 'hit',

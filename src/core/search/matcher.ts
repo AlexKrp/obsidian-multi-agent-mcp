@@ -55,6 +55,8 @@
  *   safe direction for it.
  */
 
+import { splitFrontMatter } from '../vault/markdown.js';
+
 /* ------------------------------------------------------------------------- *
  * The port
  * ------------------------------------------------------------------------- */
@@ -64,12 +66,14 @@
  *
  * `score` is the matcher provider's own scale, rounded to `SCORE_DECIMALS` so that two
  * identical requests serialise identically. `positions` is a bounded, ascending,
- * de-duplicated list of character offsets into the text that was matched — the
- * snippet is cut around `positions[0]`.
+ * de-duplicated list of character offsets into the text that was matched. The snippet
+ * is cut around `best`, or `positions[0]` from a matcher that does not say.
  */
 export interface Match {
 	readonly score: number;
 	readonly positions: readonly number[];
+	/** Where the longest word or phrase is, below the properties when it is there: the place worth showing. */
+	readonly best?: number;
 }
 
 /**
@@ -265,8 +269,11 @@ function positionsInText(text: string, positions: readonly number[]): readonly n
 	return found;
 }
 
+/** Words in double quotes. The first quote starts a word, so the inch mark in `5" pipe` starts nothing. */
+const QUOTED = /(?<!\S)"([^"]*[^"\s][^"]*)"/g;
+
 /**
- * The words of a query, in order, trimmed and folded, de-duplicated.
+ * The words and phrases of a query, trimmed and folded, de-duplicated. A phrase is a term with spaces in it.
  *
  * De-duplicated because a repeated word cannot change an AND search: `plan plan` and
  * `plan` select the same notes, and treating the second copy as a separate term would
@@ -275,7 +282,9 @@ function positionsInText(text: string, positions: readonly number[]): readonly n
 export function queryTerms(query: string): readonly string[] {
 	const seen = new Set<string>();
 	const terms: string[] = [];
-	for (const word of folded(query).split(WHITESPACE)) {
+	const text = folded(query);
+	const phrases = [...text.matchAll(QUOTED)].map(([, inside = '']) => inside.trim().split(WHITESPACE).join(' '));
+	for (const word of [...phrases, ...text.replace(QUOTED, ' ').split(WHITESPACE)]) {
 		if (word.length === 0 || seen.has(word)) {
 			continue;
 		}
@@ -285,13 +294,35 @@ export function queryTerms(query: string): readonly string[] {
 	return Object.freeze(terms);
 }
 
-/** Count non-overlapping occurrences of `term`, starting the scan at `from`. */
-function countOccurrences(haystack: string, term: string, from: number): number {
+/** Where a term is in a folded text, from a position on, or -1. */
+type Finder = (haystack: string, from: number) => number;
+
+/** Many notes are wrapped, so between the words of a phrase any run of spaces and line breaks will do. */
+function finderOf(term: string): Finder {
+	if (!term.includes(' ')) {
+		return (haystack, from) => haystack.indexOf(term, from);
+	}
+	const words = term.split(' ').map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+	const pattern = new RegExp(words.join('\\s+'), 'g');
+	return (haystack, from) => {
+		pattern.lastIndex = from;
+		return pattern.exec(haystack)?.index ?? -1;
+	};
+}
+
+/** Count non-overlapping occurrences of a term of this length, starting the scan at `from`. */
+function countOccurrences(haystack: string, find: Finder, length: number, from: number): number {
 	let found = 0;
-	for (let at = haystack.indexOf(term, from); at >= 0; at = haystack.indexOf(term, at + term.length)) {
+	for (let at = find(haystack, from); at >= 0; at = find(haystack, at + length)) {
 		found += 1;
 	}
 	return found;
+}
+
+/** The first hit below the properties, or the first one when they hold the only ones. */
+function bestPosition(text: string, haystack: string, find: Finder): number {
+	const below = find(haystack, folded(text.slice(0, splitFrontMatter(text).bodyOffset)).length);
+	return below < 0 ? find(haystack, 0) : below;
 }
 
 /**
@@ -299,7 +330,7 @@ function countOccurrences(haystack: string, term: string, from: number): number 
  *
  * ## The AND semantics, stated
  *
- * A text missing any one of the query's words is **not** a match. That is Obsidian's
+ * A text missing any one of the query's words or quoted phrases is **not** a match. That is Obsidian's
  * own simple-search behaviour — `obsidian.d.ts` describes the argument as "the
  * space-separated words" — and it is the behaviour an agent expects from a search box:
  * narrowing, not widening. A fallback that ORed its terms would return a strictly
@@ -331,12 +362,13 @@ function countOccurrences(haystack: string, term: string, from: number): number 
  * ## What is searched
  *
  * The whole string, frontmatter included — which is what Obsidian does. A term that
- * appears only in a properties block therefore matches, and the snippet can show YAML.
+ * appears only in a properties block therefore matches, and only then does the snippet show YAML.
  */
 export function createFallbackMatcher(): TextMatcher {
 	return {
 		match(query: string): (text: string) => Match | null {
-			const terms = queryTerms(query);
+			const terms = queryTerms(query).map((term) => ({ length: term.length, find: finderOf(term) }));
+			const longest = terms.reduce((best, term) => (term.length > best.length ? term : best), terms[0] ?? { length: 0, find: () => -1 });
 
 			// An empty query is refused by `searchText`, so reaching here means a caller
 			// bypassed it. Matching everything would be the hostile answer: it turns a
@@ -350,13 +382,13 @@ export function createFallbackMatcher(): TextMatcher {
 				const positions: number[] = [];
 				let hits = 0;
 
-				for (const term of terms) {
-					const first = haystack.indexOf(term);
+				for (const { find, length } of terms) {
+					const first = find(haystack, 0);
 					if (first < 0) {
 						// AND semantics: one absent word fails the whole match.
 						return null;
 					}
-					hits += countOccurrences(haystack, term, first);
+					hits += countOccurrences(haystack, find, length, first);
 					positions.push(first);
 				}
 
@@ -367,6 +399,7 @@ export function createFallbackMatcher(): TextMatcher {
 				return Object.freeze({
 					score: roundScore(density),
 					positions: Object.freeze(positionsInText(text, positions.slice(0, MAX_MATCH_POSITIONS))),
+					best: positionsInText(text, [bestPosition(text, haystack, longest.find)])[0] ?? 0,
 				});
 			};
 		},
