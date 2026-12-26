@@ -274,7 +274,7 @@ def main() -> int:
     parser.add_argument("--hidden-for", type=float, default=0, help="least seconds hidden or minimized before measuring")
     parser.add_argument("--seconds", type=float, default=45, help="when to stop starting new rounds")
     parser.add_argument("--writes", action="store_true", help="change one shared note instead of reading")
-    parser.add_argument("--append", action="store_true", help="with --writes: add the lines without reading the note first")
+    parser.add_argument("--append", action="store_true", help="with --writes: add and correct the lines without reading the note first")
     parser.add_argument("--log", choices=("on", "off"), default="on", help="the request log, to compare its cost")
     options = parser.parse_args()
     if options.writes:

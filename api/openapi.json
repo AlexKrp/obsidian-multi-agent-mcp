@@ -3158,6 +3158,13 @@
             "type": "string",
             "description": "The role credential that opened it."
           },
+          "opened_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The session that opened this one. Null when the role credential did."
+          },
           "label": {
             "type": "string",
             "description": "The role credential's label."
@@ -3197,6 +3204,7 @@
         "required": [
           "credential_id",
           "parent_id",
+          "opened_by",
           "label",
           "name",
           "scopes",

@@ -77,7 +77,7 @@ This is the single highest-value control and it costs nothing.
 
 **Declared staleness.** The pre-filter is cache-backed, so it can miss a file
 whose frontmatter changed moments ago. This is a bounded, documented staleness
-and the response reports it in `meta.scan`. An agent needing exactness drops the
+and a text search reports it in `meta.scan`. An agent needing exactness drops the
 filters, making every file a candidate, or reads the note directly. Bounded
 documented staleness is preferable to silent wrongness.
 
@@ -300,9 +300,10 @@ first-occurrence `replace_text` is the archetype.
 
 ### Optimistic concurrency, not locks
 
-Every write that can remove or replace text carries an `expected_revision`. A conflicting write fails fast with
-`REVISION_CONFLICT` so the agent re-reads and retries. Text that is only added can go in
-[without one](write-model.md#adding-text-without-reading-first), so a shared log is no place for conflicts.
+Every write that can remove or replace text carries the `expected_revision` the agent read, or the exact text it
+replaces, which must be in the note exactly once. A conflicting write fails fast with `REVISION_CONFLICT` so the agent
+re-reads and retries. Adding text and correcting exact text work
+[without a revision](write-model.md#adding-or-correcting-text-without-reading-first), so a shared log is no place for conflicts.
 
 A pessimistic lock would serialise the team behind a single file and convert
 contention into timeouts and deadlocks. An agent can reason about a conflict; it

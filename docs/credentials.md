@@ -331,7 +331,8 @@ incapable of fairness: with no credential id, there is no unit to divide by, so
 agents compete for one global limit and the loudest wins. See
 [concurrency.md](concurrency.md).
 
-**One session per agent, the lead included.** Sessions that a lead opens have their own limits, like any other.
+**One session per agent, the lead included.** Sessions that a lead opens have their own limits, like any other, and
+`opened_by` in the answer of `open_session` names the session that opened them.
 
 **Idempotency keys belong to the role credential, not the session.** Otherwise an agent
 that reconnects and retries a write would arrive as a new session and apply it twice.

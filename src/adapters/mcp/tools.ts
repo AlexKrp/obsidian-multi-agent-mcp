@@ -38,11 +38,11 @@ const EXPECTED_REVISION = 'The revision you read, or new_revision of your last c
 const SHARED_WORDING: Readonly<Record<string, string>> = {
 	path: 'Vault-relative path, such as "Projects/Roadmap.md".',
 	path_prefix: 'Only this folder, subfolders included.',
-	max_response_bytes: 'Largest answer, in bytes.',
+	max_response_bytes: 'Most bytes of content.',
 	max_results: 'Most entries a page.',
 	cursor: 'meta.next_cursor of the page before.',
 	expected_revision: EXPECTED_REVISION,
-	idempotency_key: 'Use the change_id. The same key again never does it twice.',
+	idempotency_key: 'Use the change_id.',
 };
 
 const TOOL_TEXTS: readonly ToolText[] = [
@@ -52,7 +52,7 @@ const TOOL_TEXTS: readonly ToolText[] = [
 			'Optional: the first answer of any tool opens a session for you. Use this to name yours, to ask for the ' +
 			'right to change notes, or, with your own session, to open one for a subagent with fewer rights: put its ' +
 			'data.credential_id in that subagent\'s task, and never your own. If waiting_for_user is true, tell the ' +
-			'user to press Allow in Obsidian, then stop.',
+			'user to press Allow in Obsidian, then stop. A session ends after an hour without a call.',
 		session: 'optional',
 		acts: true,
 		schemas: {
@@ -75,8 +75,7 @@ const TOOL_TEXTS: readonly ToolText[] = [
 			'Read one note: its text, properties, tags, headings, link counts, and the revision a change needs. If you ' +
 			'need one part of a note, read just that with section. If you do not know its headings, ' +
 			'include="metadata" gives everything but the text. "tags" holds the #tags in the text; the others are in ' +
-			'properties.tags. If meta.truncated is true, meta.omitted names what is missing. For the links ' +
-			'themselves use read_note_links.',
+			'properties.tags. If meta.truncated is true, meta.omitted names what is missing.',
 		session: 'opened',
 		without: ['max_results'],
 		wording: {
@@ -85,7 +84,8 @@ const TOOL_TEXTS: readonly ToolText[] = [
 				'Only the text under this heading, subheadings included. Exactly as written, without the hashes. If ' +
 				'several headings read the same, put the ones above first: "Project A > Tasks".',
 			content_from:
-				'Only the text from this character on: 0, then content_range.to of the answer before, until it equals total.',
+				'Only the text from this character on: content_range.to of the answer before, until it equals total. With ' +
+				'section, total is where that ends.',
 		},
 	},
 	{
@@ -102,9 +102,9 @@ const TOOL_TEXTS: readonly ToolText[] = [
 	{
 		name: 'search_text',
 		description:
-			'Find notes by words. Every word must appear, in any order, and may be part of a longer word; there are no ' +
-			'phrases. Filter by folder or tag when you can: every candidate costs a file read. Results are paths with ' +
-			'snippets. If meta.next_cursor is present there are more. If meta.scan.resume_at is present, not every ' +
+			'Find notes by words. Every word must appear, in any order, and may be part of a longer word. Words in ' +
+			'double quotes must stand together. Filter by folder or tag when you can: every candidate costs a file read. ' +
+			'If meta.next_cursor is present there are more. If meta.scan.resume_at is present, not every ' +
 			'note was read: wait meta.scan.retry_after_ms and repeat the call with that resume_at before you say that ' +
 			'nothing exists. If nothing is found, try other words, or search_semantic.',
 		session: 'opened',
@@ -194,16 +194,16 @@ const TOOL_TEXTS: readonly ToolText[] = [
 	{
 		name: 'change_note',
 		description:
-			'Change one note, in one step. Read the note first, or only the section you will change, and ' +
-			'pass its revision. Choose the smallest operation that does the job, and edit_note for several. The ' +
-			'answer confirms the change, so do not read the note again. On ' +
-			'REVISION_CONFLICT nothing was written: read and try again, at most twice, then report it. After a lost ' +
+			'Change one note, in one step. Read the note first, or only the section you will change, unless ' +
+			'expected_revision can be "any". Choose the smallest operation that does the job, and edit_note for several. The ' +
+			'answer confirms the change, so do not read again. On ' +
+			'REVISION_CONFLICT nothing was written: try again with "any" or after a read, at most twice, then report it. After a lost ' +
 			'answer send exactly the same call: it is never made twice. Report the change_id, because undo_changes ' +
 			'needs it.',
 		session: 'opened',
 		changesNotes: true,
 		forWriters: true,
-		wording: { expected_revision: `${EXPECTED_REVISION} "any" to append to a log without reading it.` },
+		wording: { expected_revision: `${EXPECTED_REVISION} "any" for append_to_section, or replace_text with expected_count 1.` },
 	},
 	{
 		name: 'plan_changes',
@@ -221,7 +221,7 @@ const TOOL_TEXTS: readonly ToolText[] = [
 				description: '{"type": "replace_file", "content": the whole new text}, {"type": "delete_file"}, or any operation of change_note.',
 			},
 		},
-		wording: { max_response_bytes: 'Longest diff to show, in bytes. A longer one is left out, and the plan is just as good.' },
+		wording: { max_response_bytes: 'Longest diff to show, in bytes. A longer one is left out.' },
 	},
 	{
 		name: 'apply_changes',

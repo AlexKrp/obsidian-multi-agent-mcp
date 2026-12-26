@@ -3,6 +3,19 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## 0.2.0
+
+From the first use by a team of eight agents. Nothing in `v1` was removed or renamed.
+
+- **Correct text in a busy note:** `replace_text` takes `"any"` instead of a revision when the text is in the note exactly once, so
+  an agent can correct its own line while others keep writing. A conflict says so when this is the way out.
+- **Long notes:** the first read holds the first part of the text and says where to go on, instead of holding no text.
+- **Search:** words in double quotes must stand together. A snippet shows the longest word or phrase found, and the text of the
+  note before its properties.
+- **Hashes:** a property such as `85310e5` is read as text, not as the number 8531000000.
+- **Sessions:** `open_session` says which session opened yours, and agents are told that a session ends after an hour unused.
+- `search_metadata` no longer sends `pre_filter_stale`, which was always true there. The field stays in the contract.
+
 ## 0.1.0
 
 First release. It runs in Obsidian 1.13 or newer on a desktop, and was tested on macOS with Claude Code.

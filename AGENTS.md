@@ -63,8 +63,9 @@ target: never claim it without a passing load test in real Obsidian. Two writers
 are enough to lose an update, so the consequences below hold at any team size:
 
 - **Optimistic concurrency, not locks.** Every write that can remove or replace text carries the
-  revision the agent read. Text that is only added may go to the note as it is now (`"any"`), and the
-  plugin then uses the revision it has just read. Either way the revision is checked *inside* the `vault.process` callback so the check and the
+  revision the agent read, or the exact text it replaces, which must be in the note exactly once. That, and text
+  that is only added, may go to the note as it is now (`"any"`), and the plugin then uses the revision it has just
+  read. Either way the revision is checked *inside* the `vault.process` callback so the check and the
   mutation share one synchronous block. A conflicting write fails fast with
   `REVISION_CONFLICT` so the agent re-reads and retries. A pessimistic lock would
   serialise the team behind a single file and turn contention into timeouts. An
@@ -535,8 +536,8 @@ A change is not done until:
 
 - [ ] Any new vault-wide work is bounded by a deadline and the in-flight cap.
 - [ ] Rate limits are per-credential, not global.
-- [ ] Writes carry an expected revision, or only add text, and an idempotency key; no
-      read-modify-write path exists without a precondition.
+- [ ] Writes carry an expected revision, or the exact text they replace, found exactly once, or only add
+      text, and an idempotency key; no read-modify-write path exists without a precondition.
 - [ ] Anything appended to the change journal preserves ordering and records
       actor identity.
 

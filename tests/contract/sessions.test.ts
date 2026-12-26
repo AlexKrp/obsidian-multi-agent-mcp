@@ -14,6 +14,7 @@ import { appWithMockVault, defaultSearchRuntime, fixedEnvironment, readFailure, 
 interface SessionBody {
 	readonly credential_id: string;
 	readonly parent_id: string;
+	readonly opened_by: string | null;
 	readonly name: string | null;
 	readonly scopes: readonly string[];
 	readonly folder: string | null;
@@ -125,7 +126,8 @@ describe('a session opened with a session', () => {
 		const response = await post('/v1/sessions', lead.token, { name: 'w1', rights: 'write', folder: 'Projects/X/' });
 		expect(response.status).toBe(201);
 		const { data } = (await response.json()) as { data: SessionBody };
-		expect(data).toMatchObject({ folder: 'Projects/X', parent_id: lead.parent_id });
+		expect(data).toMatchObject({ folder: 'Projects/X', parent_id: lead.parent_id, opened_by: lead.credential_id });
+		expect(lead.opened_by).toBeNull();
 		expect(data.scopes).not.toContain('vault:delete');
 		expect((await readSuccess<{ caller: unknown }>(await get('/v1/capabilities', data.token))).data.caller).toMatchObject({ folder: 'Projects/X', scopes: data.scopes });
 		expect(journal.query({ limit: 1, operation: 'session_opened' }).entries[0]?.detail).toMatchObject({ opened_by: lead.credential_id, folder: 'Projects/X' });

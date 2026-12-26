@@ -63,17 +63,25 @@ this change from that revision, it gets the first answer. Another session gets `
 of the one before, and **all or none**. It is one change with one undo. A refusal names the edit that did not fit, such as
 `operation.edits[1].heading`.
 
-### Adding text without reading first
+### Adding or correcting text without reading first
 
-`append_to_section` in `change_note` takes `"any"` as `expected_revision`. The plugin reads the note, adds the text, and writes, in one
-turn of the queue that all changes go through, so agents that add to one note never collide. Only this operation takes it, because it
-only adds. What keeps it safe:
+Two operations of `change_note` take `"any"` as `expected_revision`: `append_to_section`, and `replace_text` with `expected_count` 1.
+The plugin reads the note, changes it, and writes, in one turn of the queue that all changes go through, so agents that work in one
+note never collide. Neither can remove text its agent does not know: the first only adds, and the second names the exact text it
+replaces, which must be in the note exactly once. Longer `find` text makes it unique. Everything else places or removes text by
+position, so it needs a revision, and so does every plan. What keeps it safe:
 
 - **The exact revision is still checked inside the write.** If the user or a sync changed the note in that instant, the plugin starts
   again, at most three times, and then answers `REVISION_CONFLICT`.
 - **The same request from the same session is made once.** To add the same text twice, pass a revision. After an undo it works again.
-- **`new_revision` is null in the answer.** The agent has not seen the rest of the note, so it has to read before any other change.
+- **A correction is made again when its text is back.** `[ ]` to `[x]`, put back by somebody else, and `[x]` again are two changes. Only
+  when the text is not there is an earlier identical request looked for, and that is then a lost answer. When the old text was still
+  in the note after the correction, such as "a" to "a b", trying again would do it twice, so there the earlier request comes first.
+- **`new_revision` is null in the answer, and a warning says why.** The agent has not seen the rest of the note, so it has to read
+  before any change that does not take `"any"`.
 - **Nothing is tried again when it is not known whether the text was written.**
+
+A `REVISION_CONFLICT` on one of these two, sent with a revision, holds `"expected_revision": "any"` in its recovery.
 
 ## Structured operations
 
@@ -114,7 +122,8 @@ match. The reference project implemented it as an unanchored first-occurrence
 
 ## Concurrency: optimistic, not locks
 
-Every write that can remove or replace text carries an expected revision. A write whose precondition fails is
+Every write that can remove or replace text carries the revision the agent read, or the exact text it replaces, which must be in the
+note exactly once. A write whose precondition fails is
 rejected with `REVISION_CONFLICT` and nothing is written.
 
 A pessimistic lock would serialise the team behind one file and convert
