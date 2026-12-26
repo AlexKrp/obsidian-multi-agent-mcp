@@ -149,8 +149,8 @@ const planRequestSchema = z
 			.openapi({
 				description:
 					'The revision you read, from read_note or read_revision. Null means the note must not exist, ' +
-					'which only create_file and create_from_template take. "any" is for append_to_section in change_note: it adds ' +
-					'the text to the note as it is now, without reading it first.',
+					'which only create_file and create_from_template take. "any" is for change_note, with append_to_section or ' +
+					'with replace_text and expected_count 1: it changes the note as it is now, without reading it first.',
 			}),
 		operation: operationSchema,
 		max_response_bytes: z.number().int().min(1).optional().default(PLAN_MAX_BYTES).openapi({
@@ -217,8 +217,8 @@ const appliedSchema = z
 		previous_revision: revisionOrNull,
 		new_revision: revisionOrNull.openapi({
 			description:
-				'The expected_revision for your next change to this note. Null after adding text with "any": you have not seen ' +
-				'the rest of the note, so read it before any other change.',
+				'The expected_revision for your next change to this note. Null after a change with "any": you have not seen ' +
+				'the rest of the note. Add or correct exact text with "any" again, and read the note before any other change.',
 		}),
 		applied_at: z.string(),
 		undoes: z.string().nullable().openapi({ description: 'The change this one undid, or null.' }),
@@ -323,6 +323,10 @@ export const undoRoute = createRoute({
 const linksWarning = (linkedFrom: number): readonly string[] =>
 	linkedFrom === 0 ? [] : [`${String(linkedFrom)} note(s) link to this one. Their links are not rewritten and may stop resolving.`];
 
+const UNREAD =
+	'new_revision is null because you have not seen the whole note. Adding text, or correcting exact text, can use "any" again. ' +
+	'Anything else needs a read first.';
+
 const REPLAYED = 'This was already done, so this is the first answer again. Nothing was changed now.';
 
 function requireChanges(services: ResolvedAppServices): ChangeService {
@@ -379,7 +383,7 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 		if (!replayed) {
 			services.sessions?.recordWrite(identity.credentialId, record.to ?? record.path);
 		}
-		return success({ ...wireOf(record), ...(unread ? { new_revision: null } : {}) }, { ...envelope, warnings: replayed ? [REPLAYED] : warnings });
+		return success({ ...wireOf(record), ...(unread ? { new_revision: null } : {}) }, { ...envelope, warnings: [...(replayed ? [REPLAYED] : warnings), ...(unread ? [UNREAD] : [])] });
 	};
 
 	const requested = (

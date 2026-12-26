@@ -3891,7 +3891,7 @@
                 "string",
                 "null"
               ],
-              "description": "The expected_revision for your next change to this note. Null after adding text with \"any\": you have not seen the rest of the note, so read it before any other change."
+              "description": "The expected_revision for your next change to this note. Null after a change with \"any\": you have not seen the rest of the note. Add or correct exact text with \"any\" again, and read the note before any other change."
             },
             "applied_at": {
               "type": "string"
@@ -4284,7 +4284,7 @@
                 "string",
                 "null"
               ],
-              "description": "The expected_revision for your next change to this note. Null after adding text with \"any\": you have not seen the rest of the note, so read it before any other change."
+              "description": "The expected_revision for your next change to this note. Null after a change with \"any\": you have not seen the rest of the note. Add or correct exact text with \"any\" again, and read the note before any other change."
             },
             "applied_at": {
               "type": "string"
@@ -4424,7 +4424,7 @@
                 "string",
                 "null"
               ],
-              "description": "The expected_revision for your next change to this note. Null after adding text with \"any\": you have not seen the rest of the note, so read it before any other change."
+              "description": "The expected_revision for your next change to this note. Null after a change with \"any\": you have not seen the rest of the note. Add or correct exact text with \"any\" again, and read the note before any other change."
             },
             "applied_at": {
               "type": "string"

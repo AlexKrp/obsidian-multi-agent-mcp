@@ -70,10 +70,15 @@ export function withoutBom(text: string): string {
 	return text.startsWith('\ufeff') ? text.slice(1) : text;
 }
 
+/** A text with the line endings a note uses. */
+export function inLinesOf(note: string, text: string): string {
+	return text.replace(/\r\n|\r|\n/g, note.includes('\r\n') ? '\r\n' : '\n');
+}
+
 /** The whole new text of a note. Throws `INVALID_ARGUMENT` when the operation does not fit this text. */
 export function editNote(content: string, operation: EditOperation): string {
 	const eol = content.includes('\r\n') ? '\r\n' : '\n';
-	const lines = (text: string): string => text.replace(/\r\n|\r|\n/g, eol);
+	const lines = (text: string): string => inLinesOf(content, text);
 	const block = (text: string): string => lines(text.replace(/(?:\r\n|\r|\n)$/, ''));
 
 	switch (operation.type) {
