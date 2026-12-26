@@ -21,7 +21,7 @@
     },
     "internal_edges": 409,
     "known_cycles": 2,
-    "over_size_threshold": 18
+    "over_size_threshold": 19
   },
   "size_threshold_code_lines": 300,
   "cycles": [
@@ -1026,8 +1026,8 @@
     {
       "path": "src/core/changes/operations.ts",
       "layer": "core",
-      "code_lines": 300,
-      "total_lines": 367,
+      "code_lines": 303,
+      "total_lines": 373,
       "external_imports": [
         "js-yaml",
         "node:util"

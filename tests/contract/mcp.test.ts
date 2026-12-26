@@ -243,6 +243,16 @@ describe('the tools a role sees', () => {
 		expect(error.code).toBe('PERMISSION_DENIED');
 	});
 
+	it('says the most bytes one call can ask for, and that is the real limit', async () => {
+		const { tools, call } = await (await setUp()).connect();
+		const limited = tools.flatMap(({ inputSchema }) => (inputSchema.properties?.['max_response_bytes'] as { description: string } | undefined) ?? []);
+		const shared = limited.filter(({ description }) => description.startsWith('Content bytes'));
+		expect(shared).toHaveLength(9);
+		const most = Number(/at most (\d+)\.$/.exec(shared[0]?.description ?? '')?.[1]);
+		expect((await call('read_note', { path: 'Beta.md', max_response_bytes: most })).ok).toBe(true);
+		expect((await call('read_note', { path: 'Beta.md', max_response_bytes: most + 1 })).ok).toBe(false);
+	});
+
 	it('costs an agent under 20 KB', async () => {
 		const { tools } = await (await setUp()).connect();
 		expect(JSON.stringify(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))).length).toBeLessThan(20_000);

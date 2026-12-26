@@ -154,7 +154,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         }
       },
       "additionalProperties": false
@@ -495,7 +495,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "path": {
           "type": "string",
@@ -519,7 +519,7 @@
         "max_response_bytes": {
           "type": "integer",
           "default": 50000,
-          "description": "Most bytes of content."
+          "description": "Content bytes, at most 50000."
         }
       },
       "required": [
@@ -874,7 +874,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "path": {
           "type": "string",
@@ -891,7 +891,7 @@
         "max_response_bytes": {
           "type": "integer",
           "default": 50000,
-          "description": "Most bytes of content."
+          "description": "Content bytes, at most 50000."
         },
         "max_results": {
           "type": "integer",
@@ -1157,7 +1157,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "query": {
           "type": "string",
@@ -1173,7 +1173,7 @@
         "max_response_bytes": {
           "type": "integer",
           "default": 50000,
-          "description": "Most bytes of content."
+          "description": "Content bytes, at most 50000."
         },
         "max_results": {
           "type": "integer",
@@ -1548,7 +1548,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "property": {
           "$ref": "#/$defs/MetadataPropertyCondition"
@@ -1567,7 +1567,7 @@
         "max_response_bytes": {
           "type": "integer",
           "default": 50000,
-          "description": "Most bytes of content."
+          "description": "Content bytes, at most 50000."
         },
         "max_results": {
           "type": "integer",
@@ -1915,7 +1915,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "path": {
           "type": "string",
@@ -1944,7 +1944,7 @@
         "max_response_bytes": {
           "type": "integer",
           "default": 50000,
-          "description": "Most bytes of content."
+          "description": "Content bytes, at most 50000."
         },
         "max_results": {
           "type": "integer",
@@ -2285,7 +2285,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "path": {
           "type": "string",
@@ -2295,7 +2295,7 @@
         "max_response_bytes": {
           "type": "integer",
           "default": 50000,
-          "description": "Most bytes of content."
+          "description": "Content bytes, at most 50000."
         },
         "max_results": {
           "type": "integer",
@@ -2501,12 +2501,12 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "max_response_bytes": {
           "type": "integer",
           "default": 50000,
-          "description": "Most bytes of content."
+          "description": "Content bytes, at most 50000."
         },
         "max_results": {
           "type": "integer",
@@ -2688,12 +2688,12 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "max_response_bytes": {
           "type": "integer",
           "default": 50000,
-          "description": "Most bytes of content."
+          "description": "Content bytes, at most 50000."
         },
         "max_results": {
           "type": "integer",
@@ -2875,7 +2875,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "date": {
           "type": "string",
@@ -2978,7 +2978,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         }
       },
       "additionalProperties": false
@@ -3070,7 +3070,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "path": {
           "type": "string",
@@ -3156,7 +3156,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "query": {
           "type": "string",
@@ -3180,7 +3180,7 @@
         "max_response_bytes": {
           "type": "integer",
           "default": 50000,
-          "description": "Most bytes of content."
+          "description": "Content bytes, at most 50000."
         }
       },
       "additionalProperties": false
@@ -3509,7 +3509,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "path": {
           "type": "string",
@@ -3692,7 +3692,7 @@
             "heading",
             "content"
           ],
-          "description": "Add lines directly above a heading."
+          "description": "Add lines above a heading. A blank line there stays."
         },
         "InsertAfter": {
           "type": "object",
@@ -3967,7 +3967,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "path": {
           "type": "string",
@@ -4220,7 +4220,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "change_id": {
           "type": "string",
@@ -4360,7 +4360,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Your session id, once you have one."
+          "description": "Yours, once you have one."
         },
         "change_id": {
           "type": "string",

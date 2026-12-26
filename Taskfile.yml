@@ -166,6 +166,12 @@ tasks:
     cmds:
       - sh scripts/contract-output.sh commit:history sh scripts/commit-history.sh '{{.COMMIT_RANGE}}'
 
+  # The title is written by whoever opens the pull request, so it comes from the environment and never becomes script text.
+  commit:title:
+    desc: Check the title of a pull request in PR_TITLE, which becomes the commit message of a squash merge
+    cmds:
+      - sh scripts/contract-output.sh commit:title sh -c 'printf "%s\n" "${PR_TITLE:?is not set}" | ./node_modules/.bin/commitlint'
+
   push:check:
     desc: Check outgoing commits and contract state before a push
     requires:

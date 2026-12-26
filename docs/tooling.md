@@ -328,6 +328,8 @@ edited here. The package is not a dependency: on every install it overwrote thes
 scan, commit messages, contracts and types, the API contract against the version before the change, lint, build, tests.
 Quick checks come first, so a small mistake fails early.
 
+- On a pull request it also checks the title, with its number behind it, through `task commit:title`: a squash merge puts exactly
+  that on `main`. Correcting the title starts a new run. Dependabot is left out, as it is for commit messages.
 - A push that only changes `docs/handoffs/`, `docs/plans/`, or `docs/research/` starts no run.
 - Actions are pinned to a commit. Dependabot proposes updates once a week, but never for `obsidian`, which follows
   `minAppVersion`.

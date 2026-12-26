@@ -262,6 +262,12 @@ def change(port: int) -> list[str]:
         there_and_back("a byte order mark and Windows line endings", marked,
                        {"type": "append_to_section", "heading": ["Marked"], "content": "two\nthree"},
                        {marked: windows + "two\r\nthree\r\n"})
+        gapped = "\ufeff# Marked\r\none\r\n\r\n## Next\r\ntwo\r\n"
+        load.evaluate(f"app.vault.modify(app.vault.getFileByPath({json.dumps(marked)}),{json.dumps(gapped)}).then(()=>true)")
+        there_and_back("text above a heading keeps the blank line", marked,
+                       {"type": "insert_before", "heading": ["Next"], "content": "## New\nx"},
+                       {marked: gapped.replace("## Next", "## New\r\nx\r\n\r\n## Next")})
+        load.evaluate(f"app.vault.modify(app.vault.getFileByPath({json.dumps(marked)}),{json.dumps(windows)}).then(()=>true)")
         there_and_back("create a note in new folders", "New/Deep/Note.md", {"type": "create_file", "content": "new\n"},
                        {"New/Deep/Note.md": "new\n"}, create=True)
         there_and_back("move a note", "Alpha Note.md", {"type": "move_file", "to_path": "New/Moved.md"},

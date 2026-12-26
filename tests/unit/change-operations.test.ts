@@ -99,8 +99,24 @@ describe('sections', () => {
 
 	it('inserts around a whole section', () => {
 		const heading = ['Alpha', 'Tasks'];
-		expect(editNote(NOTE, { type: 'insert_before', heading, content: 'x' })).toBe(NOTE.replace('## Tasks\n- a', 'x\n## Tasks\n- a'));
+		expect(editNote(NOTE, { type: 'insert_before', heading, content: 'x' })).toBe(NOTE.replace('## Tasks\n- a', 'x\n\n## Tasks\n- a'));
 		expect(editNote(NOTE, { type: 'insert_after', heading, content: 'x' })).toBe(NOTE.replace('- b\n', '- b\nx\n'));
+	});
+
+	it.each([
+		['a blank line above, and none sent', 'a\n\n# B\n', 'x', 'a\n\nx\n\n# B\n'],
+		['a blank line above, and a last line break sent', 'a\n\n# B\n', 'x\n', 'a\n\nx\n\n# B\n'],
+		['a blank line above, and one sent', 'a\n\n# B\n', 'x\n\n', 'a\n\nx\n\n# B\n'],
+		['a blank line above, and only that sent', 'a\n\n# B\n', '', 'a\n\n\n# B\n'],
+		['a line of spaces above', 'a\n \t\n# B\n', 'x', 'a\n \t\nx\n\n# B\n'],
+		['text above', 'a\n# B\n', 'x', 'a\nx\n# B\n'],
+		['nothing above', '# B\n', 'x', 'x\n# B\n'],
+		['properties above', '---\na: 1\n---\n# B\n', 'x', '---\na: 1\n---\nx\n# B\n'],
+	])('insert_before keeps the blank line above a heading: %s', (_, note, content, wanted) => {
+		const insert = { type: 'insert_before', heading: ['B'], content } as const;
+		expect(editNote(note, insert)).toBe(wanted);
+		const windows = (text: string): string => text.replace(/\n/g, '\r\n');
+		expect(editNote(windows(note), insert)).toBe(windows(wanted));
 	});
 
 	it('keeps Windows line endings', () => {

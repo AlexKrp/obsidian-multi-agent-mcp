@@ -1341,7 +1341,7 @@
           "content"
         ],
         "additionalProperties": false,
-        "description": "Add lines directly above a heading."
+        "description": "Add lines above a heading. A blank line there stays."
       },
       "JournalActor": {
         "type": "object",

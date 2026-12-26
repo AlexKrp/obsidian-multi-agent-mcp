@@ -279,7 +279,7 @@ describe('every operation', () => {
 		[{ type: 'replace_file', content: 'new\n' }, 'new\n'],
 		[{ type: 'append_to_section', heading: ['Tasks'], content: '- b' }, after('- a\n', '- a\n- b\n')],
 		[{ type: 'replace_section', heading: ['Tasks'], content: '- b' }, after('- a', '- b')],
-		[{ type: 'insert_before', heading: ['Tasks'], content: 'x' }, after('## Tasks', 'x\n## Tasks')],
+		[{ type: 'insert_before', heading: ['Tasks'], content: 'x' }, after('## Tasks', 'x\n\n## Tasks')],
 		[{ type: 'insert_after', heading: ['Tasks'], content: 'x' }, after('- a\n', '- a\nx\n')],
 		[{ type: 'replace_text', find: 'Alpha\none', replace: 'Alpha\ntwo', expected_count: 1 }, after('Alpha\none', 'Alpha\ntwo')],
 		[{ type: 'set_properties', properties: { done: true } }, after('false', 'true')],
@@ -646,7 +646,7 @@ describe('correcting exact text without reading first', () => {
 		const { changes, change, undo } = await setUp({ files });
 		const { data, meta } = await readSuccess<Applied>(await change(body()));
 		expect(data).toMatchObject({ operation: 'replace_text', previous_revision: revisionOf(NOTE), new_revision: null });
-		expect(meta.warnings).toEqual([expect.stringMatching(/new_revision is null.*"any" again.*needs a read/)]);
+		expect(meta.warnings).toEqual([expect.stringMatching(/^Saved as sent, so there is no need to read it back\. new_revision is null.*"any" again.*needs a read/)]);
 		expect(changes.text('Alpha.md')).toBe(DONE);
 		await readSuccess(await undo(data.change_id, 'k'));
 		expect(changes.text('Alpha.md')).toBe(NOTE);

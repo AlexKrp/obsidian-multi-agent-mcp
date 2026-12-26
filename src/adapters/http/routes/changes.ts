@@ -82,7 +82,7 @@ const noteEdits = [
 		.openapi('ReplaceSection', { description: 'Replace everything under a heading, subheadings included. The heading stays.' }),
 	z
 		.strictObject({ type: z.literal('insert_before'), heading: headingField, content: contentField })
-		.openapi('InsertBefore', { description: 'Add lines directly above a heading.' }),
+		.openapi('InsertBefore', { description: 'Add lines above a heading. A blank line there stays.' }),
 	z
 		.strictObject({ type: z.literal('insert_after'), heading: headingField, content: contentField })
 		.openapi('InsertAfter', { description: 'Add lines after a whole section, subheadings included.' }),
@@ -324,8 +324,8 @@ const linksWarning = (linkedFrom: number): readonly string[] =>
 	linkedFrom === 0 ? [] : [`${String(linkedFrom)} note(s) link to this one. Their links are not rewritten and may stop resolving.`];
 
 const UNREAD =
-	'new_revision is null because you have not seen the whole note. Adding text, or correcting exact text, can use "any" again. ' +
-	'Anything else needs a read first.';
+	'Saved as sent, so there is no need to read it back. new_revision is null because you have not seen the whole note. ' +
+	'Adding text, or correcting exact text, can use "any" again. Anything else needs a read first.';
 
 const REPLAYED = 'This was already done, so this is the first answer again. Nothing was changed now.';
 
