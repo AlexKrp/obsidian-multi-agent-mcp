@@ -20,6 +20,7 @@ import { settle, type ChangeHistory, type ChangeIntent, type ChangeRecord } from
 import {
 	diffOf,
 	editNote,
+	inLinesOf,
 	invalidOperation,
 	OPERATION_SCOPES,
 	scopesOf,
@@ -33,10 +34,14 @@ export const PLAN_LIFETIME_MS = 10 * 60 * 1000;
 /** Per session, so one agent cannot push out another's plans. */
 export const MAX_PLANS_PER_SESSION = 20;
 const BUSY_RETRY_MS = 250;
-/** In place of a revision: add text to the note as it is now, whoever changed it last. */
+/** In place of a revision: add or correct text in the note as it is now, whoever changed it last. */
 export const ANY_REVISION = 'any';
-/** How often text is added again after somebody else changed the note in that instant. */
-const MAX_ADD_ATTEMPTS = 3;
+/** How often such a change is tried again after somebody else changed the note in that instant. */
+const MAX_ANY_ATTEMPTS = 3;
+
+/** Whether an operation cannot remove text its agent does not know: it only adds, or names the one text it replaces. */
+const takesAnyRevision = (operation: Operation): boolean =>
+	operation.type === 'append_to_section' || (operation.type === 'replace_text' && operation.expected_count === 1);
 
 export interface ChangeCaller {
 	readonly actor: JournalActor;
@@ -154,12 +159,20 @@ export class ChangeService {
 	 * out to have moved on: a note that is back at that revision may be changed the same way again.
 	 */
 	async change(request: PlanRequest, caller: ChangeCaller): Promise<ChangeResult & { readonly linkedFrom: number }> {
+		try {
+			return await this.changeNow(request, caller);
+		} catch (error: unknown) {
+			throw takesAnyRevision(request.operation) ? offeringAny(error) : error;
+		}
+	}
+
+	private async changeNow(request: PlanRequest, caller: ChangeCaller): Promise<ChangeResult & { readonly linkedFrom: number }> {
 		const { path, expectedRevision, operation } = request;
 		const asked = JSON.stringify([caller.actor.actorId, path, expectedRevision, operation]);
 		const key = `request:${createHash('sha256').update(asked).digest('hex')}`;
 		requireScopes(scopesOf(operation), caller.scopes, caller.limit);
 		if (expectedRevision === ANY_REVISION) {
-			return this.add(request, key, caller);
+			return this.changeAsItIs(request, key, caller);
 		}
 		try {
 			const { effect } = await this.prepare(request, caller);
@@ -173,42 +186,63 @@ export class ChangeService {
 			if (!(error instanceof ApiError) || (error.code !== 'REVISION_CONFLICT' && error.code !== 'NOTE_NOT_FOUND')) {
 				throw error;
 			}
-			const first = this.recent(Number.POSITIVE_INFINITY).find(({ record }) => record.key === key && record.outcome === 'applied');
-			if (first === undefined || first.undone) {
+			const done = this.earlier(key, path);
+			if (done === null) {
 				throw error;
 			}
-			return { record: first.record, replayed: true, linkedFrom: 0 };
+			return done;
 		}
 	}
 
+	/** What this same request already did, unless that was undone. */
+	private earlier(key: string, path: string): (ChangeResult & { readonly linkedFrom: number }) | null {
+		const first = this.recent(Number.POSITIVE_INFINITY).find(
+			({ record }) => record.key === key && (record.outcome === 'applied' || record.outcome === 'unknown'),
+		);
+		if (first?.record.outcome === 'unknown') {
+			throw unconfirmed(path);
+		}
+		return first === undefined || first.undone ? null : { record: first.record, replayed: true, linkedFrom: 0 };
+	}
+
 	/**
-	 * Add text to a note the agent has not read. All of it is one turn in the queue, so agents never collide.
+	 * Add or correct text in a note the agent has not read. All of it is one turn in the queue, so agents never collide.
 	 *
-	 * The revision always fits here, so a repeated request is looked for first: it would add its text twice.
+	 * The revision always fits here, so a repeated request could be made twice. A change that could be made again on its
+	 * own result gets its first answer. A correction whose text was gone afterwards gets it only while the text is not there.
+	 * If it is there again, it may be somebody else's, and it is not known whether this is a retry, so it is refused.
 	 */
-	private add(request: PlanRequest, key: string, caller: ChangeCaller): Promise<ChangeResult & { readonly linkedFrom: number }> {
+	private changeAsItIs(request: PlanRequest, key: string, caller: ChangeCaller): Promise<ChangeResult & { readonly linkedFrom: number }> {
 		requireFeature('changes', caller.gate);
+		const { path, operation } = request;
+		const onceKey = `${key}:once`;
 		return this.next(caller.deadlineAtMs, async () => {
-			const first = this.recent(Number.POSITIVE_INFINITY).find(
-				({ record }) => record.key === key && (record.outcome === 'applied' || record.outcome === 'unknown'),
-			);
-			if (first?.record.outcome === 'unknown') {
-				throw unconfirmed(request.path);
+			const done = this.earlier(key, path);
+			if (done !== null) {
+				return done;
 			}
-			if (first !== undefined && !first.undone) {
-				return { record: first.record, replayed: true, linkedFrom: 0 };
-			}
-			const about = { operation: request.operation.type, actor: caller.actor, key, requestId: caller.requestId, undoes: null };
+			const corrected = this.earlier(onceKey, path);
+			const about = { operation: operation.type, actor: caller.actor, requestId: caller.requestId, undoes: null };
 			for (let attempt = 1; ; attempt += 1) {
 				const change = this.deps.newId();
 				try {
 					const { effect } = await this.prepare(request, caller);
-					return { record: await this.commit(effect, { ...about, change }), replayed: false, linkedFrom: 0 };
+					if (corrected !== null) {
+						throw backAgain(path);
+					}
+					const text = effect.newText ?? '';
+					const once = operation.type === 'replace_text' && !text.includes(inLinesOf(text, operation.find));
+					const record = await this.commit(effect, { ...about, change, key: once ? onceKey : key });
+					return { record, replayed: false, linkedFrom: 0 };
 				} catch (error: unknown) {
+					const gone = error instanceof ApiError && (error.code === 'NOTE_NOT_FOUND' || error.recovery?.parameters?.['found'] === 0);
+					if (corrected !== null && gone) {
+						return corrected;
+					}
 					const conflicted = error instanceof ApiError && error.code === 'REVISION_CONFLICT';
 					// The same code says that it is not known what was written, and then the text may be there already.
 					const unsure = this.newest((record) => record.change === change)?.outcome === 'unknown';
-					if (!conflicted || unsure || attempt === MAX_ADD_ATTEMPTS) {
+					if (corrected !== null || !conflicted || unsure || attempt === MAX_ANY_ATTEMPTS) {
 						throw error;
 					}
 				}
@@ -478,10 +512,11 @@ export class ChangeService {
 				field: 'expected_revision',
 			});
 		}
-		if (expectedRevision === ANY_REVISION && operation.type !== 'append_to_section') {
-			throw invalidOperation('Only append_to_section takes "any", because it only adds. Read the note and pass its revision.', {
-				field: 'expected_revision',
-			});
+		if (expectedRevision === ANY_REVISION && !takesAnyRevision(operation)) {
+			throw invalidOperation(
+				'Only append_to_section, and replace_text with expected_count 1, take "any". Read the note and pass its revision.',
+				{ field: 'expected_revision' },
+			);
 		}
 		const oldText = (await this.requireState(path, expectedRevision)) ?? '';
 		if (operation.type === 'move_file') {
@@ -608,6 +643,30 @@ export function conflict(path: string, currentRevision: string | null): ApiError
 			retryable: false,
 			recovery: { action: 'read_latest', tool: 'read_note', parameters: { path, current_revision: currentRevision } },
 		},
+	);
+}
+
+/** The same conflict, with the way out that needs no read. Not when it is unknown what was written: that could be done twice. */
+function offeringAny(error: unknown): unknown {
+	if (!(error instanceof ApiError) || error.code !== 'REVISION_CONFLICT' || error.recovery === null) {
+		return error;
+	}
+	const { parameters } = error.recovery;
+	if (typeof parameters?.['current_revision'] !== 'string') {
+		return error;
+	}
+	return new ApiError(error.code, `${error.message} Send the same change with expected_revision "any": it needs no read.`, {
+		retryable: error.retryable,
+		recovery: { ...error.recovery, parameters: { ...parameters, expected_revision: ANY_REVISION } },
+	});
+}
+
+function backAgain(path: string): ApiError {
+	return new ApiError(
+		'REVISION_CONFLICT',
+		'You already made this correction, and the same text is in the note again, perhaps as somebody else\'s. Nothing was written. ' +
+			'Read the note. If you mean this text too, send a longer find that only its place holds, or pass the revision.',
+		{ retryable: false, recovery: { action: 'read_latest', tool: 'read_note', parameters: { path } } },
 	);
 }
 

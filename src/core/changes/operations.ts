@@ -70,10 +70,15 @@ export function withoutBom(text: string): string {
 	return text.startsWith('\ufeff') ? text.slice(1) : text;
 }
 
+/** A text with the line endings a note uses. */
+export function inLinesOf(note: string, text: string): string {
+	return text.replace(/\r\n|\r|\n/g, note.includes('\r\n') ? '\r\n' : '\n');
+}
+
 /** The whole new text of a note. Throws `INVALID_ARGUMENT` when the operation does not fit this text. */
 export function editNote(content: string, operation: EditOperation): string {
 	const eol = content.includes('\r\n') ? '\r\n' : '\n';
-	const lines = (text: string): string => text.replace(/\r\n|\r|\n/g, eol);
+	const lines = (text: string): string => inLinesOf(content, text);
 	const block = (text: string): string => lines(text.replace(/(?:\r\n|\r|\n)$/, ''));
 
 	switch (operation.type) {
@@ -95,8 +100,11 @@ export function editNote(content: string, operation: EditOperation): string {
 			return content.slice(0, headingEnd) + (text === '' ? '' : eol + text) + content.slice(endOfText(content, end));
 		}
 		case 'replace_text': {
-			const parts = content.split(lines(operation.find));
-			const found = parts.length - 1;
+			const find = lines(operation.find);
+			const parts = content.split(find);
+			// `| a |` is in `| a | a |` twice, sharing a character. Splitting counts it once, and the wrong one could be replaced.
+			const overlaps = parts.length === 2 && content.indexOf(find) !== content.lastIndexOf(find);
+			const found = overlaps ? 2 : parts.length - 1;
 			if (found !== operation.expected_count) {
 				throw invalidOperation(
 					`The text occurs ${String(found)} times, not ${String(operation.expected_count)}. Nothing was planned.`,

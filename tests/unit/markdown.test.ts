@@ -109,6 +109,13 @@ describe('splitFrontMatter', () => {
 });
 
 describe('readProperties', () => {
+	it('reads a hash as text, and every real number as a number', () => {
+		const yaml = ['a: 85310e5', 'b: 1.5', 'c: 12', 'd: 0x1f', 'e: 1e+21', 'f: [0E12, 1e-5]', 'g: "7e7"', 'h: -.inf'];
+		expect(readProperties(note(FENCE, ...yaml, FENCE)).properties).toEqual({
+			a: '85310e5', b: 1.5, c: 12, d: 31, e: 1e21, f: ['0E12', 1e-5], g: '7e7', h: Number.NEGATIVE_INFINITY,
+		});
+	});
+
 	it('reads flat scalars', () => {
 		const result = readProperties(note(FENCE, 'status: active', 'owner: gin', FENCE, 'body'));
 

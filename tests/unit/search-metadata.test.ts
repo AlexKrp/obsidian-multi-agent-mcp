@@ -306,13 +306,11 @@ describe('conditions', () => {
  * ------------------------------------------------------------------------- */
 
 describe('the declared staleness', () => {
-	it('always reports that the answer came from an index', async () => {
+	it('does not send what is true of every answer', async () => {
 		const { services } = harness(mixedVault(), alwaysPermit());
 		const assembly = await searchMetadata(request(), services);
 
-		// This is the one place in the core where the cache *is* the answer, so the answer says
-		// so on every response — not only when a condition narrowed it.
-		expect(assembly.scan.pre_filter_stale).toBe(true);
+		expect(assembly.scan).not.toHaveProperty('pre_filter_stale');
 	});
 
 	it('excludes an unindexed candidate when a condition ran, and counts it', async () => {

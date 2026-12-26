@@ -546,7 +546,10 @@ describe('adding text without reading first', () => {
 		const { changes, change, undo, role } = await setUp();
 		const answers = await Promise.all([change(ADD), change(ADD)].map(async (answer) => readSuccess<Applied>(await answer)));
 		expect(answers[1]?.data).toEqual(answers[0]?.data);
-		expect(answers[1]?.meta.warnings).toEqual([expect.stringContaining('already done')]);
+		expect(answers.map(({ meta }) => meta.warnings)).toEqual([
+			[expect.stringContaining('new_revision is null')],
+			[expect.stringContaining('already done'), expect.stringContaining('new_revision is null')],
+		]);
 		await readSuccess(await change({ ...ADD, operation: { ...LINE, content: '- c' } }));
 		expect((await readSuccess<Applied>(await change(ADD))).data).toEqual(answers[0]?.data);
 		expect(count(changes)).toBe(1);
@@ -623,6 +626,187 @@ describe('adding text without reading first', () => {
 		await expect(add({ folder: 'Projects' })).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { folder: 'Projects' } });
 		await expect(add({ features: ['changes', 'templates'] })).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { folder: 'Templates' } });
 		expect(changes.text('Templates/T.md')).toBe(TEXT);
+	});
+});
+
+describe('correcting exact text without reading first', () => {
+	const FIX = { type: 'replace_text', find: '- [ ] a', replace: '- [x] a', expected_count: 1 } as const;
+	const NOTE = '# Alpha\n- [ ] a\n- [ ] b\n';
+	const DONE = NOTE.replace(FIX.find, FIX.replace);
+	const files = [{ path: 'Alpha.md', content: NOTE }];
+	const body = (operation: object = FIX) => ({ path: 'Alpha.md', expected_revision: 'any', operation });
+	const rewrite = async (changes: Changes, edit: (text: string) => string): Promise<void> => {
+		const file = changes.mock.vault.getFileByPath('Alpha.md');
+		if (file !== null) {
+			await changes.mock.vault.process(file, edit);
+		}
+	};
+
+	it('changes only that text, hands out no revision, says why, and can be undone', async () => {
+		const { changes, change, undo } = await setUp({ files });
+		const { data, meta } = await readSuccess<Applied>(await change(body()));
+		expect(data).toMatchObject({ operation: 'replace_text', previous_revision: revisionOf(NOTE), new_revision: null });
+		expect(meta.warnings).toEqual([expect.stringMatching(/new_revision is null.*"any" again.*needs a read/)]);
+		expect(changes.text('Alpha.md')).toBe(DONE);
+		await readSuccess(await undo(data.change_id, 'k'));
+		expect(changes.text('Alpha.md')).toBe(NOTE);
+	});
+
+	it('refuses nobody and loses nothing when five agents add and correct at once', async () => {
+		const { changes } = await setUp({ files: [{ path: 'Alpha.md', content: '# Log\n' }] });
+		const agents = Array.from({ length: 5 }, async (_, agent) => {
+			const send = (operation: Operation) =>
+				changes.service.change({ path: 'Alpha.md', expectedRevision: 'any', operation }, caller({ session: `sess_${String(agent)}` }));
+			for (let row = 0; row < 5; row += 1) {
+				const line = `| ${String(agent)}.${String(row)} |`;
+				await send({ type: 'append_to_section', content: `${line} keep |` });
+				await send({ type: 'replace_text', find: `${line} keep |`, replace: `${line} drop |`, expected_count: 1 });
+			}
+		});
+		await Promise.all(agents);
+		const rows = Array.from({ length: 25 }, (_, index) => `| ${String(Math.floor(index / 5))}.${String(index % 5)} | drop |`);
+		expect(changes.text('Alpha.md')?.trimEnd().split('\n').slice(1).sort()).toEqual(rows);
+	});
+
+	it.each([
+		['is not there', '- [ ] c', 0],
+		['is there twice', '- [ ]', 2],
+	])('is refused when the text %s, with the number found', async (_, find, found) => {
+		const { changes, change } = await setUp({ files });
+		const { error } = await readFailure(await change(body({ ...FIX, find })), 400, 'INVALID_ARGUMENT');
+		expect(error.recovery?.parameters).toMatchObject({ found });
+		expect(changes.text('Alpha.md')).toBe(NOTE);
+	});
+
+	it.each<[string, object]>([
+		['a count above 1', { ...FIX, find: '- [ ]', expected_count: 2 }],
+		['a correction inside edit_note', { type: 'edit_note', edits: [FIX] }],
+	])('is refused for %s', async (_, operation) => {
+		const { changes, change } = await setUp({ files });
+		const { error } = await readFailure(await change(body(operation)), 400, 'INVALID_ARGUMENT');
+		expect(error.recovery?.parameters).toMatchObject({ field: 'expected_revision' });
+		expect(changes.text('Alpha.md')).toBe(NOTE);
+	});
+
+	it('is refused when the same text is there again, which may be another agent\'s, until find says which', async () => {
+		const { changes, change } = await setUp({ files });
+		await readSuccess(await change(body()));
+		await rewrite(changes, (text) => `${text}B ${FIX.find}\n`);
+		const { error } = await readFailure(await change(body()), 409, 'REVISION_CONFLICT');
+		expect(error.message).toContain('longer find');
+		expect(error.recovery?.parameters).toEqual({ path: 'Alpha.md' });
+		expect(changes.text('Alpha.md')).toBe(`${DONE}B ${FIX.find}\n`);
+		await readSuccess(await change(body({ ...FIX, find: `B ${FIX.find}`, replace: `B ${FIX.replace}` })));
+		expect(changes.text('Alpha.md')).toBe(`${DONE}B ${FIX.replace}\n`);
+	});
+
+	it('gives the first answer again when the note is gone since', async () => {
+		const { changes, change } = await setUp({ files });
+		const first = await readSuccess<Applied>(await change(body()));
+		const file = changes.mock.vault.getFileByPath('Alpha.md');
+		await changes.mock.vault.rename(file as never, 'Moved.md');
+		expect((await readSuccess<Applied>(await change(body()))).data).toEqual(first.data);
+	});
+
+	it('gives the first answer again after a lost one, and does not after an undo', async () => {
+		const { changes, change, undo } = await setUp({ files });
+		const first = await readSuccess<Applied>(await change(body()));
+		await rewrite(changes, (text) => `${text}by hand\n`);
+		const again = await readSuccess<Applied>(await change(body()));
+		expect(again.data).toEqual(first.data);
+		expect(again.meta.warnings[0]).toContain('already done');
+		await rewrite(changes, () => DONE);
+		await readSuccess(await undo(first.data.change_id, 'k'));
+		await rewrite(changes, () => '# Alpha\n');
+		await readFailure(await change(body()), 400, 'INVALID_ARGUMENT');
+	});
+
+	it.each([
+		['the new text holds the old one', 'a', 'a b', 'x a\n', 'x a b\n'],
+		['the old text appears again around the new one', 'ab', 'b', 'aab\n', 'ab\n'],
+		['the same, with Windows line endings', 'a\nb', 'a\nb\nc', 'a\r\nb\r\n', 'a\r\nb\r\nc\r\n'],
+	])('is not made twice after a lost answer when %s', async (_, find, replace, before, after) => {
+		const { changes, change } = await setUp({ files: [{ path: 'Alpha.md', content: before }] });
+		const operation = { ...FIX, find, replace };
+		const first = await readSuccess<Applied>(await change(body(operation)));
+		expect((await readSuccess<Applied>(await change(body(operation)))).data).toEqual(first.data);
+		expect(changes.text('Alpha.md')).toBe(after);
+	});
+
+	it('keeps what the user typed in that instant, and refuses when they removed the text', async () => {
+		const interrupted = async (edit: (text: string) => string) => {
+			const { changes, change } = await setUp({ files });
+			const process = changes.mock.vault.process.bind(changes.mock.vault);
+			vi.spyOn(changes.mock.vault, 'process').mockImplementationOnce(async (file, write) => {
+				await process(file, edit);
+				return process(file, write);
+			});
+			return { changes, answer: await change(body()) };
+		};
+		const typed = await interrupted((text) => `${text}by hand\n`);
+		await readSuccess(typed.answer);
+		expect(typed.changes.text('Alpha.md')).toBe(`${DONE}by hand\n`);
+
+		const removed = await interrupted(() => '# Alpha\n');
+		await readFailure(removed.answer, 400, 'INVALID_ARGUMENT');
+		expect(removed.changes.text('Alpha.md')).toBe('# Alpha\n');
+	});
+
+	it('is refused for a plan, a reader, another folder, and a template', async () => {
+		const { changes, change, post, scopes } = await setUp({ files });
+		await readFailure(await post('plan', body()), 400, 'INVALID_ARGUMENT');
+		scopes.held = ROLE_SCOPES.reader;
+		await readFailure(await change(body()), 403, 'PERMISSION_DENIED');
+		expect(changes.text('Alpha.md')).toBe(NOTE);
+
+		const templates: TemplatePort = { folder: () => 'Templates', render: () => Promise.reject(new Error('not used')) };
+		const other = await openChanges({ files: [{ path: 'Templates/T.md', content: NOTE }], templates });
+		const fix = (options: Parameters<typeof caller>[0]) =>
+			other.service.change({ path: 'Templates/T.md', expectedRevision: 'any', operation: FIX }, caller(options));
+		await expect(fix({ folder: 'Projects' })).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { folder: 'Projects' } });
+		await expect(fix({ features: ['changes', 'templates'] })).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { folder: 'Templates' } });
+		expect(other.text('Templates/T.md')).toBe(NOTE);
+	});
+});
+
+describe('the way out of a conflict', () => {
+	const stale = (operation: object) => ({ path: 'Alpha.md', expected_revision: revisionOf('old'), operation });
+	const fix = { type: 'replace_text', find: 'one', replace: 'two', expected_count: 1 };
+
+	it.each<[string, object]>([['append_to_section', APPEND], ['replace_text', fix]])('is "any" for %s, and it works', async (_, operation) => {
+		const { change } = await setUp();
+		const { error } = await readFailure(await change(stale(operation)), 409, 'REVISION_CONFLICT');
+		expect(error.recovery).toMatchObject({ action: 'read_latest', parameters: { current_revision: revisionOf(TEXT), expected_revision: 'any' } });
+		await readSuccess(await change({ ...stale(operation), expected_revision: 'any' }));
+	});
+
+	it('is a read for everything else, and for a plan', async () => {
+		const { change, post } = await setUp();
+		const answers = [
+			await change(stale({ ...fix, expected_count: 2 })),
+			await change(stale({ type: 'replace_section', heading: ['Tasks'], content: 'x' })),
+			await post('plan', stale(APPEND)),
+		];
+		for (const answer of answers) {
+			const { error } = await readFailure(answer, 409, 'REVISION_CONFLICT');
+			expect(error.recovery?.parameters).not.toHaveProperty('expected_revision');
+		}
+	});
+
+	it('is a read when it is not known what was written, because "any" could write it twice', async () => {
+		const { changes, change, planBody } = await setUp();
+		const body = planBody(APPEND);
+		const process = changes.mock.vault.process.bind(changes.mock.vault);
+		vi.spyOn(changes.mock.vault, 'process').mockImplementationOnce(async (file, edit) => {
+			await process(file, edit);
+			await process(file, (text) => `${text}by hand\n`);
+			throw new Error('disk');
+		});
+		// The second time the note is simply at another revision, which must not hide what happened the first time.
+		for (const answer of [await change(body), await change(body)]) {
+			const { error } = await readFailure(answer, 409, 'REVISION_CONFLICT');
+			expect(error.recovery?.parameters).not.toHaveProperty('expected_revision');
+		}
 	});
 });
 

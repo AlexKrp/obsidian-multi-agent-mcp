@@ -168,8 +168,13 @@ describe('content_from', () => {
 		const text = Array.from({ length: 6_000 }, (_, line) => `Line ${String(line)} "quoted" — zażółć 🎄\n`).join('');
 		const { get } = setUp({ files: [{ path: 'Long.md', content: text }] });
 		const whole = await readSuccess<Part>(await get('/v1/note?path=Long.md'));
-		expect(whole.data.content).toBeUndefined();
-		expect(whole.meta.warnings).toEqual([expect.stringContaining('content_from')]);
+		const to = whole.data.content_range?.to ?? 0;
+		expect(whole.data).toMatchObject({ content: text.slice(0, to), content_range: { from: 0, to, total: text.length } });
+		expect(whole.data.content?.endsWith('\n')).toBe(true);
+		expect(whole.meta).toMatchObject({ truncated: true, omitted: [{ path: 'Long.md', relation: 'content', reason: 'max_bytes' }] });
+		expect(whole.meta.warnings).toEqual([expect.stringContaining(`content_from=${String(to)}`)]);
+		const rest = await readSuccess<Part>(await get(`/v1/note?path=Long.md&content_from=${String(to)}`));
+		expect(rest.data.content).toBe(text.slice(to, rest.data.content_range?.to));
 
 		const parts = await read(text, 50_000);
 		expect(parts.join('')).toBe(text);
@@ -182,6 +187,21 @@ describe('content_from', () => {
 		const parts = await read(text, 101);
 		expect(parts.join('')).toBe(text);
 		expect(parts.every((part) => Buffer.from(part).toString() === part)).toBe(true);
+	});
+
+	it('sends a note that fits as before, and none of a text of which not one character fits', async () => {
+		const { get } = setUp({ files: [{ path: 'Long.md', content: '\u{1f384}'.repeat(50) }] });
+		expect((await readSuccess<Part>(await get('/v1/note?path=Long.md'))).data).not.toHaveProperty('content_range');
+		for (const max of [1, 5, 120]) {
+			const { data, meta } = await readSuccess<Part>(await get(`/v1/note?path=Long.md&max_response_bytes=${String(max)}`));
+			expect(meta.truncated).toBe(true);
+			if (data.content === undefined) {
+				expect(data).not.toHaveProperty('content_range');
+			} else {
+				// Two units to a character, so an odd end would be half of one.
+				expect((data.content_range?.to ?? 1) % 2).toBe(0);
+			}
+		}
 	});
 
 	it('reads one section from the offset of its heading, and sends no structure again', async () => {

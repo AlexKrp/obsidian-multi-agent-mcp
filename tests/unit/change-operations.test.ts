@@ -150,6 +150,7 @@ describe('replace_text', () => {
 
 	it('refuses another count, and says how many there are', () => {
 		expect(refusal('x x', { type: 'replace_text', find: 'x', replace: 'y', expected_count: 1 })).toMatchObject({ found: 2 });
+		expect(refusal('| a | a |', { type: 'replace_text', find: '| a |', replace: '| b |', expected_count: 1 })).toMatchObject({ found: 2 });
 	});
 });
 
@@ -162,6 +163,11 @@ describe('properties', () => {
 	it('keeps the comments and blank lines around the one it changes', () => {
 		const text = '---\na: 1\n\n  # note\nb: |\n  # text\nc: 1\n---\n';
 		expect(editNote(text, { type: 'set_properties', properties: { a: 2, b: 'x' } })).toBe('---\na: 2\n\n  # note\nb: x\nc: 1\n---\n');
+	});
+
+	it('writes a hash with quotes, so Obsidian does not read it as a number', () => {
+		const next = editNote('---\nold: 85310e5\n---\n', { type: 'set_properties', properties: { hash: '12e7', count: 1e21 } });
+		expect(next).toBe("---\nold: 85310e5\nhash: '12e7'\ncount: 1e+21\n---\n");
 	});
 
 	it('never touches the text below, whatever the line endings', () => {

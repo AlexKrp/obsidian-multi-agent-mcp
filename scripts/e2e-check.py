@@ -122,9 +122,16 @@ def ask(client: load.Client) -> list[str]:
     # Both spellings, and none: the heading in Café.md is composed, its file name is not.
     for query in ("Caf\u00e9 heading", "Cafe\u0301 heading", "cafe heading"):
         expect(f"text with an accent, {ascii(query)}", paths("search_text", query=query), ["Café.md"])
+    expect("a phrase over a line break", paths("search_text", query='"combining acute accent"'), ["Café.md"])
+    expect("a phrase the wrong way round", paths("search_text", query='"acute combining"'), [])
     expect("a folder", paths("search_text", query="prefix", filters={"path_prefix": "Notes"}), ["Notes/Nested.md"])
     expect("part of a folder name", paths("search_text", query="prefix", filters={"path_prefix": "Note"}), [])
     expect("a path with a decomposed accent", data("read_note", path="Cafe\u0301.md").get("path"), "Café.md")
+    cut = client.call("read_note", {"path": "README.md", "max_response_bytes": 400})[1]
+    rest = client.call("read_note", {"path": "README.md", "content_from": cut["data"]["content_range"]["to"]})[1]
+    expect("a long note starts with its first part", cut["meta"]["truncated"], True)
+    expect("the parts make the whole note", cut["data"]["content"] + rest["data"]["content"],
+           data("read_note", path="README.md")["content"])
     note = data("read_note", path="Alpha Note.md")
     expect("a note's properties", note.get("properties"), {"type": "note", "tags": ["fixture", "alpha"]})
     expect("a note's headings", [heading["text"] for heading in note.get("headings", [])], ["Alpha Note"])
@@ -279,6 +286,20 @@ def change(port: int) -> list[str]:
         expect("no revision to misuse", added[0]["data"]["new_revision"], None)
         expect("it is there once", disk(marked), windows + "two\r\n")
         expect("and is undone too", answer(post("undo", {"change_id": added[0]["data"]["change_id"], "idempotency_key": "undo any"})), "ok")
+        fix = {"path": marked, "expected_revision": "any",
+               "operation": {"type": "replace_text", "find": "# Marked\none", "replace": "# Marked\n85310e5", "expected_count": 1}}
+        fixed = [agent.call("change_note", fix)[1] for _ in range(2)]
+        expect("text corrected without reading, sent twice", [answer(each) for each in fixed], ["ok", "ok"])
+        expect("it is corrected once", disk(marked), windows.replace("one", "85310e5"))
+        load.evaluate(f"app.vault.process(app.vault.getFileByPath({json.dumps(marked)}),(text)=>text.replace('85310e5','one')).then(()=>true)")
+        expect("somebody else puts it back", disk(marked), windows)
+        expect("the same correction is not made on text that is back", answer(agent.call("change_note", fix)[1]), "REVISION_CONFLICT")
+        longer = {**fix["operation"], "find": "# Marked\none\n", "replace": "# Marked\n85310e5\n"}
+        again = agent.call("change_note", {**fix, "operation": longer})[1]
+        expect("a longer text corrects it again", disk(marked), windows.replace("one", "85310e5"))
+        expect("a correction is undone", answer(post("undo", {"change_id": again["data"]["change_id"], "idempotency_key": "undo fix"})), "ok")
+        old = agent.call("change_note", {**fix, "expected_revision": "sha256:old"})[1]
+        expect("a conflict offers the way without a read", old["error"]["recovery"]["parameters"].get("expected_revision"), "any")
         expect("a whole section needs a revision", answer(agent.call("change_note", {**blind, "operation": {
             "type": "replace_section", "heading": ["Marked"], "content": "x"}})[1]), "INVALID_ARGUMENT")
         expect("the note is as before", disk(marked), windows)

@@ -40,7 +40,7 @@ Left out, because every tool costs context in every agent: `read_note_structure`
 The write tools follow the rules in [write-model.md](write-model.md). Planning a change needs only read
 scope: it reads and computes, and requiring write authority to *propose* a change would be wrong. There is
 no tool for each kind of edit, because eleven tools would cost every agent more context. `change_note` does in one
-call what most edits need, also several at once (`edit_note`), and adds a line to a log without reading it first. `plan_changes` and `apply_changes` are for a whole new text, a delete, or a look at the
+call what most edits need, also several at once (`edit_note`), and adds text or corrects exact text without reading the note first. `plan_changes` and `apply_changes` are for a whole new text, a delete, or a look at the
 diff first. All that write are marked destructive and idempotent, so a client can ask the user first.
 
 **A tool call is a request to the same app, in process.** The MCP adapter holds a second

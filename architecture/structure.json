@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 11
     },
-    "internal_edges": 408,
+    "internal_edges": 409,
     "known_cycles": 2,
     "over_size_threshold": 18
   },
@@ -304,8 +304,8 @@
     {
       "path": "src/adapters/http/routes/changes.ts",
       "layer": "adapters",
-      "code_lines": 411,
-      "total_lines": 460,
+      "code_lines": 414,
+      "total_lines": 464,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -474,8 +474,8 @@
     {
       "path": "src/adapters/http/routes/note.ts",
       "layer": "adapters",
-      "code_lines": 233,
-      "total_lines": 360,
+      "code_lines": 247,
+      "total_lines": 374,
       "external_imports": [
         "@hono/zod-openapi",
         "it did\n * not fit"
@@ -591,8 +591,8 @@
     {
       "path": "src/adapters/http/routes/search.ts",
       "layer": "adapters",
-      "code_lines": 408,
-      "total_lines": 626,
+      "code_lines": 409,
+      "total_lines": 627,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -647,8 +647,8 @@
     {
       "path": "src/adapters/http/routes/sessions.ts",
       "layer": "adapters",
-      "code_lines": 129,
-      "total_lines": 144,
+      "code_lines": 131,
+      "total_lines": 146,
       "external_imports": [
         " +\n\t\t",
         "@hono/zod-openapi"
@@ -1026,8 +1026,8 @@
     {
       "path": "src/core/changes/operations.ts",
       "layer": "core",
-      "code_lines": 295,
-      "total_lines": 359,
+      "code_lines": 300,
+      "total_lines": 367,
       "external_imports": [
         "js-yaml",
         "node:util"
@@ -1047,8 +1047,8 @@
     {
       "path": "src/core/changes/service.ts",
       "layer": "core",
-      "code_lines": 549,
-      "total_lines": 645,
+      "code_lines": 598,
+      "total_lines": 704,
       "external_imports": [
         "node:crypto"
       ],
@@ -1307,10 +1307,12 @@
     {
       "path": "src/core/search/matcher.ts",
       "layer": "core",
-      "code_lines": 137,
-      "total_lines": 374,
+      "code_lines": 163,
+      "total_lines": 410,
       "external_imports": [],
-      "internal_imports": [],
+      "internal_imports": [
+        "src/core/vault/markdown.ts"
+      ],
       "importers": [
         "src/adapters/http/routes/search-runtime.ts",
         "src/core/search/semantic.ts",
@@ -1321,8 +1323,8 @@
     {
       "path": "src/core/search/metadata.ts",
       "layer": "core",
-      "code_lines": 266,
-      "total_lines": 511,
+      "code_lines": 265,
+      "total_lines": 507,
       "external_imports": [
         "no such note *in the index*"
       ],
@@ -1456,8 +1458,8 @@
     {
       "path": "src/core/vault/markdown.ts",
       "layer": "core",
-      "code_lines": 499,
-      "total_lines": 1151,
+      "code_lines": 511,
+      "total_lines": 1171,
       "external_imports": [
         "js-yaml"
       ],
@@ -1468,6 +1470,7 @@
         "src/adapters/http/routes/note-read.ts",
         "src/core/changes/operations.ts",
         "src/core/context/service.ts",
+        "src/core/search/matcher.ts",
         "src/core/search/semantic.ts",
         "src/core/search/text.ts"
       ]

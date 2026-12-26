@@ -161,7 +161,7 @@ function utf8Bytes(text: string): number {
 /** One text search, as the caller states it. */
 export interface TextSearchRequest {
 	/**
-	 * The query. Space-separated words, all of which must appear — see
+	 * The query. Space-separated words and quoted phrases, all of which must appear — see
 	 * `createFallbackMatcher` in `matcher.ts` for the semantics this build ships. Obsidian's
 	 * own differ and are not used; `docs/audit-obsidian-api.md` OBS-API-005.
 	 */
@@ -208,7 +208,7 @@ export interface TextSearchItem {
 	/** The matcher provider's own score, rounded. See `src/core/search/matcher.ts`. */
 	readonly score: number;
 	/**
-	 * The text around the first match, byte-bounded. Prefixed and/or suffixed with `…` when
+	 * The text around the longest word or phrase found, byte-bounded. Prefixed and/or suffixed with `…` when
 	 * the window does not reach the ends of the note.
 	 */
 	readonly snippet: string;
@@ -673,7 +673,7 @@ function itemFor(
 		path: file.path,
 		title: file.basename,
 		score: match.score,
-		snippet: snippetAround(snapshot.content, match.positions[0] ?? 0).text,
+		snippet: snippetAround(snapshot.content, match.best ?? match.positions[0] ?? 0).text,
 		headings: Object.freeze(parsed.headings.slice(0, MAX_RESULT_HEADINGS).map((heading) => heading.text)),
 		...(filters.properties.length === 0
 			? {}

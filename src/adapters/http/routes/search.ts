@@ -147,7 +147,8 @@ const searchTextRequestSchema = z
 	.strictObject({
 		query: z.string().openapi({
 			description:
-				'Space-separated words, all of which must appear. Refused when empty rather than treated ' +
+				'Space-separated words, all of which must appear, in any order. Words in double quotes must stand ' +
+				'together in that order, and any spaces or line breaks between them count as one space. Refused when empty rather than treated ' +
 				'as "match everything": that is the most expensive request this API serves, and a caller ' +
 				'who wants the whole vault has /v1/search/metadata.',
 			example: 'release plan',

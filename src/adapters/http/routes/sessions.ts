@@ -39,6 +39,7 @@ const sessionSchema = z
 	.object({
 		credential_id: z.string().openapi({ example: 'sess_91be2c04d7a3f581' }),
 		parent_id: z.string().openapi({ description: 'The role credential that opened it.' }),
+		opened_by: z.string().nullable().openapi({ description: 'The session that opened this one. Null when the role credential did.' }),
 		label: z.string().openapi({ description: "The role credential's label." }),
 		name: z.string().nullable(),
 		scopes: readonlyArray(z.string()),
@@ -127,6 +128,7 @@ export function registerSessions(mount: RouteMount, services: ResolvedAppService
 					{
 						credential_id: session.id,
 						parent_id: session.parentId,
+						opened_by: session.openedBy,
 						label: session.label,
 						name: session.name,
 						scopes: session.scopes,

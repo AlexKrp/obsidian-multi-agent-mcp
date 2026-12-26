@@ -85,6 +85,12 @@ its own. `next_cursor` is something else: it pages through the matches of one pa
 `meta.scan.files_matched` counts the matches on every page together, and is a lower bound while
 `resume_at` is present.
 
+**Phrases.** Words in double quotes must stand together, in that order: `"no scores"`. Any spaces and line breaks between
+them count as one space, because many notes are wrapped. The first quote has to start a word, and a quote without a partner
+is an ordinary character. Like a word, a phrase may begin and end inside longer words.
+
+**Snippets** are cut around the longest word or phrase found, in the text below the properties when it is there.
+
 ### This is the expensive path
 
 Obsidian has **no `Vault.search()` method**. `prepareSimpleSearch` is a pure
@@ -100,7 +106,7 @@ read**, so a narrowing filter can reduce 5,000 candidates to a few dozen at no
 I/O cost. The response reports what the pre-filter matched in `meta.scan`.
 
 The pre-filter is cache-backed and can miss a file whose properties changed
-moments ago. This is a bounded, declared staleness, reported in `meta.scan`. A
+moments ago. This is a bounded, declared staleness, reported in `meta.scan` as `pre_filter_stale`. A
 caller needing exactness drops the filters or reads the note directly.
 
 ## Metadata search
@@ -120,7 +126,11 @@ POST /v1/search/metadata
 
 Serves the structured case — "every note where `status` is `active`" — without a
 text query. Also core, and served entirely from the metadata cache, so it costs
-no file reads and is cheap for a whole team.
+no file reads and is cheap for a whole team. A property changed a moment ago can be missed, always, so no field says so.
+`meta.scan.unindexed` counts the notes Obsidian has not indexed at all.
+
+A property is compared as Obsidian indexed it. A hash without quotes such as `85310e5` is a number there, 8531000000, so it is
+not found as text, while reading the note gives the text.
 
 Returns identities and matching properties rather than note bodies, so a caller
 can page a large result set cheaply and then read only what it needs.
@@ -235,7 +245,8 @@ query and filters rather than note content. Only `/v1/changes` takes more.
 ## Index freshness
 
 Word and property search use no semantic index, so their `index_revision` is null. What can be stale there is
-Obsidian's metadata cache behind the filters, reported in `meta.scan` as `pre_filter_stale`.
+Obsidian's metadata cache: behind the filters of a text search, which `meta.scan` reports as `pre_filter_stale`, and behind every
+answer of a property search, which does not repeat it.
 
 Smart Connections has no revision for its index either, so freshness is told per result with `stale`, and for the
 vault with `meta.scan.unindexed`. `GET /v1/search/status` covers only the two core searches; whether semantic

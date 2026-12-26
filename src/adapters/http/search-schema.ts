@@ -192,8 +192,8 @@ export const scanBlockSchema = z
 		}),
 		pre_filter_stale: z.boolean().optional().openapi({
 			description:
-				'True when a cache-backed narrower ran, so the answer can miss a file whose properties ' +
-				'changed since Obsidian indexed it. Absent otherwise.',
+				'Text search only. True when a tag or property filter ran, so the answer can miss a file whose ' +
+				'properties changed since Obsidian indexed it. Absent otherwise. Metadata search always answers from that index.',
 		}),
 		unindexed: z.number().int().nonnegative().optional().openapi({
 			description:

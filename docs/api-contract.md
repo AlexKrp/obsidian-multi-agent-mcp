@@ -566,8 +566,9 @@ accepted set, and the rejected value is not echoed back.
 
 ### Long notes
 
-A note whose text does not fit the byte budget comes without `content`, named in `meta.omitted`, and with a
-warning. Read it in parts with `?content_from=`, a character offset starting at 0:
+A note whose text does not fit the byte budget comes with the first part of it and a `content_range`. `meta.truncated` is
+true, `meta.omitted` names `content`, and a warning gives the next `content_from`. Only when not even one character fits is there no
+`content`. Read on in parts with `?content_from=`, a character offset:
 
 ```json
 { "content": "…", "content_range": { "from": 0, "to": 49120, "total": 105040 } }
@@ -664,12 +665,13 @@ else is in memory, and `omitted` says when some of it is gone. See [concurrency.
 ## Changes
 
 `POST /v1/changes/plan`, `/v1/changes/apply`, and `/v1/changes/undo` change one note at a time, with
-an expected revision, an idempotency key, and a history on disk. They are behind the `changes`
+an expected revision, an idempotency key, and a history on disk. `POST /v1/changes` does it in one step, and there adding text
+or correcting exact text needs [no revision](write-model.md#adding-or-correcting-text-without-reading-first). They are behind the `changes`
 feature; deleting also needs `delete`. Defined in [write-model.md](write-model.md).
 
 | Code | When | What to do |
 | --- | --- | --- |
-| `REVISION_CONFLICT` | The note is not as the agent read it, or the new path is taken | Read, plan again, retry at most twice |
+| `REVISION_CONFLICT` | The note is not as the agent read it, or the new path is taken | Send it again with `"any"` if `recovery` offers that. Otherwise read, plan again, retry at most twice |
 | `PLAN_EXPIRED` | The plan is older than ten minutes, Obsidian restarted, or the change was undone since | Read the note, then plan again |
 | `JOURNAL_UNAVAILABLE` | The change cannot be recorded, so it is not made | The user looks in settings |
 

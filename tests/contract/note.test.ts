@@ -23,7 +23,7 @@
  * | Response shape | "answers what this note is in one call" |
  * | Error codes and recovery hints | "refuses a note that is not there", "refuses a budget above the ceiling" |
  * | Auth and scopes | "refuses a credential that holds neither declared scope" |
- * | Pagination, budgets, truncation | "omits the body rather than clipping it", "reports inbound as null" |
+ * | Pagination, budgets, truncation | "never cuts the body without saying so", "reports inbound as null" |
  * | `truncated` on every content response | "declares its truncation metadata and reports what it spent" |
  */
 
@@ -234,14 +234,15 @@ describe('GET /v1/note', () => {
 		}
 	});
 
-	it('omits the body rather than clipping it, and names the note', async () => {
+	it('never cuts the body without saying so, and names the note', async () => {
 		// The failure this route must never have: a body cut short with nothing said about it. An
 		// agent that receives a clipped note and no omission will quote it as the whole note.
+		const content = `# Plain\n\n${'x'.repeat(600)}\n`;
 		const { app } = appWithMockVault({
 			files: [
 				{
 					path: ROADMAP,
-					content: `# Plain\n\n${'x'.repeat(600)}\n`,
+					content,
 				},
 			],
 		});
@@ -251,8 +252,8 @@ describe('GET /v1/note', () => {
 		);
 
 		expect(body.meta.truncated).toBe(true);
-		expect(Object.keys(body.data)).not.toContain('content');
-		expect(body.data.content).toBeUndefined();
+		expect(body.data).toMatchObject({ content: '# Plain\n\n', content_range: { from: 0, to: 9, total: content.length } });
+		expect(body.meta.warnings).toContainEqual(expect.stringContaining('only the first part'));
 		expect(body.meta.omitted).toContainEqual({ path: ROADMAP, reason: 'max_bytes', relation: 'content' });
 		// The structure still came back, because it is offered before the body and fits in 200 bytes:
 		// a caller who cannot afford the text still gets the shape.

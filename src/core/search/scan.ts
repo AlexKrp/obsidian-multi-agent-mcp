@@ -45,7 +45,7 @@
  * "Two priorities" ("Adding an optional field is not a breaking change"), so the shape
  * grows rather than the meaning of an existing field bending.
  *
- * - `pre_filter_stale` is `true` whenever a **cache-backed** narrower ran — a tag or a
+ * - `pre_filter_stale` is `true` whenever a **cache-backed** narrower ran in a text search — a tag or a
  *   property filter — because a cache-backed narrower can miss a file whose frontmatter
  *   changed moments ago. A path-prefix-only pre-filter reads nothing from the cache, so
  *   it is not stale and the field is absent.

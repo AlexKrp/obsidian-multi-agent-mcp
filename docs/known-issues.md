@@ -37,6 +37,13 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | An edit made outside this API in the instant before a move or a delete can be missed. Obsidian has no single step for either | Open, unlikely |
 | Undoing a deleted note brings back its text, but not a byte order mark at its start | Open, harmless |
 | After a crash that cut a note short, the change is `unknown` and has no Undo. Its earlier text is still in the `content` folder of the change history, named by the hash in the journal | Open, unlikely |
+| A hash written without quotes, such as `85310e5`, is read as text, but Obsidian's index holds the number, so `search_metadata` does not find it as text | Not ours |
+| Tags such as `#tv`, `#3-`, or a colour code are listed when they are in the text, because Obsidian reads them as tags | Not ours |
+| `read_note` gives tags without `#`, and `search_metadata` with it. Every filter takes both | `v2`, because it changes published values |
+| An undo in a note that others keep changing is refused. Correct the text back with `replace_text` and `"any"` | By design |
+| A text search is slow while Obsidian is hidden or minimized, because each pause takes longer there. Fewer pauses made reading notes two to three times slower, so they stay. [Measured](plans/2026-12-26-1520-first-pilot-fixes.md#part-4-faster-search-while-obsidian-is-in-the-background) | Phase 6 |
+| The test Obsidian lost its window twice when the plugin was reloaded after a load test with the window minimized, with the old code and with the new. It did not happen in eleven more reloads | Open, cause unknown |
+| The first search after Obsidian starts is slow, because the notes come from the disk | Phase 6 |
 | A section edit is refused when it is not certain where the section ends, such as with an underlined heading. `replace_text` works | By design |
 | The settings tab shows the last 20 changes. Older ones are undone over the API | Open |
 | Versions older than 1.15.1 have no load test | [Open decision 9](open-decisions.md), Phase 7 |
