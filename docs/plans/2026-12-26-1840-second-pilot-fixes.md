@@ -124,7 +124,7 @@ confuse an agent. `task e2e:eval` with real agents, before and after, shows whet
 | S-3 | The sentence after `"any"` | The contract test of the warning | done. Whether it helps, the next run shows |
 | S-4 | `commit:title` in the Taskfile, `REQUIRED_TASKS`, and CI | A title without a scope is refused, one with quotes and `$( )` is only text, and Dependabot is left out as today | done. The number that a squash merge adds is checked with it, and correcting a title starts a new run |
 | S-5 | Docs, `CHANGELOG.md`, `task e2e:check` with a case for S-2, version 0.2.1 | `task verify`, `task e2e:check` | done, in Obsidian 1.16.2 |
-| S-6 | Release 0.2.1 | Every run on its commit is green, and the published files are the tested ones | open |
+| S-6 | Release 0.2.1 | Every run on its commit is green, and the published files are the tested ones | dropped: 0.3.0 holds it |
 | S-7 | `name` in `search_metadata`, and the hint of `NOTE_NOT_FOUND` | Schema first. Tests: accents, letter case, with folder and tag, a note not indexed, two pages, two names one after the other, empty | done: the list has 19,965 bytes. A name sent with `.md` works too, and all refusals for a missing note have the hint |
 | S-8 | `lines_with` in `read_note` | Schema first. Tests: phrase, section, Windows line endings, accents before the match, too many lines, none, a refused combination, the offset used in `content_from` | waits for question 1 |
 | S-9 | Docs, `CHANGELOG.md`, `task e2e:check` with both, the load test with five agents, version 0.3.0 | `task verify`, `task e2e:check`, `task e2e:load` | done without part 6: 186 checks, and five agents over MCP with 95% of note reads within 38 ms and no freeze |

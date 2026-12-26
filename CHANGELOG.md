@@ -5,7 +5,7 @@ is removed or renamed without a `v2`.
 
 ## 0.3.0
 
-Nothing in `v1` was removed or renamed.
+It also holds everything under 0.2.1, which was not released on its own. Nothing in `v1` was removed or renamed.
 
 - **Find a note by its file name:** `search_metadata` takes `name`, part of the file name. Letter case and accents do not count,
   no file is read, and it works together with folder, tags, and property.
