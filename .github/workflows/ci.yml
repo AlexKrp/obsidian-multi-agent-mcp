@@ -7,6 +7,8 @@ on:
     # Neither shipped nor read by any check.
     paths-ignore: ['docs/handoffs/**', 'docs/plans/**', 'docs/research/**']
   pull_request:
+    # `edited`, because a corrected title has to be checked again.
+    types: [opened, synchronize, reopened, edited]
   # A release runs all of this before it tags.
   workflow_call:
 
@@ -51,6 +53,12 @@ jobs:
           else
             task commit:history COMMIT_RANGE="$HEAD_SHA"
           fi
+      # Commits are checked above, but a squash merge puts the title on main, with the number behind it.
+      - name: Title of the pull request
+        if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+        env:
+          PR_TITLE: '${{ github.event.pull_request.title }} (#${{ github.event.pull_request.number }})'
+        run: task commit:title
       - name: Contracts, documents, and types
         run: task verify:commit
       # The check compares with HEAD, which here already holds the change. Moving HEAD back, and only HEAD,

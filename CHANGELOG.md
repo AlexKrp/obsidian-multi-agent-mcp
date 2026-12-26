@@ -3,6 +3,14 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## 0.2.1
+
+From the second use by a team of eight agents. Nothing in `v1` was removed or renamed.
+
+- **`insert_before` keeps the blank line** above a heading: a note that had one there has one after the new text too.
+- **Limits:** the tools say that one call can ask for at most 50,000 bytes, not only that this is the default.
+- After a change with `"any"`, the answer says that there is no need to read the note back.
+
 ## 0.2.0
 
 From the first use by a team of eight agents. Nothing in `v1` was removed or renamed.

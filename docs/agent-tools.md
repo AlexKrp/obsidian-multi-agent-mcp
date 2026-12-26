@@ -55,6 +55,7 @@ cannot change while a client is connected, and a switch can.
 
 **The list is under 20 KB, and a test keeps it there.** An agent pays for it at every step. A description says when to
 use a tool and what goes wrong, once. Inputs that mean the same everywhere share one wording.
+A limit in the text comes from the constant that enforces it, so it cannot go stale.
 
 **A repeated call is answered, with a warning.** The third time in a row that a session gets the same answer to the same
 call, `meta.warnings` says so. It is never refused: waiting for a change is a good reason to ask again.

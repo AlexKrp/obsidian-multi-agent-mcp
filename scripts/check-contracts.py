@@ -103,6 +103,7 @@ REQUIRED_TASKS = (
     "commit:check",
     "commit:range",
     "commit:history",
+    "commit:title",
     "push:check",
     "dev",
     # The isolated-Obsidian harness. Pinned because the E2E work depends on it and

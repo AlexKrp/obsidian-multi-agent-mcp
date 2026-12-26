@@ -75,6 +75,9 @@ export function inLinesOf(note: string, text: string): string {
 	return text.replace(/\r\n|\r|\n/g, note.includes('\r\n') ? '\r\n' : '\n');
 }
 
+/** The break before the blank line is never the first half of a Windows line ending. */
+const BLANK_LINE_AT_END = /(?:^|\n|\r(?!\n))[ \t]*(?:\r\n|\r|\n)$/;
+
 /** The whole new text of a note. Throws `INVALID_ARGUMENT` when the operation does not fit this text. */
 export function editNote(content: string, operation: EditOperation): string {
 	const eol = content.includes('\r\n') ? '\r\n' : '\n';
@@ -92,7 +95,10 @@ export function editNote(content: string, operation: EditOperation): string {
 			return insertAfterText(content, sectionOf(content, operation.heading).end, block(operation.content), eol);
 		case 'insert_before': {
 			const { start } = sectionOf(content, operation.heading);
-			return content.slice(0, start) + block(operation.content) + eol + content.slice(start);
+			const text = block(operation.content);
+			// A note that has a blank line above the heading keeps one, unless the new text brings its own.
+			const gap = BLANK_LINE_AT_END.test(content.slice(0, start)) && !BLANK_LINE_AT_END.test(text + eol) ? eol : '';
+			return content.slice(0, start) + text + eol + gap + content.slice(start);
 		}
 		case 'replace_section': {
 			const { headingEnd, end } = sectionOf(content, operation.heading);

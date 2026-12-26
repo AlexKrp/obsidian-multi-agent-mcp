@@ -7,7 +7,7 @@
 
 import type { Tool } from '@modelcontextprotocol/server';
 
-import { LIMITS } from '../../core/limits.js';
+import { LIMITS, MAX_BYTES_PER_RESPONSE } from '../../core/limits.js';
 
 type Json = Record<string, unknown>;
 
@@ -38,7 +38,7 @@ const EXPECTED_REVISION = 'The revision you read, or new_revision of your last c
 const SHARED_WORDING: Readonly<Record<string, string>> = {
 	path: 'Vault-relative path, such as "Projects/Roadmap.md".',
 	path_prefix: 'Only this folder, subfolders included.',
-	max_response_bytes: 'Most bytes of content.',
+	max_response_bytes: `Content bytes, at most ${String(MAX_BYTES_PER_RESPONSE)}.`,
 	max_results: 'Most entries a page.',
 	cursor: 'meta.next_cursor of the page before.',
 	expected_revision: EXPECTED_REVISION,
@@ -248,7 +248,7 @@ const TOOL_TEXTS: readonly ToolText[] = [
 /** Claude Code writes a result over 50,000 characters to a file unless the tool declares more. */
 const MAX_RESULT_CHARS = LIMITS.max_bytes_per_response * 2;
 
-const SESSION_INPUT = { type: 'string', description: 'Your session id, once you have one.' };
+const SESSION_INPUT = { type: 'string', description: 'Yours, once you have one.' };
 
 /** One tool as listed, and the request that serves it. */
 export interface McpTool {

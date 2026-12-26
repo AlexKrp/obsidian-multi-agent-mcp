@@ -78,8 +78,8 @@ position, so it needs a revision, and so does every plan. What keeps it safe:
   second correction. A longer `find`, or a revision, says which text is meant. When the old text was still in the note after the
   correction, such as "a" to "a b", the repeat gets the first answer.
 - **Overlapping text counts.** `| a |` is in `| a | a |` twice.
-- **`new_revision` is null in the answer, and a warning says why.** The agent has not seen the rest of the note, so it has to read
-  before any change that does not take `"any"`.
+- **`new_revision` is null in the answer, and a warning says why,** and that nothing has to be read back. The agent has not seen the rest
+  of the note, so it has to read before any change that does not take `"any"`.
 - **Nothing is tried again when it is not known whether the text was written.**
 
 A `REVISION_CONFLICT` on one of these two, sent with a revision, holds `"expected_revision": "any"` in its recovery.
@@ -95,7 +95,8 @@ One operation in each plan:
 | `replace_file` | Replaces the whole note | `vault:update` |
 | `append_to_section` | Adds lines to a heading's own text, above its first subheading; without a heading, at the end of the note | `vault:update` |
 | `replace_section` | Replaces everything under a heading, subheadings included | `vault:update` |
-| `insert_before`, `insert_after` | Adds lines around a whole section | `vault:update` |
+| `insert_before` | Adds lines above a heading. A blank line above the heading stays there, below the new text | `vault:update` |
+| `insert_after` | Adds lines after a whole section | `vault:update` |
 | `replace_text` | Replaces exact text, in every place it occurs | `vault:update` |
 | `set_properties`, `remove_properties` | Changes the named properties and no other byte. Properties too unusual for that are refused | `metadata:write` |
 | `move_file` | Moves or renames. Links in other notes are not rewritten, and the plan says how many there are | `vault:update` |
