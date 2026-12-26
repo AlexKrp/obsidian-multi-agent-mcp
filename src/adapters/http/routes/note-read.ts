@@ -48,9 +48,9 @@
  * `inbound` is `null` rather than a number when the whole-table walk did not finish, because a
  * partial count published as a count is a wrong answer wearing a number. See `linkCountsFor`.
  *
- * ## Every value in `data` is charged, and nothing is ever clipped
+ * ## Every value in `data` is charged, and only a note's text is ever cut
  *
- * One budget, one order, one rule: each part of the payload is offered whole or not at all, in
+ * One budget, one order, one rule: each part of the payload except a note's text is offered whole or not at all, in
  * the order `fitStructure` and each route state, and anything not offered is named in
  * `meta.omitted` with the ceiling that refused it. `buildContentMeta` documents the alternative
  * as inexpressible on purpose — "a response that clipped bytes out of a single item without

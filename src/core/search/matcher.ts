@@ -248,6 +248,9 @@ function positionsInText(text: string, positions: readonly number[]): readonly n
 	let foldedStart = 0;
 	// Word by word, so a long note is folded once and not once per step of the search below.
 	for (const word of text.split(/\s/)) {
+		if (found.length === positions.length) {
+			break;
+		}
 		const foldedEnd = foldedStart + folded(word).length;
 		for (let at = positions[found.length]; at !== undefined && at <= foldedEnd; at = positions[found.length]) {
 			// The longest start of the word that folds to no more than the text before the match.

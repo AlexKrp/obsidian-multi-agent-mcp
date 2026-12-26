@@ -3503,7 +3503,7 @@
   },
   {
     "name": "change_note",
-    "description": "Change one note, in one step. Read the note first, or only the section you will change, unless expected_revision can be \"any\". Choose the smallest operation that does the job, and edit_note for several. The answer confirms the change, so do not read again. On REVISION_CONFLICT nothing was written: try again with \"any\" or after a read, at most twice, then report it. After a lost answer send exactly the same call: it is never made twice. Report the change_id, because undo_changes needs it.",
+    "description": "Change one note, in one step. Read the note first, or only the section you will change, unless expected_revision can be \"any\". Choose the smallest operation that does the job, and edit_note for several. The answer confirms the change, so do not read again. On REVISION_CONFLICT try again with \"any\" if recovery offers it, else after a read, at most twice, then report it. After a lost answer send exactly the same call: it is never made twice. Report the change_id, because undo_changes needs it.",
     "inputSchema": {
       "type": "object",
       "properties": {

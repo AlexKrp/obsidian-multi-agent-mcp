@@ -688,13 +688,24 @@ describe('correcting exact text without reading first', () => {
 		expect(changes.text('Alpha.md')).toBe(NOTE);
 	});
 
-	it('is made again when somebody else put the text back', async () => {
+	it('is refused when the same text is there again, which may be another agent\'s, until find says which', async () => {
+		const { changes, change } = await setUp({ files });
+		await readSuccess(await change(body()));
+		await rewrite(changes, (text) => `${text}B ${FIX.find}\n`);
+		const { error } = await readFailure(await change(body()), 409, 'REVISION_CONFLICT');
+		expect(error.message).toContain('longer find');
+		expect(error.recovery?.parameters).toEqual({ path: 'Alpha.md' });
+		expect(changes.text('Alpha.md')).toBe(`${DONE}B ${FIX.find}\n`);
+		await readSuccess(await change(body({ ...FIX, find: `B ${FIX.find}`, replace: `B ${FIX.replace}` })));
+		expect(changes.text('Alpha.md')).toBe(`${DONE}B ${FIX.replace}\n`);
+	});
+
+	it('gives the first answer again when the note is gone since', async () => {
 		const { changes, change } = await setUp({ files });
 		const first = await readSuccess<Applied>(await change(body()));
-		await rewrite(changes, () => NOTE);
-		const second = await readSuccess<Applied>(await change(body()));
-		expect(second.data.change_id).not.toBe(first.data.change_id);
-		expect(changes.text('Alpha.md')).toBe(DONE);
+		const file = changes.mock.vault.getFileByPath('Alpha.md');
+		await changes.mock.vault.rename(file as never, 'Moved.md');
+		expect((await readSuccess<Applied>(await change(body()))).data).toEqual(first.data);
 	});
 
 	it('gives the first answer again after a lost one, and does not after an undo', async () => {

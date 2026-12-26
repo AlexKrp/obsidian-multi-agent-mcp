@@ -32,8 +32,8 @@
  * ## The budget, and the one thing it must never do
  *
  * Parts are offered in a fixed order — properties, headings, tags, links, then the body — and each
- * is offered **whole**. A body that does not fit is not clipped and not truncated with an ellipsis:
- * `content` is absent, the note is named in `meta.omitted` with `reason: "max_bytes"` and
+ * is offered **whole**, except the body. When that does not fit, `content` is its first part,
+ * `content_range` says which, a warning says where to go on, the note is named in `meta.omitted` with `reason: "max_bytes"` and
  * `relation: "content"`, and `meta.truncated` is derived true from that list. An agent that
  * receives a clipped note and no omission will quote it as the whole note.
  *

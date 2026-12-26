@@ -1026,8 +1026,8 @@
     {
       "path": "src/core/changes/operations.ts",
       "layer": "core",
-      "code_lines": 298,
-      "total_lines": 364,
+      "code_lines": 300,
+      "total_lines": 367,
       "external_imports": [
         "js-yaml",
         "node:util"
@@ -1047,8 +1047,8 @@
     {
       "path": "src/core/changes/service.ts",
       "layer": "core",
-      "code_lines": 586,
-      "total_lines": 691,
+      "code_lines": 598,
+      "total_lines": 704,
       "external_imports": [
         "node:crypto"
       ],
@@ -1307,8 +1307,8 @@
     {
       "path": "src/core/search/matcher.ts",
       "layer": "core",
-      "code_lines": 160,
-      "total_lines": 407,
+      "code_lines": 163,
+      "total_lines": 410,
       "external_imports": [],
       "internal_imports": [
         "src/core/vault/markdown.ts"

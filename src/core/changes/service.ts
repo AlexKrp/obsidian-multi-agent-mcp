@@ -209,8 +209,8 @@ export class ChangeService {
 	 * Add or correct text in a note the agent has not read. All of it is one turn in the queue, so agents never collide.
 	 *
 	 * The revision always fits here, so a repeated request could be made twice. A change that could be made again on its
-	 * own result is looked for before trying. A correction whose text was gone afterwards is looked for only when the text
-	 * is not there now: if it is, somebody put it back, and the correction is meant again.
+	 * own result gets its first answer. A correction whose text was gone afterwards gets it only while the text is not there.
+	 * If it is there again, it may be somebody else's, and it is not known whether this is a retry, so it is refused.
 	 */
 	private changeAsItIs(request: PlanRequest, key: string, caller: ChangeCaller): Promise<ChangeResult & { readonly linkedFrom: number }> {
 		requireFeature('changes', caller.gate);
@@ -221,24 +221,28 @@ export class ChangeService {
 			if (done !== null) {
 				return done;
 			}
+			const corrected = this.earlier(onceKey, path);
 			const about = { operation: operation.type, actor: caller.actor, requestId: caller.requestId, undoes: null };
 			for (let attempt = 1; ; attempt += 1) {
 				const change = this.deps.newId();
 				try {
 					const { effect } = await this.prepare(request, caller);
+					if (corrected !== null) {
+						throw backAgain(path);
+					}
 					const text = effect.newText ?? '';
 					const once = operation.type === 'replace_text' && !text.includes(inLinesOf(text, operation.find));
 					const record = await this.commit(effect, { ...about, change, key: once ? onceKey : key });
 					return { record, replayed: false, linkedFrom: 0 };
 				} catch (error: unknown) {
-					const lost = error instanceof ApiError && error.recovery?.parameters?.['found'] === 0 ? this.earlier(onceKey, path) : null;
-					if (lost !== null) {
-						return lost;
+					const gone = error instanceof ApiError && (error.code === 'NOTE_NOT_FOUND' || error.recovery?.parameters?.['found'] === 0);
+					if (corrected !== null && gone) {
+						return corrected;
 					}
 					const conflicted = error instanceof ApiError && error.code === 'REVISION_CONFLICT';
 					// The same code says that it is not known what was written, and then the text may be there already.
 					const unsure = this.newest((record) => record.change === change)?.outcome === 'unknown';
-					if (!conflicted || unsure || attempt === MAX_ANY_ATTEMPTS) {
+					if (corrected !== null || !conflicted || unsure || attempt === MAX_ANY_ATTEMPTS) {
 						throw error;
 					}
 				}
@@ -655,6 +659,15 @@ function offeringAny(error: unknown): unknown {
 		retryable: error.retryable,
 		recovery: { ...error.recovery, parameters: { ...parameters, expected_revision: ANY_REVISION } },
 	});
+}
+
+function backAgain(path: string): ApiError {
+	return new ApiError(
+		'REVISION_CONFLICT',
+		'You already made this correction, and the same text is in the note again, perhaps as somebody else\'s. Nothing was written. ' +
+			'Read the note. If you mean this text too, send a longer find that only its place holds, or pass the revision.',
+		{ retryable: false, recovery: { action: 'read_latest', tool: 'read_note', parameters: { path } } },
+	);
 }
 
 function unconfirmed(path: string, cause?: unknown): ApiError {

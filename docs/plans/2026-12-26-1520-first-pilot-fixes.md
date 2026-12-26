@@ -66,6 +66,10 @@ correction that is wrong: `[ ]` to `[x]`, back by somebody else, and `[x]` again
   identical request, which is then a lost answer.
 - When `replace` contains `find`, such as "a" to "a b", trying again would do it twice, so the earlier request is looked for first.
 
+**Changed after the review of the pull request:** when the text is there again, the same request is refused instead of made again. The
+review showed that the text can be another agent's new line, and that a retry after a lost answer then changed it. A longer `find` or
+a revision makes the correction again. Text that overlaps itself, such as `| a |` in `| a | a |`, counts as twice.
+
 **Two answers get a next step**, because agents follow them:
 
 - After `"any"`, a warning says why `new_revision` is null, that adding or correcting exact text can use `"any"` again, and that

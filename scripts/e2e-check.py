@@ -293,8 +293,10 @@ def change(port: int) -> list[str]:
         expect("it is corrected once", disk(marked), windows.replace("one", "85310e5"))
         load.evaluate(f"app.vault.process(app.vault.getFileByPath({json.dumps(marked)}),(text)=>text.replace('85310e5','one')).then(()=>true)")
         expect("somebody else puts it back", disk(marked), windows)
-        again = agent.call("change_note", fix)[1]
-        expect("it is corrected again", disk(marked), windows.replace("one", "85310e5"))
+        expect("the same correction is not made on text that is back", answer(agent.call("change_note", fix)[1]), "REVISION_CONFLICT")
+        longer = {**fix["operation"], "find": "# Marked\none\n", "replace": "# Marked\n85310e5\n"}
+        again = agent.call("change_note", {**fix, "operation": longer})[1]
+        expect("a longer text corrects it again", disk(marked), windows.replace("one", "85310e5"))
         expect("a correction is undone", answer(post("undo", {"change_id": again["data"]["change_id"], "idempotency_key": "undo fix"})), "ok")
         old = agent.call("change_note", {**fix, "expected_revision": "sha256:old"})[1]
         expect("a conflict offers the way without a read", old["error"]["recovery"]["parameters"].get("expected_revision"), "any")

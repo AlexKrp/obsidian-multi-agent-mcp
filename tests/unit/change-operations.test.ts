@@ -150,6 +150,7 @@ describe('replace_text', () => {
 
 	it('refuses another count, and says how many there are', () => {
 		expect(refusal('x x', { type: 'replace_text', find: 'x', replace: 'y', expected_count: 1 })).toMatchObject({ found: 2 });
+		expect(refusal('| a | a |', { type: 'replace_text', find: '| a |', replace: '| b |', expected_count: 1 })).toMatchObject({ found: 2 });
 	});
 });
 

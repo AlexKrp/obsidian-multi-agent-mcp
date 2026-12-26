@@ -74,9 +74,10 @@ position, so it needs a revision, and so does every plan. What keeps it safe:
 - **The exact revision is still checked inside the write.** If the user or a sync changed the note in that instant, the plugin starts
   again, at most three times, and then answers `REVISION_CONFLICT`.
 - **The same request from the same session is made once.** To add the same text twice, pass a revision. After an undo it works again.
-- **A correction is made again when its text is back.** `[ ]` to `[x]`, put back by somebody else, and `[x]` again are two changes. Only
-  when the text is not there is an earlier identical request looked for, and that is then a lost answer. When the old text was still
-  in the note after the correction, such as "a" to "a b", trying again would do it twice, so there the earlier request comes first.
+- **A repeated correction whose text is there again is refused.** The text may be somebody else's, and nobody can tell a retry from a
+  second correction. A longer `find`, or a revision, says which text is meant. When the old text was still in the note after the
+  correction, such as "a" to "a b", the repeat gets the first answer.
+- **Overlapping text counts.** `| a |` is in `| a | a |` twice.
 - **`new_revision` is null in the answer, and a warning says why.** The agent has not seen the rest of the note, so it has to read
   before any change that does not take `"any"`.
 - **Nothing is tried again when it is not known whether the text was written.**

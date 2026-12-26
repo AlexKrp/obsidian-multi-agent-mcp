@@ -10,6 +10,7 @@ From the first use by a team of eight agents. Nothing in `v1` was removed or ren
 - **Correct text in a busy note:** `replace_text` takes `"any"` instead of a revision when the text is in the note exactly once, so
   an agent can correct its own line while others keep writing. A conflict says so when this is the way out.
 - **Long notes:** the first read holds the first part of the text and says where to go on, instead of holding no text.
+  A program that writes a whole note back has to check `meta.truncated` first.
 - **Search:** words in double quotes must stand together. A snippet shows the longest word or phrase found, and the text of the
   note before its properties.
 - **Hashes:** a property such as `85310e5` is read as text, not as the number 8531000000.
