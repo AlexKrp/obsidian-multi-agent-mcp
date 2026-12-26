@@ -116,11 +116,11 @@ const TOOL_TEXTS: readonly ToolText[] = [
 	{
 		name: 'search_metadata',
 		description:
-			'Find notes by folder, tags, or one property, such as {"name": "status", "equals": "draft"}, without ' +
+			'Find notes by file name, folder, tags, or one property, such as {"name": "status", "equals": "draft"}, without ' +
 			'reading them. With no filter it lists every note. meta.scan.files_matched counts all matches, so ask for ' +
 			'max_results 1 when you only need the number. For words inside notes use search_text.',
 		session: 'opened',
-		wording: { tags: 'Tags a note must all have. "project" also finds "project/obsidian".' },
+		wording: { name: 'Part of the file name.', tags: 'Tags a note must all have. "project" also finds "project/obsidian".' },
 	},
 	{
 		name: 'read_context',

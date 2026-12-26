@@ -295,6 +295,7 @@ describe('the same call over REST and MCP', () => {
 		['search_text', { query: '' }, '/v1/search/text', 'POST'],
 		['search_metadata', { tags: ['plan'] }, '/v1/search/metadata', 'POST'],
 		['search_metadata', { tags: 'plan' }, '/v1/search/metadata', 'POST'],
+		['search_metadata', { name: 'plan' }, '/v1/search/metadata', 'POST'],
 		['read_context', { path: 'Plan A.md', purpose: 'test', include: ['content', 'links'] }, '/v1/context', 'POST'],
 		['read_context', { path: 'Plan A.md' }, '/v1/context', 'POST'],
 		['read_note', { path: 'Plan A.md', content_from: 8 }, '/v1/note?path=Plan%20A.md&content_from=8', 'GET'],

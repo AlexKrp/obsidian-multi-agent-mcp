@@ -3,7 +3,7 @@
 import { ApiError } from '../../errors.js';
 import { requireFeature, type GateContext } from '../features/gate.js';
 import { readHeadings } from '../vault/markdown.js';
-import { isInside } from '../vault/paths.js';
+import { isInside, noteNotFound } from '../vault/paths.js';
 import type { SemanticHit, SemanticPort, VaultReader } from '../vault/ports.js';
 import { revisionOf } from '../vault/revision.js';
 import { roundScore } from './matcher.js';
@@ -57,10 +57,7 @@ export async function searchSemantic(request: SemanticRequest, deps: SemanticDep
 	}
 	const { files } = deps;
 	if (request.related_to !== undefined && (await files.getFile(request.related_to)) === null) {
-		throw new ApiError('NOTE_NOT_FOUND', `The vault holds no note at ${request.related_to}.`, {
-			retryable: false,
-			recovery: { action: 'search_text', tool: 'search_text' },
-		});
+		throw noteNotFound(request.related_to);
 	}
 	const { hits, indexed } = await deps.semantic.nearest(
 		request.related_to === undefined ? { query } : { path: request.related_to },

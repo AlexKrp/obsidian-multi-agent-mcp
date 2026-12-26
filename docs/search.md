@@ -117,6 +117,7 @@ POST /v1/search/metadata
 
 ```json
 {
+  "name": "release plan",
   "property": { "name": "status", "equals": "active" },
   "tags": ["project/obsidian"],
   "path_prefix": "Projects/",
@@ -128,6 +129,11 @@ Serves the structured case — "every note where `status` is `active`" — witho
 text query. Also core, and served entirely from the metadata cache, so it costs
 no file reads and is cheap for a whole team. A property changed a moment ago can be missed, always, so no field says so.
 `meta.scan.unindexed` counts the notes Obsidian has not indexed at all.
+
+`name` is part of the file name, without the folder and `.md`. Letter case and accents do not count, as in text search. It comes
+from the list of files, so a note that is not indexed yet is found too, unless tags or a property are asked for as well. An empty
+name is refused; leaving it out lists every note. `NOTE_NOT_FOUND` points here with the name of the missing note, so a note that
+was moved is found in one call.
 
 A property is compared as Obsidian indexed it. A hash without quotes such as `85310e5` is a number there, 8531000000, so it is
 not found as text, while reading the note gives the text.

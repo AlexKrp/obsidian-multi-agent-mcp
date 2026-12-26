@@ -1,7 +1,7 @@
 {
 	"id": "multi-agent-mcp",
 	"name": "Multi-Agent MCP",
-	"version": "0.2.1",
+	"version": "0.3.0",
 	"minAppVersion": "1.13.0",
 	"description": "Let a team of AI agents read, search, and safely change your notes over MCP or HTTP, with undo and separate rights for each agent.",
 	"author": "AlexKrp",

@@ -13,7 +13,7 @@ import type { Scope } from '../auth/scopes.js';
 import { requireFolder, requireScopes, type SessionLimit } from '../auth/session-limit.js';
 import { requireFeature, type GateContext } from '../features/gate.js';
 import type { JournalActor } from '../journal.js';
-import { isInside } from '../vault/paths.js';
+import { isInside, noteNotFound } from '../vault/paths.js';
 import type { TemplatePort, VaultReader, VaultWriter } from '../vault/ports.js';
 import { revisionOf } from '../vault/revision.js';
 import { settle, type ChangeHistory, type ChangeIntent, type ChangeRecord } from './history.js';
@@ -548,10 +548,7 @@ export class ChangeService {
 		const file = await this.deps.files.getFile(path);
 		if (file === null) {
 			if (revision !== null) {
-				throw new ApiError('NOTE_NOT_FOUND', `The vault holds no note at ${path}.`, {
-					retryable: false,
-					recovery: { action: 'search_text', tool: 'search_text' },
-				});
+				throw noteNotFound(path);
 			}
 			return null;
 		}

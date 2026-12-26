@@ -58,7 +58,7 @@
  * - **400 `INVALID_PATH`** — the path failed the policy in `src/core/vault/paths.ts`.
  * - **400 `INVALID_ARGUMENT`** — a missing `path`, a malformed budget, or an `include` outside the
  *   accepted set, which the refusal names in `recovery.parameters`.
- * - **404 `NOTE_NOT_FOUND`** — the vault holds no note at that path, with a `search_text` hint.
+ * - **404 `NOTE_NOT_FOUND`** — the vault holds no note at that path, with a `search_metadata` hint.
  * - **413 `RESULT_LIMIT_EXCEEDED`** — `max_response_bytes` above the published ceiling.
  * - **503 `TRANSPORT_DISABLED`**, **500 `INTERNAL_ERROR`** — as everywhere.
  *

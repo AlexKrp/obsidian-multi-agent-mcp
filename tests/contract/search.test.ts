@@ -479,6 +479,15 @@ describe('POST /v1/search/metadata', () => {
 		}
 	});
 
+	it('finds a note by part of its file name, and refuses an empty one', async () => {
+		const app = appOver(VAULT);
+		const body = (await (await app.request(postJson('/v1/search/metadata', { name: 'gam' }))).json()) as { data: { results: Array<{ path: string }> } };
+		expect(body.data.results.map(({ path }) => path)).toEqual(['Notes/Gamma.md']);
+		for (const name of ['', ' ']) {
+			expect((await app.request(postJson('/v1/search/metadata', { name }))).status).toBe(400);
+		}
+	});
+
 	it('refuses an empty property name rather than matching every note', async () => {
 		const app = appOver(VAULT);
 		const response = await app.request(

@@ -548,3 +548,16 @@ export function normalizeVaultPath(
 
 	return analysis.normalized;
 }
+
+/** Most characters of a file name to search for. Longer than file systems allow a name to be. */
+export const MAX_NAME_CHARS = 256;
+
+/** The refusal for a note that is not there. Its hint can be followed as it is, and finds a note that was moved. */
+export function noteNotFound(path: string): ApiError {
+	const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '') || path;
+	return new ApiError('NOTE_NOT_FOUND', `The vault holds no note at ${path}.`, {
+		retryable: false,
+		recovery: { action: 'search_metadata', tool: 'search_metadata', parameters: { name: name.slice(0, MAX_NAME_CHARS) } },
+		details: { path },
+	});
+}

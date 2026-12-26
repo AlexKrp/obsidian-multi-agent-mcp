@@ -12,6 +12,7 @@ import { budgetReport, omitted, requireAcceptableByteBudget } from '../../../cor
 import { success, successContent } from '../../../core/envelope.js';
 import { pageOf } from '../../../core/search/scan.js';
 import { countLabels, dailyNote, folderEntries, openNotes, showNote } from '../../../core/vault/browse.js';
+import { noteNotFound } from '../../../core/vault/paths.js';
 import type { AppPort, CachedStructure } from '../../../core/vault/ports.js';
 import { ApiError } from '../../../errors.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
@@ -20,7 +21,7 @@ import { REQUEST_DEADLINE_MS_HEADER } from '../middleware.js';
 import { contentEnvelope, errorRefusal, jsonBody, readonlyArray, SESSION_REFUSALS, successEnvelope } from '../schema.js';
 import { pageFields } from '../search-schema.js';
 import { deadlineRequirement, guardFor, routeRequirement, type RouteContext, type RouteMount } from './mount.js';
-import { noteNotFound, resolveNotePath } from './note-read.js';
+import { resolveNotePath } from './note-read.js';
 import { admitVaultRead, type SearchAdmission } from './search-runtime.js';
 
 const REFUSALS = {

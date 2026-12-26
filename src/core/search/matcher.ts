@@ -232,7 +232,7 @@ const ACCENTS = /([\p{Script=Latin}\p{Script=Greek}])\p{M}+/gu;
  * `prepareSimpleSearch` ignores the same accents since Obsidian 1.15.0. It also makes the two ways
  * of storing an accent, as one character or as two, equal in every script.
  */
-function folded(text: string): string {
+export function folded(text: string): string {
 	return (
 		HAS_NON_ASCII.test(text) ? text.normalize('NFD').replace(ACCENTS, '$1').normalize('NFC') : text
 	).toLowerCase();

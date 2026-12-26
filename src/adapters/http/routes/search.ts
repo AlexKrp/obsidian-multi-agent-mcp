@@ -61,6 +61,7 @@ import { scopeExtension } from '../../../core/auth/scopes.js';
 import type { OmittedItem } from '../../../core/budget.js';
 import { buildContentMeta, chargeEnvelope } from '../../../core/envelope.js';
 import { searchMetadata } from '../../../core/search/metadata.js';
+import { MAX_NAME_CHARS } from '../../../core/vault/paths.js';
 import { searchText } from '../../../core/search/text.js';
 import type { SearchFilterInput } from '../../../core/search/prefilter.js';
 import type { ScanReport } from '../../../core/search/scan.js';
@@ -180,6 +181,12 @@ const metadataPropertySchema = z
 
 const searchMetadataRequestSchema = z
 	.strictObject({
+		name: z.string().min(1).max(MAX_NAME_CHARS).optional().openapi({
+			description:
+				'Part of the file name, without its folder and .md. Letter case and accents do not count. Refused when ' +
+				'empty: leave it out to list every note.',
+			example: 'release plan',
+		}),
 		property: metadataPropertySchema.optional(),
 		tags: tagFilterList.optional().openapi({
 			description:
@@ -314,14 +321,14 @@ export const metadataRoute = createRoute({
 	path: '/v1/search/metadata',
 	operationId: 'search_metadata',
 	tags: ['search'],
-	summary: 'Find notes by property or tag, without reading any file.',
+	summary: 'Find notes by file name, property, or tag, without reading any file.',
 	description:
 		'The cheap path, and the one to reach for when the question is structured — "every note where ' +
 		'status is active". Served entirely from the in-memory metadata cache, so meta.scan.files_read is ' +
 		'0 and this is cheap under a swarm of agents. Returns identities and matching properties rather ' +
 		'than note bodies, so a caller can page a large result set cheaply and then read only what it ' +
-		'needs; there is deliberately no revision here, because nothing was read to hash. With neither a ' +
-		'property nor tags this is a bounded, paged listing of the vault, which is a legitimate thing to ' +
+		'needs; there is deliberately no revision here, because nothing was read to hash. With no name, ' +
+		'property, or tags this is a bounded, paged listing of the vault, which is a legitimate thing to ' +
 		'want. The cache is eventually consistent, so a note whose frontmatter changed moments ago may be ' +
 		'missing; that staleness is reported in meta.scan.',
 	...scopeExtension('search:read'),
@@ -331,7 +338,7 @@ export const metadataRoute = createRoute({
 	},
 	responses: {
 		200: searchResponse(z.object({ results: resultList(metadataResultSchema) }), 'SearchMetadataResponse'),
-		400: errorRefusal(400, ['INVALID_ARGUMENT'], 'A body that is not valid JSON, an empty property name, or a field this API does not accept.'),
+		400: errorRefusal(400, ['INVALID_ARGUMENT'], 'A body that is not valid JSON, an empty name or property name, or a field this API does not accept.'),
 		413: errorRefusal(413, ['RESULT_LIMIT_EXCEEDED', 'FILE_TOO_LARGE'], 'A budget above the published ceiling, or a body over the body limit.'),
 		415: errorRefusal(415, ['UNSUPPORTED_MEDIA_TYPE'], 'A Content-Type other than application/json.'),
 		429: errorRefusal(429, ['RATE_LIMITED'], 'The read budget or the concurrency cap refused on arrival.'),
@@ -585,6 +592,7 @@ export function registerSearchRoutes(mount: RouteMount, services: ResolvedAppSer
 
 				const assembly = await searchMetadata(
 					{
+						...(request.name === undefined ? {} : { name: request.name }),
 						...(request.property === undefined ? {} : { property: request.property }),
 						...(request.tags === undefined ? {} : { tags: request.tags }),
 						...(request.path_prefix === undefined ? {} : { path_prefix: request.path_prefix }),

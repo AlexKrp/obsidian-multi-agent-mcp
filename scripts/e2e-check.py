@@ -117,6 +117,11 @@ def ask(client: load.Client) -> list[str]:
     expect("text within a tag",
            paths("search_text", query="fixture", filters={"tags": ["beta"]}), ["Beta Note.md"])
     expect("a folder, by properties", paths("search_metadata", path_prefix="Notes"), ["Notes/Nested.md"])
+    # The file name of Café.md is decomposed.
+    for name in ("caf\u00e9", "cafe\u0301", "CAFE", "Cafe.md"):
+        expect(f"a file name, {ascii(name)}", paths("search_metadata", name=name), ["Café.md"])
+    expect("a file name in a folder", paths("search_metadata", name="nest", path_prefix="Notes"), ["Notes/Nested.md"])
+    expect("a folder is not a file name", paths("search_metadata", name="notes"), [])
     counted = client.call("search_metadata", {"max_results": 1})[1]
     expect("how many notes there are", counted["meta"]["scan"]["files_matched"], len(SEED))
     # Both spellings, and none: the heading in Café.md is composed, its file name is not.

@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 11
     },
-    "internal_edges": 409,
+    "internal_edges": 411,
     "known_cycles": 2,
     "over_size_threshold": 19
   },
@@ -254,8 +254,8 @@
     {
       "path": "src/adapters/http/routes/browse.ts",
       "layer": "adapters",
-      "code_lines": 334,
-      "total_lines": 362,
+      "code_lines": 335,
+      "total_lines": 363,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -273,6 +273,7 @@
         "src/core/envelope.ts",
         "src/core/search/scan.ts",
         "src/core/vault/browse.ts",
+        "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
         "src/errors.ts"
       ],
@@ -440,8 +441,8 @@
     {
       "path": "src/adapters/http/routes/note-read.ts",
       "layer": "adapters",
-      "code_lines": 534,
-      "total_lines": 1238,
+      "code_lines": 521,
+      "total_lines": 1215,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -452,7 +453,6 @@
         "src/core/budget.ts",
         "src/core/limits.ts",
         "src/core/search/scan.ts",
-        "src/core/search/text.ts",
         "src/core/vault/markdown.ts",
         "src/core/vault/paths.ts",
         "src/core/vault/ports.ts",
@@ -591,8 +591,8 @@
     {
       "path": "src/adapters/http/routes/search.ts",
       "layer": "adapters",
-      "code_lines": 409,
-      "total_lines": 627,
+      "code_lines": 417,
+      "total_lines": 635,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -610,7 +610,8 @@
         "src/core/search/metadata.ts",
         "src/core/search/prefilter.ts",
         "src/core/search/scan.ts",
-        "src/core/search/text.ts"
+        "src/core/search/text.ts",
+        "src/core/vault/paths.ts"
       ],
       "importers": [
         "src/adapters/http/app.ts"
@@ -1047,8 +1048,8 @@
     {
       "path": "src/core/changes/service.ts",
       "layer": "core",
-      "code_lines": 598,
-      "total_lines": 704,
+      "code_lines": 595,
+      "total_lines": 701,
       "external_imports": [
         "node:crypto"
       ],
@@ -1315,6 +1316,7 @@
       ],
       "importers": [
         "src/adapters/http/routes/search-runtime.ts",
+        "src/core/search/metadata.ts",
         "src/core/search/semantic.ts",
         "src/core/search/text.ts",
         "src/main.ts"
@@ -1323,14 +1325,15 @@
     {
       "path": "src/core/search/metadata.ts",
       "layer": "core",
-      "code_lines": 265,
-      "total_lines": 507,
+      "code_lines": 279,
+      "total_lines": 526,
       "external_imports": [
         "no such note *in the index*"
       ],
       "internal_imports": [
         "src/core/budget.ts",
         "src/core/search/cache.ts",
+        "src/core/search/matcher.ts",
         "src/core/search/prefilter.ts",
         "src/core/search/scan.ts",
         "src/core/vault/paths.ts",
@@ -1393,8 +1396,8 @@
     {
       "path": "src/core/search/semantic.ts",
       "layer": "core",
-      "code_lines": 113,
-      "total_lines": 128,
+      "code_lines": 110,
+      "total_lines": 125,
       "external_imports": [],
       "internal_imports": [
         "src/core/features/gate.ts",
@@ -1433,7 +1436,6 @@
         "src/errors.ts"
       ],
       "importers": [
-        "src/adapters/http/routes/note-read.ts",
         "src/adapters/http/routes/search-runtime.ts",
         "src/adapters/http/routes/search.ts",
         "src/core/search/semantic.ts",
@@ -1478,17 +1480,19 @@
     {
       "path": "src/core/vault/paths.ts",
       "layer": "core",
-      "code_lines": 178,
-      "total_lines": 550,
+      "code_lines": 187,
+      "total_lines": 563,
       "external_imports": [],
       "internal_imports": [
         "src/errors.ts"
       ],
       "importers": [
         "src/adapters/http/app.ts",
+        "src/adapters/http/routes/browse.ts",
         "src/adapters/http/routes/context.ts",
         "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/note-read.ts",
+        "src/adapters/http/routes/search.ts",
         "src/adapters/http/routes/sessions.ts",
         "src/core/auth/session-limit.ts",
         "src/core/changes/service.ts",

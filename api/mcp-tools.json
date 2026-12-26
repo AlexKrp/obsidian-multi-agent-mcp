@@ -1542,13 +1542,18 @@
   },
   {
     "name": "search_metadata",
-    "description": "Find notes by folder, tags, or one property, such as {\"name\": \"status\", \"equals\": \"draft\"}, without reading them. With no filter it lists every note. meta.scan.files_matched counts all matches, so ask for max_results 1 when you only need the number. For words inside notes use search_text.",
+    "description": "Find notes by file name, folder, tags, or one property, such as {\"name\": \"status\", \"equals\": \"draft\"}, without reading them. With no filter it lists every note. meta.scan.files_matched counts all matches, so ask for max_results 1 when you only need the number. For words inside notes use search_text.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "session": {
           "type": "string",
           "description": "Yours, once you have one."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Part of the file name."
         },
         "property": {
           "$ref": "#/$defs/MetadataPropertyCondition"
