@@ -141,7 +141,7 @@ describe('a session opened with a session', () => {
 
 it('has no route that answers for the user', () => {
 	const paths = buildOpenApiDocument().paths ?? {};
-	expect(Object.entries(paths).filter(([path]) => path.includes('session')).map(([path, item]) => [path, Object.keys(item as object)])).toEqual([['/v1/sessions', ['post']]]);
+	expect(Object.entries(paths).filter(([path]) => path.includes('session')).map(([path, item]) => [path, Object.keys(item)])).toEqual([['/v1/sessions', ['post']]]);
 });
 
 describe('revoking the role credential', () => {

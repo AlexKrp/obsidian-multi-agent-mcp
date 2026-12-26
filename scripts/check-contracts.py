@@ -62,6 +62,7 @@ REQUIRED_TASKS = (
     "deps:node",
     "deps:add",
     "deps:add-dev",
+    "deps:update",
     "docs:check",
     "manifest:check",
     "contract:lint",

@@ -41,6 +41,11 @@ tasks:
     cmds:
       - sh scripts/contract-output.sh deps:add-dev npm install --save-dev {{.PACKAGES}}
 
+  deps:update:
+    desc: Update all dependencies in the lockfile within the ranges of package.json
+    cmds:
+      - sh scripts/contract-output.sh deps:update npm update
+
   contract:lint:
     desc: Check the contract surface itself (hooks, scripts, Taskfile, skills)
     cmds:

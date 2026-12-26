@@ -293,6 +293,7 @@ The durable gate. Checkers are standard-library Python and add no dependency.
 | `docs:check` | Every document indexed in all three places, every reference resolves, every backticked `src/`, `scripts/`, and `.githooks/` path exists |
 | `manifest:check` | Manifest structure, version agreement, `main.js` never committed |
 | `deps:add`, `deps:add-dev` | A runtime or development dependency enters the lockfile only through a contract, never a raw `npm` call |
+| `deps:update` | Every dependency moves to the newest version its range allows, for security fixes |
 | `git:stage`, `git:stage-paths` | Staging goes through a contract; the second stages one path set so a commit can be reviewed while unrelated work is in the tree |
 | `secrets:staged`, `secrets:history` | Obvious credential patterns, values never printed |
 
@@ -315,6 +316,11 @@ Any new repository capability belongs in `Taskfile.yml` as a contract, wired int
 `task verify` if it gates a change, and registered in `REQUIRED_TASKS` if it is
 one the repository promises to keep. `task contracts:list` should read as the
 complete list of what the repository can do.
+
+## Skills
+
+The `obsidian-*` skills in `.agent/skills/` are copies from the MIT-licensed package `@davidvkimball/obsidian-dev-skills`,
+edited here. The package is not a dependency: on every install it overwrote these files and the table in `AGENTS.md`.
 
 ## CI
 
