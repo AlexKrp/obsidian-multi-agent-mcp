@@ -24,7 +24,7 @@ import {
 import type { LiveSession, Role } from './core/auth/credentials.js';
 import { questionOf } from './integrations/ask-user.js';
 import type { ChangeRecord } from './core/changes/history.js';
-import type AgenticObsidianPlugin from './main.js';
+import type MultiAgentMcpPlugin from './main.js';
 import { isApiError } from './errors.js';
 import { FEATURE_TOGGLES, type FeatureId } from './toggles.js';
 
@@ -66,7 +66,7 @@ const CHANGE_WORDS: Partial<Record<ChangeRecord['operation'], string>> = {
 const EMPTY_DRAFT = { label: '', role: 'reader', neverExpires: false } as const;
 
 export class AgenticObsidianSettingTab extends PluginSettingTab {
-	private readonly plugin: AgenticObsidianPlugin;
+	private readonly plugin: MultiAgentMcpPlugin;
 
 	/** The credential being filled in. Never saved. */
 	private draft: { label: string; role: Role; neverExpires: boolean } = EMPTY_DRAFT;
@@ -77,7 +77,7 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 	/** True after the first press on "Clear change history", until the second press or until the tab closes. */
 	private confirmingClear = false;
 
-	constructor(app: App, plugin: AgenticObsidianPlugin) {
+	constructor(app: App, plugin: MultiAgentMcpPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
 	}
@@ -528,7 +528,7 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		const host = restHost.includes(':') ? `[${restHost}]` : restHost;
 		const config = {
 			mcpServers: {
-				'agentic-obsidian': {
+				'multi-agent-mcp': {
 					type: 'http',
 					url: `http://${host}:${String(restPort)}/mcp`,
 					headers: { Authorization: `Bearer ${token}` },

@@ -8,11 +8,11 @@ is executed. Every number here was extracted from the code and from
 
 | # | Change | Commit |
 | --- | --- | --- |
-| 2 | `max_items` → `max_results` | `6f4d9f1` |
-| 3 | `max_inbound_rows` split out | `1b706d7` |
-| 4 | `max_bytes` → `max_response_bytes` | `0d09c3d` |
-| 5 | documentation | `924d82c` |
-| — | `max_link_rows_walked` published (F13) | `54d3501` |
+| 2 | `max_items` → `max_results` | `4883137` |
+| 3 | `max_inbound_rows` split out | `3b5aaad` |
+| 4 | `max_bytes` → `max_response_bytes` | `bf4554c` |
+| 5 | documentation | `f01339d` |
+| — | `max_link_rows_walked` published (F13) | `a9a29a5` |
 
 `max_entries` was dropped in favour of `max_results` on `GET /v1/audit` too: it was a vocabulary
 distinction rather than a semantic one, and one page-size rule is better than two.
@@ -243,12 +243,12 @@ As executed, on `refactor/budget-knob-names`:
 
 | Commit | Contents |
 | --- | --- |
-| `6f4d9f1` | `max_items` → `max_results` across all 8 operations |
-| `1b706d7` | `max_inbound_rows` split out; `linkCountsFor` no longer returns a budget |
-| `0d09c3d` | `max_bytes` → `max_response_bytes` across all 8 operations |
-| `54d3501` | `max_link_rows_walked` published — the walk's default had been borrowing a file-read limit's name |
+| `4883137` | `max_items` → `max_results` across all 8 operations |
+| `3b5aaad` | `max_inbound_rows` split out; `linkCountsFor` no longer returns a budget |
+| `bf4554c` | `max_bytes` → `max_response_bytes` across all 8 operations |
+| `a9a29a5` | `max_link_rows_walked` published — the walk's default had been borrowing a file-read limit's name |
 
-with `87056aa` (this document), `217cad1`, and `924d82c` recording the reasoning as each step landed.
+with `3198fad` (this document), `f5fa909`, and `f01339d` recording the reasoning as each step landed.
 
 Order rationale: `max_response_bytes` last of the renames, because it touches every operation
 including those already changed, so it is cheapest against a settled tree. The additive split

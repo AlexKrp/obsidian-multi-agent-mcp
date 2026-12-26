@@ -40,12 +40,12 @@ Everything here works with zero third-party plugins.
 
 | # | Task | State | Commit |
 | --- | --- | --- | --- |
-| T1 | Gate runtime dependencies on being documented, not absent | done | `b134f14` |
-| T1b | Allow staging a named path set, so concurrent work stays atomic | done | `37cc0c1` |
-| T2 | Add `hono`, `@hono/node-server`, `zod`, `@hono/zod-openapi`, `js-yaml` | done | `102934c` |
-| T6 | Caller path policy and content-hash revisions | done | `7897bcd` |
-| T8 | Byte and item budgets, opaque cursor, published limits | done | `a46e613` |
-| T9 | Per-credential and global file-read budgets, in-flight cap, fair queue | done | `d25abb2` |
+| T1 | Gate runtime dependencies on being documented, not absent | done | `d7025e6` |
+| T1b | Allow staging a named path set, so concurrent work stays atomic | done | `b9bc85b` |
+| T2 | Add `hono`, `@hono/node-server`, `zod`, `@hono/zod-openapi`, `js-yaml` | done | `d31a215` |
+| T6 | Caller path policy and content-hash revisions | done | `e70c562` |
+| T8 | Byte and item budgets, opaque cursor, published limits | done | `3327c24` |
+| T9 | Per-credential and global file-read budgets, in-flight cap, fair queue | done | `4faf9a0` |
 
 ### Corrections found by audit
 
@@ -55,35 +55,35 @@ of the record.
 
 | # | Task | State | Commit |
 | --- | --- | --- | --- |
-| A1 | `isDesktopOnly` disagreed with three documents; now `true` and gated | done | `0316d9d` |
-| A2 | Canonicalise Unicode in the path normal form (NFC, plus U+00A0) | done | `4475426` |
-| A3 | Publish paired `per_credential`/`global` limits, not a flat number | done | `d44baca` |
-| A4 | Record Obsidian API behaviour; correct the false `.d.ts` authority claim | done | `5d39803` |
-| A5 | Document the `no-unsupported-api` hole for symbols with no `@since` | done | `5d39803` |
-| A6 | Settle the normalisation form on external evidence | done | `dcd6815` |
-| A7 | Delegate the normal form behind a `PathNormaliser` port | done | `21cc604` |
-| A8 | Name the probe vault and forbid the live one | done | `3a0b67f` |
-| A9 | Assert the swarm refusal scope once, not 9,500 times | done | `043ceb3` |
-| A10 | R-003 — refuse a cache entry larger than the whole byte bound | done | `5776eb1` |
-| A11 | R-001, R-010 — bump the vault revision on vault events; first test of `src/main.ts` | done | `5776eb1` |
-| A12 | HTTP-001, HTTP-008 — body guard behind the check chain, and unit tests for `body.ts` | done | `5776eb1` |
-| A13 | HTTP-002 — admission on the six note-read routes | done | `5776eb1` |
-| A14 | OBS-API-002 — refuse a non-plaintext file before `cachedRead` | done | `5776eb1` |
-| A15 | OBS-API-001 — test a rooted path on the raw input, before normalisation | done | `5776eb1` |
-| A16 | R-002 — observe the deadline inside the pre-filter; bound `filters.tags` | done | `5776eb1` |
-| A17 | R-004 — publish the authentication posture while there is no authenticator | done | `5776eb1` |
-| A18 | R-009, R-012, R-005 — the three wrong answers a caller cannot detect | done | `aad360e` |
-| A19 | R-008 — the real omission reason, and the boundary where the history stops | done | `b51dde6` |
-| A20 | R-006 — charge the assembled response, not each value in isolation | done | `e3bedb4` |
-| A21 | HTTP-003 — expose `request_deadline_ms` on the three scan routes | done | `f151149` |
-| A22 | OBS-API-003, OBS-API-004 — register the listener teardown once, before the bind | done | `ddd16fc` |
-| A23 | R-007 — attribute a scope denial to the denied credential | done | `ddd16fc` |
-| A24 | HTTP-004 — delete the `Math.random()` request-id override | done | `ddd16fc` |
-| A25 | HTTP-005 — `Cache-Control: no-store` on success and failure | done | `ddd16fc` |
-| A26 | R-010 — direct assertions for `src/settings.ts` | done | `ddd16fc` |
-| A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | done | `54bc8a7` |
-| A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | done | `4bbfd41` |
-| A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | done | `7ecd9af` |
+| A1 | `isDesktopOnly` disagreed with three documents; now `true` and gated | done | `b13da30` |
+| A2 | Canonicalise Unicode in the path normal form (NFC, plus U+00A0) | done | `0de999e` |
+| A3 | Publish paired `per_credential`/`global` limits, not a flat number | done | `5583aa2` |
+| A4 | Record Obsidian API behaviour; correct the false `.d.ts` authority claim | done | `f118fce` |
+| A5 | Document the `no-unsupported-api` hole for symbols with no `@since` | done | `f118fce` |
+| A6 | Settle the normalisation form on external evidence | done | `30a874c` |
+| A7 | Delegate the normal form behind a `PathNormaliser` port | done | `01afbe4` |
+| A8 | Name the probe vault and forbid the live one | done | `f6ca655` |
+| A9 | Assert the swarm refusal scope once, not 9,500 times | done | `5862317` |
+| A10 | R-003 — refuse a cache entry larger than the whole byte bound | done | `9649ec1` |
+| A11 | R-001, R-010 — bump the vault revision on vault events; first test of `src/main.ts` | done | `9649ec1` |
+| A12 | HTTP-001, HTTP-008 — body guard behind the check chain, and unit tests for `body.ts` | done | `9649ec1` |
+| A13 | HTTP-002 — admission on the six note-read routes | done | `9649ec1` |
+| A14 | OBS-API-002 — refuse a non-plaintext file before `cachedRead` | done | `9649ec1` |
+| A15 | OBS-API-001 — test a rooted path on the raw input, before normalisation | done | `9649ec1` |
+| A16 | R-002 — observe the deadline inside the pre-filter; bound `filters.tags` | done | `9649ec1` |
+| A17 | R-004 — publish the authentication posture while there is no authenticator | done | `9649ec1` |
+| A18 | R-009, R-012, R-005 — the three wrong answers a caller cannot detect | done | `e66c026` |
+| A19 | R-008 — the real omission reason, and the boundary where the history stops | done | `037cb33` |
+| A20 | R-006 — charge the assembled response, not each value in isolation | done | `6b27dfb` |
+| A21 | HTTP-003 — expose `request_deadline_ms` on the three scan routes | done | `673ad39` |
+| A22 | OBS-API-003, OBS-API-004 — register the listener teardown once, before the bind | done | `883c7c3` |
+| A23 | R-007 — attribute a scope denial to the denied credential | done | `883c7c3` |
+| A24 | HTTP-004 — delete the `Math.random()` request-id override | done | `883c7c3` |
+| A25 | HTTP-005 — `Cache-Control: no-store` on success and failure | done | `883c7c3` |
+| A26 | R-010 — direct assertions for `src/settings.ts` | done | `883c7c3` |
+| A27 | OBS-API-005, R-011, HTTP-009 — delete what nothing reaches | done | `8bc4bd9` |
+| A28 | OBS-API-006, OBS-API-007, R-013, R-014, OBS-API-008 — the scale findings | done | `6498ffa` |
+| A29 | HTTP-007, OBS-API-010, HTTP-010, OBS-API-009 — the small correctness and prose pass | done | `fae46ca` |
 | A30 | HTTP-006 — the TLS seam | blocked | Phase 7 |
 
 ### Everything below HIGH — twenty-four tasks, ranked
@@ -95,8 +95,8 @@ checked against each commit's changed files rather than copied from the handoff 
 every hash in this document now resolves.
 
 Two rows share the finding number `R-010` on purpose, and they are the two halves of one
-audit finding: `A11` tested the composition root (`src/main.ts`) in `5776eb1`, and `A26`
-tested `src/settings.ts` in `ddd16fc`. `R-010` names five untested files, so neither row
+audit finding: `A11` tested the composition root (`src/main.ts`) in `9649ec1`, and `A26`
+tested `src/settings.ts` in `883c7c3`. `R-010` names five untested files, so neither row
 closes it alone. `A22` carries `OBS-API-003` and `OBS-API-004` together because they are
 the same edit.
 
@@ -125,7 +125,7 @@ reason:
   `docs/audit-hono-http.md:198` also says; the roadmap puts TLS in **Phase 7 — Release
   hardening**, and `docs/transport.md` says it arrives last, before public release. The
   roadmap decides what gets built next, so the tracker was wrong and is now right. The
-  audit is left as written: it is a point-in-time record taken at commit `1f15b88`, and
+  audit is left as written: it is a point-in-time record taken at commit `823b7dd`, and
   editing it would falsify the evidence rather than correct the plan.
 
 **Wave 1 — wrong answers a caller cannot detect.** `A18`.
@@ -281,22 +281,22 @@ error mapping and the middleware chain only.
 
 | # | Task | State | Commit |
 | --- | --- | --- | --- |
-| T3 | Generate the OpenAPI document; `api:spec`, `api:spec:check` | done | `3d80a23` |
-| T4 | `task contract:check`: schema coverage, staleness, breaking change, codes, scopes | done | `172c270` |
-| T5 | Mock `App` harness, and a lint rule that it is imported | done | `aeb7426` |
-| T11a | Vault ports, structural file types, markdown parsing, vault adapter | done | `9f9fead` |
-| T11b | Error mapping and the middleware check chain | done | `a9af3af` |
-| T12 | `GET /v1/capabilities`, `/v1/health`, `/v1/audit` | done | `d2d1771` |
-| T13 | `GET /v1/note`, `/v1/revision`, `/v1/note/structure`, `/v1/note/properties` | done | `37f56a3` |
-| T14 | `GET /v1/note/links`, and the wikilink extractor | done | `bd70bf0` |
-| T15 | Search services: matcher port, pre-filter, text, metadata, result cache | done | `a2d9eb3` |
-| T16 | Context assembly service | done | `3f0755f` |
-| T17a | Bind validator and listener lifecycle | done | `77898a8` |
-| T15b | Search routes, `/v1/search/status`; no `/semantic` | done | `fd38fa2` |
-| T16b | `POST /v1/context` route | done | `e2476d0` |
-| T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | done | `ae75015` |
+| T3 | Generate the OpenAPI document; `api:spec`, `api:spec:check` | done | `eb23dd2` |
+| T4 | `task contract:check`: schema coverage, staleness, breaking change, codes, scopes | done | `6053e9e` |
+| T5 | Mock `App` harness, and a lint rule that it is imported | done | `b9497e7` |
+| T11a | Vault ports, structural file types, markdown parsing, vault adapter | done | `a36bcf0` |
+| T11b | Error mapping and the middleware check chain | done | `2f57906` |
+| T12 | `GET /v1/capabilities`, `/v1/health`, `/v1/audit` | done | `6bd056d` |
+| T13 | `GET /v1/note`, `/v1/revision`, `/v1/note/structure`, `/v1/note/properties` | done | `d913db4` |
+| T14 | `GET /v1/note/links`, and the wikilink extractor | done | `8a850c3` |
+| T15 | Search services: matcher port, pre-filter, text, metadata, result cache | done | `111a04f` |
+| T16 | Context assembly service | done | `b6f110d` |
+| T17a | Bind validator and listener lifecycle | done | `1e938bd` |
+| T15b | Search routes, `/v1/search/status`; no `/semantic` | done | `6574041` |
+| T16b | `POST /v1/context` route | done | `97e8b17` |
+| T17b | Settings fields, `main.ts` lifecycle, `register()` teardown | done | `1963f6c` |
 | T18 | Close Phase 1 in the roadmap and the contract table | done | this commit |
-| T19 | Verify empirically that a throwing `vault.process` callback aborts the write | done | `35d643a` — see "The probe answers" |
+| T19 | Verify empirically that a throwing `vault.process` callback aborts the write | done | `d04720d` — see "The probe answers" |
 
 ### T18 — closing the phase
 
@@ -433,7 +433,7 @@ Two smaller decisions worth recording:
   enforcement in the core service layer "so HTTP and MCP cannot disagree", and the assembler already
   calls `requireFeature('context', …)`. Declaring it in the chain too would be a second enforcement
   point free to drift. The consequence is that the toggle refusal happens on the handler's failure
-  path — **the path `e78ed01` fixed** — and `tests/contract/context.test.ts` is what keeps it
+  path — **the path `56a3c56` fixed** — and `tests/contract/context.test.ts` is what keeps it
   working. Verified: removing the reporting line from `errorHandlerFor` fails that test and nothing
   else in the suite.
 - **`include: ["similar"]` answers two different codes by condition.** `search` off is

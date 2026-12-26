@@ -62,7 +62,7 @@ describe('what is stored', () => {
 
 	it('keeps each vault apart, outside the vault', () => {
 		const [one, two] = [historyFolder('/v/one', 'darwin', {}), historyFolder('/v/two', 'darwin', {})];
-		expect(one).toMatch(/Library\/Application Support\/agentic-obsidian-api\/[0-9a-f]{32}$/);
+		expect(one).toMatch(/Library\/Application Support\/multi-agent-mcp\/[0-9a-f]{32}$/);
 		expect(two).not.toBe(one);
 	});
 });

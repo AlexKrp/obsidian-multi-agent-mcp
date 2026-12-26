@@ -265,7 +265,7 @@ describe('e2e-reset restores the vault and reports what it removed', () => {
 		const vault = vaultWithDebris();
 		reset(vault);
 		const enabled = readJson(join(vault, CONFIG_DIR, 'community-plugins.json'));
-		expect(enabled).toEqual(['agentic-obsidian-api']);
+		expect(enabled).toEqual(['multi-agent-mcp']);
 	});
 
 	it('records the Obsidian version, because a probe answer is version-dependent', () => {
@@ -276,7 +276,7 @@ describe('e2e-reset restores the vault and reports what it removed', () => {
 		const marker = readJson(join(vault, CONFIG_DIR, 'e2e-environment.json'));
 		expect(marker['obsidian_app_version']).toBeTypeOf('string');
 		expect(marker['obsidian_installer_version']).toBeTypeOf('string');
-		expect(marker['plugin_id']).toBe('agentic-obsidian-api');
+		expect(marker['plugin_id']).toBe('multi-agent-mcp');
 		expect(marker['plugin_version']).toBeTypeOf('string');
 		expect(marker['recorded_at']).toBeTypeOf('number');
 	});

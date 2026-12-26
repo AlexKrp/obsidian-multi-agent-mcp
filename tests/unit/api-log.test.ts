@@ -57,11 +57,11 @@ describe('the console', () => {
 		const error = new Error('why');
 		log.error('it broke', {}, error);
 		log.debug('hidden');
-		expect(shown.error).toHaveBeenCalledExactlyOnceWith('Agentic Obsidian:', 'it broke', {}, error);
+		expect(shown.error).toHaveBeenCalledExactlyOnceWith('Multi-Agent MCP:', 'it broke', {}, error);
 		expect(shown.warn).not.toHaveBeenCalled();
 		isOn = true;
 		log.debug('visible', { ms: 3 });
-		expect(shown.warn).toHaveBeenCalledExactlyOnceWith('Agentic Obsidian:', 'visible', { ms: 3 });
+		expect(shown.warn).toHaveBeenCalledExactlyOnceWith('Multi-Agent MCP:', 'visible', { ms: 3 });
 	});
 });
 

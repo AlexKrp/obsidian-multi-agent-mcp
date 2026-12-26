@@ -157,17 +157,17 @@ vi.mock('../../src/adapters/http/listener.js', async (importOriginal) => ({
 	},
 }));
 
-const { default: AgenticObsidianPlugin } = await import('../../src/main.js');
+const { default: MultiAgentMcpPlugin } = await import('../../src/main.js');
 
 /** The four vault events `onload` must subscribe to, per R-001. */
 const VAULT_EVENTS = ['create', 'modify', 'delete', 'rename'] as const;
 
 const MANIFEST = {
-	id: 'agentic-obsidian-api',
-	name: 'Agentic Obsidian',
+	id: 'multi-agent-mcp',
+	name: 'Multi-Agent MCP',
 	version: '0.0.0',
 	minAppVersion: '1.13.0',
-	author: 'Agentic Obsidian',
+	author: 'AlexKrp',
 	description: '',
 	isDesktopOnly: true,
 };
@@ -187,7 +187,7 @@ interface LoadedPlugin {
 }
 
 async function load(mockApp: MockApp): Promise<LoadedPlugin> {
-	const plugin = new AgenticObsidianPlugin(mockApp as unknown as App, MANIFEST);
+	const plugin = new MultiAgentMcpPlugin(mockApp as unknown as App, MANIFEST);
 	await plugin.onload();
 	return plugin as unknown as LoadedPlugin;
 }
@@ -506,7 +506,7 @@ describe('the log on the shipped composition', () => {
 	it('names stored features this build does not have, when debug logging was saved as on', async () => {
 		disk.data = { features: ['from-the-future'], debugLogging: true };
 		await load(createMockApp());
-		expect(shown.warn).toHaveBeenCalledWith('Agentic Obsidian:', expect.any(String), { stale: ['from-the-future'] });
+		expect(shown.warn).toHaveBeenCalledWith('Multi-Agent MCP:', expect.any(String), { stale: ['from-the-future'] });
 	});
 });
 

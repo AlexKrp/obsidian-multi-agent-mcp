@@ -3,7 +3,7 @@
 import type { ApiLog } from '../core/log.js';
 import type { LogLine } from './request-log.js';
 
-const NAME = 'Agentic Obsidian:';
+const NAME = 'Multi-Agent MCP:';
 const MAX_CAUSES = 3;
 const MAX_NAME = 120;
 

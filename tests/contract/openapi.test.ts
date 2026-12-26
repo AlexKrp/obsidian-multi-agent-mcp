@@ -105,7 +105,7 @@ function staleArtifact(): string {
  * ```json
  * {
  *   "openapi": "3.1.0",
- *   "info": { "title": "Agentic Obsidian API", "version": "v1" },
+ *   "info": { "title": "Multi-Agent MCP", "version": "v1" },
  *   "generated_at": "2026-10-03T14:22:07.481Z"
  * }
  * ```
@@ -145,7 +145,7 @@ function runRunner(args: readonly string[], temporary = tmpdir()): Promise<Runne
 	});
 }
 
-const TEST_PREFIX = 'agentic-obsidian-contract-test-';
+const TEST_PREFIX = 'multi-agent-mcp-contract-test-';
 
 describe('the generated document', () => {
 	it('declares OpenAPI 3.1 and takes its version from the code, not a literal', () => {

@@ -211,7 +211,7 @@ What an agent **cannot** do, over HTTP or MCP, is create a role credential. If i
 it would simply mint itself `vault:delete`, and access control would be decorative. The
 only path to a role credential is a person acting in the Obsidian settings tab:
 
-1. Open Settings → Agentic Obsidian → Credentials
+1. Open Settings → Multi-Agent MCP → Credentials
 2. Choose a label and a role
 3. Click create
 4. The token is displayed **once** and copied into the agent's own configuration
@@ -439,7 +439,7 @@ hint tells it what to ask the user for, in human terms:
 "recovery": {
   "action": "mint_credential",
   "scopes": ["vault:update"],
-  "instructions": "Ask the user to create a credential whose role holds these scopes in Obsidian settings → Agentic Obsidian → Credentials."
+  "instructions": "Ask the user to create a credential whose role holds these scopes in Obsidian settings → Multi-Agent MCP → Credentials."
 }
 ```
 

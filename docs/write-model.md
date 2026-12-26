@@ -167,7 +167,7 @@ complete.
 One folder for each vault, outside the vault, in the user's application data folder. On a Mac:
 
 ```text
-~/Library/Application Support/agentic-obsidian-api/<hash of the vault path>/
+~/Library/Application Support/multi-agent-mcp/<hash of the vault path>/
   vault.json                 the vault path, the format version, the reserved sequence numbers
   journal-000001.jsonl       one JSON entry per line; a new file every 5 MB, 50 MB of text, or 7 days
   content/<sha256>           the text of a note before a change

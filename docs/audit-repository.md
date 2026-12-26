@@ -15,7 +15,7 @@ argued again. Everything with an `R-` id below is new.
 
 | | |
 |---|---|
-| Commit | `1f15b88`; the two companion audits are untracked in that working tree |
+| Commit | `823b7dd`; the two companion audits are untracked in that working tree |
 | Audited | all 63 files under `src/`, all 22 under `scripts/`, `Taskfile.yml`, `esbuild.config.mjs`, the build and gate configuration, and the 41 test files under `tests/` |
 | Load assumed | one person and one Obsidian window, against a design target of ten agent processes on the same loopback port at once, competing with the user's typing for one event loop |
 | Method | static reading of every implementation, cross-checked by grep over `src/`, `tests/`, `scripts/`, `tools/` and the generated `api/openapi.json`. No build, no test run, no coverage report. |

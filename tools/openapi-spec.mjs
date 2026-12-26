@@ -39,7 +39,7 @@ const CLI_ENTRY = 'src/contract/main.ts';
  * Distinct from anything the tests or another agent's tooling would produce, so a
  * leftover is attributable to this tool rather than to whatever else was running.
  */
-export const WORKSPACE_PREFIX = 'agentic-obsidian-openapi-';
+export const WORKSPACE_PREFIX = 'multi-agent-mcp-openapi-';
 
 /**
  * Exit code when the bundle could not be run at all.

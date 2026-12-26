@@ -10,7 +10,7 @@ The companion audit, against the Obsidian TypeScript API, is `docs/audit-obsidia
 
 | | |
 |---|---|
-| Commit | `1f15b88`, working tree clean except two untracked skill directories |
+| Commit | `823b7dd`, working tree clean except two untracked skill directories |
 | Audited | all 26 files under `src/adapters/http/`, plus its composition in `src/main.ts` |
 | Framework | `hono@4.13.12`, `@hono/zod-openapi@1.6.3`, `@hono/node-server@2.1.3` |
 | Method | every framework claim in the code checked against `node_modules/hono/dist/*.js` and by executing probe apps, not by reading the comment |

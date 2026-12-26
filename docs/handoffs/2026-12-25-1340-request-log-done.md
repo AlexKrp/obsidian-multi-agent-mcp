@@ -5,7 +5,7 @@ Written 2026-12-25. Branch `main`. Nothing is pushed. The plan, with the measure
 
 ## Start here
 
-1. The real vault got the build of `80ce308` on 2026-12-25, with the user's approval and `data.json` untouched. It takes effect
+1. The real vault got the build of `c48ad3e` on 2026-12-25, with the user's approval and `data.json` untouched. It takes effect
    after a restart of Obsidian. That build has **no request log**. Ask before copying a newer one.
 2. Before the first use, in that vault's settings: "Change notes", "Delete notes", and "Templates" off, and the
    `size check` credential revoked, because its token was pasted into a chat. The user has not said it is done.

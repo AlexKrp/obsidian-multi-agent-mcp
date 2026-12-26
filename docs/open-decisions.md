@@ -16,7 +16,8 @@ Status values:
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| Product name and plugin ID | Agentic Obsidian / `agentic-obsidian-api` | Distinct from `rest-api`; no implied affiliation with Obsidian or the original project |
+| Product name and plugin ID | Multi-Agent MCP / `multi-agent-mcp`, in the repository `AlexKrp/obsidian-multi-agent-mcp` | Obsidian refuses "obsidian" in a plugin's name and ID, so "Agentic Obsidian" could not be published. Renamed on 2026-12-26, before the first release |
+| License | MIT, chosen on 2026-12-26 | The repository is private for now and becomes open source later |
 | `isDesktopOnly` | `true` | Mobile Obsidian runs on Capacitor with no Node runtime, so a listener cannot exist there. A desktop-only manifest is honest; the alternative is a plugin that loads on mobile and silently does nothing |
 
 ### Contract

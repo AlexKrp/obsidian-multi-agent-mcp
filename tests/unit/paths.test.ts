@@ -265,7 +265,7 @@ describe('normalizeVaultPath — refused paths', () => {
 		// segment, which covers the renamed case too. See the deny rule in
 		// `normalizeVaultPath`.
 		expectRejected(
-			() => normalizeVaultPath('.obsidian/plugins/agentic-obsidian-api/data.json', normalise),
+			() => normalizeVaultPath('.obsidian/plugins/multi-agent-mcp/data.json', normalise),
 			'dotfile',
 		);
 		expectRejected(() => normalizeVaultPath('Projects/.obsidian/app.json', normalise), 'dotfile');

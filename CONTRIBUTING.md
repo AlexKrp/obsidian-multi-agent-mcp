@@ -1,6 +1,6 @@
 # Contributing
 
-Agentic Obsidian API is a new AI-first semantic vault API for Obsidian, with HTTP
+Multi-Agent MCP is a new AI-first semantic vault API for Obsidian, with HTTP
 and MCP interfaces over one shared core. AI agents are the primary users.
 
 Before you contribute, read [AGENTS.md](AGENTS.md) for the architecture

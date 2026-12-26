@@ -236,7 +236,7 @@ creates or widens a role credential:
 "recovery": {
   "action": "mint_credential",
   "scopes": ["vault:update"],
-  "instructions": "Ask the user to create a credential with these scopes in Obsidian settings → Agentic Obsidian → Credentials."
+  "instructions": "Ask the user to create a credential with these scopes in Obsidian settings → Multi-Agent MCP → Credentials."
 }
 ```
 

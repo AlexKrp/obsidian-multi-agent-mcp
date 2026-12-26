@@ -2,10 +2,10 @@
 
 ## Identity
 
-- Product: **Agentic Obsidian API**
-- Plugin display name: **Agentic Obsidian**
-- Plugin ID: `agentic-obsidian-api`
-- MCP server: `agentic-obsidian`
+- Product: **Multi-Agent MCP**
+- Plugin display name: **Multi-Agent MCP**
+- Plugin ID: `multi-agent-mcp`
+- MCP server: `multi-agent-mcp`
 - API version: `v1`
 
 > An AI-first semantic vault API for Obsidian, with HTTP and MCP interfaces for

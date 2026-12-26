@@ -8,7 +8,7 @@ Part B of the [logging plan](2026-12-25-1109-api-logging.md).
 
 ## What was measured
 
-On `ac6db4d`, through the real MCP endpoint or HTTP app over a mock vault. Checked in real Obsidian afterwards, see below.
+On `ca47860`, through the real MCP endpoint or HTTP app over a mock vault. Checked in real Obsidian afterwards, see below.
 
 | # | What happens | Measured | Cause |
 | --- | --- | --- | --- |

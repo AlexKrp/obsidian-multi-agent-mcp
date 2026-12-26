@@ -1,6 +1,6 @@
 # Handoff — install in the real vault
 
-Written 2026-12-25. Branch `main`, last code commit `80c8703`. No remote is configured and nothing is pushed.
+Written 2026-12-25. Branch `main`, last code commit `1c096df`. No remote is configured and nothing is pushed.
 This is the place to start.
 
 ## Start here
@@ -16,7 +16,7 @@ This is the place to start.
   with Undo, and use Templater templates.
 - The last work was a trial on a private copy of the real vault, and fixes for what it showed: the
   [plan](../plans/2026-12-25-0011-semantic-search-and-templates.md), section "Trial on a copy of a real vault".
-- On the code of `80c8703`, all 1,448 tests, the build, `task contract:check`, and `task e2e:check` passed, in
+- On the code of `1c096df`, all 1,448 tests, the build, `task contract:check`, and `task e2e:check` passed, in
   Obsidian 1.15.1. They ran before the commit and were not repeated after it.
 - Not tested: several agents searching by meaning at once, a much larger vault, and an online model in Smart
   Connections.

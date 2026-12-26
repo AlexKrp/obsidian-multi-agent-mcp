@@ -1,9 +1,10 @@
 {
-	"id": "agentic-obsidian-api",
-	"name": "Agentic Obsidian",
+	"id": "multi-agent-mcp",
+	"name": "Multi-Agent MCP",
 	"version": "0.0.0",
 	"minAppVersion": "1.13.0",
-	"description": "An AI-first semantic vault API for Obsidian, with HTTP and MCP interfaces for search, retrieval, and safe vault changes.",
-	"author": "Agentic Obsidian",
+	"description": "Let a team of AI agents read, search, and safely change your notes over MCP or HTTP, with undo and separate rights for each agent.",
+	"author": "AlexKrp",
+	"authorUrl": "https://github.com/AlexKrp",
 	"isDesktopOnly": true
 }

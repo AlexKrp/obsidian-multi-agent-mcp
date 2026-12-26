@@ -7,7 +7,7 @@ name Obsidian types. `node_modules/obsidian` is pinned to `1.13.1`, and every
 `@since` floor below was read out of that package's `obsidian.d.ts` rather than
 from prose.
 
-**Revision.** `1f15b88`, working tree clean at the time of the audit except for
+**Revision.** `823b7dd`, working tree clean at the time of the audit except for
 this document. No commit was made.
 
 **Docs checked against.** The published Obsidian API reference as served on

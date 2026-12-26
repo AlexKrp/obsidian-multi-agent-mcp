@@ -101,7 +101,7 @@ function documentFrom(value: unknown, label = 'the fixture'): JsonObject {
 function shell(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 	return {
 		openapi: '3.1.0',
-		info: { title: 'Agentic Obsidian API', version: 'v1' },
+		info: { title: 'Multi-Agent MCP', version: 'v1' },
 		components: { schemas: {}, parameters: {} },
 		paths: {},
 		webhooks: {},
@@ -711,7 +711,7 @@ describe('check 3: no breaking change against the baseline at HEAD', () => {
 		const baseline = pair(object({ ok: BOOLEAN }, ['ok']), object({ path: STRING }, ['path']));
 		const document = documentFrom(
 			shell({
-				info: { title: 'Agentic Obsidian API', version: 'v2' },
+				info: { title: 'Multi-Agent MCP', version: 'v2' },
 				// Every baseline path is gone. Under a same-version comparison that is
 				// two `removed_path` findings, forever, with no way forward.
 				paths: {},
@@ -741,7 +741,7 @@ describe('check 3: no breaking change against the baseline at HEAD', () => {
 		// let it silently unlock the check.
 		const baseline = documentFrom(
 			shell({
-				info: { title: 'Agentic Obsidian API' },
+				info: { title: 'Multi-Agent MCP' },
 				paths: { '/v1/note': { get: respondsWith(object({ ok: BOOLEAN }, ['ok'])) } },
 			}),
 		);
@@ -755,8 +755,8 @@ describe('check 3: no breaking change against the baseline at HEAD', () => {
 	});
 
 	it('reports the skip as a note on a passing report, never as a finding', () => {
-		const baseline = documentFrom(shell({ info: { title: 'Agentic Obsidian API', version: 'v1' } }));
-		const document = documentFrom(shell({ info: { title: 'Agentic Obsidian API', version: 'v3' } }));
+		const baseline = documentFrom(shell({ info: { title: 'Multi-Agent MCP', version: 'v1' } }));
+		const document = documentFrom(shell({ info: { title: 'Multi-Agent MCP', version: 'v3' } }));
 
 		const report = audit({ baseline, document });
 
@@ -821,7 +821,7 @@ describe('check 3: no breaking change against the baseline at HEAD', () => {
 		const document = pair(object({ ok: BOOLEAN }, ['ok']), object({ path: STRING }, ['path']));
 		const reordered = documentFrom({
 			paths: document['paths'],
-			info: { title: 'Agentic Obsidian API', version: 'v1' },
+			info: { title: 'Multi-Agent MCP', version: 'v1' },
 			components: { parameters: {}, schemas: {} },
 			webhooks: {},
 			openapi: '3.1.0',
@@ -1138,7 +1138,7 @@ describe('the runner', () => {
 	}, 60_000);
 
 	it('fails with exit 1 on a committed artifact that is not what the routes generate', async () => {
-		const workspace = await mkdtemp(join(tmpdir(), 'agentic-obsidian-contract-check-test-'));
+		const workspace = await mkdtemp(join(tmpdir(), 'multi-agent-mcp-contract-check-test-'));
 
 		try {
 			const corrupted = join(workspace, 'openapi.json');
@@ -1179,7 +1179,7 @@ describe('the runner', () => {
 		app.get('/v1/undocumented', (c) => c.text('served'));
 
 		const generated = app.getOpenAPI31Document(
-			{ openapi: '3.1.0', info: { title: 'Agentic Obsidian API', version: 'v1' } },
+			{ openapi: '3.1.0', info: { title: 'Multi-Agent MCP', version: 'v1' } },
 			{ unionPreferredType: 'oneOf', sortComponents: 'alphabetically' },
 		);
 		const document = documentFrom(generated);

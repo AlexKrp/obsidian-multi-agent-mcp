@@ -1,4 +1,4 @@
-# AGENTS — Agentic Obsidian API
+# AGENTS — Multi-Agent MCP
 
 A new AI-first Obsidian plugin. AI agents are the primary users; HTTP and MCP are
 thin adapters over one shared core.

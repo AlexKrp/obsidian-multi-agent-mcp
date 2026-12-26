@@ -56,7 +56,7 @@ export const OPENAPI_VERSION = '3.1.0';
  * baseline the breaking-change checks compare against — it must move only when
  * the contract does.
  */
-export const OPENAPI_TITLE = 'Agentic Obsidian API';
+export const OPENAPI_TITLE = 'Multi-Agent MCP';
 
 /**
  * Build the document from the registered routes.

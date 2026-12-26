@@ -567,7 +567,7 @@ function roleRequired(): ApiError {
 	return new ApiError(
 		'AUTH_REQUIRED',
 		'Opening a session needs a role credential, sent as "Authorization: Bearer <token>". ' +
-			'The user creates one in Obsidian settings → Agentic Obsidian → Credentials.',
+			'The user creates one in Obsidian settings → Multi-Agent MCP → Credentials.',
 		{ retryable: false, recovery: { action: 'mint_credential' } },
 	);
 }
@@ -1060,7 +1060,7 @@ function notifyObserver(observer: RefusalObserver | undefined, record: RefusalRe
  * be reached by accident from a spread or a `JSON.stringify`, and does not appear
  * in anything that walks an app's own properties.
  */
-const CHECK_CHAIN: unique symbol = Symbol('agentic-obsidian.http.checkChain');
+const CHECK_CHAIN: unique symbol = Symbol('multi-agent-mcp.http.checkChain');
 
 /**
  * Attach a chain to the app it was built for.

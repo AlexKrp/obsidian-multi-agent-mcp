@@ -5,7 +5,7 @@ Written 2026-12-25. Branch `main`. Nothing is pushed. The plan, with every measu
 
 ## Start here
 
-1. **Ask the user before copying the new build to the real vault.** The one there is `ac6db4d`, without any of this.
+1. **Ask the user before copying the new build to the real vault.** The one there is `ca47860`, without any of this.
    Copy `main.js`, `manifest.json`, and `styles.css`, and leave `data.json` alone.
 2. Before the first use, in that vault's settings: "Change notes", "Delete notes", and "Templates" off, and the
    `size check` credential revoked, because its token was pasted into a chat. The user was told, and has not said it is done.

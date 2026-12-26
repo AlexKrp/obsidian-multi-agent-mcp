@@ -318,7 +318,7 @@ describe('credentials', () => {
 			const config = JSON.parse(String(writeText.mock.calls[0]?.[0])) as {
 				mcpServers: Record<string, { type: string; url: string; headers: { Authorization: string } }>;
 			};
-			const entry = config.mcpServers['agentic-obsidian'];
+			const entry = config.mcpServers['multi-agent-mcp'];
 			expect(entry).toMatchObject({ type: 'http', url: 'http://[::1]:27125/mcp' });
 			const token = entry?.headers.Authorization.replace('Bearer ', '') ?? '';
 			const holder = await plugin.plugin.credentials.identify(token);

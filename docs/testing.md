@@ -157,10 +157,10 @@ The plugin is installed there by symlink, so a rebuild is picked up without
 reinstalling:
 
 ```text
-test-vault/.obsidian/plugins/agentic-obsidian-api/
-  main.js       -> agentic-obsidian-api/main.js
-  manifest.json -> agentic-obsidian-api/manifest.json
-  styles.css    -> agentic-obsidian-api/styles.css
+test-vault/.obsidian/plugins/multi-agent-mcp/
+  main.js       -> multi-agent-mcp/main.js
+  manifest.json -> multi-agent-mcp/manifest.json
+  styles.css    -> multi-agent-mcp/styles.css
 ```
 
 It is a sibling of the repository and outside it, so `git add --all` cannot reach
@@ -211,7 +211,7 @@ Obsidian's own CLI against the harness socket:
 
 ```shell
 scripts/e2e-cli.sh dev:errors
-scripts/e2e-cli.sh plugin:reload id=agentic-obsidian-api
+scripts/e2e-cli.sh plugin:reload id=multi-agent-mcp
 scripts/e2e-cli.sh eval code="app.vault.getFiles().length"
 ```
 

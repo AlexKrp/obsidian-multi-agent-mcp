@@ -1,5 +1,5 @@
 /**
- * Agentic Obsidian — an AI-first semantic vault API for Obsidian.
+ * Multi-Agent MCP — an AI-first semantic vault API for Obsidian.
  *
  * The plugin entry owns lifecycle only: settings persistence, the settings tab,
  * the commands, and **composition**. It contains no vault, search, or write logic,
@@ -87,11 +87,11 @@ const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const LOG_INTERVAL_MS = 1000;
 
 /** Where an unloading plugin leaves its last change for the next load, which shares nothing else with it. */
-const LAST_CHANGE = Symbol.for('agentic-obsidian-api.last-change');
+const LAST_CHANGE = Symbol.for('multi-agent-mcp.last-change');
 /** A change that Obsidian never finishes must not keep the plugin from loading. */
 const LAST_CHANGE_WAIT_MS = 10_000;
 
-export default class AgenticObsidianPlugin extends Plugin {
+export default class MultiAgentMcpPlugin extends Plugin {
 	// Plugin declares `settings?: unknown` for exactly this purpose, so this
 	// narrows it rather than shadowing it.
 	override settings: PluginSettings = { ...DEFAULT_SETTINGS };
@@ -215,7 +215,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 				const report = this.capabilities();
 				const enabled = report.features.filter((feature) => feature.enabled);
 				new Notice(
-					`Agentic Obsidian ${report.api_version}: core is live, ${
+					`Multi-Agent MCP ${report.api_version}: core is live, ${
 						enabled.length
 					} of ${report.features.length} features enabled.`,
 				);
@@ -607,7 +607,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 				if (status.state !== 'failed' || status.failure === undefined) {
 					return;
 				}
-				new Notice(`Agentic Obsidian: ${status.failure.message}`, 0);
+				new Notice(`Multi-Agent MCP: ${status.failure.message}`, 0);
 			}),
 		);
 
@@ -651,7 +651,7 @@ export default class AgenticObsidianPlugin extends Plugin {
 		if (handle === null) {
 			return this.serverEnabled()
 				? 'The API server is not running: the listener has not started.'
-				: 'The API server is switched off. Enable it in Settings → Agentic Obsidian → Server.';
+				: 'The API server is switched off. Enable it in Settings → Multi-Agent MCP → Server.';
 		}
 		const status = handle.status();
 		switch (status.state) {

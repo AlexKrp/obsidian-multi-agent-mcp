@@ -1,6 +1,6 @@
 # Handoff — start Phase 4, safe writes
 
-Written 2026-12-24. Branch `main`, HEAD `96b0cc0`. No remote is configured and nothing is pushed.
+Written 2026-12-24. Branch `main`, HEAD `1af54b0`. No remote is configured and nothing is pushed.
 
 ## Start here
 
@@ -17,9 +17,9 @@ Obsidian restarts.
 - Phases 1, 2, 3, and 5a are complete. Results: `docs/phase-5a-tracker.md`.
 - Read-only MCP works with Claude Code: seven tools, one session for each agent. Tools are generated
   from the API, so a change to a route reaches both.
-- The last full test run was on `ba71df2`: 1,278 tests. After `96b0cc0` only the commit gate, lint,
+- The last full test run was on `9fd3ea7`: 1,278 tests. After `1af54b0` only the commit gate, lint,
   and the contract tests ran.
-- Tested in Obsidian 1.15.1. The search changes in `ba71df2` were not run on 1.16.2, the newest version.
+- Tested in Obsidian 1.15.1. The search changes in `9fd3ea7` were not run on 1.16.2, the newest version.
 - Open problems, all in one list: `docs/known-issues.md`.
 
 ## Where Phase 4 plugs in

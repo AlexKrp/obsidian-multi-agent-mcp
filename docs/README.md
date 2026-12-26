@@ -1,4 +1,4 @@
-# Agentic Obsidian API documentation
+# Multi-Agent MCP documentation
 
 The specification for the API. Read the entry point for your task, then the
 documents it points to.
@@ -60,7 +60,7 @@ is not a supported target; see [concurrency.md](concurrency.md#the-team-model).
 
 Audits are point-in-time reviews of code that already exists. They are evidence, not spec:
 where an audit and `docs/` disagree about what the code *does*, the code is right and the
-audit is the record that was taken at commit `1f15b88`.
+audit is the record that was taken at commit `823b7dd`.
 
 | Document | Read it when |
 | --- | --- |

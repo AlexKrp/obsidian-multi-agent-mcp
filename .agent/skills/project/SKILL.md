@@ -5,7 +5,7 @@ description: Project-specific architecture, maintenance tasks, and unique conven
 
 # Project Context
 
-Unique context for the Agentic Obsidian API repo: target layout, conventions,
+Unique context for the Multi-Agent MCP repo: target layout, conventions,
 commands, and maintenance tasks that differ from general Obsidian development.
 
 Read `AGENTS.md` first — it holds the hard rules, the reference-project policy,
@@ -25,9 +25,9 @@ general Obsidian development patterns.
 
 ## Project Overview
 
-- **Identity**: product `Agentic Obsidian API`, plugin display name
-  `Agentic Obsidian`, plugin ID `agentic-obsidian-api`, MCP server
-  `agentic-obsidian`, API version `v1`. Never reuse the reference's `rest-api` ID.
+- **Identity**: product `Multi-Agent MCP`, plugin display name
+  `Multi-Agent MCP`, plugin ID `multi-agent-mcp`, MCP server
+  `multi-agent-mcp`, API version `v1`. Never reuse the reference's `rest-api` ID.
 - **Status**: The read path, sessions, and changes to notes are built and contract-tested. The HTTP
   adapter, `src/integrations/`, the vault and search services, the budget and
   rate-limit machinery, the change journal, the OpenAPI generator, and the

@@ -115,7 +115,7 @@ e2e_require_macos() {
 #
 # ${TMPDIR:-/tmp} ends in a slash on macOS, which would double up in every message
 # and in the --user-data-dir comparison below.
-E2E_ROOT=${E2E_ROOT:-${TMPDIR:-/tmp}agentic-obsidian-e2e}
+E2E_ROOT=${E2E_ROOT:-${TMPDIR:-/tmp}multi-agent-mcp-e2e}
 E2E_ROOT=${E2E_ROOT%/}
 E2E_USERDATA="$E2E_ROOT/userdata"
 E2E_SOCKET="$E2E_USERDATA/.obsidian-cli.sock"

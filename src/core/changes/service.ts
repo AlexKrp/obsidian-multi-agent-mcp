@@ -622,7 +622,7 @@ function unconfirmed(path: string, cause?: unknown): ApiError {
 export function journalUnavailable(message?: string): ApiError {
 	return new ApiError(
 		'JOURNAL_UNAVAILABLE',
-		message ?? 'Changes cannot be recorded, so none are made. The user can see why in Obsidian settings → Agentic Obsidian.',
+		message ?? 'Changes cannot be recorded, so none are made. The user can see why in Obsidian settings → Multi-Agent MCP.',
 		{ retryable: false, recovery: { action: 'ask_user_to_check_change_history' } },
 	);
 }

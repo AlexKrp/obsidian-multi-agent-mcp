@@ -348,7 +348,7 @@ const route = createRoute({
  * MCP adapter shares.
  *
  * Which means a disabled toggle refuses from **inside the handler**, on the failure path that
- * `errorHandlerFor` reports. That path was broken until `fd38fa2`'s successor fixed it; the
+ * `errorHandlerFor` reports. That path was broken until `6574041`'s successor fixed it; the
  * contract test below is what keeps it working.
  */
 export function registerContext(mount: RouteMount, services: ResolvedAppServices): void {

@@ -1,7 +1,7 @@
 # Handoff — start Phase 5a, read-only MCP
 
 **Done: Phase 5a is complete. Kept as history, see the newest file in this folder.** Written 2026-12-24.
-Repository `agentic-obsidian-api`, branch `main`, HEAD `a4eec3f`. No remote is configured,
+Repository `agentic-obsidian-api`, branch `main`, HEAD `ed0a975`. No remote is configured,
 nothing is pushed. The tree is clean apart from this file.
 
 ## Start here
@@ -31,7 +31,7 @@ test vault, and each one is visible as its own session.
 ## State
 
 - Phases 1, 2, and 3 are complete. Results: `docs/phase-3-tracker.md`.
-- Last commits: `b7056ba` roles and sessions, `c1c5732` Phase 3 closed, `a4eec3f` search while
+- Last commits: `c1e8c8e` roles and sessions, `a5a90ed` Phase 3 closed, `ed0a975` search while
   minimized. The full gate passed on each.
 - Five agents pass the load test in real Obsidian 1.15.1: visible, minimized, and minimized
   for over five minutes.

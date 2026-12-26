@@ -454,7 +454,7 @@ The knowledge API must not initially provide:
 **The paths in this table are not in this repository.** They are the knowledge-governance
 system's own files — `config/`, `validators/`, `evidence/`, `templater/`, `scripts/` — living
 in the vault that system runs in. They are named here to say *what the API must wrap*, not to
-point at code in `agentic-obsidian-api`, and several have never existed under this repository's
+point at code in `multi-agent-mcp`, and several have never existed under this repository's
 root at all.
 
 `task docs:check` resolves backticked `src/`, `scripts/`, and `.githooks/` paths against this

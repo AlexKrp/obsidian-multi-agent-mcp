@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Agentic Obsidian API",
+    "title": "Multi-Agent MCP",
     "version": "v1"
   },
   "security": [

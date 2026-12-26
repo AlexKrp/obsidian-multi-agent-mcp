@@ -1,4 +1,4 @@
-# Agentic Obsidian API
+# Multi-Agent MCP
 
 An AI-first semantic vault API for Obsidian, with HTTP and MCP interfaces over
 one shared core. AI agents are the primary users, and the API is built for agent

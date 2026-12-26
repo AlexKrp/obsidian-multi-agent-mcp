@@ -240,7 +240,7 @@ describe('what crosses the boundary', () => {
 		const challenge = (code: ErrorCode): string | null =>
 			errorResponse(new ApiError(code, 'x'), CONTEXT).headers.get('www-authenticate');
 
-		expect(challenge('AUTH_REQUIRED')).toBe('Bearer realm="agentic-obsidian"');
+		expect(challenge('AUTH_REQUIRED')).toBe('Bearer realm="multi-agent-mcp"');
 		expect(challenge('PERMISSION_DENIED')).toBeNull();
 		expect(challenge('TRANSPORT_DISABLED')).toBeNull();
 	});

@@ -129,7 +129,7 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 	const handler = createMcpHandler(
 		({ authInfo }) => {
 			const server = new Server(
-				{ name: 'agentic-obsidian', version: resolved.pluginVersion },
+				{ name: 'multi-agent-mcp', version: resolved.pluginVersion },
 				{ capabilities: { tools: {} }, instructions: INSTRUCTIONS },
 			);
 			// By role only: a switch can change while a client is connected, and the list would then be wrong.

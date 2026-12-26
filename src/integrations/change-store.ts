@@ -57,7 +57,7 @@ export function historyFolder(vaultPath: string, platform = process.platform, en
 				? (env['APPDATA'] ?? join(homedir(), 'AppData', 'Roaming'))
 				: (env['XDG_DATA_HOME'] ?? join(homedir(), '.local', 'share'));
 	const name = createHash('sha256').update(vaultPath, 'utf8').digest('hex').slice(0, 32);
-	return join(data, 'agentic-obsidian-api', name);
+	return join(data, 'multi-agent-mcp', name);
 }
 
 interface JournalFile {

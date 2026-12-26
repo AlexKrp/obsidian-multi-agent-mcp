@@ -324,7 +324,7 @@ export function invalidArgumentFromValidation(failure: ValidationFailure): ApiEr
 }
 
 /** The challenge a 401 sends, so a client is told where to put the credential. */
-const BEARER_CHALLENGE = 'Bearer realm="agentic-obsidian"';
+const BEARER_CHALLENGE = 'Bearer realm="multi-agent-mcp"';
 
 const UNAUTHORIZED = 401;
 

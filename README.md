@@ -1,6 +1,6 @@
-# Agentic Obsidian API
+# Multi-Agent MCP
 
-An Obsidian plugin that lets AI agents work with your vault, over MCP or HTTP. Agents can look around, search,
+An Obsidian plugin that lets one AI agent, or a team of them, work with your vault, over MCP or HTTP. Agents can look around, search,
 read, and, if you allow it, change notes. Every change is planned first, never overwrites a newer edit it can
 see, and can be undone from the settings tab.
 
@@ -18,8 +18,8 @@ task deps:node
 task build
 ```
 
-Copy `main.js`, `manifest.json`, and `styles.css` to `.obsidian/plugins/agentic-obsidian-api/` in your vault.
-Restart Obsidian and switch on **Agentic Obsidian** under Settings, Community plugins.
+Copy `main.js`, `manifest.json`, and `styles.css` to `.obsidian/plugins/multi-agent-mcp/` in your vault.
+Restart Obsidian and switch on **Multi-Agent MCP** under Settings, Community plugins.
 
 ## Connect Claude Code
 
@@ -93,3 +93,7 @@ Every route is described in [api/openapi.json](api/openapi.json) and explained i
 
 `task contracts:list` shows everything this repository can do. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and
 the [documentation index](docs/README.md).
+
+## License
+
+[MIT](LICENSE). Not affiliated with Obsidian.

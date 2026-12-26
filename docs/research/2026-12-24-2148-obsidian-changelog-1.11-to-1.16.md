@@ -26,8 +26,8 @@ Read on 2026-12-24. Newest version: 1.16.2, public since 2026-12-22.
 
 ## Tested
 
-`task e2e:check` and the five-agent load test passed on 1.15.1 and 1.16.2, on the code of `b86663f`.
-The later search changes in `ba71df2` ran on 1.15.1 only.
+`task e2e:check` and the five-agent load test passed on 1.15.1 and 1.16.2, on the code of `9a8df2c`.
+The later search changes in `9fd3ea7` ran on 1.15.1 only.
 
 ## Sources and gaps
 

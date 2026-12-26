@@ -16,7 +16,7 @@
  * | A refused call is journalled | "records the refusal in the audit journal" |
  * | An unserved include is a typed refusal, not an unknown field | "refuses `similar` without claiming the field is unknown" |
  *
- * ## The second row is only possible because of `e78ed01`
+ * ## The second row is only possible because of `56a3c56`
  *
  * The `context` toggle is **off by default**, and the feature gate is enforced inside the assembler
  * rather than in the chain — AGENTS.md rule 5 puts feature enforcement in the core service layer "so
@@ -265,7 +265,7 @@ describe('the context feature toggle', () => {
 	});
 
 	it('records that refusal in the audit journal', async () => {
-		// **The case that only works because of `e78ed01`.** The feature gate lives in the
+		// **The case that only works because of `56a3c56`.** The feature gate lives in the
 		// assembler, not the chain, so the refusal happens on the handler's failure path — and
 		// Hono's `compose()` routes that path to `onError` without the route's middleware ever
 		// seeing it. Before the fix, this journal stayed empty and `docs/api-contract.md`'s "never
@@ -319,7 +319,7 @@ describe('the journal records both outcomes', () => {
 
 	it('keeps the two entry kinds distinguishable in one journal', async () => {
 		// The refusal and the success land in the same log, so they have to be told apart by
-		// `operation` and not merely by `result`. Before the `e78ed01` fix the refusal produced no
+		// `operation` and not merely by `result`. Before the `56a3c56` fix the refusal produced no
 		// entry at all, and a journal holding only successes looks exactly like a journal where the
 		// feature is always on.
 		const journal = new ChangeJournal();
