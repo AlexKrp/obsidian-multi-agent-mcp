@@ -1,0 +1,77 @@
+# Quick checks first, the build and the tests last. The same contracts run locally through `task verify`.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    # Neither shipped nor read by any check.
+    paths-ignore: ['docs/handoffs/**', 'docs/plans/**', 'docs/research/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # What this change is compared with. All zeros on the first push of a branch.
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: 3.53.1
+
+      - name: Secret scan of the whole history
+        run: task secrets:history
+      - name: Install
+        run: task deps:node
+      # Dependabot writes long lines into its messages.
+      - name: Commit messages
+        if: github.actor != 'dependabot[bot]'
+        run: |
+          if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            task commit:history COMMIT_RANGE="$BASE_SHA..$HEAD_SHA"
+          else
+            task commit:history COMMIT_RANGE="$HEAD_SHA"
+          fi
+      - name: Contracts, documents, and types
+        run: task verify:commit
+      # The check compares with HEAD, which here already holds the change. Moving HEAD back, and only HEAD,
+      # makes it compare with what was there before.
+      - name: No broken API contract since the base
+        run: |
+          if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            now=$(git rev-parse HEAD)
+            git reset --soft "$BASE_SHA"
+            task contract:check
+            git reset --soft "$now"
+          fi
+      - name: Lint
+        run: task lint
+      - name: Build
+        run: task build
+      - name: Tests
+        run: task test
+
+      # Contracts print only a log path, and the log is gone with the machine.
+      - name: Show the last logs
+        if: failure()
+        run: |
+          ls -t "$RUNNER_TEMP"/agentic-contract.* | head -n 3 | while read -r log; do
+            echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"
+          done

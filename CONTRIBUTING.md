@@ -75,6 +75,8 @@ The pre-commit hook runs `task verify` and the staged secret scan. The pre-push
 hook checks the outgoing commit range and scans history. Fix the reported
 failure instead of skipping it.
 
+CI runs the same checks on every pull request. See [docs/tooling.md](docs/tooling.md), "CI".
+
 ## Change phases
 
 The plugin is scaffolded. `manifest.json`, the toolchain, the feature toggle

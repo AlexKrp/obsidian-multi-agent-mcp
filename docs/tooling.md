@@ -316,6 +316,18 @@ Any new repository capability belongs in `Taskfile.yml` as a contract, wired int
 one the repository promises to keep. `task contracts:list` should read as the
 complete list of what the repository can do.
 
+## CI
+
+`.github/workflows/ci.yml` runs the same contracts on every pull request and every push to `main`, in one job: secret
+scan, commit messages, contracts and types, the API contract against the version before the change, lint, build, tests.
+Quick checks come first, so a small mistake fails early.
+
+- A push that only changes `docs/handoffs/`, `docs/plans/`, or `docs/research/` starts no run.
+- Actions are pinned to a commit. Dependabot proposes updates once a week, but never for `obsidian`, which follows
+  `minAppVersion`.
+- It runs on Linux only. The checks in a real Obsidian (`task e2e:check`) need macOS and run by hand.
+- There is no release workflow yet. It comes with the first release.
+
 ## Versioning
 
 `version-bump.mjs` runs from the `version` lifecycle hook. It sets
