@@ -131,6 +131,10 @@ def check_versions(manifest: dict, versions: dict) -> None:
             f"but manifest.json minAppVersion is {expected!r}"
         )
 
+    # The release takes its notes from this heading.
+    if f"\n## {version}\n" not in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"):
+        fail(f"CHANGELOG.md has no '## {version}' heading")
+
     for key, value in versions.items():
         if not SEMVER.match(key):
             fail(f"versions.json key {key!r} is not x.y.z semver")

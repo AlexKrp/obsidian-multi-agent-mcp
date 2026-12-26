@@ -46,6 +46,18 @@ tasks:
     cmds:
       - sh scripts/contract-output.sh deps:update npm update
 
+  version:bump:
+    desc: Set the version in package.json, manifest.json, and versions.json, for example VERSION=0.2.0
+    requires:
+      vars: [VERSION]
+    cmds:
+      - sh scripts/contract-output.sh version:bump npm version '{{.VERSION}}' --no-git-tag-version
+
+  release:
+    desc: Release the version in manifest.json on GitHub, from main, once every check has passed there
+    cmds:
+      - sh scripts/contract-output.sh release gh workflow run release.yml --ref main
+
   contract:lint:
     desc: Check the contract surface itself (hooks, scripts, Taskfile, skills)
     cmds:

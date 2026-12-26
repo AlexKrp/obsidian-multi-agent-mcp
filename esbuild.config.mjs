@@ -1,3 +1,4 @@
+import { appendFileSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 import { builtinModules } from 'node:module';
 
@@ -29,6 +30,20 @@ const production = process.argv[2] === 'production';
  */
 const nodeBuiltins = [...builtinModules, ...builtinModules.map((name) => `node:${name}`)];
 
+/** The licenses of the bundled packages ask for their text in every copy, and users only download main.js. */
+function notices(metafile) {
+	const packages = new Map();
+	for (const [file, { bytesInOutput }] of Object.entries(metafile.outputs['main.js'].inputs)) {
+		const folder = /^.*node_modules\/(?:@[^/]+\/)?[^/]+/.exec(file)?.[0];
+		if (folder !== undefined && bytesInOutput > 0) {
+			const text = readFileSync(`${folder}/LICENSE`, 'utf8').trim();
+			packages.set(text, (packages.get(text) ?? new Set()).add(folder.replace(/^.*node_modules\//, '')));
+		}
+	}
+	const parts = [...packages].map(([text, names]) => `${[...names].sort().join(', ')}\n\n${text}`).sort();
+	return `/*!\nBundled packages and their licenses\n\n${parts.join('\n\n---\n\n').replaceAll('*/', '* /')}\n*/\n`;
+}
+
 const context = await esbuild.context({
 	banner: { js: banner },
 	entryPoints: ['src/main.ts'],
@@ -58,10 +73,12 @@ const context = await esbuild.context({
 	treeShaking: true,
 	outfile: 'main.js',
 	minify: production,
+	metafile: production,
 });
 
 if (production) {
-	await context.rebuild();
+	const { metafile } = await context.rebuild();
+	appendFileSync('main.js', notices(metafile));
 	process.exit(0);
 } else {
 	await context.watch();

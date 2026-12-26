@@ -333,9 +333,18 @@ Quick checks come first, so a small mistake fails early.
   `minAppVersion`.
 - It runs on Linux only. The checks in a real Obsidian (`task e2e:check`) need macOS and run by hand. The
   tests of the script that resets its vault are skipped there, and run in `task verify` on a Mac.
-- There is no release workflow yet. It comes with the first release.
 
 ## Versioning
+
+To release a version:
+
+1. `task version:bump VERSION=0.2.0`, and add a `## 0.2.0` heading with what changed to `CHANGELOG.md`.
+2. Commit, push, and wait for CI.
+3. `task release` starts `.github/workflows/release.yml`. It runs all of CI again, then builds, tags the commit with the
+   version, without a "v" because Obsidian looks for it that way, and attaches `main.js`, `manifest.json`, and
+   `styles.css`. A version can only be released once.
+
+The build adds the license texts of the bundled packages to `main.js`, because that is the only code file users get.
 
 `version-bump.mjs` runs from the `version` lifecycle hook. It sets
 `manifest.version` from the package version and records the `minAppVersion` for

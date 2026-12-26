@@ -63,6 +63,8 @@ REQUIRED_TASKS = (
     "deps:add",
     "deps:add-dev",
     "deps:update",
+    "version:bump",
+    "release",
     "docs:check",
     "manifest:check",
     "contract:lint",

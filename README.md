@@ -6,20 +6,17 @@ see, and can be undone from the settings tab.
 
 It runs inside Obsidian on your computer and listens only there. Nothing works until you switch it on.
 
-**State:** not released. Tested with Obsidian 1.15.1 on macOS and with Claude Code. Try it on a copy of your
-vault first.
+**State:** early. Tested with Obsidian 1.16.2 on macOS and with Claude Code. Try it on a copy of your vault first.
+What each version brings is in the [changelog](CHANGELOG.md).
 
 ## Install
 
-You need Obsidian 1.13 or newer on a desktop, [Node.js](https://nodejs.org), and [Task](https://taskfile.dev).
+You need Obsidian 1.13 or newer on a desktop.
 
-```sh
-task deps:node
-task build
-```
-
-Copy `main.js`, `manifest.json`, and `styles.css` to `.obsidian/plugins/multi-agent-mcp/` in your vault.
-Restart Obsidian and switch on **Multi-Agent MCP** under Settings, Community plugins.
+Download `main.js`, `manifest.json`, and `styles.css` from the
+[latest release](https://github.com/AlexKrp/obsidian-multi-agent-mcp/releases/latest) and put them in
+`.obsidian/plugins/multi-agent-mcp/` in your vault. Restart Obsidian and switch on **Multi-Agent MCP** under Settings,
+Community plugins.
 
 ## Connect Claude Code
 
@@ -91,7 +88,8 @@ Every route is described in [api/openapi.json](api/openapi.json) and explained i
 
 ## Develop
 
-`task contracts:list` shows everything this repository can do. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and
+You need [Node.js](https://nodejs.org) and [Task](https://taskfile.dev). `task deps:node` and `task build` make the same
+three files. `task contracts:list` shows everything this repository can do. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and
 the [documentation index](docs/README.md).
 
 ## License
