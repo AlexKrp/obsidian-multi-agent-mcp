@@ -331,7 +331,8 @@ Quick checks come first, so a small mistake fails early.
 - A push that only changes `docs/handoffs/`, `docs/plans/`, or `docs/research/` starts no run.
 - Actions are pinned to a commit. Dependabot proposes updates once a week, but never for `obsidian`, which follows
   `minAppVersion`.
-- It runs on Linux only. The checks in a real Obsidian (`task e2e:check`) need macOS and run by hand.
+- It runs on Linux only. The checks in a real Obsidian (`task e2e:check`) need macOS and run by hand. The
+  tests of the script that resets its vault are skipped there, and run in `task verify` on a Mac.
 - There is no release workflow yet. It comes with the first release.
 
 ## Versioning

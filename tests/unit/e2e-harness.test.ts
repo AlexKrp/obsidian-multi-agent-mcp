@@ -166,7 +166,8 @@ describe('the vault guard accepts a disposable target', () => {
 	});
 });
 
-describe('e2e-reset restores the vault and reports what it removed', () => {
+// The harness drives the macOS app, and its scripts need the `sh` of macOS.
+describe.skipIf(process.platform !== 'darwin')('e2e-reset restores the vault and reports what it removed', () => {
 	/** A vault with a seed file plus debris a previous probe would have left. */
 	function vaultWithDebris(): string {
 		const vault = join(scratch('reset'), 'test-vault');

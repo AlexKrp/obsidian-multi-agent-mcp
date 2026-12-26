@@ -182,6 +182,10 @@ def check_code_references() -> int:
                 continue
             if token.startswith(("/", "~/")):
                 continue
+            # A neighbouring project can only be checked where it is checked out, which CI is not.
+            neighbour = re.match(r"\.\./([^/]+)/", token)
+            if neighbour and not (ROOT / neighbour[1]).exists() and not (ROOT.parent / neighbour[1]).exists():
+                continue
             candidate = resolve(path, token)
             if candidate is None or not candidate.exists():
                 fail(f"{relative} references {token}, which does not exist")

@@ -59,6 +59,8 @@ done <"$listing"
 
 while IFS= read -r -d '' relative; do
 	target="$E2E_VAULT/${relative#./}"
+	# This note's name has to be decomposed, and Git on macOS stores it composed.
+	case $relative in ./Caf*.md) target="$E2E_VAULT/$(printf 'Cafe\314\201.md')" ;; esac
 	mkdir -p "$(dirname "$target")"
 	cp "$E2E_SEED/${relative#./}" "$target"
 	seeded=$((seeded + 1))
