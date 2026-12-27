@@ -46,7 +46,7 @@ async function guard(
 
 	const response = await app.fetch(request);
 	const text = await response.text();
-	let code: string | null = null;
+	let code: string | null;
 	try {
 		code = (JSON.parse(text) as { code?: string }).code ?? null;
 	} catch {
