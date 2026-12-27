@@ -44,6 +44,15 @@
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "betterleaks/betterleaks",
       "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "RENOVATE_VERSION in the check that runs Renovate in CI",
+      "managerFilePatterns": ["/^scripts/renovate-check\\.sh$/"],
+      "matchStrings": ["RENOVATE_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "npm",
+      "depNameTemplate": "renovate",
+      "depTypeTemplate": "devDependencies"
     }
   ]
 }

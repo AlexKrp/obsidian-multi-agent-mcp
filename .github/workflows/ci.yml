@@ -96,3 +96,23 @@ jobs:
           ls -t "$RUNNER_TEMP"/agentic-contract.* | head -n 3 | while read -r log; do
             echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"
           done
+
+  # Beside verify, so that neither waits. Both are required before a merge.
+  renovate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: 3.53.1
+      - name: Renovate can read the config and the dependencies
+        run: task renovate:check
+      - name: Show the log
+        if: failure()
+        run: tail -n 150 "$RUNNER_TEMP"/agentic-contract.*

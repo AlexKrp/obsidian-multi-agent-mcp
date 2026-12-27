@@ -29,6 +29,7 @@ SHELL_TARGETS = (
     "scripts/git-stage.sh",
     "scripts/commit-history.sh",
     "scripts/push-check.sh",
+    "scripts/renovate-check.sh",
     # The integration harness. These are not part of `verify` — they launch a GUI
     # application — but they are part of the promised surface, and they carry the
     # vault safety guard, so a syntax error or a lost executable bit has to fail
@@ -88,6 +89,7 @@ REQUIRED_TASKS = (
     "contract:check",
     "secrets:staged",
     "secrets:history",
+    "renovate:check",
     "verify",
     # The fast gate the pre-commit hook runs. Pinned because the hook is the only thing
     # standing between a commit and a contract that does not typecheck — the reference

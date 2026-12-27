@@ -112,6 +112,11 @@ tasks:
     cmds:
       - sh scripts/contract-output.sh secrets:history betterleaks git --no-banner --log-level warn --redact --ignore-file .betterleaksignore .
 
+  renovate:check:
+    desc: Run Renovate without changing anything, and fail when it cannot read the dependencies (needs Node 24)
+    cmds:
+      - sh scripts/contract-output.sh renovate:check sh scripts/renovate-check.sh
+
   verify:
     desc: Run every local validation applicable before a commit or a push
     cmds:
