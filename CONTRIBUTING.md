@@ -20,9 +20,9 @@ invariants, the core + N features model, and the reference-project policy, then
   `app.plugins.*`.
 - Every capability that is not core lives behind a named toggle in the toggle
   registry, enforced in the feature service rather than at the route or tool.
-- Keep `package.json` free of runtime dependencies until the HTTP server, MCP
-  SDK, and auth scheme are settled. Record such decisions in
+- Record every runtime dependency, with the reason, in
   [docs/open-decisions.md](docs/open-decisions.md).
+- Report a vulnerability as [SECURITY.md](SECURITY.md) says, not in an issue.
 - Never commit secrets, credentials, generated bundles, or local caches such as
   `node_modules/`, `main.js`, `dist/`, or `build/`.
 - Preserve unrelated user changes. Do not rewrite history or force-push.

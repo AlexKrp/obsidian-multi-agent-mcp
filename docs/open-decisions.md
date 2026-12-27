@@ -83,7 +83,7 @@ Status values:
 | Transport model | Exposure-based, not scheme-based | Cleartext on loopback is acceptable because that traffic cannot be sniffed off-host. A non-loopback listener is not, so it is refused unless TLS is on |
 | Non-loopback bind | Refused without TLS, enforced in the transport validator | Convention does not survive contact with a settings UI |
 | CORS | Omitted entirely | Agents are not browsers. Absence stops a hostile page reading cross-origin responses even if it obtained a token. The reference shipped `corsOrigin: "*"`, giving that away |
-| TLS | Last step before public release, additive | No path, schema, or operation changes; the `servers` block gains an entry. The reference's certificate was over-privileged and its certificate download was unauthenticated — none of that carries forward |
+| TLS | Comes with the optional LAN bind, additive. Changed on 2026-12-27, was "before public release" | The plugin listens on loopback only, where TLS protects nothing. No path, schema, or operation changes; the `servers` block gains an entry. The reference's certificate was over-privileged and its certificate download was unauthenticated — none of that carries forward |
 | Path policy | `normalizePath`, then reject absolute, `..`, `.obsidian`, and empty | The reference had no path policy at all, and caller strings flowed straight into vault, link, and template APIs |
 | Body limits | Strict content type and a real per-route cap | The reference registered a catch-all that buffered any content type up to 256 MiB |
 | Error hygiene | No stacks, no raw third-party messages | The reference forwarded raw `e.message` from four plugins while its README claimed otherwise |

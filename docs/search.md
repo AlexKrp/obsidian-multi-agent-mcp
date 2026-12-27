@@ -27,8 +27,8 @@ Send `query`, or `related_to` with the path of a note to find the notes closest 
 - **There is always a closest note**, even when none fits. `score` gives an order, not a yes or no.
 - **`stale: true`** means the note changed after it was indexed. The score is for the older text, so no section
   is shown.
-- **`meta.scan.unindexed`** counts the notes the index does not have: new, very short, or excluded in Smart
-  Connections. A warning says so too.
+- **`meta.scan.unindexed`** counts the notes the index does not have: new, very short (under 200
+  characters by default), or excluded in Smart Connections. A warning says so too.
 - **It never falls back to words.** Without the plugin, or while its index loads, it answers
   `INTEGRATION_UNAVAILABLE`.
 - There are no pages. `max_results` is at most 50.

@@ -181,16 +181,16 @@ describe('what crosses the boundary', () => {
 		// Exactly the shape the reference project shipped in four places: a raw
 		// `e.message` from a plugin, carrying an absolute host path.
 		const thrown = new Error(
-			"ENOENT: no such file or directory, open '/Users/gin/Library/Obsidian/Vault/Notes/Alpha.md' " +
+			"ENOENT: no such file or directory, open '/Users/someone/Library/Obsidian/Vault/Notes/Alpha.md' " +
 				'(dataview: table not found)',
 		);
-		thrown.stack = 'Error: boom\n    at dataviewQuery (/Users/gin/plugin/main.js:4412:19)\n    at async run (/x.js:1:1)';
+		thrown.stack = 'Error: boom\n    at dataviewQuery (/Users/someone/plugin/main.js:4412:19)\n    at async run (/x.js:1:1)';
 
 		const response = errorResponse(thrown, CONTEXT);
 		const serialised = await response.text();
 
 		expect(response.status).toBe(500);
-		expect(serialised).not.toContain('/Users/gin');
+		expect(serialised).not.toContain('/Users/someone');
 		expect(serialised).not.toContain('dataview');
 		expect(serialised).not.toContain('ENOENT');
 		expect(serialised).not.toContain('main.js');
@@ -226,13 +226,13 @@ describe('what crosses the boundary', () => {
 		const body = await bodyOf(
 			errorResponse(
 				new ApiError('INTERNAL_ERROR', 'Read failed.', {
-					details: { path: '/Users/gin/Library/Obsidian/Vault/Notes/Alpha.md' },
+					details: { path: '/Users/someone/Library/Obsidian/Vault/Notes/Alpha.md' },
 				}),
 				CONTEXT,
 			),
 		);
 
-		expect(JSON.stringify(body)).not.toContain('/Users/gin');
+		expect(JSON.stringify(body)).not.toContain('/Users/someone');
 		expect(body['error']).not.toHaveProperty('details');
 	});
 

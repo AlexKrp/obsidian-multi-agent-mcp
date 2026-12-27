@@ -321,6 +321,8 @@ complete list of what the repository can do.
 
 The `obsidian-*` skills in `.agent/skills/` are copies from the MIT-licensed package `@davidvkimball/obsidian-dev-skills`,
 edited here. The package is not a dependency: on every install it overwrote these files and the table in `AGENTS.md`.
+The `hono` and `hono-jsx` skills are copies from the MIT-licensed [honojs/skills](https://github.com/honojs/skills). Both licenses are
+beside the skills.
 
 ## CI
 

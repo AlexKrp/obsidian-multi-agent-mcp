@@ -577,7 +577,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 			{
 				serve,
 				handler: (request) => (new URL(request.url).pathname === MCP_PATH ? mcp.fetch(request) : app.fetch(request)),
-				// TLS arrives last, before public release, and is additive by design. Phase 1
+				// TLS arrives with the optional LAN bind, and is additive by design. Phase 1
 				// binds loopback, where cleartext is acceptable because that traffic cannot be
 				// sniffed off-host — see AGENTS.md, "Security defaults".
 				tls: TLS_ABSENT,

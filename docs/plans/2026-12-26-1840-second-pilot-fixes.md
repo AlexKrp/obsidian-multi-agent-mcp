@@ -2,7 +2,7 @@
 
 Goal: agents make fewer calls that cannot work, and read less to find one note or a few lines.
 
-**Status: 0.2.1 and 0.3.0 are built and not released. Part 6 is left out until a run shows the need.** 0.2.1 repairs, 0.3.0 adds. Nothing in `v1` is removed or renamed.
+**Status: 0.3.0 is released and holds 0.2.1. Part 6 is left out until a run shows the need.** 0.2.1 repairs, 0.3.0 adds. Nothing in `v1` is removed or renamed.
 
 ## What the run showed
 
@@ -128,7 +128,7 @@ confuse an agent. `task e2e:eval` with real agents, before and after, shows whet
 | S-7 | `name` in `search_metadata`, and the hint of `NOTE_NOT_FOUND` | Schema first. Tests: accents, letter case, with folder and tag, a note not indexed, two pages, two names one after the other, empty | done: the list has 19,965 bytes. A name sent with `.md` works too, and all refusals for a missing note have the hint |
 | S-8 | `lines_with` in `read_note` | Schema first. Tests: phrase, section, Windows line endings, accents before the match, too many lines, none, a refused combination, the offset used in `content_from` | waits for question 1 |
 | S-9 | Docs, `CHANGELOG.md`, `task e2e:check` with both, the load test with five agents, version 0.3.0 | `task verify`, `task e2e:check`, `task e2e:load` | done without part 6: 186 checks, and five agents over MCP with 95% of note reads within 38 ms and no freeze |
-| S-10 | Release 0.3.0 | As S-6 | open |
+| S-10 | Release 0.3.0 | As S-6 | done |
 
 S-1 to S-5 are one pull request, S-7 and S-9 or S-7 to S-9 another. Each is reviewed before the merge. **Pushing, merging, releasing, and
 the real vault each need the user's yes.** Updating the real vault ends all sessions there, so one update to 0.3.0 can replace two.
