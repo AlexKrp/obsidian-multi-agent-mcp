@@ -66,7 +66,7 @@
 
 import type { App, CachedMetadata, DataWriteOptions, FileStats, Pos, TFile } from 'obsidian';
 
-import { obsidianYaml } from '../setup-yaml.js';
+import { obsidianYaml } from '../setup.js';
 
 /* -------------------------------------------------------------------------- */
 /* Fixtures                                                                    */

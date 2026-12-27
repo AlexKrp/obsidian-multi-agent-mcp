@@ -5,7 +5,7 @@ export default defineConfig({
 		globals: false,
 		environment: 'node',
 		include: ['tests/**/*.test.ts'],
-		setupFiles: ['tests/setup-yaml.ts'],
+		setupFiles: ['tests/setup.ts'],
 		coverage: {
 			provider: 'v8',
 			reporter: ['text', 'lcov'],

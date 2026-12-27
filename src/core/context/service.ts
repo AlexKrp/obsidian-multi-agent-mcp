@@ -179,14 +179,12 @@ import {
 import { byteCostOf } from '../search/scan.js';
 import { assertFeatureEnabled, requireFeature, type GateContext } from '../features/gate.js';
 import {
-	ACCEPTED_CONTEXT_INCLUDES,
-	CONTEXT_INCLUDE_VALUES,
 	requireContextIncludes,
 	SERVED_CONTEXT_INCLUDES,
 	type ContextInclude,
 } from './includes.js';
 import type { ContextJournal, ContextReadRecord, JournalActor } from '../journal.js';
-import { MAX_BYTES_PER_RESPONSE, MAX_LINK_ROWS_WALKED } from '../limits.js';
+import { MAX_LINK_ROWS_WALKED } from '../limits.js';
 import type { AbortReason } from '../ratelimit.js';
 import { parseNote, type FrontMatterWarning, type ParsedNote } from '../vault/markdown.js';
 import {

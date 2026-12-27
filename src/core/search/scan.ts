@@ -57,7 +57,6 @@
  * This module imports nothing from `obsidian`, so it is testable without a runtime.
  */
 
-import { ApiError } from '../../errors.js';
 import {
 	blockingReasons,
 	createBudget,
@@ -67,7 +66,6 @@ import {
 	type OmittedItem,
 } from '../budget.js';
 import { decodeCursor, encodeCursor } from '../cursor.js';
-import { MAX_BYTES_PER_RESPONSE } from '../limits.js';
 import type { AbortReason, RateLimitOmission } from '../ratelimit.js';
 
 /* ------------------------------------------------------------------------- *

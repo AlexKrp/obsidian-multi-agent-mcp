@@ -41,4 +41,14 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	{
+		// The Obsidian directory reviews these files with the same rules, and shows every warning.
+		files: ['src/**/*.ts'],
+		rules: {
+			'@typescript-eslint/no-deprecated': 'error',
+			'@typescript-eslint/no-unused-vars': 'error',
+			'obsidianmd/no-tfile-tfolder-cast': 'error',
+			'obsidianmd/prefer-window-timers': 'error',
+		},
+	},
 );

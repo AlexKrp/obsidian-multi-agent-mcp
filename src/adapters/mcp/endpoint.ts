@@ -16,7 +16,7 @@ import {
 	originValidationResponse,
 	ProtocolError,
 	ProtocolErrorCode,
-	Server,
+	McpServer,
 	type CallToolResult,
 } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
@@ -128,10 +128,12 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 	const fromSdk = (...said: unknown[]): void => resolved.log.debug('from the MCP library', { said });
 	const handler = createMcpHandler(
 		({ authInfo }) => {
-			const server = new Server(
+			const mcp = new McpServer(
 				{ name: 'multi-agent-mcp', version: resolved.pluginVersion },
 				{ capabilities: { tools: {} }, instructions: INSTRUCTIONS },
 			);
+			// Its own tool list would check the input before the app does, and a refusal would lose its code and hint.
+			const { server } = mcp;
 			// By role only: a switch can change while a client is connected, and the list would then be wrong.
 			const mayChange = authInfo?.scopes.includes('vault:update') === true;
 			server.setRequestHandler('tools/list', () => ({
@@ -178,7 +180,7 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 				}
 				return resultOf(envelope);
 			});
-			return server;
+			return mcp;
 		},
 		// The SDK would otherwise write to the user's console by itself. Its errors are mostly clients that
 		// break the protocol, so they are details. No subscriptions, because the tool list only changes

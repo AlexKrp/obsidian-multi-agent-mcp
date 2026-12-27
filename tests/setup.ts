@@ -9,3 +9,6 @@ export const obsidianYaml = {
 };
 
 useYaml(obsidianYaml);
+
+// Obsidian runs in a window, where it is the same object. Fake timers then work for both names.
+Object.assign(globalThis, { window: globalThis });
