@@ -1,0 +1,59 @@
+# Renovate updates
+
+Everything the Dependency Dashboard (issue 21) offered on 2026-12-27, in the order to do it. **Status: in work since 2026-12-27.**
+Each step is its own branch and pull request, needs `verify` and `renovate` green, and is merged only after the user agrees.
+
+## What was tried
+
+Each group was installed in a throwaway copy on macOS (Intel) with Node 22.19. Tests are the 1,696 of the normal suite.
+
+| Group | Types | Lint | Tests | Finding |
+|---|---|---|---|---|
+| Small updates and exact versions | pass | pass | pass | Builds too |
+| Vitest 5.1.2 | pass | not run | pass | Only with a new lockfile: with the old one npm leaves out rolldown's native file |
+| ESLint 10.17, `eslint-plugin-obsidianmd` 0.6 | pass | 1 error | not run | Installs only with a new lockfile. Error: unused value in `tests/unit/body.test.ts:49` |
+| Hono 5.0.6, `@hono/zod-openapi` 1.7 | pass | not run | pass | `openapi.json` and `mcp-tools.json` do not change |
+| js-yaml 5.6.1 | 2 errors | not run | not run | `DEFAULT_SCHEMA` and `Type` are gone, `markdown.ts` uses both |
+| TypeScript 7.1.2 | 2 errors | cannot run | not run | `typescript-eslint` 8.77 allows only TypeScript below 6.1 |
+| Ubuntu 26.04 in CI | | | | Not tried, it only shows on GitHub |
+
+## Decisions
+
+- **Two pull requests:** everything that only touches tools and small updates together, and Hono 5 alone, because it changes how the
+  plugin runs.
+- **js-yaml 5 and TypeScript 7 are planned here and held back in `renovate.json`** (the user, 2026-12-27). R-6 and "Later" say what
+  each one needs. The rule goes away in the pull request that does the work.
+- **Node stays on 22 until Obsidian itself moves to a newer major version.** Look at it when `minAppVersion` is raised.
+- **js-yaml: keep what a note means, change only the library.** Default rules moved from YAML 1.1 to 1.2, and this code decides
+  what agents read and what is written to notes. `YAML11_SCHEMA` is the start, with the two rules of today put back.
+- **TypeScript 7 waits** for a `typescript-eslint` that allows it.
+
+## Tasks
+
+| Id | What | Check | State |
+|---|---|---|---|
+| R-0 | Merge PR 20: the required Renovate check, the Node rule, no approval step | The next Renovate run drops Node 26 from issue 21 and "Pending Approval" is gone. If not, look at the settings on developer.mend.io | done, the next Renovate run still has to show it |
+| R-1 | Small updates and exact versions of all packages, and Node 22.24 in the workflows. `@hono/zod-openapi` 1.7 goes in here | `task verify` | built, in review |
+| R-2 | Vitest 5 and its coverage package, with a new lockfile | Same number of tests as before, on the Mac and in CI | built, in review |
+| R-3 | ESLint 10, `@eslint/js` 10, `eslint-plugin-obsidianmd` 0.6, with a new lockfile. Fix the one error. The 18 warnings stay: unused imports and style | `task lint`, `task verify` | built, in review |
+| R-4 | Ubuntu 26.04 in `ci.yml` and `release.yml` | Both CI jobs. The release workflow is only proven by the next release | built, in review |
+| R-5 | Hono 5. Read the places its guide names: a thrown value that is not an `Error`, `c.req.query()`, `c.req.json()`, `c.json(undefined)`, and `*` in routes. Update the copied `hono` skill if it is wrong for 5 | `task contract:check`, `task e2e:check` on Obsidian 1.13.4 and the newest, `task e2e:load` with 5 agents over MCP | open |
+| R-6a | js-yaml, before the update: tests that pin today's results for dates, `yes`/`no`, octal and `1_000` numbers, `85310e5`, `<<`, `!!set`, `!!omap`, keys that are lists, an empty block, and text that needs quotes when written | They pass with js-yaml 4 | later |
+| R-6b | js-yaml 5: new tags in `markdown.ts`, `dump` in `operations.ts`, the test mock, and an empty block, which now throws. Every load error must still end in the `unparseable` warning | The tests of R-6a unchanged, `task e2e:check` | later |
+| R-7 | Rules in `renovate.json` that hold TypeScript below 6.1 and js-yaml below 5, with the reason beside each | `task renovate:check`, both gone from issue 21 | built, in review |
+| R-8 | Release 0.3.1 with R-1 and R-5: they change `main.js`. Changelog, then the release workflow | All runs on the commit green, the published files equal a fresh build | open |
+
+R-2, R-3, and R-4 change nothing in the plugin. R-5 and R-6 do, so they get the checks in real Obsidian. R-1 only moves one helper inside `main.js`, so its
+check there comes with R-5.
+
+## Risks
+
+- **R-6 is the only one that could change notes**, which is why it waits. A wrong rule could read a value differently or write it without quotes. If a test
+  of R-6a cannot be kept, stop and ask the user, and stay on js-yaml 4 until then.
+- **R-5:** the guide asks for Node 22.12. Our copy is bundled, so the older Node inside Obsidian 1.13.4 should do, but only the
+  check in that version proves it.
+- A new lockfile also moves packages that no pull request names. `npm audit` and the full gate run on it.
+
+## Later
+
+TypeScript 7: remove the rule of R-7, and fix `moment` in `src/main.ts:552`, which its types no longer let us call.
