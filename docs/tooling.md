@@ -335,8 +335,9 @@ Quick checks come first, so a small mistake fails early.
 - A push that only changes `docs/handoffs/`, `docs/plans/`, or `docs/research/` starts no run.
 - Actions are pinned to a commit. Renovate (`renovate.json`) proposes updates once a week, and security fixes at any time, but
   never for `obsidian`, which follows `minAppVersion`. Its `betterleaks` update also needs the new checksum in `ci.yml`, by hand.
-- Secrets are found by [Betterleaks](https://github.com/betterleaks/betterleaks), in the hooks and in CI, with the values hidden.
-  A reviewed false positive gets one line in `.betterleaksignore`.
+- Secrets are found by [Betterleaks](https://github.com/betterleaks/betterleaks), version 2, in the hooks and in CI, with the values hidden.
+  A reviewed false positive gets one line in `.betterleaksignore`: the hash of its value, from `betterleaks fingerprint`. Never
+  add `-v` to a scan: it sends what it finds to the providers to see whether it works.
 - It runs on Linux only. The checks in a real Obsidian (`task e2e:check`) need macOS and run by hand. The
   tests of the script that resets its vault are skipped there, and run in `task verify` on a Mac.
 

@@ -29,7 +29,7 @@ invariants, the core + N features model, and the reference-project policy, then
 
 ## Setup
 
-You need Node.js, [Task](https://taskfile.dev), and [Betterleaks](https://github.com/betterleaks/betterleaks), which the
+You need Node.js, [Task](https://taskfile.dev), and [Betterleaks](https://github.com/betterleaks/betterleaks) 2, which the
 hooks use to look for secrets.
 
 ```sh
