@@ -66,4 +66,4 @@ check there comes with R-5.
 
 ## Later
 
-TypeScript 7: remove the rule of R-7, and fix `moment` in `src/main.ts:552`, which its types no longer let us call.
+TypeScript 7: remove the rule of R-7 once `typescript-eslint` allows it. TypeScript 6 is in, and `moment` in `src/main.ts` is ready for both.
