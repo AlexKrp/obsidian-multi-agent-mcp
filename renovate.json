@@ -5,6 +5,7 @@
   "rangeStrategy": "pin",
   "schedule": ["before 6am on monday"],
   "dependencyDashboard": { "enabled": true },
+  "dependencyDashboardApproval": false,
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "labels": ["security"],
@@ -23,7 +24,7 @@
     },
     {
       "description": "Follows the Node version of Obsidian, so a major version is raised by hand",
-      "matchPackageNames": ["node", "@types/node"],
+      "matchPackageNames": ["actions/node-versions", "@types/node"],
       "matchUpdateTypes": ["major"],
       "enabled": false
     },
