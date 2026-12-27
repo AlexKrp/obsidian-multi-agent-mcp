@@ -1,0 +1,49 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "semanticCommits": "enabled",
+  "rangeStrategy": "pin",
+  "schedule": ["before 6am on monday"],
+  "dependencyDashboard": true,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "labels": ["security"],
+    "schedule": ["at any time"]
+  },
+  "packageRules": [
+    {
+      "description": "Dev tooling in one PR",
+      "matchDepTypes": ["devDependencies"],
+      "groupName": "dev tooling"
+    },
+    {
+      "description": "Follows minAppVersion in manifest.json, so it is raised by hand",
+      "matchPackageNames": ["obsidian"],
+      "enabled": false
+    },
+    {
+      "description": "Follows the Node version of Obsidian, so a major version is raised by hand",
+      "matchPackageNames": ["node", "@types/node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "BETTERLEAKS_SHA256 beside the version pin is not managed by Renovate",
+      "matchPackageNames": ["betterleaks/betterleaks"],
+      "prBodyNotes": [
+        "Update BETTERLEAKS_SHA256 by hand in the same PR (the linux_x64 tarball checksum of the new release)."
+      ]
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "BETTERLEAKS_VERSION env pin in GitHub workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["BETTERLEAKS_VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "betterleaks/betterleaks",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ]
+}
