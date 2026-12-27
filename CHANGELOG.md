@@ -3,14 +3,18 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
-## Not released yet
+## 0.3.2
 
-Nothing in `v1` was removed or renamed.
+Released on 2026-12-28. Nothing in `v1` was removed or renamed.
 
 - **Properties are read and written with Obsidian's own YAML functions**, so an agent gets the value that Obsidian shows. Text such as
   `85310e5` is still not read as a number. What differs from before is rare: `0b11` is text, a value with an unknown tag such as
   `!custom x` is read instead of refused, and a `<<` merge is shown as written.
 - A property that an agent writes gets double quotes where it needs them, as in Obsidian.
+- **User guide:** six short pages, from the first connection to undo and problems, linked in the README.
+- The plugin files are signed on GitHub as built from this repository. Check one with
+  `gh attestation verify main.js -R AlexKrp/obsidian-multi-agent-mcp`.
+- Fixed what the review of the Obsidian directory found in the code. The plugin works as before.
 
 ## 0.3.1
 
