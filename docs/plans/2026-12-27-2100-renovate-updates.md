@@ -37,7 +37,7 @@ Each group was installed in a throwaway copy on macOS (Intel) with Node 22.19. T
 | R-2 | Vitest 5 and its coverage package, with a new lockfile | Same number of tests as before, on the Mac and in CI | built, in review |
 | R-3 | ESLint 10, `@eslint/js` 10, `eslint-plugin-obsidianmd` 0.6, with a new lockfile. Fix the one error. The 18 warnings stay: unused imports and style | `task lint`, `task verify` | built, in review |
 | R-4 | Ubuntu 26.04 in `ci.yml` and `release.yml` | Both CI jobs. The release workflow is only proven by the next release | built, in review |
-| R-5 | Hono 5. Read the places its guide names: a thrown value that is not an `Error`, `c.req.query()`, `c.req.json()`, `c.json(undefined)`, and `*` in routes. Update the copied `hono` skill if it is wrong for 5 | `task contract:check`, `task e2e:check` on Obsidian 1.13.4 and the newest, `task e2e:load` with 5 agents over MCP | open |
+| R-5 | Hono 5. Read the places its guide names: a thrown value that is not an `Error`, `c.req.query()`, `c.req.json()`, `c.json(undefined)`, and `*` in routes. Update the copied `hono` skill if it is wrong for 5 | `task contract:check`, `task e2e:check` on Obsidian 1.13.4 and the newest, `task e2e:load` with 5 agents over MCP | built, in review |
 | R-6a | js-yaml, before the update: tests that pin today's results for dates, `yes`/`no`, octal and `1_000` numbers, `85310e5`, `<<`, `!!set`, `!!omap`, keys that are lists, an empty block, and text that needs quotes when written | They pass with js-yaml 4 | later |
 | R-6b | js-yaml 5: new tags in `markdown.ts`, `dump` in `operations.ts`, the test mock, and an empty block, which now throws. Every load error must still end in the `unparseable` warning | The tests of R-6a unchanged, `task e2e:check` | later |
 | R-7 | Rules in `renovate.json` that hold TypeScript below 6.1 and js-yaml below 5, with the reason beside each | `task renovate:check`, both gone from issue 21 | built, in review |
@@ -45,6 +45,15 @@ Each group was installed in a throwaway copy on macOS (Intel) with Node 22.19. T
 
 R-2, R-3, and R-4 change nothing in the plugin. R-5 and R-6 do, so they get the checks in real Obsidian. R-1 only moves one helper inside `main.js`, so its
 check there comes with R-5.
+
+## Hono 5 in real Obsidian, 2026-12-27
+
+- No code had to change: this code uses nothing that the guide removes. The API documents are the same.
+- `task e2e:check` passes on 1.16.2 and on 1.13.4, and the load test with 5 agents over MCP on 1.16.2.
+- The same load on 1.13.4 (25 s each): the first run had one freeze of 1,023 ms, on a busy Mac. The next five had none, and neither
+  had two with Hono 4. Text search took 315 to 326 ms at p95, against 325 and 332. So it does not look like Hono, but it is not explained.
+- **npm trap:** changing one package with `npm install` dropped the native files of rolldown and lightningcss for every platform from
+  the lockfile. Remove `node_modules` and `package-lock.json` first, then install, and compare the package lists.
 
 ## Risks
 
