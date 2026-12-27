@@ -101,12 +101,12 @@ tasks:
   secrets:staged:
     desc: Scan staged additions for obvious exposed secrets
     cmds:
-      - sh scripts/contract-output.sh secrets:staged sh scripts/secret-scan.sh staged
+      - sh scripts/contract-output.sh secrets:staged betterleaks git --no-banner --log-level warn --redact --staged .
 
   secrets:history:
     desc: Scan the complete Git history for obvious exposed secrets
     cmds:
-      - sh scripts/contract-output.sh secrets:history sh scripts/secret-scan.sh history
+      - sh scripts/contract-output.sh secrets:history betterleaks git --no-banner --log-level warn --redact .
 
   verify:
     desc: Run every local validation applicable before a commit or a push

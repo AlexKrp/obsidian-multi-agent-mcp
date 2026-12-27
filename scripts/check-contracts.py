@@ -24,7 +24,6 @@ SHELL_TARGETS = (
     ".husky/pre-commit",
     ".husky/pre-push",
     "scripts/contract-output.sh",
-    "scripts/secret-scan.sh",
     "scripts/verify.sh",
     "scripts/git-commit.sh",
     "scripts/git-stage.sh",

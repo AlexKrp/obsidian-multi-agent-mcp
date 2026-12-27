@@ -333,8 +333,10 @@ Quick checks come first, so a small mistake fails early.
 - On a pull request it also checks the title, with its number behind it, through `task commit:title`: a squash merge puts exactly
   that on `main`. Correcting the title starts a new run. Dependabot is left out, as it is for commit messages.
 - A push that only changes `docs/handoffs/`, `docs/plans/`, or `docs/research/` starts no run.
-- Actions are pinned to a commit. Dependabot proposes updates once a week, but never for `obsidian`, which follows
-  `minAppVersion`.
+- Actions are pinned to a commit. Renovate (`renovate.json`) proposes updates once a week, and security fixes at any time, but
+  never for `obsidian`, which follows `minAppVersion`. Its `betterleaks` update also needs the new checksum in `ci.yml`, by hand.
+- Secrets are found by [Betterleaks](https://github.com/betterleaks/betterleaks), in the hooks and in CI, with the values hidden.
+  A reviewed false positive gets one line in `.betterleaksignore`.
 - It runs on Linux only. The checks in a real Obsidian (`task e2e:check`) need macOS and run by hand. The
   tests of the script that resets its vault are skipped there, and run in `task verify` on a Mac.
 
