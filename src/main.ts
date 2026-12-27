@@ -42,7 +42,7 @@
 
 import { join } from 'node:path';
 
-import { FileSystemAdapter, moment, Notice, Plugin } from 'obsidian';
+import { FileSystemAdapter, moment, Notice, parseYaml, Plugin, stringifyYaml } from 'obsidian';
 import { serve } from '@hono/node-server';
 
 import { buildCapabilityReport, type CapabilityReport } from './core/capabilities/service.js';
@@ -63,6 +63,7 @@ import { createObsidianAppPort } from './integrations/obsidian-app.js';
 import { createSmartConnectionsPort } from './integrations/obsidian-smart-connections.js';
 import { createTemplaterPort } from './integrations/obsidian-templater.js';
 import { createObsidianDependencyProbe } from './integrations/dependencies-obsidian.js';
+import { useYaml } from './core/vault/yaml.js';
 import { obsidianNormalise } from './integrations/obsidian-path.js';
 import { createObsidianVaultPorts } from './integrations/obsidian-vault.js';
 import { createObsidianVaultWriter } from './integrations/obsidian-writer.js';
@@ -177,6 +178,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 	private bindGeneration = 0;
 
 	override async onload(): Promise<void> {
+		useYaml({ parse: parseYaml, stringify: stringifyYaml });
 		await this.loadSettings();
 
 		this.addSettingTab(new AgenticObsidianSettingTab(this.app, this));

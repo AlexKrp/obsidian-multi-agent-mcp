@@ -6,11 +6,10 @@
 
 import { isDeepStrictEqual } from 'node:util';
 
-import { dump } from 'js-yaml';
-
 import { ApiError } from '../../errors.js';
 import type { Scope } from '../auth/scopes.js';
-import { PROPERTY_SCHEMA, readHeadings, readProperties, sectionIsCertain, splitFrontMatter } from '../vault/markdown.js';
+import { readHeadings, readProperties, sectionIsCertain, splitFrontMatter } from '../vault/markdown.js';
+import { yamlFunctions } from '../vault/yaml.js';
 
 export type Operation =
 	| { readonly type: 'create_file'; readonly content: string }
@@ -259,7 +258,7 @@ function editProperties(content: string, changes: ReadonlyMap<string, unknown>, 
 	}
 	const written = (name: string): string => {
 		const value = changes.get(name);
-		return value === undefined ? '' : dump({ [name]: value }, { lineWidth: -1, schema: PROPERTY_SCHEMA }).replace(/\n/g, eol);
+		return value === undefined ? '' : yamlFunctions().stringify({ [name]: value }).replace(/\n/g, eol);
 	};
 	const present = new Set(blocks.map(({ key }) => key));
 	const raw = [

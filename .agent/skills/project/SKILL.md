@@ -39,7 +39,7 @@ general Obsidian development patterns.
   `exactOptionalPropertyTypes`, esbuild emitting CJS `main.js`, vitest, and eslint
   with `eslint-plugin-obsidianmd`. Details in `docs/tooling.md`.
 - **Runtime dependencies**: `hono`, `@hono/node-server`, `zod`,
-  `@hono/zod-openapi`, `js-yaml`. All recorded in `docs/open-decisions.md`;
+  `@hono/zod-openapi`. All recorded in `docs/open-decisions.md`;
   `contract:lint` fails on an unrecorded one. Inlining them is the cost of a
   generated contract; see `docs/tooling.md`.
 - **Minimum Obsidian version**: `1.13.0`, because the settings tab uses the

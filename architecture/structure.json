@@ -10,16 +10,16 @@
     "entry": "src root"
   },
   "counts": {
-    "modules": 83,
+    "modules": 84,
     "by_layer": {
       "adapters": 31,
       "contract": 5,
-      "core": 31,
+      "core": 32,
       "entry": 5,
       "features": 0,
       "integrations": 11
     },
-    "internal_edges": 411,
+    "internal_edges": 414,
     "known_cycles": 2,
     "over_size_threshold": 19
   },
@@ -1028,14 +1028,14 @@
       "path": "src/core/changes/operations.ts",
       "layer": "core",
       "code_lines": 303,
-      "total_lines": 373,
+      "total_lines": 372,
       "external_imports": [
-        "js-yaml",
         "node:util"
       ],
       "internal_imports": [
         "src/core/auth/scopes.ts",
         "src/core/vault/markdown.ts",
+        "src/core/vault/yaml.ts",
         "src/errors.ts"
       ],
       "importers": [
@@ -1460,12 +1460,12 @@
     {
       "path": "src/core/vault/markdown.ts",
       "layer": "core",
-      "code_lines": 511,
-      "total_lines": 1171,
-      "external_imports": [
-        "js-yaml"
+      "code_lines": 522,
+      "total_lines": 1182,
+      "external_imports": [],
+      "internal_imports": [
+        "src/core/vault/yaml.ts"
       ],
-      "internal_imports": [],
       "importers": [
         "src/adapters/http/advisories.ts",
         "src/adapters/http/routes/links.ts",
@@ -1549,6 +1549,19 @@
         "src/core/search/text.ts",
         "src/integrations/change-store.ts",
         "src/integrations/obsidian-writer.ts"
+      ]
+    },
+    {
+      "path": "src/core/vault/yaml.ts",
+      "layer": "core",
+      "code_lines": 14,
+      "total_lines": 23,
+      "external_imports": [],
+      "internal_imports": [],
+      "importers": [
+        "src/core/changes/operations.ts",
+        "src/core/vault/markdown.ts",
+        "src/main.ts"
       ]
     },
     {
@@ -1789,8 +1802,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 398,
-      "total_lines": 680,
+      "code_lines": 400,
+      "total_lines": 682,
       "external_imports": [
         "@hono/node-server",
         "node:path",
@@ -1813,6 +1826,7 @@
         "src/core/search/metadata.ts",
         "src/core/search/scan.ts",
         "src/core/search/text.ts",
+        "src/core/vault/yaml.ts",
         "src/integrations/api-log.ts",
         "src/integrations/ask-user.ts",
         "src/integrations/change-store.ts",

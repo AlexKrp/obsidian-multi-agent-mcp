@@ -3,6 +3,15 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## Not released yet
+
+Nothing in `v1` was removed or renamed.
+
+- **Properties are read and written with Obsidian's own YAML functions**, so an agent gets the value that Obsidian shows. Text such as
+  `85310e5` is still not read as a number. What differs from before is rare: `0b11` is text, a value with an unknown tag such as
+  `!custom x` is read instead of refused, and a `<<` merge is shown as written.
+- A property that an agent writes gets double quotes where it needs them, as in Obsidian.
+
 ## 0.3.1
 
 Released on 2026-12-27. Nothing in `v1` changed.

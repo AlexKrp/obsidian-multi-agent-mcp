@@ -53,7 +53,7 @@
  *    `ParsedNote`.
  */
 
-import { DEFAULT_SCHEMA, load as loadYaml, Type, types, YAMLException } from 'js-yaml';
+import { yamlFunctions } from './yaml.js';
 
 /* ------------------------------------------------------------------------- *
  * Lines
@@ -461,30 +461,45 @@ export interface PropertiesResult {
 	readonly warnings: readonly FrontMatterWarning[];
 }
 
-declare module 'js-yaml' {
-	/** Exported since 4.1, and missing from its type definitions. */
-	const types: { readonly float: Type };
-}
+/** Digits, an `e`, and digits, as a value on its own. */
+const HASH_LIKE = /(^|[\s,[{])(\d+e\d+)(?=[\s,\]}]|$)/gim;
+/** A character for private use. After a number it makes text of it, and it is allowed anywhere, also in quotes and text blocks. */
+const MARK = '\uE000';
 
 /**
- * YAML as Obsidian reads it: a date stays the text the author wrote. `js-yaml` would make a `Date`, which JSON cannot carry.
+ * Obsidian's reading, with two exceptions:
  *
- * For writing. Text that looks like a number gets quotes here, or Obsidian would read it as one.
+ * - Digits, an `e`, and digits stay text. They are far more often a commit hash than a number, and `85310e5` as 8531000000 is lost.
+ * - A `!!set` and an `!!omap` become plain values, because JSON would show both as empty.
  */
-export const PROPERTY_SCHEMA = DEFAULT_SCHEMA.extend({
-	implicit: [new Type('tag:yaml.org,2002:timestamp', { kind: 'scalar', resolve: () => false })],
-});
+function loadYaml(raw: string): unknown {
+	const { parse } = yamlFunctions();
+	const loaded = parse(raw);
+	const marked = raw.replace(HASH_LIKE, `$1$2${MARK}`);
+	return plain(loaded, marked === raw ? loaded : parse(marked));
+}
 
-/** For reading: digits, an `e`, and digits are far more often a commit hash than a number, and `85310e5` as 8531000000 is lost. */
-const READING_SCHEMA = PROPERTY_SCHEMA.extend({
-	implicit: [
-		new Type('tag:yaml.org,2002:float', {
-			kind: 'scalar',
-			resolve: (text: string) => types.float.resolve(text) && !/^\d+e\d+$/i.test(text),
-			construct: (text: string) => types.float.construct(text) as unknown,
-		}),
-	],
-});
+/** `value` as plain data, taking from `marked`, the same data read with marked hashes, only the text that replaces a number. */
+function plain(value: unknown, marked: unknown): unknown {
+	if (typeof value === 'number' && typeof marked === 'string') {
+		return marked.replace(MARK, '');
+	}
+	if (value instanceof Set) {
+		return Object.fromEntries([...value].map((key) => [String(key), null]));
+	}
+	if (value instanceof Map) {
+		return [...value].map(([key, item]) => ({ [String(key)]: item as unknown }));
+	}
+	if (Array.isArray(value)) {
+		const other: readonly unknown[] = Array.isArray(marked) ? marked : [];
+		return value.map((item, index) => plain(item, other[index]));
+	}
+	if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+		const other = (marked ?? {}) as Readonly<Record<string, unknown>>;
+		return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item, other[key])]));
+	}
+	return value;
+}
 
 /**
  * Parse the properties of a note.
@@ -496,7 +511,7 @@ const READING_SCHEMA = PROPERTY_SCHEMA.extend({
  * user content — the exact "raw failure instead of a typed answer" defect the
  * reference project shipped in four places.
  *
- * So a block `js-yaml` rejects falls back to reading the top-level scalar pairs
+ * So a block the parser rejects falls back to reading the top-level scalar pairs
  * out of it by hand, and the returned warning says exactly what happened. The
  * agent gets the properties that were readable, a declared reason, and the
  * ability to decide for itself. Discarding the whole block would be the opposite
@@ -508,11 +523,10 @@ const READING_SCHEMA = PROPERTY_SCHEMA.extend({
  * map and warning `not_a_mapping` rather than the list, because every consumer of
  * `properties` in this API is a key lookup.
  *
- * ## Only YAMLException is caught
+ * ## Every error of the parser is caught
  *
- * `js-yaml` documents throwing only that, so anything else reaching this handler
- * is a bug here rather than bad content, and rethrowing keeps it visible instead
- * of dressing a programming error as a user-content warning.
+ * Obsidian's parser throws its own class for bad syntax, which cannot be imported, and a
+ * `ReferenceError` for an alias with nothing behind it. Both mean bad content.
  */
 export function readProperties(content: string): PropertiesResult {
 	const split = splitFrontMatter(content);
@@ -524,13 +538,11 @@ export function readProperties(content: string): PropertiesResult {
 		};
 	}
 
+	yamlFunctions(); // Fails here when it was never set, rather than below as if the note were broken.
 	let loaded: unknown;
 	try {
-		loaded = loadYaml(split.raw, { schema: READING_SCHEMA });
-	} catch (error: unknown) {
-		if (!(error instanceof YAMLException)) {
-			throw error;
-		}
+		loaded = loadYaml(split.raw);
+	} catch {
 		return {
 			present: true,
 			properties: salvageScalars(split.raw),
@@ -546,8 +558,7 @@ export function readProperties(content: string): PropertiesResult {
 		return { present: true, properties: NO_PROPERTIES, warnings: ['not_a_mapping'] };
 	}
 
-	// `js-yaml` builds a `Map` for `!!omap`, which is not a plain property bag, and spreading one into a `Record` would stringify its
-	// guts rather than expose them.
+	// Such as the bytes of a `!!binary`, which are not a property bag.
 	const prototype: unknown = Object.getPrototypeOf(loaded);
 	if (prototype !== Object.prototype && prototype !== null) {
 		return { present: true, properties: NO_PROPERTIES, warnings: ['not_a_mapping'] };

@@ -322,7 +322,7 @@ type Comparable = string | number | boolean | readonly string[] | null;
  * list, because `[1, 2]` is not an empty list and comparing it as one would let
  * `equals: []` match a note whose property holds two numbers.
  *
- * A value that is none of these shapes — a nested mapping, a `Date` `js-yaml` produced —
+ * A value that is none of these shapes — a nested mapping, a `Date` —
  * narrows to `null`, which matches nothing.
  */
 function comparable(value: unknown): Comparable {

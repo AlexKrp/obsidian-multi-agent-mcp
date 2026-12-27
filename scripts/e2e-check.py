@@ -283,6 +283,15 @@ def change(port: int) -> list[str]:
 
         # As an agent does it: one section, then one step.
         agent = load.Client("mcp", port, writer["token"], "check steps")
+        typed = "---\nhash: 85310e5\nday: 2026-12-27\nyes: yes\nodd: 010\nmany: [1e3, 1.5]\nset: !!set {x}\n---\ntext\n"
+        load.evaluate(f"app.vault.create('Typed.md',{json.dumps(typed)}).then(()=>true)")
+        read = agent.call("read_note", {"path": "Typed.md"})[1]
+        expect("properties, with Obsidian's own YAML", (read["data"]["properties"], read["data"].get("warnings", [])), (
+            {"hash": "85310e5", "day": "2026-12-27", "yes": "yes", "odd": 10, "many": ["1e3", 1.5], "set": {"x": None}}, []))
+        there_and_back("properties that need quotes", "Typed.md", {"type": "set_properties", "properties": {
+            "hash": "12e7", "day": "true", "odd": "a: b", "many": None}},
+            {"Typed.md": typed.replace("85310e5", '"12e7"').replace("2026-12-27", '"true"').replace("010", '"a: b"').replace("many: [1e3, 1.5]", "many:")})
+        load.evaluate("app.vault.delete(app.vault.getFileByPath('Typed.md')).then(()=>true)")
         section = agent.call("read_note", {"path": marked, "section": "Marked"})[1]
         expect("one section of a note", section["data"]["content"], "# Marked\r\none\r\n")
         step = {"path": marked, "expected_revision": section["data"]["revision"],

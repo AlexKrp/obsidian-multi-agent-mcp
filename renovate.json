@@ -34,11 +34,6 @@
       "allowedVersions": "<6.1.0"
     },
     {
-      "description": "js-yaml 5 changes how values in notes are read and written. See the same plan, R-6",
-      "matchPackageNames": ["js-yaml"],
-      "allowedVersions": "<5"
-    },
-    {
       "description": "BETTERLEAKS_SHA256 beside the version pin is not managed by Renovate",
       "matchPackageNames": ["betterleaks/betterleaks"],
       "prBodyNotes": [

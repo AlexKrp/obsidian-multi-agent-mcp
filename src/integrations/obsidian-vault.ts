@@ -212,7 +212,7 @@ function isHeadingLevel(level: unknown): level is number {
  * mistake findable.
  *
  * A `frontmatter` that is not a plain object is treated as absent rather than
- * coerced: `js-yaml` can hand Obsidian a `Date`, and spreading one into a record
+ * coerced: spreading something else, such as a `Date`, into a record
  * would produce keys nobody asked for.
  */
 function propertiesOf(frontmatter: unknown): Readonly<Record<string, unknown>> {

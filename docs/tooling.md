@@ -14,7 +14,9 @@ Five, all recorded in [open-decisions.md](open-decisions.md):
 | `@hono/node-server` | Node listener for Hono |
 | `zod` | The schema language |
 | `@hono/zod-openapi` | Route definition, runtime validation, generated document |
-| `js-yaml` | Frontmatter parsing for the snapshot guarantee |
+
+Properties are read with Obsidian's own YAML functions, so no package for that ships. The tests use `yaml`, which is what Obsidian
+uses inside.
 
 `@hono/zod-openapi` is the reason the contract is durable. Defining a route once
 as a schema produces the runtime validation, the handler's types, and the OpenAPI
@@ -40,7 +42,7 @@ Hono ships a CJS build, so the esbuild CJS output is unaffected.
 The first row is `wc -c main.js` after `task build`. It is 6.7 KB because
 nothing in `src/` imports these packages yet — the HTTP adapter does not exist.
 The second row is the same esbuild options applied to an entry point that uses
-`zod`, `@hono/zod-openapi`, `@hono/node-server`, and `js-yaml` the way the
+`zod`, `@hono/zod-openapi`, `@hono/node-server`, and `js-yaml`, since removed, the way the
 adapter will, minus an empty-entry baseline. A plugin that imports them lands
 near 571 KB.
 
@@ -51,7 +53,7 @@ almost none of it, because these libraries are reflection-based: `zod` derives
 its behaviour from tagged calls at runtime, and the generator walks schema
 objects rather than importing them. `@hono/zod-openapi` with `zod` accounts for
 511 KB of the 564 KB, and the bare `zod` entry carries every error-message
-locale. `hono` is 19 KB and `js-yaml` is 44 KB.
+locale. `hono` is 19 KB.
 
 Hand-writing the generation to avoid those bytes was already rejected in
 [open-decisions.md](open-decisions.md): a declared-but-absent contract is worse
