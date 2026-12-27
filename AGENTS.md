@@ -207,15 +207,16 @@ intended build order. Read the relevant doc before implementing, and update it
 when behavior changes. If code and `docs/` disagree, that is a bug in one of
 them — say which.
 
-### Handoffs, plans, and research
+### Guide, handoffs, plans, and research
 
 | Folder | What goes there |
 |---|---|
 | `docs/handoffs/` | Where the next session starts. Read the newest one first. Kept on your computer, Git ignores it |
+| `docs/guide/` | The user guide, in plain words. Update it when a setting, a switch, or what a user sees changes |
 | `docs/plans/` | A plan for one piece of work, with its decisions, tasks, and their state |
 | `docs/research/` | What was looked up or measured, with sources and gaps |
 
-Write a new file each time, named `YYYY-MM-DD-HHMM-<topic>.md` in local time. Never reuse an old file
+Except in the guide, write a new file each time, named `YYYY-MM-DD-HHMM-<topic>.md` in local time. Never reuse an old file
 for a new topic. A plan's task states are updated in place. The folders are indexed, not each file.
 
 ### Code is the first source of truth, and it is moving faster than `docs/`

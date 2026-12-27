@@ -41,6 +41,8 @@ LINKED = INDEXES + (
     "docs/security.md",
     "docs/compatibility.md",
     "docs/roadmap.md",
+    "README.md",
+    *(f"docs/guide/{p.name}" for p in sorted((DOCS / "guide").glob("*.md"))),
 )
 
 # Directories whose Markdown is generated or vendored and must not be resolved.
