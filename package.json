@@ -1,14 +1,10 @@
 {
   "name": "multi-agent-mcp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Let a team of AI agents read, search, and safely change your notes over MCP or HTTP, with undo and separate rights for each agent.",
   "author": "AlexKrp",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/AlexKrp/obsidian-multi-agent-mcp.git"
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/AlexKrp/obsidian-multi-agent-mcp.git"
@@ -58,7 +54,7 @@
   },
   "dependencies": {
     "@hono/node-server": "2.2.0",
-    "@hono/zod-openapi": "1.7.0",
+    "@hono/zod-openapi": "1.7.1",
     "@modelcontextprotocol/server": "2.6.0",
     "hono": "5.0.6",
     "js-yaml": "4.3.3",

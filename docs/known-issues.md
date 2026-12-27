@@ -43,6 +43,7 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | An undo in a note that others keep changing is refused. Correct the text back with `replace_text` and `"any"` | By design |
 | A text search is slow while Obsidian is hidden or minimized, because each pause takes longer there. Fewer pauses made reading notes two to three times slower, so they stay. [Measured](plans/2026-12-26-1520-first-pilot-fixes.md#part-4-faster-search-while-obsidian-is-in-the-background) | Phase 6 |
 | The test Obsidian lost its window twice when the plugin was reloaded after a load test with the window minimized, with the old code and with the new. It did not happen in eleven more reloads | Open, cause unknown |
+| `task e2e:load` right after `task e2e:check` in the same test Obsidian shows one freeze of 1.0 to 1.4 seconds, in five runs of five. In a fresh one there is none, in ten of ten. The code before Hono 5 does the same. In daily use it was not seen | Open, cause unknown |
 | The first search after Obsidian starts is slow, because the notes come from the disk | Phase 6 |
 | A section edit is refused when it is not certain where the section ends, such as with an underlined heading. `replace_text` works | By design |
 | The settings tab shows the last 20 changes. Older ones are undone over the API | Open |
