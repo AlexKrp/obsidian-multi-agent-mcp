@@ -18,11 +18,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 SHELL_TARGETS = (
+    ".githooks/commit-msg",
     ".githooks/pre-commit",
     ".githooks/pre-push",
-    ".husky/commit-msg",
-    ".husky/pre-commit",
-    ".husky/pre-push",
     "scripts/contract-output.sh",
     "scripts/verify.sh",
     "scripts/git-commit.sh",
@@ -127,7 +125,6 @@ REQUIRED_SCRIPTS = ("prepare", "lint:commit")
 REQUIRED_DEV_DEPS = (
     "@commitlint/cli",
     "@commitlint/config-conventional",
-    "husky",
 )
 
 COMMITLINT_CONFIGS = ("commitlint.config.cjs", "commitlint.config.js")
@@ -260,17 +257,13 @@ def check_package() -> int:
 
 
 def check_hook_delegation() -> None:
-    """Hooks stay thin: Husky delegates, .githooks calls contracts, nobody bypasses."""
-    for name in (".husky/pre-commit", ".husky/pre-push"):
-        if not (ROOT / name).is_file():
-            continue
-        text = read(name)
-        if ".githooks/" not in text:
-            fail(f"{name} must delegate to its .githooks implementation")
+    """Hooks stay thin: an install turns them on, they call contracts, nobody bypasses."""
+    if "core.hooksPath .githooks" not in read("package.json"):
+        fail("the prepare script in package.json must turn on .githooks, or no hook ever runs")
 
-    commit_msg = read(".husky/commit-msg")
+    commit_msg = read(".githooks/commit-msg")
     if "task commit:check" not in commit_msg:
-        fail(".husky/commit-msg must delegate to the commit:check contract")
+        fail(".githooks/commit-msg must delegate to the commit:check contract")
 
     pre_commit = read(".githooks/pre-commit")
     # `verify:commit`, and specifically that — not "task verify". The fast gate's name contains

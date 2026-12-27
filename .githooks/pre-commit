@@ -1,6 +1,4 @@
 #!/bin/sh
-# Durable pre-commit hook. Husky's .husky/pre-commit is the thin entry point.
-#
 # `verify:commit`, not `verify`. This is the fast tier — the contract checks and `typecheck`,
 # about 15 seconds. The expensive half (`lint`, `test`, `build`) runs through `task verify` in
 # the pre-push hook instead, which `scripts/push-check.sh` already invokes, so it is still

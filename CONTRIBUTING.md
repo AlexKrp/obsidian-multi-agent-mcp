@@ -33,11 +33,10 @@ You need Node.js, [Task](https://taskfile.dev), and [Betterleaks](https://github
 hooks use to look for secrets.
 
 ```sh
-task deps:node        # install the locked tooling dependencies
-task hooks:install    # install the Husky hook integration
+task deps:node        # install the locked tooling dependencies and turn on the Git hooks
 ```
 
-Task, Husky, Node, and Python are local developer tooling. The contract scripts
+Task, Node, and Python are local developer tooling. The contract scripts
 are standard-library Python and shell only.
 
 ## Workflow

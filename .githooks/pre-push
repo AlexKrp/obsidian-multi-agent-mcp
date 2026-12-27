@@ -1,5 +1,4 @@
 #!/bin/sh
-# Durable pre-push hook. Husky's .husky/pre-push is the thin entry point.
 set -eu
 
 while read -r local_ref local_sha remote_ref remote_sha; do

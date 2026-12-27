@@ -39,9 +39,6 @@ coverage/
 coverage.xml
 htmlcov/
 
-# Husky generated hook state
-.husky/_/
-
 # Scratch handoff notes for a single chat session. These are working documents,
 # not repository artifacts: they describe one task, get superseded the moment it
 # is done, and carry no value to the next reader.

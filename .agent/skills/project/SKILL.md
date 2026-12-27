@@ -234,7 +234,7 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
   Git path. `task git:stage-paths PATHS='…'` stages one path set when unrelated
   work is in the tree.
 - `task secrets:staged` / `task secrets:history` — the secret scans.
-- `task hooks:install` — reinstall Husky after a fresh clone.
+- `task hooks:install` — turn on the hooks in `.githooks/`. `task deps:node` does it too.
 
 **Toolchain requirements**
 

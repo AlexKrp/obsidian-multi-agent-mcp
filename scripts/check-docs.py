@@ -47,7 +47,7 @@ LINKED = INDEXES + (
 )
 
 # Directories whose Markdown is generated or vendored and must not be resolved.
-IGNORED_PARTS = ("node_modules", ".husky", ".git")
+IGNORED_PARTS = ("node_modules", ".git")
 
 REQUIRED_DOCS = ("product.md", "architecture.md", "api-contract.md")
 

@@ -135,10 +135,8 @@ example `docs(contracts): add the repository contract surface`.
 
 **Hooks**
 
-`.githooks/` holds the durable hook implementations and `.husky/` holds the thin
-entry points Husky installs. `task hooks:install` reinstalls the integration
-after a fresh clone. Do not edit the generated `.husky/_/` state; it is ignored
-and recreated on install.
+`.githooks/` holds the hooks. Git uses them once `core.hooksPath` points there, which
+`task deps:node` sets in every clone, and `task hooks:install` sets on its own.
 
 **The gate is split by cost, not by importance.** The pre-commit hook runs
 `task verify:commit` — the five Python contract checks plus `typecheck`, about 15
