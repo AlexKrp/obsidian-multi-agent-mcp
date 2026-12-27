@@ -319,7 +319,7 @@ describe('the snapshot carries the stat that describes its own bytes', () => {
 /**
  * The plaintext gate on the real reader.
  *
- * `docs/audit-obsidian-api.md` OBS-API-002: `cachedRead` reads "a plaintext file"
+ * `docs/internal/audit-obsidian-api.md` OBS-API-002: `cachedRead` reads "a plaintext file"
  * and checks nothing, so a PNG came back as U+FFFD mojibake with a `size` that
  * contradicted `stat.size` and a confident 200. The refusal lives in
  * `createVaultReader`, and the seam tests above hand-assemble their own reader — so

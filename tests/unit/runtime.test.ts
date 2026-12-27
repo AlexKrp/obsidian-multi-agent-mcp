@@ -19,7 +19,7 @@ import { createRuntime, createVaultRevision, type Runtime } from '../../src/core
  * - **The in-flight count moves.** Before the limiter was composed, `GET /v1/health` reported a
  *   hardcoded `0` forever. A count that cannot change is a count nobody is measuring, so the
  *   assertion is that admission actually moves it rather than merely that it reads zero.
- * - **The budget and the cap are enforced together**, in the order `docs/concurrency.md`
+ * - **The budget and the cap are enforced together**, in the order `docs/internal/concurrency.md`
  *   requires. A refused request must not hold global concurrency while it fails.
  */
 
@@ -219,7 +219,7 @@ describe('the composed runtime', () => {
 		const clock = manualClock();
 
 		// Admitted with room to spare, so the refusal happens *mid-scan* rather than at
-		// admission. Those are the two different signals `docs/concurrency.md` separates:
+		// admission. Those are the two different signals `docs/internal/concurrency.md` separates:
 		// `RATE_LIMITED` at the gate versus a truncated result named in `omitted`.
 		const handle = await runtime.admit({
 			credentialId: 'cred_a',
@@ -228,7 +228,7 @@ describe('the composed runtime', () => {
 			yieldToEventLoop: yielding(clock),
 		});
 
-		// Drained one read at a time, which is the discipline docs/concurrency.md's "Accounting
+		// Drained one read at a time, which is the discipline docs/internal/concurrency.md's "Accounting
 		// happens during work" specifies and the shape `scan.ts` charges in.
 		//
 		// **REPORTED: `charge(n)` and `stopReason()` diverge for n > 1.** `stopReason()` asks
@@ -284,7 +284,7 @@ describe('the composed runtime', () => {
 		// each poll after expiry looked like a first refusal and minted a fresh `maxWaitMs`
 		// budget — sliding the deadline forward forever. An agent that could not get a slot hung
 		// instead of being told `RATE_LIMITED`, which is the "a long invisible queue is
-		// indistinguishable from a hang" failure docs/concurrency.md names.
+		// indistinguishable from a hang" failure docs/internal/concurrency.md names.
 		//
 		// Same credential deliberately: the per-credential cap is 1, so a second scan cannot be
 		// admitted at all. The clock jumps *past* the deadline on the first yield, which is what a

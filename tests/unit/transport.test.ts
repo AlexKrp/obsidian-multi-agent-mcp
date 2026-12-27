@@ -22,7 +22,7 @@ import {
  *
  * ## What this suite is actually asserting
  *
- * docs/transport.md's exposure model, and specifically that the rule is *enforced* rather
+ * docs/internal/transport.md's exposure model, and specifically that the rule is *enforced* rather
  * than documented: every host that is not loopback is refused while TLS is absent, and the
  * refusal says why in words a user can act on.
  *
@@ -344,7 +344,7 @@ describe('the exposure gate', () => {
 	it('keeps refusing loopback-adjacent failures when TLS is on, so TLS loosens only one thing', async () => {
 		// If enabling TLS silently accepted privileged ports or malformed hosts, then TLS
 		// would have loosened more than the exposure rule and the additive claim in
-		// docs/transport.md would be false.
+		// docs/internal/transport.md would be false.
 		const tls = { enabled: true };
 		expectRefusal(await check({ host: 'not a host', port: DEFAULT_PORT }, tls), 'MALFORMED_HOST');
 		expectRefusal(await check(LOOPBACK, tls, TAKEN_PORT), 'PORT_IN_USE');

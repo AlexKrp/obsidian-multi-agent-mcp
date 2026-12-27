@@ -12,7 +12,7 @@ same listener, behind its own switch, by calling the same app in process. Notes 
 changed through `src/core/changes/`, behind the `changes` switch. Read this file before planning work, then load
 `.agent/skills/project/SKILL.md` for layout and conventions.
 
-<!-- Staleness note. `docs/audit-obsidian-api.md` OBS-API-009 found this paragraph
+<!-- Staleness note. `docs/internal/audit-obsidian-api.md` OBS-API-009 found this paragraph
      asserting "The HTTP and MCP adapters do not" while `src/adapters/http/` held
      21 files that were composed and served. Per this file's own rule — if code and
      docs disagree, the code is right and the doc is stale — the paragraph above is
@@ -57,7 +57,7 @@ agents multiplies that.
 
 This API is not only for a single agent in a pipeline. It must stay correct and
 useful when **a team of up to five agents reads and writes the vault at once**,
-with a lead that splits the work. `docs/concurrency.md`, "The team model", defines
+with a lead that splits the work. `docs/internal/concurrency.md`, "The team model", defines
 the target. A swarm of ten or more uncoordinated agents is **not** a supported
 target: never claim it without a passing load test in real Obsidian. Two writers
 are enough to lose an update, so the consequences below hold at any team size:
@@ -82,10 +82,10 @@ are enough to lose an update, so the consequences below hold at any team size:
   unbounded vault scans stall the single event loop the user is typing in.
 - **The change journal is the coordination substrate, not a log.** Append-only,
   monotonically sequenced, recording `actor_id`, `client_id`, and `session_id`
-  per `docs/security.md`. With concurrent writers, undo is only well defined if
+  per `docs/internal/security.md`. With concurrent writers, undo is only well defined if
   the journal is ordered, complete, and **durable**, so its format and its storage
   were settled before the first write shipped. Changes are on disk, outside the vault;
-  reads, session starts, and refusals stay in memory. See `docs/write-model.md`.
+  reads, session starts, and refusals stay in memory. See `docs/internal/write-model.md`.
 - **The lead resolves conflicts, not the API.** The API refuses a stale write and
   says why. Retry, then escalate, is the client's job.
 - **Safety covers writers that reach this API.** Five agents writing concurrently
@@ -174,7 +174,7 @@ build contracts — `task typecheck`, `task lint`, `task test`, `task build`, an
 agreement between `package.json`, `manifest.json`, and `versions.json`, and that
 `main.js` is never committed. API-level version safety is *not* duplicated there
 — the `obsidianmd/no-unsupported-api` lint rule compares every Obsidian API call
-against `minAppVersion` automatically. See [docs/tooling.md](docs/tooling.md).
+against `minAppVersion` automatically. See [docs/internal/tooling.md](docs/internal/tooling.md).
 
 ### Maintaining the contract surface
 
@@ -201,33 +201,33 @@ a contract that is never registered is a contract nobody is holding you to.
 
 ## Documentation is the spec
 
-`docs/` holds the agreed direction. It is **not** a final implementation spec:
-`docs/open-decisions.md` is still unresolved and `docs/roadmap.md` defines the
+`docs/internal/` holds the agreed direction. It is **not** a final implementation spec:
+`docs/internal/open-decisions.md` is still unresolved and `docs/internal/roadmap.md` defines the
 intended build order. Read the relevant doc before implementing, and update it
-when behavior changes. If code and `docs/` disagree, that is a bug in one of
+when behavior changes. If code and `docs/internal/` disagree, that is a bug in one of
 them — say which.
 
 ### Guide, handoffs, plans, and research
 
 | Folder | What goes there |
 |---|---|
-| `docs/handoffs/` | Where the next session starts. Read the newest one first. Kept on your computer, Git ignores it |
+| `docs/internal/handoffs/` | Where the next session starts. Read the newest one first. Kept on your computer, Git ignores it |
 | `docs/guide/` | The user guide, in plain words. Update it when a setting, a switch, or what a user sees changes |
-| `docs/plans/` | A plan for one piece of work, with its decisions, tasks, and their state |
-| `docs/research/` | What was looked up or measured, with sources and gaps |
+| `docs/internal/plans/` | A plan for one piece of work, with its decisions, tasks, and their state |
+| `docs/internal/research/` | What was looked up or measured, with sources and gaps |
 
 Except in the guide, write a new file each time, named `YYYY-MM-DD-HHMM-<topic>.md` in local time. Never reuse an old file
 for a new topic. A plan's task states are updated in place. The folders are indexed, not each file.
 
-### Code is the first source of truth, and it is moving faster than `docs/`
+### Code is the first source of truth, and it is moving faster than `docs/internal/`
 
-**When code and `docs/` disagree about what the code does, the code is right and
+**When code and `docs/internal/` disagree about what the code does, the code is right and
 the doc is stale.** Read the implementation, not the doc's account of it. Only
 when the disagreement is about what *should* happen — intended direction, agreed
 scope, the build order — is the doc authoritative, and then the code is what is
 wrong.
 
-`docs/` is the **second** source of truth: authoritative for intent, out of date
+`docs/internal/` is the **second** source of truth: authoritative for intent, out of date
 for behavior. A doc can describe an implementation that no longer exists, because
 code changes in the commit that makes them and prose changes whenever someone
 gets to it.
@@ -259,35 +259,35 @@ you find yourself trusting a fact that only prose attests, that is the gap.
 
 | Doc | Read it when |
 |---|---|
-| `docs/README.md` | Orienting yourself in the documentation set |
-| `docs/product.md` | Deciding scope, naming, or the two priorities |
-| `docs/architecture.md` | Adding any service, route, adapter, or MCP tool |
-| `docs/api-contract.md` | Adding endpoints, error codes, limits, pagination |
-| `docs/write-model.md` | Implementing anything that mutates the vault |
-| `docs/context-retrieval.md` | Assembling a note bundle for an agent |
-| `docs/search.md` | Search endpoints, budgets, or index freshness |
-| `docs/agent-tools.md` | Adding or changing MCP tools and their scopes |
-| `docs/credentials.md` | Authentication, authorization, tiers, attribution |
-| `docs/security.md` | Threat model, path policy, secrets, trust boundary |
-| `docs/concurrency.md` | Anything contending: budgets, caps, caching, writes |
-| `docs/transport.md` | Listeners, CORS, TLS, desktop-only constraint |
-| `docs/integrations.md` | Calling Smart Connections, Templater, or Dataview |
-| `docs/testing.md` | Writing or running tests |
-| `docs/tooling.md` | Build, lint, dependency, or contract tooling decisions |
-| `docs/roadmap.md` | Deciding what to build next |
-| `docs/known-issues.md` | Choosing a bug to fix, or recording one you found |
-| `docs/phase-5a-tracker.md` | What read-only MCP delivered, and the team runs in real Obsidian |
-| `docs/phase-3-tracker.md` | What Phase 3 delivered, and the load test while minimized |
-| `docs/phase-2-tracker.md` | The team load test and its results |
-| `docs/phase-1-tracker.md` | What Phase 1 delivered, what is blocked, and the probe answers |
-| `docs/phase-1-issues.md` | A known contract divergence, or what a structural review already settled |
-| `docs/audit-obsidian-api.md` | Checking Obsidian API usage against the official reference |
-| `docs/audit-hono-http.md` | Changing `src/adapters/http/` |
-| `docs/audit-repository.md` | Whole-codebase bugs, risk, scale, and leanness; the newest audit, so it cites the other two |
-| `docs/budget-knob-names-mapping.md` | Renaming a request knob, or before touching `OMISSION_REASONS` |
-| `docs/compatibility.md` | Anything involving `../obsidian-api` |
-| `docs/knowledge-api-needs.md` | Governed knowledge, evidence, and exception workflows |
-| `docs/open-decisions.md` | Before assuming an unresolved decision |
+| `docs/internal/README.md` | Orienting yourself in the documentation set |
+| `docs/internal/product.md` | Deciding scope, naming, or the two priorities |
+| `docs/internal/architecture.md` | Adding any service, route, adapter, or MCP tool |
+| `docs/internal/api-contract.md` | Adding endpoints, error codes, limits, pagination |
+| `docs/internal/write-model.md` | Implementing anything that mutates the vault |
+| `docs/internal/context-retrieval.md` | Assembling a note bundle for an agent |
+| `docs/internal/search.md` | Search endpoints, budgets, or index freshness |
+| `docs/internal/agent-tools.md` | Adding or changing MCP tools and their scopes |
+| `docs/internal/credentials.md` | Authentication, authorization, tiers, attribution |
+| `docs/internal/security.md` | Threat model, path policy, secrets, trust boundary |
+| `docs/internal/concurrency.md` | Anything contending: budgets, caps, caching, writes |
+| `docs/internal/transport.md` | Listeners, CORS, TLS, desktop-only constraint |
+| `docs/internal/integrations.md` | Calling Smart Connections, Templater, or Dataview |
+| `docs/internal/testing.md` | Writing or running tests |
+| `docs/internal/tooling.md` | Build, lint, dependency, or contract tooling decisions |
+| `docs/internal/roadmap.md` | Deciding what to build next |
+| `docs/internal/known-issues.md` | Choosing a bug to fix, or recording one you found |
+| `docs/internal/phase-5a-tracker.md` | What read-only MCP delivered, and the team runs in real Obsidian |
+| `docs/internal/phase-3-tracker.md` | What Phase 3 delivered, and the load test while minimized |
+| `docs/internal/phase-2-tracker.md` | The team load test and its results |
+| `docs/internal/phase-1-tracker.md` | What Phase 1 delivered, what is blocked, and the probe answers |
+| `docs/internal/phase-1-issues.md` | A known contract divergence, or what a structural review already settled |
+| `docs/internal/audit-obsidian-api.md` | Checking Obsidian API usage against the official reference |
+| `docs/internal/audit-hono-http.md` | Changing `src/adapters/http/` |
+| `docs/internal/audit-repository.md` | Whole-codebase bugs, risk, scale, and leanness; the newest audit, so it cites the other two |
+| `docs/internal/budget-knob-names-mapping.md` | Renaming a request knob, or before touching `OMISSION_REASONS` |
+| `docs/internal/compatibility.md` | Anything involving `../obsidian-api` |
+| `docs/internal/knowledge-api-needs.md` | Governed knowledge, evidence, and exception workflows |
+| `docs/internal/open-decisions.md` | Before assuming an unresolved decision |
 
 ## Reference project policy
 
@@ -306,7 +306,7 @@ behavior is unverified.
   failed targeted edit so the agent can self-correct.
 - Quarantining unstable Obsidian internals behind explicit local interfaces —
   the reference does this well in its `types.ts`.
-- Copy code only with the MIT notice preserved (`docs/compatibility.md`).
+- Copy code only with the MIT notice preserved (`docs/internal/compatibility.md`).
 
 **Not allowed**
 
@@ -383,7 +383,7 @@ always-on core and a set of independently toggleable features.
 ## Architecture invariants
 
 - One core behind two adapters. HTTP and MCP must not contain separate search or
-  vault logic — both call the same services (`docs/architecture.md`).
+  vault logic — both call the same services (`docs/internal/architecture.md`).
 - Third-party plugin access (Smart Connections, Templater, Dataview,
   periodic-notes) is quarantined behind typed adapter modules. Handlers never
   reach into `app.plugins.*` or `app.internalPlugins.*` directly.
@@ -426,7 +426,7 @@ the token is the entire boundary.
   rights or fewer for subagents, and a `lead` session changes notes only after the user allows it. There is
   **no admin credential at all** — credential management is a local settings-UI
   capability, so there is no root secret to leak. See
-  [docs/credentials.md](docs/credentials.md).
+  [docs/internal/credentials.md](docs/internal/credentials.md).
 - Constant-time credential comparison over a hash, so length differences do not
   leak. Never persist a token in plaintext, and never log one at any
   severity.
@@ -447,13 +447,13 @@ the token is the entire boundary.
   unless the task names them. Scope searches, builds, and tests to this repo.
 - Keep dependencies and build artifacts inside this repo. Never commit secrets,
   credentials, generated bundles, or local caches.
-- Record every runtime dependency in `docs/open-decisions.md` with the reason.
+- Record every runtime dependency in `docs/internal/open-decisions.md` with the reason.
   `task contract:lint` fails if an undocumented one appears, so the decision
   cannot be made silently. The contract tooling in `scripts/` stays
   standard-library only.
 - Preserve unrelated user changes. Do not rewrite history or force-push.
 - Prefer new independent implementation over adapting old code, and prefer
-  extending `docs/` over inventing behavior.
+  extending `docs/internal/` over inventing behavior.
 
 ## Definition of done
 
@@ -498,7 +498,7 @@ A change is not done until:
 - [ ] Errors are typed, envelope-shaped, and leak nothing internal.
 - [ ] Index freshness and any fallback are visible in responses.
 - [ ] `minAppVersion` was raised if a newer Obsidian API was introduced.
-- [ ] `docs/` is updated if behavior or contract changed, and `task docs:check` passes.
+- [ ] `docs/internal/` is updated if behavior or contract changed, and `task docs:check` passes.
 - [ ] No vault content was mutated during verification, or the mutation was explicitly requested.
 
 # AGENTS

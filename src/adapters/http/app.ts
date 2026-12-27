@@ -43,7 +43,7 @@
  *
  * `journal` is the third seam and is **not** a stand-in: it is core's `ChangeJournal`, and this
  * adapter adds no behaviour to it. A journal of this adapter's own would be the defect
- * docs/architecture.md's layering rules exist to prevent — two sequences, and an undo that
+ * docs/internal/architecture.md's layering rules exist to prevent — two sequences, and an undo that
  * could not order them.
  */
 
@@ -164,7 +164,7 @@ export interface AppServices {
 	/**
 	 * Where refused requests are recorded. Read by `GET /v1/audit`.
 	 *
-	 * Core's `ChangeJournal`, not a port of this adapter's own: docs/architecture.md puts
+	 * Core's `ChangeJournal`, not a port of this adapter's own: docs/internal/architecture.md puts
 	 * the audit journal in core, and a second journal in the adapter would give the MCP
 	 * adapter (Phase 5) a choice between two sequences and an undo that could not order
 	 * them. The concrete class is accepted rather than an interface because the adapter adds
@@ -222,7 +222,7 @@ export interface AppServices {
 	/**
 	 * How a request yields the event loop mid-scan.
 	 *
-	 * A seam rather than a direct `setTimeout` because `docs/concurrency.md`'s cooperative yielding
+	 * A seam rather than a direct `setTimeout` because `docs/internal/concurrency.md`'s cooperative yielding
 	 * is a policy the host owns: Obsidian is a single event loop the user is typing on, so the yield
 	 * has to be a real macrotask boundary. It is also what makes a scan's deadline and its rate-limit
 	 * check reachable, since both are observed between batches.
@@ -517,7 +517,7 @@ export function validationHookFor(chain: CheckChain): ValidationHook {
  * in the module that owns the transport axes, and can be asserted.
  *
  * The readers are functions rather than booleans so a settings change hot-applies without a
- * reload — `docs/transport.md`'s rule, and the reason `TransportState` is a function at all.
+ * reload — `docs/internal/transport.md`'s rule, and the reason `TransportState` is a function at all.
  */
 export function servedTransports(isRestEnabled: () => boolean, isMcpEnabled: () => boolean): TransportState {
 	return {
@@ -528,8 +528,8 @@ export function servedTransports(isRestEnabled: () => boolean, isMcpEnabled: () 
 /**
  * Headers every response carries, whatever produced it.
  *
- * `docs/audit-hono-http.md` HTTP-005: there were none. Every `GET /v1/note` body is vault
- * content, and `docs/security.md` models the token as the entire boundary on loopback —
+ * `docs/internal/audit-hono-http.md` HTTP-005: there were none. Every `GET /v1/note` body is vault
+ * content, and `docs/internal/security.md` models the token as the entire boundary on loopback —
  * nothing here told any HTTP cache, client library, or the OS to keep a copy of that content
  * out of its store, so a shared machine could end up with note bodies in a disk cache it had
  * no reason to write.
@@ -561,7 +561,7 @@ export function createApp(services: AppServices): OpenAPIHono {
 	// the handler. That keeps the one property the cap depends on — it runs ahead of the
 	// handler, and so ahead of the declared body `@hono/zod-openapi` would otherwise buffer,
 	// which is the reference project's 256 MiB defect — while losing nothing. See
-	// `docs/audit-hono-http.md` HTTP-001 and `docs/audit-repository.md`, A12.
+	// `docs/internal/audit-hono-http.md` HTTP-001 and `docs/internal/audit-repository.md`, A12.
 	//
 	// It also removes the `ALL *` entry this line put in Hono's route table, which check 1 of
 	// `task contract:check` compares against the document's operations.

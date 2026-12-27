@@ -3,7 +3,7 @@
  *
  * ## What is actually being pinned here
  *
- * docs/testing.md's contract-test list, applied to this route:
+ * docs/internal/testing.md's contract-test list, applied to this route:
  *
  * | Requirement | Where it is proved |
  * | --- | --- |
@@ -98,7 +98,7 @@ describe('GET /v1/capabilities', () => {
 	});
 
 	it('is reachable with no credential at all, and publishes no caller', async () => {
-		// docs/api-contract.md: "reachable **without a credential**". Phase 1's authenticator
+		// docs/internal/api-contract.md: "reachable **without a credential**". Phase 1's authenticator
 		// never refuses, so a credential-less call is the only kind there is — and the report
 		// must not pretend otherwise.
 		const { app } = appWithMockVault();
@@ -150,7 +150,7 @@ describe('GET /v1/capabilities', () => {
 	});
 
 	it('reports the transports actually listening, read per request', async () => {
-		// docs/transport.md: a transport setting hot-applies. A cached answer would report a
+		// docs/internal/transport.md: a transport setting hot-applies. A cached answer would report a
 		// surface the user has just switched off, which is the one thing this endpoint must
 		// never do.
 		const on = appWithMockVault();
@@ -166,7 +166,7 @@ describe('GET /v1/capabilities', () => {
 	});
 
 	it('publishes the limits in the paired form, not as flat numbers', async () => {
-		// docs/concurrency.md: publishing one number understated the global file-read bucket,
+		// docs/internal/concurrency.md: publishing one number understated the global file-read bucket,
 		// which is the control that keeps the editor responsive. A flat number is not a
 		// simplification when it hides the binding limit.
 		const { app } = appWithMockVault();
@@ -220,7 +220,7 @@ describe('GET /v1/capabilities', () => {
 	});
 
 	it('leaks nothing sensitive', async () => {
-		// "It leaks nothing sensitive" is docs/api-contract.md's own sentence, and a claim like
+		// "It leaks nothing sensitive" is docs/internal/api-contract.md's own sentence, and a claim like
 		// that needs a test: no credential, no vault content, no path.
 		const { app, mock } = appWithMockVault({ files: [{ path: 'Secret Vault/Roadmap.md', content: '# secret' }] });
 
@@ -236,7 +236,7 @@ describe('GET /v1/capabilities', () => {
 	});
 
 	it('refuses a disabled listener with a named remedy, not a 404', async () => {
-		// docs/transport.md: "A disabled transport is not a 404." The route exists; the
+		// docs/internal/transport.md: "A disabled transport is not a 404." The route exists; the
 		// surface serving it is switched off, and the recovery hint names which switch.
 		const { app } = appWithMockVault({}, { transport: { enabled: () => false } });
 
@@ -308,7 +308,7 @@ describe('GET /v1/capabilities', () => {
  */
 describe('the published authentication posture', () => {
 	/**
-	 * `docs/audit-repository.md` R-004.
+	 * `docs/internal/audit-repository.md` R-004.
 	 *
 	 * Phase 1 composes `anonymousAuthenticator`, so every caller holds every scope and any
 	 * local process that can reach the loopback port reads the whole vault. The transport

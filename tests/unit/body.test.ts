@@ -1,8 +1,8 @@
 /**
  * The request-body guard.
  *
- * `docs/audit-hono-http.md` HTTP-008 recorded that the one file bounding every
- * request body had no direct test, and `docs/audit-repository.md` A12 moved the
+ * `docs/internal/audit-hono-http.md` HTTP-008 recorded that the one file bounding every
+ * request body had no direct test, and `docs/internal/audit-repository.md` A12 moved the
  * guard from `app.use('*', …)` into `middlewareFor`. That move is the riskiest of
  * the audit fixes: the cap is only worth anything while it runs **before** the
  * body is buffered, and getting that wrong reopens the reference project's
@@ -152,7 +152,7 @@ describe('the request-body guard', () => {
 	});
 
 	it('refuses a body that is not valid UTF-8, rather than answering 200 for it', async () => {
-		// `docs/audit-hono-http.md` HTTP-007, and the sharpest of its three consequences.
+		// `docs/internal/audit-hono-http.md` HTTP-007, and the sharpest of its three consequences.
 		// Non-fatal decoding substitutes U+FFFD without saying so, and `JSON.parse` succeeds
 		// on a string carrying replacement characters *inside a literal* — so a body of
 		// invalid bytes was accepted and answered with a note the caller never sent.

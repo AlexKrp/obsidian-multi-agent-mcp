@@ -1,7 +1,7 @@
 /**
  * Role credentials and the agent sessions opened from them.
  *
- * docs/credentials.md is the design. A person creates a **role** in settings, and only its hash
+ * docs/internal/credentials.md is the design. A person creates a **role** in settings, and only its hash
  * is saved. An agent exchanges it for a **session**, which lives in memory and is the only thing
  * that can touch the vault. A session is checked against its role on every request, so revoking
  * or expiring the role ends it without anything having to notify it.

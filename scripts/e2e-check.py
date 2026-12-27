@@ -457,7 +457,7 @@ def borrow(port: int) -> list[str]:
     failed: list[str] = []
     ids = ["templater-obsidian", "smart-connections"]
     if not load.evaluate(f"{json.dumps(ids)}.every((id)=>id in app.plugins.manifests)"):
-        print("skip semantic search and templates: install both plugins in the test vault, see docs/testing.md")
+        print("skip semantic search and templates: install both plugins in the test vault, see docs/internal/testing.md")
         return failed
     features = load.evaluate(f"{load.PLUGIN}.settings.features")
     on = load.evaluate("[...app.plugins.enabledPlugins]")

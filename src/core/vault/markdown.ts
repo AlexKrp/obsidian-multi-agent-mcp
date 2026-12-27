@@ -3,7 +3,7 @@
  *
  * ## Why this module exists at all
  *
- * `docs/concurrency.md`, "Snapshot consistency", states the guarantee this file
+ * `docs/internal/concurrency.md`, "Snapshot consistency", states the guarantee this file
  * implements:
  *
  * > Content and structure in a single response are derived from the same revision
@@ -767,7 +767,7 @@ export function sectionIsCertain(content: string, start: number, end: number): b
  * `tag` keeps the leading `#`, because that is the source spelling and
  * `TagCache.tag` keeps it too — so a parsed tag and a cached tag are directly
  * comparable without one of them being rewritten. `name` is the same tag without
- * the `#`, which is the form docs/api-contract.md's `/v1/note` example shows; the
+ * the `#`, which is the form docs/internal/api-contract.md's `/v1/note` example shows; the
  * response layer maps through it, and the divergence is recorded rather than
  * silently reconciled here.
  */

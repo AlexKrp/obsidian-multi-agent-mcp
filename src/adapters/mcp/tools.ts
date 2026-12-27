@@ -2,7 +2,7 @@
  * The MCP tools, generated from the app's own OpenAPI document.
  *
  * A tool's name is its route's `operationId`. Only the descriptions, and the parameter wording that
- * is wrong outside a URL, are written by hand. See docs/agent-tools.md.
+ * is wrong outside a URL, are written by hand. See docs/internal/agent-tools.md.
  */
 
 import type { Tool } from '@modelcontextprotocol/server';

@@ -1,4 +1,4 @@
-/** Plan, apply, and undo over HTTP: what docs/write-model.md promises an agent. */
+/** Plan, apply, and undo over HTTP: what docs/internal/write-model.md promises an agent. */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

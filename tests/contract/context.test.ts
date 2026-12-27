@@ -3,7 +3,7 @@
  *
  * ## What this file is for
  *
- * `docs/context-retrieval.md` names the failure this endpoint exists to prevent, and it is not about
+ * `docs/internal/context-retrieval.md` names the failure this endpoint exists to prevent, and it is not about
  * retrieval: it is **undeclared partiality**. A client assembling context itself stops when it hits
  * its own limit, and the caller cannot tell what was never fetched — so it reports a partial picture
  * as a complete one. Every test below is about whether the answer is honest about what it left out.
@@ -152,7 +152,7 @@ describe('POST /v1/context', () => {
 	});
 
 	it('reads the note once, so structure and content cannot come from different revisions', async () => {
-		// `docs/context-retrieval.md`, "Structure and content come from the same revision": an
+		// `docs/internal/context-retrieval.md`, "Structure and content come from the same revision": an
 		// agent that computes an edit against a structure that no longer matches the text is the
 		// failure this guarantees against. One read is how it is guaranteed.
 		const { app, mock } = contextApp();
@@ -197,7 +197,7 @@ describe('declared partiality', () => {
 	});
 
 	it('lists the same omissions at data.omitted and meta.omitted', async () => {
-		// Two places, one list, built once. `docs/context-retrieval.md` documents it at
+		// Two places, one list, built once. `docs/internal/context-retrieval.md` documents it at
 		// `data.omitted` because that is where a reader of the bundle looks; `meta.omitted` is where
 		// every other route in this API reports it. An agent reading either must get the same answer.
 		const { app } = contextApp();
@@ -268,7 +268,7 @@ describe('the context feature toggle', () => {
 		// **The case that only works because of `56a3c56`.** The feature gate lives in the
 		// assembler, not the chain, so the refusal happens on the handler's failure path — and
 		// Hono's `compose()` routes that path to `onError` without the route's middleware ever
-		// seeing it. Before the fix, this journal stayed empty and `docs/api-contract.md`'s "never
+		// seeing it. Before the fix, this journal stayed empty and `docs/internal/api-contract.md`'s "never
 		// an empty endpoint" was false.
 		const journal = new (await import('../../src/core/journal.js')).ChangeJournal();
 		const { app } = appWithMockVault(VAULT, { transport: TRANSPORT_ON, journal });
@@ -288,7 +288,7 @@ describe('the journal records both outcomes', () => {
 	/**
 	 * A **served** read is journalled too, under its own operation.
 	 *
-	 * `docs/context-retrieval.md` decides this explicitly: a served read is not
+	 * `docs/internal/context-retrieval.md` decides this explicitly: a served read is not
 	 * `request_rejected` (nothing was refused), not `write_planned`, and above all not
 	 * `write_applied`. The journal is the substrate `undo` is defined against, so an entry that
 	 * misdescribes what happened cannot be told apart from a real one afterwards.
@@ -505,7 +505,7 @@ describe('the declared schema', () => {
 /**
  * `/v1/context` narrows its frontmatter, as the note routes do.
  *
- * `docs/audit-repository.md` R-009: the assembler returns the raw YAML map and the route
+ * `docs/internal/audit-repository.md` R-009: the assembler returns the raw YAML map and the route
  * published it unchanged, so `!!omap` left as `{}`, a wrong value wearing the shape of a correct one.
  *
  * `appWithMockVault` directly rather than `contextApp`, because the fixture has to be the

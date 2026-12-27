@@ -3,7 +3,7 @@
  *
  * A tool call becomes a request to a second instance of the HTTP app, one that listens on nothing.
  * Validation, scopes, features, limits, the journal, and read counts are then the same code as
- * REST, not a copy. See docs/agent-tools.md.
+ * REST, not a copy. See docs/internal/agent-tools.md.
  */
 
 import { createHash } from 'node:crypto';

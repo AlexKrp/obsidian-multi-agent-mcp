@@ -227,7 +227,7 @@ answers `null` exactly as a missing file does, and nothing downstream distinguis
 them. Distinguishing them would need a second code that means "this exists, and it is
 not a note" — a distinction an agent cannot act on differently, since the only thing
 to do with a folder is to read a note inside it. The `search_vault` recovery hint
-points at the right place either way. (`docs/audit-obsidian-api.md` OBS-API-010.)
+points at the right place either way. (`docs/internal/audit-obsidian-api.md` OBS-API-010.)
 
 `PERMISSION_DENIED` names its remedy in human terms, because no API endpoint
 creates or widens a role credential:
@@ -356,7 +356,7 @@ walk is memory-only. Recorded rather than left for a reader to infer.
 the payload. The two are different quantities, so on a tight budget `returned_bytes`
 comes back larger than `requested_bytes`, by roughly one envelope.
 
-That is deliberate. `docs/audit-repository.md` R-006 found the number was previously the
+That is deliberate. `docs/internal/audit-repository.md` R-006 found the number was previously the
 sum of what each part was charged in isolation, so key names, braces, `warnings`,
 `omitted` and the rest of `meta` were free — it under-reported on 100% of responses by
 10–15%, silently, and in the direction that spends an agent's context window. An agent

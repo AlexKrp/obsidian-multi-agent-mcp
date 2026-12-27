@@ -4,7 +4,7 @@ An audit of `src/adapters/http/` against the two Hono skills (`.agent/skills/hon
 `.agent/skills/hono-jsx/SKILL.md`), Hono 4.13.12's actual source, and the architecture
 invariants `AGENTS.md` states.
 
-The companion audit, against the Obsidian TypeScript API, is `docs/audit-obsidian-api.md`.
+The companion audit, against the Obsidian TypeScript API, is `docs/internal/audit-obsidian-api.md`.
 
 ## Scope and method
 
@@ -67,7 +67,7 @@ POST /unknown, 20 KiB body, transport ON              -> 413 FILE_TOO_LARGE   (e
 ```
 
 This contradicts the check order that `src/adapters/http/middleware.ts:6` calls "the
-contract" and that `docs/credentials.md` fixes: *"Transport first, so a stale client pointed
+contract" and that `docs/internal/credentials.md` fixes: *"Transport first, so a stale client pointed
 at a disabled listener is told the listener is off instead of being handed a 401 it has no
 way to resolve."* Today the listener is told it is off — after the body has been buffered and
 parsed.
@@ -75,7 +75,7 @@ parsed.
 Phase 1 is anonymous, so nothing is exploitable now. Phase 3 replaces `anonymousAuthenticator`
 with a real credential store, and at that point an unauthenticated caller reaches a 16 KiB
 buffer plus a full `JSON.parse` per request with no rate limit in front of it, against an
-event loop that is the user's editor. That is the amplification `docs/concurrency.md` calls
+event loop that is the user's editor. That is the amplification `docs/internal/concurrency.md` calls
 "the anti-freeze guarantee", and the cap that is supposed to provide it is upstream of the
 first check.
 
@@ -112,7 +112,7 @@ cap, no bucket, and no yield.
 Under the swarm AGENTS.md calls the supported case — ten agents reading concurrently — this
 is the freeze. `note.ts:65` is honest about the absence of a 429 ("nothing here meters file
 reads yet"), which is why this is a finding about what ships rather than about a false claim.
-The honesty is real; the gap is against `docs/concurrency.md`, which puts the global bucket
+The honesty is real; the gap is against `docs/internal/concurrency.md`, which puts the global bucket
 at 10,000 reads precisely because the alternative is a stalled editor.
 
 **Fix.** Add `admitRead` to `search-runtime.ts` (or generalise `SearchAdmission` into a
@@ -134,7 +134,7 @@ that no caller can approach.
 This is not a broken contract — the ceiling is still the clamp that bounds internal work —
 but a published `default`/`ceiling` pair whose ceiling is unreachable is a knob that teaches
 an agent to tune something that does nothing. Either expose `?request_deadline_ms=` on the
-scan routes and pass it through, or state in `docs/concurrency.md` that the pair is an
+scan routes and pass it through, or state in `docs/internal/concurrency.md` that the pair is an
 internal clamp rather than a caller knob.
 
 ---
@@ -172,7 +172,7 @@ correlation — inherits the guessability.
 `content-type`; on a failure it is `content-type`, and conditionally `retry-after-ms` and
 `www-authenticate`.
 
-Every `GET /v1/note` body is vault content. `docs/security.md` models the token as the entire
+Every `GET /v1/note` body is vault content. `docs/internal/security.md` models the token as the entire
 boundary on loopback, and nothing here instructs any HTTP cache, client library, or the OS to
 keep a copy of that content out of its store. `Cache-Control: no-store` on both the success
 and `errorResponse` paths is one line each and closes it. `X-Content-Type-Options: nosniff`

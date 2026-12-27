@@ -3,7 +3,7 @@
  *
  * The only route that takes a role credential, and the only thing one can do. The session gets
  * the role's scopes and cannot ask for more, so this grants nothing a person did not already
- * grant. See docs/credentials.md, "How a session opens".
+ * grant. See docs/internal/credentials.md, "How a session opens".
  */
 
 import { createRoute, z } from '@hono/zod-openapi';

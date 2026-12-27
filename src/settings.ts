@@ -134,7 +134,7 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 	/**
 	 * Persist a control's new value.
 	 *
-	 * The three transport controls do not simply save: they **rebind**. docs/transport.md's hot
+	 * The three transport controls do not simply save: they **rebind**. docs/internal/transport.md's hot
 	 * application rule means a change takes effect immediately, so a host or port edit that only
 	 * persisted would leave the API listening on the old address — a settings UI that lies about
 	 * where the server is. `applyTransportSettings` stops the old listener first, or the new bind

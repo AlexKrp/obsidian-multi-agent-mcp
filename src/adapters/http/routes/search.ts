@@ -8,17 +8,17 @@
  * nothing in this build is gated on it: an agent that wants to search this vault needs no plugin, no
  * toggle, and no index.
  *
- * `docs/search.md` originally specified a third route, `/v1/search/semantic`, declared and gated so
+ * `docs/internal/search.md` originally specified a third route, `/v1/search/semantic`, declared and gated so
  * an agent asking for semantic search would be told it was unavailable rather than inferring it from
- * a 404. That route is **not** in v1, and `docs/search.md`, `docs/api-contract.md`, and
- * `docs/roadmap.md` have been corrected to match. The reasoning is worth keeping, because it is the
+ * a 404. That route is **not** in v1, and `docs/internal/search.md`, `docs/internal/api-contract.md`, and
+ * `docs/internal/roadmap.md` have been corrected to match. The reasoning is worth keeping, because it is the
  * reason this is a decision and not an oversight: a declared-but-unreachable endpoint is a promise
  * this build cannot keep, and publishing one costs an agent a round trip to learn something
  * `/v1/capabilities` could have told it outright — or would have told it, had the feature existed.
  *
  * ## Why split by path, restated because it is the load-bearing decision
  *
- * `docs/search.md` rejected a single `POST /v1/search` with a `mode` parameter defaulting to
+ * `docs/internal/search.md` rejected a single `POST /v1/search` with a `mode` parameter defaulting to
  * `semantic`: "the default is the one that is usually unavailable, so the most common call fails, and
  * a single `mode` enum conflates two unrelated axes". Two URLs make the guarantee structural rather
  * than conventional. It also keeps working when a third mode arrives: adding a path is additive to
@@ -88,7 +88,7 @@ import {
  *
  * ## Why this is bounded at all
  *
- * `docs/audit-repository.md` R-002: `matchesTags` is `requested.every(tag =>
+ * `docs/internal/audit-repository.md` R-002: `matchesTags` is `requested.every(tag =>
  * cached.tags.some(…))`, so the pre-filter's work is *files × requested × cached tags*.
  * With the body ceiling alone, roughly 2,000 tags fit in a request, which on a
  * 5,000-note vault is five million string comparisons on the editor's event loop for one
@@ -441,7 +441,7 @@ function coreProvenance(mode: 'text' | 'metadata'): {
  * `chargeEnvelope` is what `successContent` applies, applied here too: this body is assembled
  * by hand so the two provenance blocks can ride along, and a response that skipped the charge
  * would be the one route family reporting a byte count it did not measure
- * (`docs/audit-repository.md` R-006).
+ * (`docs/internal/audit-repository.md` R-006).
  */
 function searchBody(input: {
 	readonly requestId: string;

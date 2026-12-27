@@ -5,7 +5,7 @@
  *
  * These are the first `POST` routes in the repository, so most of what follows is not about search
  * at all — it is about the body handling that had no implementation until now because there was
- * nothing to implement it for. `docs/security.md` requires a strict content type and a real body
+ * nothing to implement it for. `docs/internal/security.md` requires a strict content type and a real body
  * cap, and names the reference project's 256 MiB catch-all parser as the thing to avoid. Both are
  * asserted here because neither has an existing test to inherit.
  *
@@ -245,7 +245,7 @@ describe('request body handling', () => {
 		expect(response.status).toBe(400);
 		const text = JSON.stringify(await response.json());
 		expect(text).toContain('INVALID_ARGUMENT');
-		// A parse error quotes the offending text. docs/security.md forbids putting caller content
+		// A parse error quotes the offending text. docs/internal/security.md forbids putting caller content
 		// in a response, so the marker must not survive.
 		expect(text).not.toContain('SECRET_MARKER');
 	});
@@ -325,7 +325,7 @@ describe('POST /v1/search/text', () => {
 	// too many bytes was told to fix a parameter that was perfectly well formed. It
 	// survived because this test asserted the code and stopped there. One
 	// declaration now backs all three routes; asserting the remedy on more than one
-	// of them is what keeps it that way. See `docs/phase-1-issues.md`, F1.
+	// of them is what keeps it that way. See `docs/internal/phase-1-issues.md`, F1.
 	it('names the same remedy for an over-ceiling budget as every other route', async () => {
 		const app = appOver(VAULT);
 		const response = await app.request(
@@ -534,7 +534,7 @@ describe('GET /v1/search/status', () => {
 
 describe('the provenance schema', () => {
 	it('cannot describe a response with no provider, which is the whole rule', () => {
-		// `docs/search.md`'s central rule is that lexical results are never presented as semantic.
+		// `docs/internal/search.md`'s central rule is that lexical results are never presented as semantic.
 		// The only way a caller can honour that without parsing prose is a required closed set — so
 		// a body that omits it must not validate.
 		expect(searchBlockSchema.safeParse({}).success).toBe(false);
@@ -597,7 +597,7 @@ describe('the provenance schema', () => {
 /**
  * `request_deadline_ms` is a knob a caller can move.
  *
- * `docs/audit-hono-http.md` HTTP-003: `/v1/capabilities` advertised a
+ * `docs/internal/audit-hono-http.md` HTTP-003: `/v1/capabilities` advertised a
  * `request_deadline_ms` `default`/`ceiling` pair that nothing set, so every request took the
  * default branch — and A16's pre-filter stop, which observes `stopReason()`, could never see
  * a deadline at all. The fix is one registration field; this is what proves it took.

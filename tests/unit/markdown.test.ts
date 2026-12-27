@@ -11,7 +11,7 @@ import {
 } from '../../src/core/vault/markdown.js';
 
 /**
- * The module under test implements the snapshot guarantee from docs/concurrency.md:
+ * The module under test implements the snapshot guarantee from docs/internal/concurrency.md:
  * structure parsed from the bytes a response returns, never from the metadata cache.
  * These cases follow the module's own documented contract. Where a documented rule and
  * an observed result disagree, that is a finding about the module, not a threshold to

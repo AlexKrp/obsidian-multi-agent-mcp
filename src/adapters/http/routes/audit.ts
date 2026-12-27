@@ -3,7 +3,7 @@
  *
  * ## The endpoint that must never be empty
  *
- * docs/api-contract.md: "It is core and is populated from the first release — at minimum
+ * docs/internal/api-contract.md: "It is core and is populated from the first release — at minimum
  * with authentication failures and denied operations, so it is never an empty endpoint."
  * Phase 1 has no write surface, so there is no *successful* change to record; what is
  * recorded is every **refused** request, observed by the check chain.
@@ -15,8 +15,8 @@
  * `ChangeJournal.query` returns **newest first** and pages *backwards*: `afterSequence` is
  * an exclusive lower bound and the next page is everything strictly older than the entry
  * the current page ended at. `src/core/journal.ts` argues why that is the only direction in
- * which the cursor is exclusive and gapless at once. Neither docs/concurrency.md nor
- * docs/api-contract.md states an order, so this route adopts core's rather than
+ * which the cursor is exclusive and gapless at once. Neither docs/internal/concurrency.md nor
+ * docs/internal/api-contract.md states an order, so this route adopts core's rather than
  * re-deciding it; a second ordering in the adapter would be exactly the divergence
  * AGENTS.md's architecture invariants forbid.
  *
@@ -106,7 +106,7 @@ import { guardFor, routeRequirement, type RouteMount } from './mount.js';
 /**
  * One journal entry, on the wire.
  *
- * ## Why it is not `docs/credentials.md`'s example verbatim — REPORTED
+ * ## Why it is not `docs/internal/credentials.md`'s example verbatim — REPORTED
  *
  * The worked example in that document spells the fields `seq`, `ts`, `actor_id`,
  * `credential_label`, `client_id`, `session_id`, `idempotency_key`, `request_id`,
@@ -118,7 +118,7 @@ import { guardFor, routeRequirement, type RouteMount } from './mount.js';
  * This route publishes **core's** names, because a route that reshaped core's entry on the
  * wire would produce a second vocabulary for one thing, and the MCP adapter would have no
  * way to know which is the contract. The document and the code therefore disagree, and the
- * orchestrator should correct `docs/credentials.md`'s example. Naming the divergence here
+ * orchestrator should correct `docs/internal/credentials.md`'s example. Naming the divergence here
  * is the honest alternative to publishing a field set nothing in the codebase produces.
  *
  * `detail` is where the request-level facts live: `request_id`, `method`, `request_path`,
@@ -260,13 +260,13 @@ type WireEntry = {
  *
  * ## Only the actor block is renamed, and that is deliberate
  *
- * docs/concurrency.md, docs/open-decisions.md, and docs/credentials.md all name the field
+ * docs/internal/concurrency.md, docs/internal/open-decisions.md, and docs/internal/credentials.md all name the field
  * **`actor_id`** — it is the field `Revocation` and `undo` depend on — so the wire spells it
  * that way. `client_id` and `session_id` follow from the same sentence. Everything else keeps
  * core's name: `sequence` and `at` rather than the example's `seq` and `ts`, because those
  * names appear in exactly one worked example of a *Phase 4* entry and renaming two fields to
  * match an illustrative snippet would mean the adapter and core could not be compared by eye.
- * **The residual divergence is reported**: `docs/credentials.md`'s example should be corrected
+ * **The residual divergence is reported**: `docs/internal/credentials.md`'s example should be corrected
  * to `sequence` and `at`, or core should adopt `seq` and `ts`; one of the two is wrong and
  * neither is this task's to change.
  *
@@ -320,7 +320,7 @@ const DISCARDED_LOCATOR = '(journal retention bound)';
  * `task contract:check` will accept any scope in the canonical list.**
  *
  * A credential holding this scope sees every entry, including other credentials'. That is
- * what an audit trail is for, and docs/credentials.md's "Credential-label disclosure"
+ * what an audit trail is for, and docs/internal/credentials.md's "Credential-label disclosure"
  * already records credential labels as visible to peers as a deliberate disclosure.
  */
 export const route = createRoute({
@@ -476,7 +476,7 @@ function assemblePage(
  *
  * ## Only `max_response_bytes` has one — REPORTED as a deliberate non-invention
  *
- * `docs/api-contract.md` groups `max_response_bytes` and `max_results` under this code, and
+ * `docs/internal/api-contract.md` groups `max_response_bytes` and `max_results` under this code, and
  * `errors.ts` names both. There is no published ceiling for `max_results` anywhere:
  * `src/core/limits.ts` publishes `max_files_per_request` (files *read*, which this route reads
  * none of) and `max_bytes_per_response`. Declaring a ceiling for `max_results` here would invent a

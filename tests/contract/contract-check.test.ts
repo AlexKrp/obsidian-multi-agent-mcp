@@ -1005,8 +1005,8 @@ describe('check 5: every scope exists in the canonical list', () => {
 
 	/* -- the canonical list is the documented one ------------------------- */
 
-	it('mirrors docs/credentials.md exactly, in order', () => {
-		// The same arrangement `ERROR_CODES` has with docs/api-contract.md, for the
+	it('mirrors docs/internal/credentials.md exactly, in order', () => {
+		// The same arrangement `ERROR_CODES` has with docs/internal/api-contract.md, for the
 		// same reason: the doc was once ahead of the code and nothing failed. A
 		// canonical list that drifts from the document it claims to encode is a
 		// second source of truth wearing the first one's name.
@@ -1026,7 +1026,7 @@ describe('check 5: every scope exists in the canonical list', () => {
 });
 
 /**
- * The fenced block under "Scopes" in docs/credentials.md.
+ * The fenced block under "Scopes" in docs/internal/credentials.md.
  *
  * Parsed the way `tests/unit/error-codes.test.ts` parses the error-code block, and
  * with the same two concessions to a maintainer's formatting: the fence may be
@@ -1038,12 +1038,12 @@ describe('check 5: every scope exists in the canonical list', () => {
  * registry agrees with it.
  */
 function documentedScopes(): readonly string[] {
-	const source = readFileSync(join(REPO_ROOT, 'docs', 'credentials.md'), 'utf8');
+	const source = readFileSync(join(REPO_ROOT, 'docs', 'internal', 'credentials.md'), 'utf8');
 	const heading = /^#{2,3}[ \t]+Scopes[ \t]*\r?\n([\s\S]*?)(?=^#{1,3}[ \t])/m.exec(source);
 	const fence = heading?.[1] === undefined ? null : /```(?:text|txt)?[ \t]*\r?\n([\s\S]*?)```/.exec(heading[1]);
 	if (fence === null || fence[1] === undefined) {
 		throw new Error(
-			'docs/credentials.md no longer has a "Scopes" heading containing a ```text fence of ' +
+			'docs/internal/credentials.md no longer has a "Scopes" heading containing a ```text fence of ' +
 				'scopes. A canonical list that no longer mirrors its document is a second source of ' +
 				'truth, so update src/core/auth/scopes.ts and this test in the same change.',
 		);

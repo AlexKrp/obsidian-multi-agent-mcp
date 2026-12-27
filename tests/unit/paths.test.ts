@@ -333,7 +333,7 @@ describe('normalizeVaultPath — refused paths', () => {
 /**
  * The refusal must survive the normaliser that erases its evidence.
  *
- * `docs/audit-obsidian-api.md` OBS-API-001: production passes Obsidian's own
+ * `docs/internal/audit-obsidian-api.md` OBS-API-001: production passes Obsidian's own
  * `normalizePath`, which "removes leading and trailing forward and backward
  * slashes". Every test above injects `nfcNormalise`, which does **not** strip them —
  * so `/Projects/Alpha.md` still looked rooted, every refusal test passed, and the
@@ -441,7 +441,7 @@ describe('toPosixPath — parity with the documented Obsidian behaviour', () => 
 	 * The Unicode rows rest on the documented "handles non-breaking spaces,
 	 * normalizes unicode", which does not name a normalisation *form*. NFC was
 	 * chosen on external evidence rather than by preference — see
-	 * docs/open-decisions.md, "Path normalisation form". In short: Obsidian's
+	 * docs/internal/open-decisions.md, "Path normalisation form". In short: Obsidian's
 	 * own vault listing is NFC-normalised even when the underlying filesystem
 	 * hands back NFD, and NFC is the form Unicode and the W3C recommend for
 	 * anything compared for identity. If that ever changes, these rows move

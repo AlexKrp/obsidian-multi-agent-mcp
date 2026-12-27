@@ -138,7 +138,7 @@ describe('shape and freshness', () => {
 	});
 
 	it('is not cached, so enabling a plugin mid-session is reflected', () => {
-		// docs/transport.md's hot-application rule applies to dependencies as much as to
+		// docs/internal/transport.md's hot-application rule applies to dependencies as much as to
 		// toggles. A cached probe is a lie with a timestamp on it.
 		const probe = probeFor(appWith([], { dataview: loadedPlugin() }));
 		expect(probe.status()['dataview']).toBe(false);

@@ -13,7 +13,7 @@
  * this file also asserts the boundary: cache-derived for backlinks, bytes-derived for what this note
  * points at. One route, two provenances, neither pretending to be the other.
  *
- * ## The four cases docs/testing.md cannot ask for
+ * ## The four cases docs/internal/testing.md cannot ask for
  *
  * | Property | Case |
  * | --- | --- |
@@ -439,7 +439,7 @@ describe('GET /v1/note/links', () => {
 		expect(body.meta.next_cursor).toBeDefined();
 		// Not `toBeLessThanOrEqual(60)`: `max_response_bytes` bounds the *payload*, and this
 		// number is the whole response including the envelope that reports it. What it must be
-		// is the truth — `docs/audit-repository.md` R-006, and the omission above is the
+		// is the truth — `docs/internal/audit-repository.md` R-006, and the omission above is the
 		// evidence that the ceiling did bound the payload.
 		expect(body.meta.returned_bytes).toBe(bytes);
 	});
@@ -683,7 +683,7 @@ describe('GET /v1/note/links', () => {
 		await readSuccess(await app.request(ask(ROADMAP, '&direction=both')));
 		expect(journal.length).toBe(0);
 
-		// `docs/concurrency.md` meters file reads, so a 404 for a path nobody committed is one
+		// `docs/internal/concurrency.md` meters file reads, so a 404 for a path nobody committed is one
 		// metadata lookup and zero bytes of content.
 		await readFailure(await app.request(ask('Projects/Gone.md')), 404, 'NOTE_NOT_FOUND');
 		expect(mock.reads.total).toBe(1);

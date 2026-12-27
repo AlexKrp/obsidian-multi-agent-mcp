@@ -27,7 +27,7 @@
  *
  * Three notes look identical if all you return is an empty map: one with no `---` block, one with
  * an empty block, and one whose block could not be parsed. They are not the same note, and
- * `docs/write-model.md`'s `set_properties` behaves differently against each. So this route reports
+ * `docs/internal/write-model.md`'s `set_properties` behaves differently against each. So this route reports
  * whether a block was present and, when it could not be read, why —
  * `readProperties` yields salvaged top-level scalars plus a `unparseable` warning rather than
  * discarding a block the agent was trying to read, which is the same trade `markdown.ts` makes.
@@ -165,7 +165,7 @@ export function registerNoteProperties(mount: RouteMount, services: ResolvedAppS
 			const caller = c.get('caller');
 
 			// Admission before any vault access, so a refused request costs one in-flight
-			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
+			// slot rather than a link-graph copy. See `docs/internal/audit-hono-http.md` HTTP-002.
 			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
 			try {
 				const query = c.req.valid('query');

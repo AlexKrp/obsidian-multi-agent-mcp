@@ -14,7 +14,7 @@
  * `contentAfterFirstRead`. Two requests therefore observe two revisions, which lets the test prove
  * both halves of the guarantee — content matches properties, and neither matches the cache.
  *
- * ## docs/testing.md's contract list, applied to this route
+ * ## docs/internal/testing.md's contract list, applied to this route
  *
  * | Requirement | Where it is proved |
  * | --- | --- |
@@ -140,7 +140,7 @@ describe('GET /v1/note', () => {
 	});
 
 	it('answers what this note is in one call', async () => {
-		// docs/api-contract.md: content, revision, properties, tags, headings, and link counts in
+		// docs/internal/api-contract.md: content, revision, properties, tags, headings, and link counts in
 		// one round trip. Six fields, so a caller never has to assemble a note from sub-resources.
 		const { app } = appWithMockVault(vault());
 
@@ -228,7 +228,7 @@ describe('GET /v1/note', () => {
 				action: 'correct_request_parameters',
 				parameters: { parameter: 'include', accepted: ['metadata'] },
 			});
-			// The rejected value is not echoed: docs/security.md forbids replaying a caller-supplied
+			// The rejected value is not echoed: docs/internal/security.md forbids replaying a caller-supplied
 			// string back, and it tells the agent nothing it does not already know.
 			expect(JSON.stringify(body)).not.toContain('everything');
 		}
@@ -263,7 +263,7 @@ describe('GET /v1/note', () => {
 		expect(body.meta.budget?.requested_bytes).toBe(200);
 		// Not `toBeLessThanOrEqual(200)`: `max_response_bytes` bounds the *payload*, and this
 		// number is the whole response including the envelope that reports it. What it must be
-		// is the truth — `docs/audit-repository.md` R-006, and the omission above is the
+		// is the truth — `docs/internal/audit-repository.md` R-006, and the omission above is the
 		// evidence that the ceiling did bound the payload.
 		expect(body.meta.returned_bytes).toBe(bytes);
 	});
@@ -444,7 +444,7 @@ describe('GET /v1/note', () => {
 	});
 
 	it('records no journal entry for a request it served', async () => {
-		// The journal records refusals, not successes — `docs/api-contract.md` asks for "at minimum
+		// The journal records refusals, not successes — `docs/internal/api-contract.md` asks for "at minimum
 		// authentication failures and denied operations". A read that worked leaves no trace, so an
 		// audit reader is not sent looking for a change that never happened.
 		const identity: CallerIdentity = {
@@ -464,7 +464,7 @@ describe('GET /v1/note', () => {
 	});
 
 	it('never charges a file read for a note that is not there', async () => {
-		// `docs/concurrency.md` meters file reads. A 404 for a path nobody committed is one
+		// `docs/internal/concurrency.md` meters file reads. A 404 for a path nobody committed is one
 		// metadata lookup, not a byte of content, so the read budget stays untouched.
 		const { app, mock } = appWithMockVault(vault());
 

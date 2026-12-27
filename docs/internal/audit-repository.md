@@ -4,8 +4,8 @@ A whole-repository review of the Phase 1 build: bugs, risk, scale, untested risk
 logic, and leanness, in that order. This is the third audit and the first one
 whose subject is the repository rather than a single surface.
 
-The two companions are `docs/audit-hono-http.md` (`src/adapters/http/`) and
-`docs/audit-obsidian-api.md` (the Obsidian API surface). **This document does not
+The two companions are `docs/internal/audit-hono-http.md` (`src/adapters/http/`) and
+`docs/internal/audit-obsidian-api.md` (the Obsidian API surface). **This document does not
 repeat them.** Where an independent pass here reached a conclusion a companion had
 already recorded, the finding is listed under
 [Already recorded](#already-recorded-not-restated) with the companion's id and not
@@ -19,7 +19,7 @@ argued again. Everything with an `R-` id below is new.
 | Audited | all 63 files under `src/`, all 22 under `scripts/`, `Taskfile.yml`, `esbuild.config.mjs`, the build and gate configuration, and the 41 test files under `tests/` |
 | Load assumed | one person and one Obsidian window, against a design target of ten agent processes on the same loopback port at once, competing with the user's typing for one event loop |
 | Method | static reading of every implementation, cross-checked by grep over `src/`, `tests/`, `scripts/`, `tools/` and the generated `api/openapi.json`. No build, no test run, no coverage report. |
-| Not audited | third-party plugin internals (Smart Connections, Templater, Dataview), the TLS path, and any Obsidian API correctness — the last is `docs/audit-obsidian-api.md` |
+| Not audited | third-party plugin internals (Smart Connections, Templater, Dataview), the TLS path, and any Obsidian API correctness — the last is `docs/internal/audit-obsidian-api.md` |
 
 **A note on method, because it bounds every claim here.** Nothing was executed.
 Each finding states the mechanism read from source and the request that triggers
@@ -472,12 +472,12 @@ live.
 
 | Companion finding | Also true of | Note |
 |---|---|---|
-| `docs/audit-hono-http.md` HTTP-001 | body guard ahead of the check chain | `src/adapters/http/app.ts:334` tries to journal through `reportHandlerFailure`, which is only set downstream at `middleware.ts:820` — so body-guard refusals are unjournalled. The comment at `app.ts:328-330` asserts the opposite. |
-| `docs/audit-hono-http.md` HTTP-002 | no admission on the note-read routes | Six routes, not five: `revision` and `audit` also take none. |
-| `docs/audit-hono-http.md` HTTP-004 | `Math.random()` request ids | `src/main.ts:323` overrides the correct `crypto.randomUUID()` at `src/adapters/http/middleware.ts:250`. |
-| `docs/audit-hono-http.md` HTTP-003 | `request_deadline_ms` unreachable | Compounds R-002: the pre-filter runs before the scan loop that would have observed it. |
-| `docs/audit-obsidian-api.md` OBS-API-006 | whole link graph copied per request | `src/core/vault/ports.ts:225` and `:263`, reached from `src/integrations/obsidian-vault.ts:332`. Unbudgeted and, per HTTP-002, unadmitted. |
-| `docs/audit-obsidian-api.md` OBS-API-005 | the Obsidian search adapter unreachable | **Resolved** — the 108 lines had no importer in `src/`, `tests/`, `tools/` or `scripts/`, only doc comments, and are now deleted with every pointer repaired. |
+| `docs/internal/audit-hono-http.md` HTTP-001 | body guard ahead of the check chain | `src/adapters/http/app.ts:334` tries to journal through `reportHandlerFailure`, which is only set downstream at `middleware.ts:820` — so body-guard refusals are unjournalled. The comment at `app.ts:328-330` asserts the opposite. |
+| `docs/internal/audit-hono-http.md` HTTP-002 | no admission on the note-read routes | Six routes, not five: `revision` and `audit` also take none. |
+| `docs/internal/audit-hono-http.md` HTTP-004 | `Math.random()` request ids | `src/main.ts:323` overrides the correct `crypto.randomUUID()` at `src/adapters/http/middleware.ts:250`. |
+| `docs/internal/audit-hono-http.md` HTTP-003 | `request_deadline_ms` unreachable | Compounds R-002: the pre-filter runs before the scan loop that would have observed it. |
+| `docs/internal/audit-obsidian-api.md` OBS-API-006 | whole link graph copied per request | `src/core/vault/ports.ts:225` and `:263`, reached from `src/integrations/obsidian-vault.ts:332`. Unbudgeted and, per HTTP-002, unadmitted. |
+| `docs/internal/audit-obsidian-api.md` OBS-API-005 | the Obsidian search adapter unreachable | **Resolved** — the 108 lines had no importer in `src/`, `tests/`, `tools/` or `scripts/`, only doc comments, and are now deleted with every pointer repaired. |
 
 ---
 

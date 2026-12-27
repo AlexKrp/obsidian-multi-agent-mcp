@@ -5,7 +5,7 @@
  * durable contract; priority 2 is token safety, where every byte returned is
  * spent from an agent's context window. Item counts are a proxy, bytes are the
  * honest unit, so both are accepted, both are tracked, and a response reports
- * what each one cost. See AGENTS.md, "Two priorities", and docs/api-contract.md,
+ * what each one cost. See AGENTS.md, "Two priorities", and docs/internal/api-contract.md,
  * "Pagination, limits, and truncation".
  *
  * `OMISSION_REASONS` is the most load-bearing declaration here. An agent that
@@ -128,7 +128,7 @@ export function requireAcceptableByteBudget(requested: number): void {
 /**
  * Every reason an item may be missing from a response.
  *
- * Closed union: exactly the nine values documented in docs/api-contract.md.
+ * Closed union: exactly the nine values documented in docs/internal/api-contract.md.
  * Adding one is a contract change, not an implementation detail, and must be
  * documented in the same change.
  */
@@ -333,7 +333,7 @@ export function spend(budget: Budget, bytes: number, items = 1): Budget {
  * What the response reports back: what was requested and what was returned, for
  * both units.
  *
- * This is the `meta.budget` shape in docs/context-retrieval.md, so it is defined
+ * This is the `meta.budget` shape in docs/internal/context-retrieval.md, so it is defined
  * here once rather than re-declared per endpoint. A caller that can see what it
  * spent can throttle itself instead of discovering the limit by hitting it.
  */

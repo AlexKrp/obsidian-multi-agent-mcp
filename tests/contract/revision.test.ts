@@ -14,7 +14,7 @@
  * "A revision is a content hash, not a timestamp." The fixture returns different bytes on its second
  * read while `mtime` and `size` stay exactly where they were — so a probe that reported either of
  * those as the revision would return the same answer twice, and the test asserts it does not. That is
- * the difference docs/concurrency.md calls "a correctness bug, not a caching nuance": an agent that
+ * the difference docs/internal/concurrency.md calls "a correctness bug, not a caching nuance": an agent that
  * writes back a revision the file never changed gets a conflict it cannot explain.
  */
 
@@ -108,7 +108,7 @@ describe('GET /v1/revision', () => {
 	});
 
 	it('re-derives the revision from the bytes on every request, so read-your-writes holds', async () => {
-		// `docs/concurrency.md`: "the cache is eventually consistent, and an agent must see its own
+		// `docs/internal/concurrency.md`: "the cache is eventually consistent, and an agent must see its own
 		// writes. A read-your-writes failure is a correctness bug." Here `mtime` and `size` are
 		// *unchanged* across both reads while the content differs, which is exactly the shape of a
 		// cache that has not caught up — and exactly what a revision must not be.
@@ -185,7 +185,7 @@ describe('GET /v1/revision', () => {
 		);
 
 		expect(body.error.recovery).toMatchObject({ action: 'enable_transport' });
-		// The refusal came *before* authentication, which is the check order docs/credentials.md
+		// The refusal came *before* authentication, which is the check order docs/internal/credentials.md
 		// fixes; the anonymous caller is therefore the identity in the journal, not a real one.
 		expect(ANONYMOUS_CALLER.tier).toBeNull();
 	});

@@ -15,7 +15,7 @@
  *
  * ## The snapshot guarantee, and where it is enforced
  *
- * docs/concurrency.md, "Snapshot consistency":
+ * docs/internal/concurrency.md, "Snapshot consistency":
  *
  * > Content and structure in a single response are derived from the same revision of the file.
  *
@@ -38,8 +38,8 @@
  * ## The one thing that *is* cache-backed, and how it says so
  *
  * `linkCountsFor` uses `StructureReader.linkSnapshot()`, which is cache-backed and therefore
- * eventually consistent. That is permitted by docs/concurrency.md — "The cache serves
- * pre-filtering and graph queries" — and it is exactly the thing docs/api-contract.md's snapshot
+ * eventually consistent. That is permitted by docs/internal/concurrency.md — "The cache serves
+ * pre-filtering and graph queries" — and it is exactly the thing docs/internal/api-contract.md's snapshot
  * blockquote is about when it says structure is "parsed from the returned bytes, never from the
  * eventually-consistent metadata cache". So the two are kept apart and the boundary is published:
  * the `links` block carries `source: "metadata_cache"`, and nothing else in any of these four
@@ -108,7 +108,7 @@ import { readonlyArray } from '../schema.js';
  * `details.reason: "empty"`. A `.min(1)` here would collapse the two into one `INVALID_ARGUMENT`
  * and throw away the more specific of the two answers.
  *
- * A query value, never a path segment: docs/api-contract.md, "Addressing vault paths". The path
+ * A query value, never a path segment: docs/internal/api-contract.md, "Addressing vault paths". The path
  * is validated by `resolveNotePath` below, which is the only way any of these routes may learn
  * what the caller asked for.
  */
@@ -125,7 +125,7 @@ export const pathQueryField = z.string().openapi({
  * `maxBytesQueryField` there, and `maxResultsQueryField` below for the one parameter that is *not*
  * a twin of anything in that module.
  *
- * `docs/audit-hono-http.md` HTTP-009: this pointer named `maxItemsQueryField`, which exists
+ * `docs/internal/audit-hono-http.md` HTTP-009: this pointer named `maxItemsQueryField`, which exists
  * nowhere in `src/` or `tests/`. The export three lines below is `maxResultsQueryField`; a
  * reader following the old name found nothing.
  */
@@ -144,7 +144,7 @@ export const pathQueryField = z.string().openapi({
  * The default is `max_link_rows_walked`, because on `GET /v1/note` this budget pays for the
  * inbound walk. It is deliberately *not* `max_files_per_request`: the walk reads no files.
  * `max_results` has no published ceiling, and the byte ceiling bounds the response either way.
- * See [phase-1-issues.md](../../../docs/phase-1-issues.md) F13.
+ * See [phase-1-issues.md](../../../docs/internal/phase-1-issues.md) F13.
  *
  * ## What it used to do as well
  *
@@ -161,7 +161,7 @@ export const maxResultsQueryField = z.coerce
 	.default(MAX_LINK_ROWS_WALKED)
 	.openapi({
 		description:
-			// `docs/audit-repository.md` R-012. It used to read "ceiling on the items one
+			// `docs/internal/audit-repository.md` R-012. It used to read "ceiling on the items one
 			// response may carry", which on these four routes bounds nothing that is returned:
 			// `offer` charges `items: 0` deliberately, because a field of a note is not one of
 			// the results a `max_results` ceiling is about. So `meta.budget.returned_items` is
@@ -246,7 +246,7 @@ export function resolveNotePath(raw: unknown, normalise: PathNormaliser, operati
  *
  * ## One member, because one is documented — REPORTED rather than widened
  *
- * docs/api-contract.md, "Note reads", names exactly one value for this parameter: "`?include=`
+ * docs/internal/api-contract.md, "Note reads", names exactly one value for this parameter: "`?include=`
  * lets a caller ask for less, which matters when skimming hundreds of notes. `?include=metadata`
  * returns properties, tags, headings, and link counts with no body." Nothing states a second, so
  * this list does not invent one. Widening it later is additive: the value a caller already sends
@@ -254,7 +254,7 @@ export function resolveNotePath(raw: unknown, normalise: PathNormaliser, operati
  *
  * It is deliberately **not** the `include` of `POST /v1/context`, which is a different parameter
  * with a different vocabulary (`content`, `properties`, `headings`, `links`, `neighbours`,
- * `similar`; docs/context-retrieval.md). Two `include`s with one name and two sets would make
+ * `similar`; docs/internal/context-retrieval.md). Two `include`s with one name and two sets would make
  * `metadata` mean two things.
  */
 export const NOTE_INCLUDE_VALUES = ['metadata'] as const;
@@ -283,7 +283,7 @@ function isNoteInclude(value: string): value is NoteInclude {
  * rather than an enum; the description below states the accepted set, and the error states it
  * again.
  *
- * **The rejected value is not echoed.** It is caller-supplied and unbounded, and docs/security.md
+ * **The rejected value is not echoed.** It is caller-supplied and unbounded, and docs/internal/security.md
  * forbids replaying one back into whichever transcript or log the response lands in — while
  * telling the agent nothing it does not already know, since it sent the value.
  */
@@ -348,13 +348,13 @@ export interface NoteSnapshot {
  * ## The ordering, and why it is this way round
  *
  * `getFile` first, then `read`. A file that does not exist is answered `NOTE_NOT_FOUND` **without
- * charging a read** — `docs/concurrency.md` meters file reads, and a 404 for a path nobody
+ * charging a read** — `docs/internal/concurrency.md` meters file reads, and a 404 for a path nobody
  * committed should not cost the same as a 404 for a note that was deleted between two calls.
  * It also means the common absence costs one metadata lookup and zero bytes.
  *
  * A read that fails after the lookup is not caught here. `VaultReader.read` documents that it
  * throws `NOTE_NOT_FOUND` for a missing path and `INTERNAL_ERROR` for any other failure — already
- * reduced to our own codes by the adapter, because docs/security.md forbids a third-party message
+ * reduced to our own codes by the adapter, because docs/internal/security.md forbids a third-party message
  * crossing the boundary — so `reduceToApiError` in `errors.ts` does the right thing with whatever
  * arrives. A `try`/`catch` here could only add a second reduction to disagree with that one.
  */
@@ -426,7 +426,7 @@ export async function revisionProbeOf(ports: VaultPorts, path: string): Promise<
  *
  * REPORTED: this was one of **three** copies of the check, and the other two are
  * gone. All of them now live in `src/core/budget.ts` as
- * `requireAcceptableByteBudget`. See `docs/phase-1-issues.md`, F1.
+ * `requireAcceptableByteBudget`. See `docs/internal/phase-1-issues.md`, F1.
  */
 
 /**
@@ -771,7 +771,7 @@ export function headingsOf(parsed: ParsedNote): readonly NoteHeading[] {
 /**
  * Distinct inline tag names, in first-appearance order.
  *
- * **`name`, not `tag`:** the field carries no `#`. docs/api-contract.md's `GET /v1/note` example
+ * **`name`, not `tag`:** the field carries no `#`. docs/internal/api-contract.md's `GET /v1/note` example
  * shows `"tags": ["project/obsidian"]`, and `markdown.ts` records that `InlineTag.name` "is the
  * form the response layer maps through".
  *
@@ -818,8 +818,8 @@ export const frontMatterWarningSchema = z.enum(FRONT_MATTER_WARNINGS).openapi('F
  * `source` is a literal rather than a string so the provenance travels **in the contract** rather
  * than in a note: this block is the only part of any of these four responses that is not derived
  * from the bytes, and an agent that is owed a snapshot guarantee has to be able to see which part
- * of a response the guarantee covers. docs/concurrency.md accepts the cache for graph queries
- * precisely because "the whole-vault view is the point"; `docs/api-contract.md`'s snapshot
+ * of a response the guarantee covers. docs/internal/concurrency.md accepts the cache for graph queries
+ * precisely because "the whole-vault view is the point"; `docs/internal/api-contract.md`'s snapshot
  * blockquote excludes it from content and structure. This field is where those two rules meet.
  */
 export const noteLinkCountsSchema = z
@@ -1025,7 +1025,7 @@ export interface StructureFit {
  *
  * `properties`, `headings`, `tags`, `links` — ascending cost. `GET /v1/note` then offers the body
  * last, because a caller who skims hundreds of notes wants the shape of each note far more than
- * its text, and `docs/context-retrieval.md` says the same about the bundle endpoint.
+ * its text, and `docs/internal/context-retrieval.md` says the same about the bundle endpoint.
  *
  * ## Each part is independent
  *

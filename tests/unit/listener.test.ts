@@ -29,7 +29,7 @@ import {
  * ## What is actually being asserted
  *
  * The reference project's listener reported a port clash with `console.error` and left the
- * plugin looking loaded with no server (docs/transport.md, "Hot application"). So each test
+ * plugin looking loaded with no server (docs/internal/transport.md, "Hot application"). So each test
  * here asks the question a user would: *after I asked for a listener, how do I find out
  * whether there is one, and what do I read?* A failure that is merely not thrown is not
  * an answer, and neither is a `null`.
@@ -279,7 +279,7 @@ describe('a bind failure is a value, not an event nobody hears', () => {
 		const { handle, diagnostics } = await start(LOOPBACK, 'throw');
 		expect(handle.status().state).toBe('failed');
 		expect(handle.status().failure?.reason).toBe('LISTEN_FAILED');
-		// The developer console gets the same line, because docs/transport.md requires a
+		// The developer console gets the same line, because docs/internal/transport.md requires a
 		// bind failure to be visible in both places.
 		expect(diagnostics.some((entry) => entry.kind === 'bind_failed')).toBe(true);
 	});
@@ -293,7 +293,7 @@ describe('a bind failure is a value, not an event nobody hears', () => {
 	});
 
 	it('does not log on its own when no reporter was injected', async () => {
-		// The plugin guidelines and docs/security.md both keep logging opt-in; a library
+		// The plugin guidelines and docs/internal/security.md both keep logging opt-in; a library
 		// module that writes to the console unconditionally is not composable.
 		const { serve } = fakeServe('fail');
 		const handle = await startListener(LOOPBACK, {

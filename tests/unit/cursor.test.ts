@@ -79,7 +79,7 @@ describe('cursor encoding', () => {
 });
 
 describe('the cursor is bound to its question', () => {
-	// `docs/audit-repository.md` R-005. A cursor was a bare offset, so replaying one against
+	// `docs/internal/audit-repository.md` R-005. A cursor was a bare offset, so replaying one against
 	// a different query silently sliced a different result set — and when that set was
 	// shorter, the offset clamped and the response was an empty page claiming to be complete.
 	it('refuses a cursor minted for a different query', () => {

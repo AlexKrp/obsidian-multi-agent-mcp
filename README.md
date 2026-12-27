@@ -81,11 +81,11 @@ curl http://127.0.0.1:27124/v1/folder -H "Authorization: Bearer $SESSION"
 ```
 
 Every route is described in [api/openapi.json](api/openapi.json) and explained in the
-[API contract](docs/api-contract.md).
+[API contract](docs/internal/api-contract.md).
 
 ## Help and problems
 
-Look at [problems and answers](docs/guide/troubleshooting.md) and the [known issues](docs/known-issues.md) first, then
+Look at [problems and answers](docs/guide/troubleshooting.md) and the [known issues](docs/internal/known-issues.md) first, then
 [open an issue](https://github.com/AlexKrp/obsidian-multi-agent-mcp/issues/new/choose). Report a vulnerability privately, as
 [SECURITY.md](SECURITY.md) says. Pull requests are welcome.
 
@@ -94,7 +94,7 @@ Look at [problems and answers](docs/guide/troubleshooting.md) and the [known iss
 You need [Node.js](https://nodejs.org), [Task](https://taskfile.dev), and, to commit,
 [Betterleaks](https://github.com/betterleaks/betterleaks) 2. `task deps:node` and `task build` make the same
 three files. `task contracts:list` shows everything this repository can do. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and
-the [documentation index](docs/README.md).
+the [documentation index](docs/internal/README.md).
 
 ## License
 

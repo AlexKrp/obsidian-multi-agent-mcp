@@ -8,7 +8,7 @@
  * 1. **It does not parse.** Nothing in `parseNote` runs here. A hundred-byte YAML block, a fenced
  *    code block, and a thousand headings are all skipped, so probing a vault costs one hash rather
  *    than a parse per note. That matters because the probe is what a swarm does *before* every
- *    write: `docs/concurrency.md` requires a write to carry an `expected_revision`, so somebody has
+ *    write: `docs/internal/concurrency.md` requires a write to carry an `expected_revision`, so somebody has
  *    to be able to ask "what is it now?" cheaply and often.
  * 2. **It does not read the graph.** No `linkSnapshot`, no inbound walk, no item budget spent. The
  *    link index is the one part of a note read that is not O(bytes of the note), and a
@@ -22,7 +22,7 @@
  * `revisionOf(content)` over the bytes just read. Not `mtime`, not `size`, not the metadata cache.
  * `src/core/vault/revision.ts` states why: "the cache is eventually consistent, and an agent must
  * see its own writes. A read-your-writes failure is a correctness bug, not a caching nuance." And
- * `docs/api-contract.md`, "Note reads": "`revision` is a content hash, not a cache or timestamp
+ * `docs/internal/api-contract.md`, "Note reads": "`revision` is a content hash, not a cache or timestamp
  * value, so it is a valid write precondition."
  *
  * `mtime` and `size` are reported beside it because callers display them, and `ports.ts` is
@@ -93,7 +93,7 @@ const revisionSchema = z
  * The route.
  *
  * `request.query` is `VaultPathQuery`, declared once in `note-read.ts` and shared with the three
- * structure routes: the same parameter, validated identically, in one place — docs/security.md's
+ * structure routes: the same parameter, validated identically, in one place — docs/internal/security.md's
  * "Paths are validated identically for the note-addressing query parameter and for any future
  * body-supplied path", turned into a single declaration rather than a promise.
  */
@@ -148,7 +148,7 @@ export function registerRevision(mount: RouteMount, services: ResolvedAppService
 			const caller = c.get('caller');
 
 			// Admission before any vault access, so a refused request costs one in-flight
-			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
+			// slot rather than a link-graph copy. See `docs/internal/audit-hono-http.md` HTTP-002.
 			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
 			try {
 				const query = c.req.valid('query');

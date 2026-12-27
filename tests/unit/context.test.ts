@@ -282,7 +282,7 @@ describe('the include vocabulary', () => {
 			accepted: [...CONTEXT_INCLUDE_VALUES],
 		});
 		expect(error.message).toContain('content, properties, headings, links, neighbours, similar');
-		// Caller-supplied and unbounded: docs/security.md forbids replaying one into
+		// Caller-supplied and unbounded: docs/internal/security.md forbids replaying one into
 		// whichever transcript this response lands in.
 		expect(error.message).not.toContain('everything');
 	});
@@ -831,7 +831,7 @@ describe('bounded candidate selection', () => {
 		const { services } = harness(mock);
 
 		// `max_results: 1`, and three candidates inside the server-side cap — so all three are
-		// considered and two are refused. docs/context-retrieval.md is explicit that each
+		// considered and two are refused. docs/internal/context-retrieval.md is explicit that each
 		// refused neighbour is named with its reason; that only works because the candidate
 		// cap is a separate, larger number than `max_results`.
 		const result = await assembleContext(request('Alpha.md', ['neighbours'], { max_results: 1 }), services);
@@ -1083,7 +1083,7 @@ describe('the feature gate', () => {
 	it('serves the endpoint with no third-party plugin present, as the document specifies', async () => {
 		// The registry now declares `dependencies: []` for `context`, so the whole-feature
 		// gate — toggle *and* dependencies — is what runs here, and it passes in the
-		// zero-plugin configuration docs/context-retrieval.md says the endpoint serves. This
+		// zero-plugin configuration docs/internal/context-retrieval.md says the endpoint serves. This
 		// test is what caught the over-declaration: with `dependencies: ['smart-connections']`
 		// it would fail with INTEGRATION_UNAVAILABLE.
 		const { services } = harness(basicVault(), { gate: gateWith(['context']) });

@@ -4,7 +4,7 @@
  * Not a log. With concurrent writers, undo is only well defined if the journal is
  * ordered and complete — so the format is settled here, before the first write ships,
  * because existing entries cannot be backfilled with the sequence and identity data
- * that make undo sound. See docs/concurrency.md.
+ * that make undo sound. See docs/internal/concurrency.md.
  *
  * Three properties are load-bearing and each one is enforced rather than documented:
  *
@@ -50,7 +50,7 @@ export interface ContextReadRecord {
 	 * Required, and not defaulted to an anonymous sentinel, because a read journal that cannot
 	 * name its reader is not an audit record: "why was this note read" and "who read it" are the
 	 * two questions the entry exists to answer, and answering only the first is how a log
-	 * becomes a log. `docs/security.md` requires actor identity on every journal entry for the
+	 * becomes a log. `docs/internal/security.md` requires actor identity on every journal entry for the
 	 * same reason. Phase 1's caller is the anonymous identity, and that is a real identity
 	 * rather than a placeholder — see `ANONYMOUS_CREDENTIAL_ID`.
 	 */
@@ -92,7 +92,7 @@ export interface ContextJournal {
  *
  * ## Why `context_served` is here and was worth adding
  *
- * `POST /v1/context` declares `purpose` and docs/context-retrieval.md requires it to be
+ * `POST /v1/context` declares `purpose` and docs/internal/context-retrieval.md requires it to be
  * recorded, so a served read needs an honest label. Every existing member would have been
  * a false one: nothing was refused (`request_rejected`), and nothing was planned, applied,
  * rejected, or undone. Recording the read under a write operation would have been the
@@ -182,7 +182,7 @@ export interface JournalPage {
 	 *
 	 * Where the history stops. Everything at or below this sequence is gone, so it is the
 	 * first sequence a caller cannot ask for — and, unlike `truncated`, it says something
-	 * actionable. `docs/audit-repository.md` R-008.
+	 * actionable. `docs/internal/audit-repository.md` R-008.
 	 */
 	readonly discardedBefore: number | null;
 	readonly retained: number;
@@ -234,7 +234,7 @@ export interface DurableChanges {
 export class ChangeJournal implements ContextJournal {
 	/**
 	 * Keyed on sequence rather than an array, because eviction from the front of an array is
-	 * O(n) and `POST /v1/context` journals every served read — `docs/audit-repository.md` R-014
+	 * O(n) and `POST /v1/context` journals every served read — `docs/internal/audit-repository.md` R-014
 	 * put thousands of full-array shifts on the hottest write path in the process, all on the
 	 * one event loop the user is typing in.
 	 *
@@ -249,7 +249,7 @@ export class ChangeJournal implements ContextJournal {
 	/**
 	 * The newest sequence ever discarded, or `0` when none has been.
 	 *
-	 * `docs/audit-repository.md` R-008: a bare count made `truncated` a sticky global flag, so
+	 * `docs/internal/audit-repository.md` R-008: a bare count made `truncated` a sticky global flag, so
 	 * once anything had ever been evicted **every** page reported a partial answer forever —
 	 * including a page whose window could not have reached a discarded entry. This sequence is
 	 * what lets `query` ask the question that matters: could *this* page have seen one?
@@ -387,7 +387,7 @@ export class ChangeJournal implements ContextJournal {
 			// complete by knowing the filters of entries that no longer exist, which is the
 			// same as not having discarded them.
 			//
-			// `docs/audit-repository.md` R-008 proposed deriving this per query. That is not
+			// `docs/internal/audit-repository.md` R-008 proposed deriving this per query. That is not
 			// derivable from the query shape, and the attempt to derive it is why this comment
 			// exists. What *is* achievable — and what the same finding got half right — is
 			// saying *what region is missing*, which `discardedBefore` carries: the newest

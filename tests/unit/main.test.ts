@@ -1,7 +1,7 @@
 /**
  * The composition root: the only file that wires the app to a real vault.
  *
- * `docs/audit-repository.md` R-010 records that nothing loaded `src/main.ts`, so
+ * `docs/internal/audit-repository.md` R-010 records that nothing loaded `src/main.ts`, so
  * the plugin's lifecycle — the vault-revision subscription of R-001, the settings
  * tab, and the listener's `register()` teardown — was the one part of the
  * repository a green suite said nothing about. This file is the smallest thing
@@ -256,7 +256,7 @@ describe('the composition root', () => {
 	});
 
 	it('registers the listener teardown once, however many times it is rebound', async () => {
-		// `docs/audit-obsidian-api.md` OBS-API-003 and OBS-API-004, one edit. Registered inside
+		// `docs/internal/audit-obsidian-api.md` OBS-API-003 and OBS-API-004, one edit. Registered inside
 		// `startListener`, it landed after the `await` it depends on — so an unload inside that
 		// window leaves the port held and the next load reports `PORT_IN_USE` against itself —
 		// and it accumulated one closure per rebind.

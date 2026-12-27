@@ -3,7 +3,7 @@
  *
  * ## Why one file
  *
- * The envelope is one contract (docs/api-contract.md, "Response envelope"), so
+ * The envelope is one contract (docs/internal/api-contract.md, "Response envelope"), so
  * the schemas that describe it are declared once. A route that re-declared
  * `ResponseMeta` would produce a second component with the same name and a
  * subtly different shape, and `task contract:check` check 3 would then report a
@@ -87,7 +87,7 @@ export function readonlyArray<T extends z.ZodType>(element: T) {
 	return z.array(element).readonly();
 }
 
-/** The three fields every response carries. docs/api-contract.md, "Response envelope". */
+/** The three fields every response carries. docs/internal/api-contract.md, "Response envelope". */
 export const responseMetaSchema = z
 	.object({
 		request_id: z.string().openapi({ description: 'Server-generated correlation id for this request.' }),

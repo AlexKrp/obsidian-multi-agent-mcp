@@ -109,7 +109,7 @@ describe('bounded growth', () => {
 	it('evicts without shifting an array', () => {
 		// The behaviour above is identical either way, so it cannot tell the two
 		// implementations apart — which is exactly why this test exists.
-		// `docs/audit-repository.md` R-014: eviction used `Array#shift`, so every append past
+		// `docs/internal/audit-repository.md` R-014: eviction used `Array#shift`, so every append past
 		// capacity memmoved the whole tail, and `POST /v1/context` journals every served read on
 		// the one event loop the user is typing in. The store is keyed on sequence now, so
 		// eviction is a `Map#delete`.
@@ -327,7 +327,7 @@ describe('a served context read', () => {
 /**
  * `truncated` is a fact about a page, not about the journal.
  *
- * `docs/audit-repository.md` R-008: it was `this.discarded > 0`, a process-lifetime flag, so
+ * `docs/internal/audit-repository.md` R-008: it was `this.discarded > 0`, a process-lifetime flag, so
  * once anything had ever been evicted every page claimed to be partial forever — including
  * pages whose window could not have reached a dropped entry. An agent learns to ignore a
  * flag that is always raised, and then a real truncation costs it nothing.

@@ -7,7 +7,7 @@ import { createMockApp, type MockApp, type MockFile } from '../mocks/obsidian.js
 /**
  * The mock harness, exercised on the scenarios it exists to express.
  *
- * `docs/testing.md` promises that route and tool tests run against a mock `App`,
+ * `docs/internal/testing.md` promises that route and tool tests run against a mock `App`,
  * and warns that the reference project shipped a complete one that no test ever
  * imported while every route went untested — a harness nobody uses reads as
  * coverage it does not provide. These are the assertions that make it coverage,
@@ -68,7 +68,7 @@ describe('the mock can express a torn read', () => {
 	});
 
 	it('reports content that disagrees with the cache for the same file', async () => {
-		// docs/concurrency.md guarantees that content and structure in one response
+		// docs/internal/concurrency.md guarantees that content and structure in one response
 		// come from the same revision. This fixture is that guarantee violated, and
 		// it is only reachable because the harness lets the two halves disagree — a
 		// mock whose cache is derived from its content could never express it, which
@@ -109,7 +109,7 @@ describe('the mock can express a torn read', () => {
 
 describe('the mock distinguishes an empty note from an unindexed one', () => {
 	it('returns null for a file the cache holds no entry for, rather than throwing', () => {
-		// docs/testing.md lists "a cache miss returning null metadata, surfaced
+		// docs/internal/testing.md lists "a cache miss returning null metadata, surfaced
 		// rather than swallowed". Surfacing it needs a null the caller can see; a
 		// mock that threw here would test the harness's own error handling instead of
 		// the route's `not_cached` omission.
@@ -168,7 +168,7 @@ describe('the mock distinguishes an empty note from an unindexed one', () => {
 describe('the mock measures reads instead of guessing at them', () => {
 	it('charges one unit per read, none for a cache read, and records which path was used', async () => {
 		// `meta.scan.files_read` and the file-read budget are both derived from this
-		// count, and docs/concurrency.md is explicit that the metadata cache is
+		// count, and docs/internal/concurrency.md is explicit that the metadata cache is
 		// in-memory while a read is not. A test that inferred the count from a rate
 		// limiter would be asserting the limiter, not the scan; and a harness that
 		// did not record *which* path was taken could not catch a write path quietly
@@ -214,7 +214,7 @@ describe('the mock can fail a read mid-scan', () => {
 		// has, and name the file it could not read. Two things have to be true for
 		// that to be testable: the failure must reach the caller as an error rather
 		// than an empty string, and the attempt must still be counted, because
-		// docs/concurrency.md spends the unit before the read.
+		// docs/internal/concurrency.md spends the unit before the read.
 		const app = createMockApp({
 			files: [
 				{ path: 'Readable.md', content: 'readable\n' },
@@ -272,7 +272,7 @@ describe('the mock keeps the link graph live', () => {
 	});
 
 	it('hands out the live object, not a copy', () => {
-		// docs/concurrency.md requires the link tables to be snapshotted before they
+		// docs/internal/concurrency.md requires the link tables to be snapshotted before they
 		// are iterated, because the real ones are live and Obsidian mutates them
 		// during a traversal. That rule is only enforceable against a live object: a
 		// mock that handed out a clone would make the whole snapshot requirement
@@ -294,7 +294,7 @@ describe('the mock keeps the vault self-consistent', () => {
 		// promise one.
 		// A path-prefix pre-filter narrows candidates before anything is read, so a
 		// vault whose listing and folder tree disagree would make that filter — the
-		// single highest-value control in docs/concurrency.md — testable and wrong
+		// single highest-value control in docs/internal/concurrency.md — testable and wrong
 		// at the same time.
 		const app = createMockApp({
 			name: 'agent-vault',

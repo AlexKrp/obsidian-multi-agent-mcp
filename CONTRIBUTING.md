@@ -5,11 +5,11 @@ and MCP interfaces over one shared core. AI agents are the primary users.
 
 Before you contribute, read [AGENTS.md](AGENTS.md) for the architecture
 invariants, the core + N features model, and the reference-project policy, then
-[docs/product.md](docs/product.md) and [docs/architecture.md](docs/architecture.md).
+[docs/internal/product.md](docs/internal/product.md) and [docs/internal/architecture.md](docs/internal/architecture.md).
 
 ## Repository conventions
 
-- `docs/` is the specification. If behavior or contract changes, update `docs/`
+- `docs/internal/` is the specification. If behavior or contract changes, update `docs/internal/`
   in the same change.
 - Reach the repository only through `Taskfile.yml` contracts. Do not run `npm`,
   `tsc`, `vitest`, or raw `git` commands, and never bypass a hook with
@@ -21,7 +21,7 @@ invariants, the core + N features model, and the reference-project policy, then
 - Every capability that is not core lives behind a named toggle in the toggle
   registry, enforced in the feature service rather than at the route or tool.
 - Record every runtime dependency, with the reason, in
-  [docs/open-decisions.md](docs/open-decisions.md).
+  [docs/internal/open-decisions.md](docs/internal/open-decisions.md).
 - Report a vulnerability as [SECURITY.md](SECURITY.md) says, not in an issue.
 - Never commit secrets, credentials, generated bundles, or local caches such as
   `node_modules/`, `main.js`, `dist/`, or `build/`.
@@ -77,7 +77,7 @@ The pre-commit hook runs `task verify:commit` and the staged secret scan. The pr
 hook runs the full `task verify`, checks the outgoing commits, and scans history. Fix the
 reported failure instead of skipping it.
 
-CI runs the same checks on every pull request. See [docs/tooling.md](docs/tooling.md), "CI".
+CI runs the same checks on every pull request. See [docs/internal/tooling.md](docs/internal/tooling.md), "CI".
 
 ## Pull requests
 
@@ -93,10 +93,10 @@ to [CHANGELOG.md](CHANGELOG.md) under `## Unreleased`, at the top, when users or
 enforced, not documented: the `obsidianmd/no-unsupported-api` lint rule compares
 every Obsidian API call against it. If you introduce a newer API, raise
 `minAppVersion` and `versions.json` in the same change. See
-[docs/tooling.md](docs/tooling.md).
+[docs/internal/tooling.md](docs/internal/tooling.md).
 
 ## Changes to these documents
 
 Changes to `AGENTS.md`, `CONTRIBUTING.md`, the architecture invariants, or the
 commit convention require review. Policy questions belong in
-[docs/open-decisions.md](docs/open-decisions.md) before they become code.
+[docs/internal/open-decisions.md](docs/internal/open-decisions.md) before they become code.

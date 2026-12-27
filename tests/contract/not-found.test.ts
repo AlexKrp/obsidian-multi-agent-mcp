@@ -92,7 +92,7 @@ describe('code distinctness', () => {
 /**
  * Every response carries the two headers that keep vault content out of caches.
  *
- * `docs/audit-hono-http.md` HTTP-005: there were none at all. Every `GET /v1/note` body is
+ * `docs/internal/audit-hono-http.md` HTTP-005: there were none at all. Every `GET /v1/note` body is
  * vault content, and nothing told any client library or the OS to keep a copy out of its
  * store.
  */

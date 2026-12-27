@@ -3,7 +3,7 @@
  *
  * ## Why this file exists at all
  *
- * docs/transport.md's rule — "a non-loopback bind is refused unless TLS is enabled" —
+ * docs/internal/transport.md's rule — "a non-loopback bind is refused unless TLS is enabled" —
  * would be satisfied by a comment in the settings tab, and would stop being true the
  * first time somebody typed a different host. Convention does not survive contact with
  * a settings UI, so the rule lives here, in a function that is called on every proposed
@@ -17,7 +17,7 @@
  * ## The model is exposure, not scheme
  *
  * Cleartext HTTP on loopback is acceptable because that traffic cannot be sniffed
- * off-host (docs/security.md, "Transport exposure"). A listener another machine can
+ * off-host (docs/internal/security.md, "Transport exposure"). A listener another machine can
  * reach is not acceptable, and TLS does not exist yet. So *every* non-loopback bind is
  * refused today, and that is not a placeholder: `exposurePermitted` is the one place
  * that decides, and when TLS lands it flips without this module being restructured.
@@ -52,7 +52,7 @@
  * The default bind address.
  *
  * Loopback, because that is the address whose traffic cannot be sniffed off-host and
- * the one the exposure model is built around. docs/transport.md, "Settings".
+ * the one the exposure model is built around. docs/internal/transport.md, "Settings".
  */
 export const DEFAULT_BINDING_HOST = '127.0.0.1';
 
@@ -318,7 +318,7 @@ export function classifyHost(rawHost: string): HostVerdict {
  * ## This is the single point that loosens when TLS lands
  *
  * Every non-loopback refusal in this module is one call to this function. TLS ships last
- * and additively (docs/transport.md, "TLS arrives last"), so when it arrives this
+ * and additively (docs/internal/transport.md, "TLS arrives last"), so when it arrives this
  * predicate is the thing that changes — the reasons, the messages, the ordering, and
  * every test around them stay. Nothing else in this file consults `tls`, which is
  * asserted directly by `tests/unit/transport.test.ts`.
@@ -357,7 +357,7 @@ export const TLS_ABSENT: TlsAvailability = Object.freeze({ enabled: false });
  * stale the moment it returned. And "already bound" is only meaningful relative to the
  * asker: the composition must supply a probe that does **not** count this plugin's own
  * listener, or a rebind would refuse the port it is holding. The safe order is stop,
- * validate, start — see docs/transport.md, "Hot application".
+ * validate, start — see docs/internal/transport.md, "Hot application".
  */
 export interface PortProbe {
 	isTaken(host: string, port: number): boolean | Promise<boolean>;

@@ -3,7 +3,7 @@
  *
  * ## Why this is a module of its own rather than the toggle registry
  *
- * docs/credentials.md says "scopes are declared per feature in the toggle
+ * docs/internal/credentials.md says "scopes are declared per feature in the toggle
  * registry, so the registry is the single source of truth", and check 5 of
  * `task contract:check` used to be written as "every scope referenced by a route
  * or tool exists in the toggle registry". That rule is unsatisfiable, and the
@@ -16,21 +16,21 @@
  *   only purpose is to hold three scopes.
  * - The documented list is **wider** than the registry. `metadata:write`,
  *   `links:read`, `tasks:read`, `tasks:write`, `commands:read`, and
- *   `extensions:manage` are in docs/credentials.md and in no toggle, because
+ *   `extensions:manage` are in docs/internal/credentials.md and in no toggle, because
  *   the features that will use them have not shipped.
  *
  * So the relationship is inverted: this module *is* the canonical list, and
  * `src/toggles.ts` is validated as a subset of it. That still prevents the
  * registry from inventing a scope — the property the rule was for — without
  * making the core lie about what it is. See `src/contract/audit.ts`,
- * `auditScopes`, and docs/testing.md, "Generated-document tests".
+ * `auditScopes`, and docs/internal/testing.md, "Generated-document tests".
  *
  * ## The doc is the authority, and a test holds the mirror
  *
- * The list below is the fenced block under "Scopes" in docs/credentials.md, in
+ * The list below is the fenced block under "Scopes" in docs/internal/credentials.md, in
  * the same order. `tests/contract/contract-check.test.ts` parses that block and
  * asserts it equals this array, which is the same arrangement
- * `src/types.ts` and `ERROR_CODES` already have with docs/api-contract.md: a
+ * `src/types.ts` and `ERROR_CODES` already have with docs/internal/api-contract.md: a
  * mirror that is asserted rather than promised, because docs/ was once ahead of
  * the code by two error codes and nothing failed.
  *
@@ -50,7 +50,7 @@
  * Every scope that exists. Closed on purpose.
  *
  * A scope that is not here is not a scope. There is no wildcard and no implicit
- * "all scopes" (docs/credentials.md): a credential is minted from an explicit
+ * "all scopes" (docs/internal/credentials.md): a credential is minted from an explicit
  * selection, so the set of selectable things has to be enumerable and closed.
  */
 export const SCOPES = [
@@ -125,7 +125,7 @@ export interface RouteScopesExtension {
  * credential — declares nothing, and the absence is correct rather than a gap.
  * The auditor does not require the extension, because it cannot tell an
  * intentionally public route from a forgotten one; see
- * `docs/agent-tools.md` for the rule an implementation is expected to follow.
+ * `docs/internal/agent-tools.md` for the rule an implementation is expected to follow.
  */
 export function scopeExtension(...scopes: readonly Scope[]): RouteScopesExtension {
 	return { [ROUTE_SCOPES_EXTENSION]: scopes };

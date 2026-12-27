@@ -3,7 +3,7 @@
  *
  * ## The population is not a fixture
  *
- * docs/api-contract.md requires the journal to carry "at minimum authentication failures and
+ * docs/internal/api-contract.md requires the journal to carry "at minimum authentication failures and
  * denied operations, so it is never an empty endpoint". The tests below never append to a
  * journal directly: they drive a **real rejection through the app** and then read the route. A
  * test that seeded the journal would prove the *query* works and say nothing about whether
@@ -125,7 +125,7 @@ describe('GET /v1/audit', () => {
 	 * middleware sees `await next()` **resolve normally** and never learns anything happened.
 	 *
 	 * The consequence was that no route could ever produce a journal entry, and `/v1/audit` was
-	 * permanently empty while `docs/api-contract.md` promised it never would be. Nothing detected
+	 * permanently empty while `docs/internal/api-contract.md` promised it never would be. Nothing detected
 	 * it, because a 404 with an empty journal looks exactly like an endpoint nothing has called.
 	 *
 	 * So this drives the real request — a path the vault does not hold — and asserts the entry
@@ -199,7 +199,7 @@ describe('GET /v1/audit', () => {
 	});
 
 	it('records no credential value anywhere in an authentication failure', async () => {
-		// docs/credentials.md: "Authentication failures are journalled as counts only." There is
+		// docs/internal/credentials.md: "Authentication failures are journalled as counts only." There is
 		// no parameter through which a token could reach `journalObserverFor`, and this asserts
 		// the consequence on the wire rather than the argument shape.
 		const { app } = refusingApp();
@@ -241,9 +241,9 @@ describe('GET /v1/audit', () => {
 
 		expect(body.meta.truncated).toBe(false);
 		expect(body.meta.omitted).toEqual([]);
-		// Not 0. The journal read is uncharged — `docs/api-contract.md` records why, and
+		// Not 0. The journal read is uncharged — `docs/internal/api-contract.md` records why, and
 		// `returned_bytes` is the size of the response rather than the cost of the work that
-		// produced it (`docs/audit-repository.md` R-006). 0 was honest about the charge and a
+		// produced it (`docs/internal/audit-repository.md` R-006). 0 was honest about the charge and a
 		// lie about the response, and it is the lie an agent paging on this number would act on.
 		expect(body.meta.returned_bytes).toBe(bytes);
 		expect(body.meta.budget).toEqual({
@@ -502,7 +502,7 @@ describe('GET /v1/audit', () => {
 	});
 
 	it('does not charge the file-read budget, because it reads no files', async () => {
-		// `docs/concurrency.md` charges file reads, not requests, so a route that read nothing
+		// `docs/internal/concurrency.md` charges file reads, not requests, so a route that read nothing
 		// must leave the ledger empty even with a vault full of notes behind it.
 		const { app, mock } = refusingAppWithVault();
 

@@ -5,7 +5,7 @@
  *
  * ## The order is the contract
  *
- * docs/credentials.md, "Check order", and docs/open-decisions.md both fix it:
+ * docs/internal/credentials.md, "Check order", and docs/internal/open-decisions.md both fix it:
  *
  * ```text
  * 1. transport enabled?   -> 503 TRANSPORT_DISABLED   fix: turn on the listener
@@ -48,7 +48,7 @@
  * the injected clock once per request and mints one correlation id, which is what
  * `ResponseMeta.request_id` and the deadline are both derived from. A deadline is
  * a number computed from that reading, not a timer armed to fire: the work it
- * bounds is cooperative (docs/concurrency.md, "Accounting happens during work"),
+ * bounds is cooperative (docs/internal/concurrency.md, "Accounting happens during work"),
  * so the chain's job is to publish an honest deadline and let the scan loop ask.
  * A `setTimeout` here would be a second, invisible deadline that could abort work
  * the limiter had already accounted for.
@@ -85,7 +85,7 @@ import { guardRequestBody } from './body.js';
 /**
  * Which surface a request arrived on.
  *
- * A transport is a *surface*, never a capability (docs/transport.md, "Two axes"),
+ * A transport is a *surface*, never a capability (docs/internal/transport.md, "Two axes"),
  * so it is a setting and not a registry toggle. Both values are served by one
  * listener and gated per path.
  */
@@ -94,7 +94,7 @@ export type TransportId = 'rest' | 'mcp';
 /**
  * Which surfaces are currently listening.
  *
- * Read per request, never cached here: docs/transport.md, "Hot application", is
+ * Read per request, never cached here: docs/internal/transport.md, "Hot application", is
  * explicit that changing a transport setting takes effect immediately, so a
  * cached answer would serve a route the user has just switched off.
  */
@@ -103,7 +103,7 @@ export interface TransportState {
 }
 
 /**
- * A credential tier, as docs/credentials.md defines them.
+ * A credential tier, as docs/internal/credentials.md defines them.
  *
  * There is no third tier and no admin tier. Credential management is a settings-UI
  * capability, so there is no root secret this type could leak.
@@ -158,7 +158,7 @@ export interface Authenticator {
 /**
  * Toggle state and third-party plugin availability.
  *
- * Both are read per request. docs/transport.md's hot-application rule applies to
+ * Both are read per request. docs/internal/transport.md's hot-application rule applies to
  * toggles as much as to transports, and `DependencyProbe.status()` in
  * `src/core/dependencies.ts` is specified as per-request for the same reason.
  */
@@ -173,13 +173,13 @@ export interface FeatureState {
  * Time and correlation ids, as one injection point.
  *
  * Injected rather than read so every time-dependent rule here is deterministic
- * under test: `docs/concurrency.md` requires a per-request deadline, and a
+ * under test: `docs/internal/concurrency.md` requires a per-request deadline, and a
  * deadline computed from an ambient clock cannot be asserted on.
  */
 export interface RequestEnvironment {
 	/** Epoch milliseconds. The only clock this module reads. */
 	now(): number;
-	/** A fresh correlation id, shaped `req_…` as docs/api-contract.md shows. */
+	/** A fresh correlation id, shaped `req_…` as docs/internal/api-contract.md shows. */
 	newRequestId(): string;
 }
 
@@ -205,7 +205,7 @@ export interface CheckServices {
 /**
  * No surface listening.
  *
- * The default is "off" because both axes in docs/transport.md default to off and
+ * The default is "off" because both axes in docs/internal/transport.md default to off and
  * because an app assembled without a transport state must not serve: a default of
  * "on" would turn a missing composition into a live listener.
  */
@@ -296,7 +296,7 @@ export interface CheckRequirement {
 	 *
 	 * A **resolver** as well as a number, because a requirement is built once at route
 	 * registration while a deadline is a property of one request.
-	 * `docs/audit-hono-http.md` HTTP-003 found this field declared, read, and never set by any
+	 * `docs/internal/audit-hono-http.md` HTTP-003 found this field declared, read, and never set by any
 	 * registration — so `clampDeadlineMs`, `REQUEST_DEADLINE_MS_CEILING`, and the
 	 * `default`/`ceiling` pair `GET /v1/capabilities` advertises all resolved to the default
 	 * branch, and A16's pre-filter stop could never see a deadline.
@@ -478,7 +478,7 @@ const TRANSPORT_LABELS: Readonly<Record<TransportId, string>> = Object.freeze({
  * Step 1: is this surface listening?
  *
  * First, deliberately, and the refusal names the remedy in `recovery` rather than
- * only in prose: `docs/transport.md` specifies `action: "enable_transport"` with
+ * only in prose: `docs/internal/transport.md` specifies `action: "enable_transport"` with
  * the transport id, so an agent can act on it without reading a message.
  */
 function transportStep(services: CheckServices): CheckStep {
@@ -655,7 +655,7 @@ function narrowScopes(declared: readonly string[], feature: FeatureId): readonly
  * route cannot declare fewer than its feature requires. A refusal names exactly
  * the missing scopes, in the canonical order they were requested, and points at
  * `action: "mint_credential"` — which is a settings-UI action, because
- * docs/credentials.md rules out a token issuance endpoint on self-escalation
+ * docs/internal/credentials.md rules out a token issuance endpoint on self-escalation
  * grounds.
  */
 function scopeStep(): CheckStep {
@@ -751,7 +751,7 @@ export interface CheckChain {
 	/**
 	 * The identity established so far for `begun`, or `null`.
 	 *
-	 * Exists for one case: `docs/audit-repository.md` R-007. A caller that authenticates and
+	 * Exists for one case: `docs/internal/audit-repository.md` R-007. A caller that authenticates and
 	 * is then refused on scope throws out of `run`, so `run`'s return value never arrives and
 	 * the middleware held only its own `null`. Journalling that produced `actor_id:
 	 * "anonymous"` for a credential that was refused, which loses the only thing the journal
@@ -925,7 +925,7 @@ export interface RefusalObserver {
  *
  * ## The observer is how `/v1/audit` is never empty
  *
- * docs/api-contract.md requires the journal to carry "at minimum authentication
+ * docs/internal/api-contract.md requires the journal to carry "at minimum authentication
  * failures and denied operations" from the first release. The middleware is the
  * one place every refusal passes through — the route handler never sees a refusal,
  * because a refusal short-circuits before it — so the observer belongs here rather
@@ -965,7 +965,7 @@ export function middlewareFor(
 		// `caller` is always present, which is a claim about a request that got past
 		// Holds the success path's identity for the reporter below. A refusal does **not** read
 		// it — `chain.identityOf(begun)` is authoritative there, because this line never runs
-		// when a step throws. See R-007 in `docs/audit-repository.md`.
+		// when a step throws. See R-007 in `docs/internal/audit-repository.md`.
 		let identity: CallerIdentity | null = null;
 		try {
 			const caller = await chain.run(begun, context.req.raw, requirement);
@@ -979,7 +979,7 @@ export function middlewareFor(
 			// What moving it here buys is everything that runs between: transport,
 			// authentication, feature and scope now all refuse before a byte is read, and the
 			// refusal reaches the observer set above instead of escaping unmetered and
-			// unrecorded. See `docs/audit-hono-http.md` HTTP-001.
+			// unrecorded. See `docs/internal/audit-hono-http.md` HTTP-001.
 			const proceed = (): Promise<void> => {
 				chain.carry(begun, context.req.raw);
 				return next();

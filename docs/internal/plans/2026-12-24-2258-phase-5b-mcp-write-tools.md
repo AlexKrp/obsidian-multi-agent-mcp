@@ -233,14 +233,14 @@ No description was changed. Conflicts on one shared note are now in [known issue
 
 | File | Change |
 | --- | --- |
-| `docs/agent-tools.md` | Ten tools, their scopes, and decisions 2 and 3 |
-| `docs/transport.md`, `docs/api-contract.md` | The body limit on `/mcp` |
-| `docs/open-decisions.md` | Decisions 1 to 3 and 5 |
-| `docs/architecture.md`, `docs/README.md`, `docs/roadmap.md` | 5b is complete, Phase 6 is next |
+| `docs/internal/agent-tools.md` | Ten tools, their scopes, and decisions 2 and 3 |
+| `docs/internal/transport.md`, `docs/internal/api-contract.md` | The body limit on `/mcp` |
+| `docs/internal/open-decisions.md` | Decisions 1 to 3 and 5 |
+| `docs/internal/architecture.md`, `docs/internal/README.md`, `docs/internal/roadmap.md` | 5b is complete, Phase 6 is next |
 | `AGENTS.md`, `.agent/skills/project/SKILL.md` | MCP writes exist |
-| `docs/testing.md` | `--writes` over MCP |
-| `docs/known-issues.md` | Whatever the runs find and we do not fix |
-| `docs/handoffs/` | A new file for Phase 6 |
+| `docs/internal/testing.md` | `--writes` over MCP |
+| `docs/internal/known-issues.md` | Whatever the runs find and we do not fix |
+| `docs/internal/handoffs/` | A new file for Phase 6 |
 
 Commits, each after a yes: P5b-1 with P5b-2, then P5b-4, then the results and docs.
 

@@ -10,7 +10,7 @@
  * as a count — a test that asserted "all twenty map to a number" would pass with
  * six of them collapsed onto one status.
  *
- * docs/security.md, "Error hygiene" is the other half. The claims below are
+ * docs/internal/security.md, "Error hygiene" is the other half. The claims below are
  * structural rather than aspirational: a non-`ApiError` is replaced wholesale, so
  * there is no code path that copies `error.message` from anything this project did
  * not raise itself. The tests assert the absence of a host path, a third party's
@@ -55,7 +55,7 @@ describe('the status table', () => {
 	});
 
 	it('sends the codes a client must distinguish to the statuses a client knows', () => {
-		// docs/credentials.md, "Check order": transport 503, auth 401, scope 403.
+		// docs/internal/credentials.md, "Check order": transport 503, auth 401, scope 403.
 		expect(statusForCode('TRANSPORT_DISABLED')).toBe(503);
 		expect(statusForCode('AUTH_REQUIRED')).toBe(401);
 		expect(statusForCode('PERMISSION_DENIED')).toBe(403);
@@ -111,7 +111,7 @@ describe('an unmapped code', () => {
 	it('names the code and the fix', () => {
 		expect(() => statusForCode(invented)).toThrow(/TEMPORARILY_UNAVAILABLE/);
 		expect(() => statusForCode(invented)).toThrow(/HTTP_STATUS_BY_CODE/);
-		expect(() => statusForCode(invented)).toThrow(/docs\/api-contract\.md/);
+		expect(() => statusForCode(invented)).toThrow(/docs\/internal\/api-contract\.md/);
 	});
 
 	it('carries the code as data, so a caller can act without parsing the message', () => {

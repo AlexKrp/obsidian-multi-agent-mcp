@@ -6,14 +6,14 @@
  *
  * `ERROR_CODES` in `src/types.ts` is transport vocabulary: it is what the
  * contract publishes and what both adapters must produce **identically**
- * (docs/testing.md, "Every behaviour must be equivalent through HTTP and MCP").
+ * (docs/internal/testing.md, "Every behaviour must be equivalent through HTTP and MCP").
  * A status number is not part of that vocabulary — it is an HTTP fact, and MCP
  * has none. So the codes live in core, the statuses live here, and this file is
  * the whole of the translation.
  *
  * An adapter that invented its own status for a code would let HTTP and MCP
  * disagree about how bad something is, which is exactly the divergence
- * docs/architecture.md forbids.
+ * docs/internal/architecture.md forbids.
  *
  * ## The status table
  *
@@ -21,7 +21,7 @@
  * | --- | --- | --- |
  * | `AUTH_REQUIRED` | 401 | The request carried no usable credential. `WWW-Authenticate` is sent with it. |
  * | `PERMISSION_DENIED` | 403 | The caller is identified and the scopes are wrong. A wider credential fixes it; a retry does not. |
- * | `TRANSPORT_DISABLED` | 503 | docs/transport.md fixes this at 503: the listener is off, and it may be on again in a moment. Not 404 — the route exists. |
+ * | `TRANSPORT_DISABLED` | 503 | docs/internal/transport.md fixes this at 503: the listener is off, and it may be on again in a moment. Not 404 — the route exists. |
  * | `FEATURE_DISABLED` | 503 | Same shape as a disabled transport and the same remedy in a different actor's hands: the user flips a toggle. Sharing 503 with `TRANSPORT_DISABLED` is safe because the body carries the code and the `recovery.action` differs (`enable_feature` vs `enable_transport`). |
  * | `FILE_LOCKED` | 409 | **Not 423.** 423 Locked is a WebDAV extension that generic HTTP clients mishandle, and the remedy here is re-read-and-retry — identical to a revision conflict, which is 409. A held advisory lock and a changed file are both "the world moved, look again". |
  * | `NOTE_NOT_FOUND` | 404 | A named note does not exist. |
@@ -32,10 +32,10 @@
  * | `PLAN_EXPIRED` | 409 | The plan no longer describes the vault. Re-planning is a conflict with current state, not a `410 Gone` — the note it referred to is usually still there. |
  * | `WRITE_CONFLICT` | 409 | A concurrent write won. Retry with a fresh read. |
  * | `JOURNAL_UNAVAILABLE` | 503 | Changes cannot be recorded. Like a disabled feature, it works again once the user acts. |
- * | `RATE_LIMITED` | 429 | docs/concurrency.md fixes this at 429 with `retry_after`. |
+ * | `RATE_LIMITED` | 429 | docs/internal/concurrency.md fixes this at 429 with `retry_after`. |
  * | `RESULT_LIMIT_EXCEEDED` | 413 | The **request** asked for more than a published ceiling (`max_response_bytes`, `max_results`), so the entity the caller sent is too large. Not 507 and not 400: the ceiling is published in `GET /v1/capabilities`, and exceeding a published ceiling is a size problem. |
  * | `INTEGRATION_UNAVAILABLE` | 503 | A required third-party plugin is not installed. AGENTS.md rule 8 forbids a generic 500 here; 503 says "install it and it works". |
- * | `COMMAND_NOT_ALLOWED` | 403 | The command is not on the allowlist. An authorization refusal with its own code and its own remedy, per docs/api-contract.md. |
+ * | `COMMAND_NOT_ALLOWED` | 403 | The command is not on the allowlist. An authorization refusal with its own code and its own remedy, per docs/internal/api-contract.md. |
  * | `TEMPLATE_NOT_ALLOWED` | 403 | As above, for a template. |
  * | `EXTENSION_NOT_INSTALLED` | 501 | Not-unavailable-**now**, not-implemented-**here**. An extension is a capability this build does not offer at all, on any installation, whatever the user does. 503 would promise it could start working after a wait. |
  * | `FILE_TOO_LARGE` | 413 | As `RESULT_LIMIT_EXCEEDED`: the request's payload exceeds a ceiling the contract publishes. |
@@ -67,7 +67,7 @@
  *
  * `failure()` in `src/core/envelope.ts` does the serialising and nothing here
  * bypasses it. Four things are worth stating because they are the whole of
- * docs/security.md's "Error hygiene":
+ * docs/internal/security.md's "Error hygiene":
  *
  * 1. **A non-`ApiError` is replaced wholesale.** An Obsidian exception, a
  *    Dataview rejection, or a `TypeError` from the framework arrives as a plain
@@ -119,7 +119,7 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = Object.f
 	NOTE_NOT_FOUND: 404,
 	// 404 as well, and deliberately distinct from NOTE_NOT_FOUND: this names an
 	// endpoint this build does not serve, which sends an agent to capabilities rather
-	// than to a missing file. See the vocabulary note in docs/api-contract.md.
+	// than to a missing file. See the vocabulary note in docs/internal/api-contract.md.
 	OPERATION_NOT_FOUND: 404,
 	INVALID_PATH: 400,
 	INVALID_ARGUMENT: 400,
@@ -156,7 +156,7 @@ export class UnmappedErrorCodeError extends Error {
 		super(
 			`no HTTP status is mapped for error code ${JSON.stringify(code)}: add it to ` +
 				'HTTP_STATUS_BY_CODE in src/adapters/http/errors.ts and to the "Stable error codes" ' +
-				'list in docs/api-contract.md in the same change',
+				'list in docs/internal/api-contract.md in the same change',
 		);
 		this.name = 'UnmappedErrorCodeError';
 		this.code = code;
@@ -286,7 +286,7 @@ const MAX_FIELD_CHARS = 80;
  *
  * A validator's message can quote the value it rejected, and echoing an
  * unbounded caller-supplied string back into a response is the shape of problem
- * docs/security.md's error hygiene exists to prevent. The field paths are enough
+ * docs/internal/security.md's error hygiene exists to prevent. The field paths are enough
  * for an agent to fix its request, and the constraint it broke is published in
  * `api/openapi.json` — which is the contract, and the reason an agent imported it
  * in the first place.
@@ -351,7 +351,7 @@ export function errorResponse(error: unknown, context: RequestContext): Response
 
 	// `vaultResponseHeaders` in `app.ts` sets these through the context, which a hand-built
 	// `Response` here discards — so a refusal would ship without them. Same two headers, for
-	// the same reason (`docs/audit-hono-http.md` HTTP-005): an error body can carry vault
+	// the same reason (`docs/internal/audit-hono-http.md` HTTP-005): an error body can carry vault
 	// content in its `path`, and nothing should be allowed to keep a copy.
 	const headers = new Headers({
 		'content-type': JSON_CONTENT_TYPE,

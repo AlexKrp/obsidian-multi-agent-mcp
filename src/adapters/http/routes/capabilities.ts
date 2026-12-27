@@ -3,7 +3,7 @@
  *
  * ## The one route an agent calls before it knows anything
  *
- * docs/api-contract.md: "reachable **without a credential** and reports core
+ * docs/internal/api-contract.md: "reachable **without a credential** and reports core
  * capabilities, feature availability with reasons, transports, and limits. It
  * leaks nothing sensitive." So it declares no scopes, publishes no `caller` unless
  * the caller is authenticated, and returns every feature with its state and the
@@ -45,7 +45,7 @@
  *
  * ## The transport ids diverge from the documentation — REPORTED
  *
- * docs/api-contract.md's example shows `{"id": "http", "enabled": true, "base_path":
+ * docs/internal/api-contract.md's example shows `{"id": "http", "enabled": true, "base_path":
  * "/v1"}`; `TransportId` in `middleware.ts` is `'rest' | 'mcp'`, and the
  * `enable_transport` recovery hint the chain already emits carries `'rest'`. This
  * route reports `rest`, because inventing a second vocabulary here would make the
@@ -73,7 +73,7 @@ import { coreRouteRequirement, guardFor, type RouteMount } from './mount.js';
  * One surface the API is served on.
  *
  * `base_path` is the prefix the transport answers under, so an agent can compose
- * the URL itself rather than hard-coding it: docs/transport.md serves `/v1` and
+ * the URL itself rather than hard-coding it: docs/internal/transport.md serves `/v1` and
  * `/mcp` from one listener.
  */
 const transportSchema = z
@@ -97,7 +97,7 @@ const transportSchema = z
  * not to the document — the schema alone would pass it straight through.
  *
  * The `per_credential`/`global` pairs are not a simplification that could be flattened:
- * docs/concurrency.md is explicit that publishing one number understates the global
+ * docs/internal/concurrency.md is explicit that publishing one number understates the global
  * file-read bucket, which is the control that keeps the editor responsive, and
  * `src/core/limits.ts` records the same contradiction in the documents it grew out of.
  */
@@ -221,7 +221,7 @@ const capabilitiesSchema = z
 		/**
 		 * Whether a caller must present a credential at all.
 		 *
-		 * `docs/audit-repository.md` R-004. `caller` being absent already tells an agent
+		 * `docs/internal/audit-repository.md` R-004. `caller` being absent already tells an agent
 		 * *this request* was unauthenticated; this field tells it whether that was a
 		 * mistake or the design, which is the question an agent importing this document has
 		 * to answer before it sends anything.
@@ -246,7 +246,7 @@ const capabilitiesSchema = z
  * ## Declared error responses, and why only these two
  *
  * 503 covers `TRANSPORT_DISABLED`: the route is registered but the listener serving
- * it is switched off, and docs/transport.md fixes that at 503 rather than a 404.
+ * it is switched off, and docs/internal/transport.md fixes that at 503 rather than a 404.
  * 500 covers a fault on this side. 401 and 403 are **not** declared: this route is
  * public and asks for no scope, so it never refuses a caller, whatever token it sent.
  */
@@ -262,7 +262,7 @@ export const route = createRoute({
 		'Leaks nothing sensitive: no credential, no vault content, no path.',
 	// This route deliberately does **not** spread `scopeExtension()`. It is reachable
 	// unauthenticated, so `x-scopes` is absent from the operation rather than an
-	// empty array — docs/api-contract.md, "Required scopes are part of the contract":
+	// empty array — docs/internal/api-contract.md, "Required scopes are part of the contract":
 	// a route that requires no credential declares nothing. Check 5 of
 	// `task contract:check` reads the extension and records in its own header that
 	// absence is not a finding, because nothing in a document distinguishes a public
@@ -286,7 +286,7 @@ export const route = createRoute({
  * The transport block.
  *
  * Read per request through the seam rather than from a snapshot, because
- * docs/transport.md is explicit that changing a transport setting takes effect
+ * docs/internal/transport.md is explicit that changing a transport setting takes effect
  * immediately — a cached answer would report a surface the user just switched off.
  *
  * `rest` is reported as the seam says, not as the fact that this response arrived.

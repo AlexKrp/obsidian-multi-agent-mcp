@@ -42,7 +42,7 @@ The note was changed, moved, or deleted after that change. See [undo](undo-and-h
 
 ## Still stuck?
 
-See the full list of [known issues](../known-issues.md), then
+See the full list of [known issues](../internal/known-issues.md), then
 [open an issue](https://github.com/AlexKrp/obsidian-multi-agent-mcp/issues/new/choose). Say which versions of Obsidian and of the
 plugin you use. Leave out tokens and private notes.
 

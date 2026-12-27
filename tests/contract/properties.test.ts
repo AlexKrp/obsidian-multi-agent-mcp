@@ -14,7 +14,7 @@
  * ## `frontmatter_present`, and the three notes that look alike
  *
  * A note with no `---` block, a note with an empty one, and a note whose block could not be parsed
- * all yield an empty map. They are three different notes, and `docs/write-model.md`'s
+ * all yield an empty map. They are three different notes, and `docs/internal/write-model.md`'s
  * `set_properties` behaves differently against each — so the route reports whether a block was
  * present, and what went wrong when one was not read.
  */
@@ -225,7 +225,7 @@ describe('GET /v1/note/properties', () => {
 		expect(body.meta.omitted).toContainEqual({ path: ROADMAP, reason: 'max_bytes', relation: 'properties' });
 		// Not `toBeLessThanOrEqual(200)`: `max_response_bytes` bounds the *payload*, and this
 		// number is the whole response including the envelope that reports it. What it must be
-		// is the truth — `docs/audit-repository.md` R-006, and the omission above is the
+		// is the truth — `docs/internal/audit-repository.md` R-006, and the omission above is the
 		// evidence that the ceiling did bound the payload.
 		expect(body.meta.returned_bytes).toBe(bytes);
 	});

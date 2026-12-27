@@ -1,7 +1,7 @@
 /**
  * Roles, sessions, and the login check, through the real app, credential store, and limiter.
  *
- * The three describe blocks at the top are the Phase 3 exit check in docs/roadmap.md.
+ * The three describe blocks at the top are the Phase 3 exit check in docs/internal/roadmap.md.
  */
 
 import { describe, expect, it } from 'vitest';

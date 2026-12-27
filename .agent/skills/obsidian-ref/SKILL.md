@@ -39,7 +39,7 @@ depends on — `normalizePath`, `prepareSimpleSearch`, and
 raise `minAppVersion`. Version-check those by hand.
 
 **2. Behaviour absent from the `.d.ts` must be established deliberately** — from
-the plugin guidelines, from a recorded decision in this repository's `docs/`, or
+the plugin guidelines, from a recorded decision in this repository's `docs/internal/`, or
 from empirical verification against a real vault.
 
 - The plugin guidelines at `../obsidian-dev/references/plugin-guidelines.md` are
@@ -48,7 +48,7 @@ from empirical verification against a real vault.
   actually depends on. Each entry states what the `.d.ts` says — often *silent* —
   tags the evidence, and **cites** the guidelines by relative path rather than
   copying them, because two copies drift.
-- `docs/` holds this repository's recorded decisions. They settle what *this
+- `docs/internal/` holds this repository's recorded decisions. They settle what *this
   project decided*, not what Obsidian does.
 
 ### When a behaviour is unknown
@@ -59,7 +59,7 @@ Do not assume it is specified, and never fill the gap from the signature:
 - **If it is absent there**, grep `obsidian.d.ts` yourself and say which grep you
   ran. Silence is the answer far more often than not.
 - **If it is still unknown**, say so. Treat it as a hypothesis and either verify
-  it against a real vault or record it in `docs/` as a decision with its
+  it against a real vault or record it in `docs/internal/` as a decision with its
   reasoning.
 - **Never silently assume.** An assumed behaviour that turns out wrong is a
   correctness bug wearing the costume of a documented fact.
@@ -104,4 +104,4 @@ every entry below exists on disk, and nothing on disk is missing from this list.
   reference material comes from, not what any API does.
 
 There is no `references/performance.md`. Performance and cost constraints for
-this project live in `docs/concurrency.md` and `docs/api-contract.md`.
+this project live in `docs/internal/concurrency.md` and `docs/internal/api-contract.md`.

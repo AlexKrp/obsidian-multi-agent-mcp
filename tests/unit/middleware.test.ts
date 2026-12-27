@@ -3,7 +3,7 @@
  *
  * ## Why this file is mostly about order
  *
- * docs/credentials.md fixes the four steps and docs/open-decisions.md records why:
+ * docs/internal/credentials.md fixes the four steps and docs/internal/open-decisions.md records why:
  * each step's remedy belongs to a different actor. That makes the order a
  * contract, and a contract stated only in a comment is a contract nobody is
  * holding you to. So the order is proved the only way a comment cannot be evaded:
@@ -19,7 +19,7 @@
  * | credential without a scope, feature off | `FEATURE_DISABLED` | 3 before 4 |
  * | credential with every scope | passes | 4 ran |
  *
- * The first row is the one docs/testing.md names explicitly, and it additionally
+ * The first row is the one docs/internal/testing.md names explicitly, and it additionally
  * asserts the authenticator was never called — a 503 that merely came *first*
  * would still be a wasted credential check, and one that echoed the token would
  * have leaked it before refusing.
@@ -241,7 +241,7 @@ describe('the chain', () => {
 	});
 
 	it('checks the transport before it authenticates', async () => {
-		// docs/transport.md: a stale client pointed at a disabled listener must not
+		// docs/internal/transport.md: a stale client pointed at a disabled listener must not
 		// receive a 401 it cannot resolve. Asserted twice over — the code that comes
 		// back, and the authenticator never running at all.
 		const calls = recorder();
@@ -266,7 +266,7 @@ describe('the chain', () => {
 	});
 
 	it('checks the feature before it checks the scope', async () => {
-		// The order docs/credentials.md is most specific about: a token with perfect
+		// The order docs/internal/credentials.md is most specific about: a token with perfect
 		// scopes still cannot use a disabled feature, and sending the agent to obtain a
 		// wider token when the fix is a toggle wastes the user's time twice.
 		const calls = recorder();
@@ -561,7 +561,7 @@ describe('step 4, the scope check', () => {
 	});
 
 	it('points at the settings UI, because no endpoint can mint a credential', async () => {
-		// docs/credentials.md rules out a token issuance endpoint on self-escalation
+		// docs/internal/credentials.md rules out a token issuance endpoint on self-escalation
 		// grounds, so `mint_credential` is an action a human performs.
 		const chain = createCheckChain(stubServices({ transportOn: true, identity: identityWith([]) }));
 
@@ -590,7 +590,7 @@ describe('step 4, the scope check', () => {
 
 	it('passes a route that requires no credential at all', async () => {
 		// `GET /v1/capabilities` is public. A scope check that refused it would make the
-		// API undiscoverable, which is the one thing docs/agent-tools.md forbids.
+		// API undiscoverable, which is the one thing docs/internal/agent-tools.md forbids.
 		const chain = createCheckChain(stubServices({ transportOn: true, identity: identityWith([]) }));
 
 		expect(await codeOf(chain, coreRequirement('rest'))).toBeNull();
@@ -681,7 +681,7 @@ describe('the correlation id and the deadline', () => {
 	});
 
 	it('answers the abort predicate as a pure function of the two numbers', () => {
-		// Cooperative, never a timer: docs/concurrency.md checks the deadline per batch,
+		// Cooperative, never a timer: docs/internal/concurrency.md checks the deadline per batch,
 		// and `RequestGuard.shouldContinue()` asks the same question of a different
 		// deadline with the same shape.
 		expect(isDeadlineSpent(1_000, 999)).toBe(false);
@@ -696,7 +696,7 @@ describe('the correlation id and the deadline', () => {
 
 describe('the mounted chain', () => {
 	it('answers TRANSPORT_DISABLED, not AUTH_REQUIRED, to a request with no credential', async () => {
-		// The scenario docs/testing.md names. A misconfigured client gets the error it
+		// The scenario docs/internal/testing.md names. A misconfigured client gets the error it
 		// can act on — turn the listener on — instead of a 401 it cannot resolve.
 		const calls = recorder();
 		const chain = createCheckChain(stubServices({ transportOn: false, identity: null }, calls));
@@ -805,7 +805,7 @@ describe('the app', () => {
 		// reporter is published downstream of it. It is now composed by `middlewareFor`, after
 		// the chain passes and before the handler — still early enough for the cap, since the
 		// property that made it app-level was "before the handler", not "before the routes".
-		// See `docs/audit-hono-http.md` HTTP-001.
+		// See `docs/internal/audit-hono-http.md` HTTP-001.
 		//
 		// `vaultResponseHeaders` (HTTP-005) genuinely belongs at the app: it sets headers on
 		// refusals and not-founds too, which per-route registration would miss.
@@ -862,7 +862,7 @@ describe('the app', () => {
 
 describe('the resolved services', () => {
 	it('defaults to the state a user gets before any deliberate act', () => {
-		// docs/transport.md: both axes default to off. An app assembled from `{}` is
+		// docs/internal/transport.md: both axes default to off. An app assembled from `{}` is
 		// therefore an app with nothing switched on.
 		const resolved = resolveAppServices({});
 
@@ -950,7 +950,7 @@ async function rejectionOrNull(
 /**
  * A refusal is attributed to the credential that was refused.
  *
- * `docs/audit-repository.md` R-007: `middlewareFor` assigned its `identity` local only
+ * `docs/internal/audit-repository.md` R-007: `middlewareFor` assigned its `identity` local only
  * after `chain.run` *returned*, and a scope refusal throws out of it. So a caller that
  * authenticated and was then denied was journalled as `actor_id: "anonymous"` — losing
  * the one thing the journal exists to answer, and losing it silently.
@@ -1034,7 +1034,7 @@ describe('attribution on the refusal path', () => {
 /**
  * A requirement can carry the caller's deadline, not only a fixed one.
  *
- * `docs/audit-hono-http.md` HTTP-003: `CheckRequirement.deadlineMs` was declared, read by
+ * `docs/internal/audit-hono-http.md` HTTP-003: `CheckRequirement.deadlineMs` was declared, read by
  * `deadlineFor`, and never set by any registration — so `/v1/capabilities` advertised a
  * `default`/`ceiling` pair no caller could move, and A16's pre-filter stop, which watches
  * `stopReason()`, could never see a deadline.

@@ -3,18 +3,18 @@
 
 Standard library only. This is the gate behind ``task docs:check``.
 
-The repository treats ``docs/`` as the specification, so an orphaned document is
+The repository treats ``docs/internal/`` as the specification, so an orphaned document is
 a real defect: nothing would tell an agent that it exists. This script enforces
 three rules:
 
-1. Every ``docs/*.md`` file is indexed by ``docs/README.md``, ``SUMMARY.md``, and
+1. Every ``docs/internal/*.md`` file is indexed by ``docs/internal/README.md``, ``SUMMARY.md``, and
    the documentation table in ``AGENTS.md``.
 2. Every Markdown link in the documentation set resolves to a file that exists.
 3. Those indexes agree with each other on the document set.
 
 A reference is recognised in two forms: a Markdown link such as
 ``[Product](product.md)``, and a backticked repository-relative path such as
-``docs/product.md``. Backticked text containing whitespace or angle brackets is
+``docs/internal/product.md``. Backticked text containing whitespace or angle brackets is
 treated as an illustrative command, not a reference, so snippets such as
 ``cat ./.agent/skills/<name>/SKILL.md`` are never resolved.
 """
@@ -26,23 +26,24 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCS = ROOT / "docs"
+DOCS = ROOT / "docs" / "internal"
+GUIDE = ROOT / "docs" / "guide"
 
 # Files that must index the whole documentation set.
-INDEXES = ("docs/README.md", "SUMMARY.md", "AGENTS.md")
+INDEXES = ("docs/internal/README.md", "SUMMARY.md", "AGENTS.md")
 
 # Documentation and orientation files whose references are resolved.
 LINKED = INDEXES + (
     "CONTRIBUTING.md",
-    "docs/product.md",
-    "docs/architecture.md",
-    "docs/api-contract.md",
-    "docs/write-model.md",
-    "docs/security.md",
-    "docs/compatibility.md",
-    "docs/roadmap.md",
+    "docs/internal/product.md",
+    "docs/internal/architecture.md",
+    "docs/internal/api-contract.md",
+    "docs/internal/write-model.md",
+    "docs/internal/security.md",
+    "docs/internal/compatibility.md",
+    "docs/internal/roadmap.md",
     "README.md",
-    *(f"docs/guide/{p.name}" for p in sorted((DOCS / "guide").glob("*.md"))),
+    *(f"docs/guide/{p.name}" for p in sorted(GUIDE.glob("*.md"))),
 )
 
 # Directories whose Markdown is generated or vendored and must not be resolved.
@@ -66,7 +67,7 @@ def fail(message: str) -> None:
 def doc_set() -> set[str]:
     if not DOCS.is_dir():
         return set()
-    return {f"docs/{p.name}" for p in sorted(DOCS.glob("*.md"))}
+    return {f"docs/internal/{p.name}" for p in sorted(DOCS.glob("*.md"))}
 
 
 def is_illustrative(token: str) -> bool:
@@ -113,12 +114,12 @@ def references(source: Path, text: str) -> set[str]:
             continue
         candidate = resolve(source, target)
         if candidate is not None and is_inside_docs(candidate):
-            found.add(f"docs/{candidate.name}")
+            found.add(f"docs/internal/{candidate.name}")
 
     for token in BACKTICKED_PATH.findall(text):
         if is_illustrative(token):
             continue
-        if token.startswith("docs/") and token.endswith(".md"):
+        if token.startswith("docs/internal/") and token.endswith(".md"):
             found.add(token)
 
     return found
@@ -197,7 +198,7 @@ def check_code_references() -> int:
 
 #: Documents whose `src/` and `scripts/` paths name **another repository's** files.
 #:
-#: `docs/knowledge-api-needs.md` maps the API onto an existing knowledge-governance system —
+#: `docs/internal/knowledge-api-needs.md` maps the API onto an existing knowledge-governance system —
 #: its `config/`, `validators/`, `evidence/`, `templater/`, and `scripts/` all live in that
 #: system's vault, and several have never existed under this repository's root. The document says
 #: so at the head of the table.
@@ -207,7 +208,7 @@ def check_code_references() -> int:
 #: check for any document that happened to use `scripts/`, which is exactly the hole this work
 #: closed. The list is meant to stay short: a second entry means a document is documenting paths
 #: it does not own, which is worth fixing rather than excepting.
-EXTERNAL_CODE_REFERENCE_DOCS = ("docs/knowledge-api-needs.md",)
+EXTERNAL_CODE_REFERENCE_DOCS = ("docs/internal/knowledge-api-needs.md",)
 
 
 def is_vendored(relative: str) -> bool:
@@ -250,13 +251,13 @@ def check_source_references() -> int:
 
     ## What it found
 
-    Three stale `file:line` references in `docs/phase-1-tracker.md`, moved by the F8 port and
-    error-vocabulary moves, and two scripts in `docs/knowledge-api-needs.md` that were never
-    written. Both are recorded in `docs/phase-1-issues.md`.
+    Three stale `file:line` references in `docs/internal/phase-1-tracker.md`, moved by the F8 port and
+    error-vocabulary moves, and two scripts in `docs/internal/knowledge-api-needs.md` that were never
+    written. Both are recorded in `docs/internal/phase-1-issues.md`.
     """
     checked = 0
     for path in sorted(DOCS.glob("*.md")):
-        relative = f"docs/{path.name}"
+        relative = f"docs/internal/{path.name}"
         if is_vendored(relative) or relative in EXTERNAL_CODE_REFERENCE_DOCS:
             continue
         text = path.read_text(encoding="utf-8")
@@ -282,16 +283,16 @@ def check_source_references() -> int:
 def check_structure(docs: set[str]) -> None:
     readme = DOCS / "README.md"
     if readme.is_file() and "Status" not in readme.read_text(encoding="utf-8"):
-        fail("docs/README.md must state the documentation status")
+        fail("docs/internal/README.md must state the documentation status")
     for name in REQUIRED_DOCS:
-        if f"docs/{name}" not in docs:
-            fail(f"docs/{name} is required and must not be removed")
+        if f"docs/internal/{name}" not in docs:
+            fail(f"docs/internal/{name} is required and must not be removed")
 
 
 def main() -> int:
     docs = doc_set()
     if not docs:
-        print("docs check: docs/ contains no Markdown documents", file=sys.stderr)
+        print("docs check: docs/internal/ contains no Markdown documents", file=sys.stderr)
         return 1
 
     check_indexes(docs)

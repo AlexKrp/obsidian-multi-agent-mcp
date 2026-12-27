@@ -34,7 +34,7 @@
  */
 
 /**
- * Stable, agent-facing error codes. This list mirrors docs/api-contract.md;
+ * Stable, agent-facing error codes. This list mirrors docs/internal/api-contract.md;
  * adding a code here requires adding it there in the same change.
  *
  * The mirror is enforced rather than promised: `tests/unit/error-codes.test.ts`
@@ -53,12 +53,12 @@ export const ERROR_CODES = [
 	 * Kept distinct from `FEATURE_DISABLED` because the remedy belongs to a
 	 * different actor at a different moment: this one is fixed by turning the
 	 * listener on in settings, and it is evaluated *before* authentication
-	 * (docs/credentials.md, "Check order") so a stale client pointed at a disabled
+	 * (docs/internal/credentials.md, "Check order") so a stale client pointed at a disabled
 	 * port is told the port is off instead of being handed a 401 it has no way to
 	 * resolve. Kept distinct from nonexistence because the route is registered and
 	 * the vault is perfectly reachable the moment the listener is on — a 404 would
 	 * send the agent hunting for a missing file that was never the problem.
-	 * docs/transport.md, "A disabled transport is not a 404".
+	 * docs/internal/transport.md, "A disabled transport is not a 404".
 	 */
 	'TRANSPORT_DISABLED',
 	'FEATURE_DISABLED',
@@ -73,7 +73,7 @@ export const ERROR_CODES = [
 	 * `meta.lock` reports — holder, tier, TTL, and how long the caller waited — so
 	 * the collision is legible instead of mysterious. It is the one code whose
 	 * remedy is *time*: wait out the peer, or work somewhere else. The lock is
-	 * advisory and never gates correctness (docs/concurrency.md, "File locks are
+	 * advisory and never gates correctness (docs/internal/concurrency.md, "File locks are
 	 * advisory"), so re-reading and retrying is both the bypass and the correct
 	 * response.
 	 */
@@ -118,7 +118,7 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
  * Membership means "the identical request is worth sending again" — never
  * "retry until something changes". `FILE_LOCKED` is here because a held lock is
  * released on its own schedule, so an unchanged retry genuinely can succeed, and
- * `retryable: true` is what docs/api-contract.md specifies for it.
+ * `retryable: true` is what docs/internal/api-contract.md specifies for it.
  *
  * `TRANSPORT_DISABLED` is deliberately absent, and its absence is the point: the
  * request is not going to succeed by being sent again, because nothing about the

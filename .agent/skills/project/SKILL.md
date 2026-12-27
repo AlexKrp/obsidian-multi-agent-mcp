@@ -32,26 +32,26 @@ general Obsidian development patterns.
   adapter, `src/integrations/`, the vault and search services, the budget and
   rate-limit machinery, the change journal, the OpenAPI generator, and the
   contract auditor all exist. `src/adapters/mcp/` serves the MCP tools,
-  reading and writing, by calling the same app in process. `src/features/` is still empty. See `docs/roadmap.md` and
-  `docs/phase-1-tracker.md` for what is in flight; `docs/phase-1-issues.md`
+  reading and writing, by calling the same app in process. `src/features/` is still empty. See `docs/internal/roadmap.md` and
+  `docs/internal/phase-1-tracker.md` for what is in flight; `docs/internal/phase-1-issues.md`
   records known divergences and what a structural review already settled.
 - **Stack**: TypeScript `strict` with `noUncheckedIndexedAccess` and
   `exactOptionalPropertyTypes`, esbuild emitting CJS `main.js`, vitest, and eslint
-  with `eslint-plugin-obsidianmd`. Details in `docs/tooling.md`.
+  with `eslint-plugin-obsidianmd`. Details in `docs/internal/tooling.md`.
 - **Runtime dependencies**: `hono`, `@hono/node-server`, `zod`,
-  `@hono/zod-openapi`. All recorded in `docs/open-decisions.md`;
+  `@hono/zod-openapi`. All recorded in `docs/internal/open-decisions.md`;
   `contract:lint` fails on an unrecorded one. Inlining them is the cost of a
-  generated contract; see `docs/tooling.md`.
+  generated contract; see `docs/internal/tooling.md`.
 - **Minimum Obsidian version**: `1.13.0`, because the settings tab uses the
   declarative settings API. Enforced by the `obsidianmd/no-unsupported-api` and
   `require-display` lint rules, not by convention.
-- **Key directories**: `src/` (plugin source), `tests/` (test suite), `docs/`
+- **Key directories**: `src/` (plugin source), `tests/` (test suite), `docs/internal/`
   (the spec), `scripts/` (contract checkers), `.agent/skills/` (this skill set).
 
 ## Load-bearing design decisions
 
 Do not re-litigate these without a reason; each is recorded with its reasoning in
-`docs/open-decisions.md`.
+`docs/internal/open-decisions.md`.
 
 - **Contract before code.** Routes are defined once as Zod schemas; the OpenAPI
   document is generated from them. Never hand-write or hand-edit a spec.
@@ -65,7 +65,7 @@ Do not re-litigate these without a reason; each is recorded with its reasoning i
   what the caller gets.
 - **Metadata cache is an index and graph store, never a source of truth for
   content.** Note reads parse structure from the bytes they return.
-- **Optimistic concurrency, not locks.** See `docs/concurrency.md`.
+- **Optimistic concurrency, not locks.** See `docs/internal/concurrency.md`.
 - **One plugin, two adapters.** Not two plugins; a second plugin would drift.
 - **Auth, limits, and the journal live in core**, keyed on `credential_id`, so a
   client cannot escape its budget by switching transports.
@@ -73,7 +73,7 @@ Do not re-litigate these without a reason; each is recorded with its reasoning i
   credential management is a local UI capability, not an API operation.
 - **The API is a substrate, not a governance engine.** No knowledge ids, no
   evidence tables, no publication state. An existing rules layer is a consumer.
-  See `docs/architecture.md` for the `prepare` seam.
+  See `docs/internal/architecture.md` for the `prepare` seam.
 
 ## Source layout
 
@@ -166,7 +166,7 @@ consequences for you as an implementer:
 - **Toggles**: declare in `toggles.ts`; never read a raw setting inside a
   handler or tool. Enforce in the feature service, not at the edge.
 - **Errors**: one stable string `code` per failure mode, drawn from the set in
-  `docs/api-contract.md`. Add a new code to that doc in the same change.
+  `docs/internal/api-contract.md`. Add a new code to that doc in the same change.
 - **Dependency injection**: pass an explicit context object to services, as the
   reference does with `HandlerContext`. Services take dependencies as arguments
   so they are testable without an Obsidian runtime.
@@ -185,13 +185,13 @@ consequences for you as an implementer:
 
 - `AGENTS.md` — orientation, hard rules, reference-project policy, done gate
 - `architecture/structure.json` — **generated** module graph, sizes, cycles
-- `docs/api-contract.md` — endpoints, envelope, error codes, limits
-- `docs/architecture.md` — the one-core-two-adapters rule and the source layout
-- `docs/phase-1-issues.md` — known divergences, and what review already settled
-- `docs/phase-1-tracker.md` — the atomic task ledger and its findings
-- `docs/write-model.md` — plan/apply/undo semantics
-- `docs/security.md` — scopes and defaults
-- `docs/compatibility.md` — rules for using `../obsidian-api`
+- `docs/internal/api-contract.md` — endpoints, envelope, error codes, limits
+- `docs/internal/architecture.md` — the one-core-two-adapters rule and the source layout
+- `docs/internal/phase-1-issues.md` — known divergences, and what review already settled
+- `docs/internal/phase-1-tracker.md` — the atomic task ledger and its findings
+- `docs/internal/write-model.md` — plan/apply/undo semantics
+- `docs/internal/security.md` — scopes and defaults
+- `docs/internal/compatibility.md` — rules for using `../obsidian-api`
 - `manifest.json`, `package.json`, `versions.json` — exist, and `manifest:check`
   fails if they disagree
 
@@ -203,7 +203,7 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
 - `task contract:lint` — checks the contract surface itself: hook and script
   syntax, hook delegation, required Taskfile contracts, `package.json` wiring,
   the skills table, and the build phase.
-- `task docs:check` — every `docs/*.md` is indexed by `docs/README.md`,
+- `task docs:check` — every `docs/*.md` is indexed by `docs/internal/README.md`,
   `SUMMARY.md`, and `AGENTS.md`, and every reference resolves. Run this after
   any documentation change.
 - `task manifest:check` — manifest structure, semver shape, agreement between
@@ -222,7 +222,7 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
 - `task deps:node` — `npm ci` for the locked tooling dependencies.
 - `task deps:add` / `task deps:add-dev` — the only path to a raw `npm install`.
   A runtime dependency additionally needs a settled row in
-  `docs/open-decisions.md`, which `contract:lint` enforces.
+  `docs/internal/open-decisions.md`, which `contract:lint` enforces.
 - `task typecheck` / `task lint` / `task test` / `task build` / `task check` —
   the plugin gate. `task check` is all four in order.
 - `task e2e:up` / `e2e:down` / `e2e:status` / `e2e:reset` / `e2e:load` — the harness that
@@ -247,7 +247,7 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
   fix the code.
 - `version-bump.mjs` syncs `manifest.json` and `versions.json` from the package
   version, and never rewrites an existing `versions.json` entry.
-- Keep every runtime dependency recorded in `docs/open-decisions.md`.
+- Keep every runtime dependency recorded in `docs/internal/open-decisions.md`.
   `contract:lint` fails on an unrecorded one, so the decision cannot be made
   silently.
 
@@ -259,7 +259,7 @@ surface; never invoke `npm` or `git` directly. The contracts that exist today:
   The `obsidianmd/no-unsupported-api` lint rule will tell you when you must, for
   APIs carrying an `@since` tag; `normalizePath`, `prepareSimpleSearch` and
   `metadataCache.resolvedLinks` carry none, so their floors are recorded by hand
-  in `docs/tooling.md`.
+  in `docs/internal/tooling.md`.
 - `obsidian` is pinned to an exact version, never `latest`, so a build is
   reproducible.
 - Surface bind failures loudly. A port clash must not leave the plugin looking
@@ -271,4 +271,4 @@ Run `task verify` and `task check`. Then confirm: new endpoints and tools have
 contract tests, toggle state is reflected in `GET /v1/capabilities` and covered by
 a test, errors are typed and leak nothing internal, truncation and index
 freshness are visible in responses, `minAppVersion` was raised if needed, and
-`docs/` reflects any behavior change.
+`docs/internal/` reflects any behavior change.
