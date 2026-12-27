@@ -1,0 +1,49 @@
+# Problems and answers
+
+## The agent cannot connect
+
+1. Is Obsidian open, with your vault? The plugin works only while Obsidian runs.
+2. Does **Server status** in the plugin's settings say `Listening on ...`? If not, switch on **Enable MCP**.
+3. Is the credential still under **Credentials**? It expires after 30 days, unless you chose otherwise. Create a new one and
+   use its config.
+4. Did you change **Port** or **Address**? The config holds the old one. Create a new config.
+
+## The server does not start
+
+**Server status** says why. Most often another program uses the port, or a second vault with this plugin is open. Choose another
+**Port**, such as `27125`, and create a new config. Each vault needs its own port.
+
+## What an agent may report
+
+| It says | It means | What to do |
+| --- | --- | --- |
+| `FEATURE_DISABLED` | A switch is off | Switch it on under [Features](features.md), if you want that |
+| `PERMISSION_DENIED` | Its role or session does not allow this | Give it another [role](agents-and-rights.md), or press **Allow** if it is a lead |
+| `AUTH_REQUIRED` | Its session ended, or its credential is gone | Usually it opens a new session by itself. If not, create a new credential |
+| `REVISION_CONFLICT` | The note changed since the agent read it | Nothing was lost. The agent should read it again and retry |
+| `INTEGRATION_UNAVAILABLE` | Smart Connections or Templater is missing, off, or still loading | Install it or switch it on, wait a moment, then restart Obsidian |
+| `RATE_LIMITED` | It asked for too much in a short time | It should wait and go on. Smaller questions help |
+
+## Search does not find a note
+
+- By words, every word must be in the note. Ask with fewer words.
+- By meaning, new and very short notes may be missing until Smart Connections has read them.
+- Only notes are searched, not PDFs or images.
+
+## Searching is slow
+
+- The first search after Obsidian starts reads notes from the disk. Later ones are faster.
+- Searching is slower while Obsidian is minimized or hidden.
+- In a vault with clearly more than 2,000 notes, narrow the search to a folder or a tag.
+
+## Undo is refused
+
+The note was changed, moved, or deleted after that change. See [undo](undo-and-history.md#undo-a-change).
+
+## Still stuck?
+
+See the full list of [known issues](../known-issues.md), then
+[open an issue](https://github.com/AlexKrp/obsidian-multi-agent-mcp/issues/new/choose). Say which versions of Obsidian and of the
+plugin you use. Leave out tokens and private notes.
+
+Report a security problem [privately](../../SECURITY.md) instead.

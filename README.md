@@ -9,22 +9,16 @@ It runs inside Obsidian on your computer and listens only there. Nothing works u
 **State:** early. Tested with Obsidian 1.13.4 to 1.16.2 on macOS and with Claude Code. Try it on a copy of your vault first.
 What each version brings is in the [changelog](CHANGELOG.md).
 
-## Install
+## Start
 
-You need Obsidian 1.13 or newer on a desktop.
+You need Obsidian 1.13 or newer on a computer.
 
-Download `main.js`, `manifest.json`, and `styles.css` from the
-[latest release](https://github.com/AlexKrp/obsidian-multi-agent-mcp/releases/latest) and put them in
-`.obsidian/plugins/multi-agent-mcp/` in your vault. Restart Obsidian and switch on **Multi-Agent MCP** under Settings,
-Community plugins.
-
-## Connect Claude Code
-
-1. In the plugin's settings, switch on **Enable MCP**.
-2. Under **New credential**, enter a label and choose a role: `reader`, `writer` to change notes, or `lead` for an agent
-   that starts helpers.
-3. Press **Copy MCP client config** and save the text as a file outside any project. It holds a secret token.
-4. Start Claude Code with it:
+1. Open the [plugin's page](https://community.obsidian.md/plugins/multi-agent-mcp), press **Add to Obsidian**, then install and
+   enable it. You can also [install it by hand](docs/guide/getting-started.md#1-install-the-plugin).
+2. In the plugin's settings, switch on **Enable MCP**.
+3. Under **New credential**, enter a label, keep the role `reader`, and press **Copy MCP client config**. Save the text as a file
+   outside your vault and any project. It holds a secret token.
+4. Start Claude Code with it, and keep Obsidian open:
 
 ```sh
 claude --mcp-config /path/to/that-file.json
@@ -32,39 +26,31 @@ claude --mcp-config /path/to/that-file.json
 
 Then ask something like "What did I write about the relaunch?"
 
-## Let one agent lead others
+## User guide
 
-All helpers of one Claude Code session share its connection. With a `lead` credential they can still have different
-rights: everyone only reads, until the leading agent asks to change notes and you press **Allow** in Obsidian. It can then
-give each helper the right to read, or to change notes in one folder. Switch on **Change notes** and try:
+- [Get started](docs/guide/getting-started.md), step by step, up to the first change
+- [Agents and their rights](docs/guide/agents-and-rights.md): the roles, what no agent can do, and how to stop one
+- [Features](docs/guide/features.md): what each switch does
+- [A team of agents](docs/guide/teams.md): one agent that leads helpers with fewer rights
+- [Undo, history, and logs](docs/guide/undo-and-history.md)
+- [Problems and answers](docs/guide/troubleshooting.md)
 
-> Open a session named "lead" with the right to change notes, then wait until I have allowed it. Then start two
-> helpers and open a session for each one: one that only reads, and one that may change notes in "Projects/Relaunch".
-> Put its session id in each helper's task, and never give them yours.
+## What agents can do
 
-This protects you from a helper's mistakes. It does not stop a hostile one, because they all share one credential.
+With a `reader` credential: read notes, search them, follow links, and look through folders, tags, and properties.
 
-## Switches
-
-All are off until you switch them on, under **Features** in the settings.
+The rest is off until you switch it on, under **Features** in the settings:
 
 | Switch | Lets agents |
 | --- | --- |
 | Context assembly | Get a note and its links in one answer |
+| Open notes | See which notes you have open, and open one for you |
+| Semantic search | Search by meaning and find related notes. Needs the Smart Connections plugin |
 | Change notes | Create, edit, and move notes, with a `writer` or `lead` credential |
 | Delete notes | Move notes to the trash, together with "Change notes" |
-| Semantic search | Search by meaning and find related notes. Needs the Smart Connections plugin |
 | Templates | Create notes from your Templater templates, together with "Change notes" |
-| Open notes | See which notes you have open, and open one for you |
 
-Templates can run code. Agents can only use the ones in your templates folder, and cannot change that folder while
-the switch is on. Look through it before you switch it on.
-
-**Recent changes** in the settings lists what agents changed, each with an Undo button. The history is kept
-outside the vault, so it is not synced.
-
-**Request log**, under Diagnostics, keeps a line for every request beside that history: which agent, which note, and how it
-ended. It never holds note text, search words, or tokens, and lines older than 14 days are removed.
+Templates can run code, so [read this first](docs/guide/features.md#templates).
 
 ## Network and files outside the vault
 
@@ -97,7 +83,7 @@ Every route is described in [api/openapi.json](api/openapi.json) and explained i
 
 ## Help and problems
 
-Look at the [known issues](docs/known-issues.md) first, then
+Look at [problems and answers](docs/guide/troubleshooting.md) and the [known issues](docs/known-issues.md) first, then
 [open an issue](https://github.com/AlexKrp/obsidian-multi-agent-mcp/issues/new/choose). Report a vulnerability privately, as
 [SECURITY.md](SECURITY.md) says. Pull requests are welcome.
 

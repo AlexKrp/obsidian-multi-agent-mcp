@@ -1,5 +1,7 @@
 # Multi-Agent MCP documentation
 
+**Using the plugin? Read the [user guide](guide/) instead.** The rest of this folder is for developers and agents.
+
 The specification for the API. Read the entry point for your task, then the
 documents it points to.
 

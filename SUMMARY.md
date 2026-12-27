@@ -9,6 +9,7 @@ Two priorities, in order: **durable contracts first**, then **token safety**.
 
 ## Documentation index
 
+- [User guide](docs/guide/)
 - [Documentation index](docs/README.md)
 - [Product](docs/product.md)
 - [Architecture](docs/architecture.md)
