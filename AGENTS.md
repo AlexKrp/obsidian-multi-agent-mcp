@@ -211,7 +211,7 @@ them — say which.
 
 | Folder | What goes there |
 |---|---|
-| `docs/handoffs/` | Where the next session starts. Read the newest one first |
+| `docs/handoffs/` | Where the next session starts. Read the newest one first. Kept on your computer, Git ignores it |
 | `docs/plans/` | A plan for one piece of work, with its decisions, tasks, and their state |
 | `docs/research/` | What was looked up or measured, with sources and gaps |
 
@@ -290,12 +290,9 @@ you find yourself trusting a fact that only prose attests, that is the gap.
 
 ## Reference project policy
 
-`../obsidian-api` is a **behavioral reference — not a foundation, not a
-dependency, not a spec.** Its own audit
-(`../obsidian-api/obsidian-api-audit-report-2026-09-22.md`, `decision: no-go`)
-records 16 findings and 10 release-gate failures. It is *mostly* working, which
-makes it more dangerous as a template, not less: its shape looks authoritative
-while its behavior is unverified.
+`../obsidian-api` is an earlier project that is not part of this repository. It is a **behavioral
+reference — not a foundation, not a dependency, not a spec.** Its shape looks authoritative while its
+behavior is unverified.
 
 **Allowed**
 
@@ -315,70 +312,23 @@ while its behavior is unverified.
 - Copying files or pasting route logic as a starting point.
 - Treating its behavior as correct, safe, or a contract to match.
 - Running its commands, importing its modules, or editing it from this repo.
-- Reusing its plugin ID (`rest-api`), its `/vault/*` routes, or its documented
+- Reusing its plugin ID, its `/vault/*` routes, or its documented
   claims.
 - Describing it as official, endorsed, or a dependency in user-facing text.
 
 ### Do not repeat
 
-Concrete defects already confirmed in the reference. Do not reintroduce them.
+Mistakes an earlier design made. Keep them out of this one.
 
-**Correctness**
-
-- Every mutation is unguarded read-modify-write: no lock, no `mtime`/`ETag`
-  precondition, no `vault.process()`. Use revision checks instead
-  (`docs/write-model.md`).
-- Nested heading patch advances its scope without stopping at the selected
-  ancestor's next same-or-higher-level heading, so `ParentA::Child` can resolve
-  under `ParentB`.
-- `search-replace` is an unanchored, first-occurrence `String.replace`.
-- Periodic-note endpoints auto-create the note on *any* non-GET verb, so
-  `DELETE` can create-then-trash a note.
-- Task mutation is addressed by raw line number, which is stale under concurrent
-  edits.
-- Reads always go through `cachedRead` (utf-8) while the response types imply
-  binary support that does not exist.
-- "Directory" endpoints are a flat `startsWith` prefix filter, not real
-  directories — no existence check, no directory delete.
-- `metadataCache.on("changed")` listeners are only removed on a matching change,
-  so they leak on the timeout path.
-- Search match coordinates can be negative and can attribute filename hits as
-  content matches.
-
-**Security**
-
-- One bearer token is full god-mode: a token that can list tags can also delete
-  files, run any Obsidian command, and submit text to Templater. Use scoped
-  tokens (`docs/security.md`).
-- `apiKey` and the TLS private key persist in plaintext in synced plugin
-  settings.
-- The self-signed server certificate is issued with `cA: true` and
-  `keyCertSign`, and a fixed serial number.
-- The certificate download endpoint is auth-exempt.
-- No `normalizePath`, no traversal rejection, no `.obsidian` deny policy —
-  caller strings flow straight into vault, link, and template path APIs.
-- A `raw({ type: "*/*" })` body parser buffers any unmatched content type up to
-  256 MiB into memory.
-- Raw `e.message` from Dataview, Smart Connections, Templater, and periodic-notes
-  internals is returned to clients, contradicting the project's own README.
-- Request bodies are parsed with bare `JSON.parse` and no schema, so failures
-  collapse into a generic 400.
-- No rate limiting, request deadline, cancellation, or concurrency cap anywhere.
-
-**Operational**
-
-- `tsc --noEmit` fails with 10 errors under its own `strict: true`, and there is
-  **no `typecheck` script** — so it ships silently. `typecheck` is a required
-  script here and part of the done gate.
-- The advertised Extension API is dead code, and the README documents a plugin
-  ID that does not match the manifest.
-- `minAppVersion` claims `1.0.0` while the code calls APIs that need much later
-  versions. Verify the real floor.
-- Settings changes require a plugin reload and the UI never says so; a port
-  clash is only `console.error`'d, so the plugin looks loaded with no server.
-- The commit reuses an already-tagged version, with no checksums or CI.
-- Two test files, both unit tests. Zero route-level or contract tests, despite a
-  complete mock harness that exists and is never imported.
+- **Correctness:** no read-modify-write without a revision check, no text replacement that takes the first match, no
+  task addressed by a line number, no note created by a request that did not ask for it. A nested heading ends at the
+  next heading of the same or a higher level. A search match never has a negative position, and a file name hit is
+  not a content match. Listeners are removed on the timeout path too.
+- **Security:** no token with every right, no secret in plaintext in synced settings, no path that reaches Obsidian
+  without `normalizePath` and the `.obsidian` deny, no catch-all body parser, no body parsed without a schema, no
+  third-party error message in a response, no request without a rate limit, a deadline, and a concurrency cap.
+- **Operational:** no build without `typecheck`, no `minAppVersion` lower than the calls need, no setting that needs a
+  reload without saying so, no port clash that only reaches the console, no version released twice.
 
 ## Core + N features
 

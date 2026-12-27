@@ -16,7 +16,6 @@ is not a supported target; see [concurrency.md](concurrency.md#the-team-model).
 | [Architecture](architecture.md) | Adding a service, route, adapter, or tool |
 | [Roadmap](roadmap.md) | Deciding what to build next |
 | [Known issues](known-issues.md) | Choosing a bug to fix, or meeting a problem that may be known |
-| [Handoffs](handoffs/) | Starting a session: the newest file says where to begin |
 | [Plans](plans/) | Picking up the next task, or checking what is in flight |
 | [Research](research/) | Checking what was already looked up or measured, with its sources |
 | [Phase 5a tracker](phase-5a-tracker.md) | What read-only MCP delivered, and the team runs in real Obsidian |
