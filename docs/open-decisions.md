@@ -273,11 +273,9 @@ Each with the trigger that closes it.
    team's size makes the manual step a bottleneck.
 8. **Separate retention for read and write journal entries.** Closed in Phase 4; see "Read-journal
    retention" above.
-9. **Whether search is fast enough in the background on older Obsidian.** Settled for
-   1.15.1: the scan yields with `MessageChannel`, and five agents pass while minimized; see
-   the [Phase 3 results](phase-3-tracker.md#fixed-the-scan-pauses-by-message). Older versions
-   are unchecked. Closes with the Phase 7 compatibility matrix: run `task e2e:load` with
-   `--window minimized` on the oldest supported version.
+9. **Whether search is fast enough in the background on older Obsidian.** Closed on 2026-12-27: on 1.13.4, the oldest
+   version that can be downloaded, five agents pass over MCP with the window visible and minimized. Searches took 323 ms at
+   the 95th percentile while minimized. `task e2e:check` passes there and on 1.13.7, all 186 questions.
 
 ## Rejected
 

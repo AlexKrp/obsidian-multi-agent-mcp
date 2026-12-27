@@ -9,6 +9,10 @@
     "type": "git",
     "url": "git+https://github.com/AlexKrp/obsidian-multi-agent-mcp.git"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlexKrp/obsidian-multi-agent-mcp.git"
+  },
   "main": "main.js",
   "type": "module",
   "scripts": {

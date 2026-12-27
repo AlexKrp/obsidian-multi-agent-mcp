@@ -60,8 +60,7 @@ task git:push         # only when publication is explicitly required
 
 A contract reports `PASS` or `FAIL`, its exit status, and a private log path.
 Read the log only when a failure needs diagnosis. `task verify` runs the
-structural gate, the documentation gate, the staged secret scan, and — once
-`src/` exists — the typecheck, lint, test, and build contracts.
+structural and documentation gates, the staged secret scan, typecheck, lint, tests, and the build.
 
 Commit messages follow Conventional Commits with a non-empty kebab-case scope, a
 header of at most 100 characters, and body lines of at most 120 characters, for
@@ -71,22 +70,19 @@ example:
 feat(search): report index freshness in every response
 ```
 
-The pre-commit hook runs `task verify` and the staged secret scan. The pre-push
-hook checks the outgoing commit range and scans history. Fix the reported
-failure instead of skipping it.
+The pre-commit hook runs `task verify:commit` and the staged secret scan. The pre-push
+hook runs the full `task verify`, checks the outgoing commits, and scans history. Fix the
+reported failure instead of skipping it.
 
 CI runs the same checks on every pull request. See [docs/tooling.md](docs/tooling.md), "CI".
 
-## Change phases
+## Pull requests
 
-The plugin is scaffolded. `manifest.json`, the toolchain, the feature toggle
-registry, the capability report, and the core layer exist; the HTTP and MCP
-adapters, the vault services, and `src/integrations/` do not. `task contract:lint`
-reports the phase as `scaffold=absent` or `scaffold=present`, and fails if `src/`
-exists while a build contract is missing.
+Fork the repository, make one change per pull request, and open an issue first when it is a large
+one. The title becomes the commit message on `main`, so it follows the same convention. Add a line
+to [CHANGELOG.md](CHANGELOG.md) under `## Unreleased`, at the top, when users or agents notice the change.
 
-`task verify` runs the structural gate, the documentation gate, the manifest
-gate, the staged secret scan, and the full plugin gate.
+`task e2e:check` asks a real Obsidian and needs macOS. You do not have to run it, but say so.
 
 ## Obsidian compatibility
 
