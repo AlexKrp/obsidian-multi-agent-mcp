@@ -366,18 +366,14 @@ FileManager.processFrontMatter for properties*: "Don't parse YAML manually. This
 method is atomic and ensures consistent formatting."
 
 **But this project parses frontmatter itself anyway, on purpose.**
-`[repo: docs/open-decisions.md]` (*Frontmatter parsing*) uses `js-yaml` because:
+`[repo: docs/open-decisions.md]` (*Frontmatter parsing*) uses Obsidian's `parseYaml` on the text of the note because:
 
-- Obsidian's frontmatter semantics are js-yaml-shaped — dates, booleans, and
-  numbers coerce the way the Properties UI shows them. A parser that disagrees
-  with the app is a silent contract violation.
+- A value must read as Obsidian shows it. Inside, `parseYaml` is the `yaml` package.
 - The snapshot guarantee requires properties to be parsed **from the bytes a
   response returns**, never from the eventually-consistent metadata cache.
-- `yaml` was rejected because its stricter YAML 1.2 coercion would report some
-  values differently from what the user sees.
 
 So the two are not in conflict: `processFrontMatter` for **writing**,
-`js-yaml` over the exact bytes for **reading**. `[JUDGEMENT]` The line between
+`parseYaml` over the exact bytes for **reading**. `[JUDGEMENT]` The line between
 them is that a response must be internally consistent with itself, and
 `processFrontMatter` cannot give that, because it writes through the cache.
 

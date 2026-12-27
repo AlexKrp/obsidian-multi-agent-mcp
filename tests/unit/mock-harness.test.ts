@@ -354,7 +354,7 @@ describe('the mock is writable through frontmatter, not silently inert', () => {
 		// merely had the method, a write test could assert that a property changed
 		// and pass against a callback whose argument was thrown away — the exact
 		// shape of defect the harness exists to prevent. Asserting on the parsed
-		// value rather than the YAML layout, because the layout is js-yaml's.
+		// value rather than the YAML layout, because the layout is Obsidian's.
 		const app = createMockApp({
 			files: [
 				{ path: 'Alpha.md', content: '# Alpha\n', properties: { status: 'draft' } },

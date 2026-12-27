@@ -64,9 +64,9 @@
  * break the rule that `src/core/` imports nothing from `obsidian`.
  */
 
-import { dump } from 'js-yaml';
-
 import type { App, CachedMetadata, DataWriteOptions, FileStats, Pos, TFile } from 'obsidian';
+
+import { obsidianYaml } from '../setup-yaml.js';
 
 /* -------------------------------------------------------------------------- */
 /* Fixtures                                                                    */
@@ -643,12 +643,11 @@ function buildLinkTables(
  * none.
  *
  * Obsidian puts frontmatter first and rewrites the block in place, so this does
- * the same and leaves the body byte-identical. The YAML layout is `js-yaml`'s and
- * not Obsidian's, which is stated here because it is the one thing a write test
- * must not assert on: assert on the parsed value, never on the formatting.
+ * the same and leaves the body byte-identical. Assert on the parsed value,
+ * never on the formatting.
  */
 function withFrontMatter(content: string, frontmatter: Record<string, unknown>): string {
-	const block = `${YAML_FENCE}\n${dump(frontmatter)}${YAML_FENCE}\n`;
+	const block = `${YAML_FENCE}\n${obsidianYaml.stringify(frontmatter)}${YAML_FENCE}\n`;
 	if (!content.startsWith(`${YAML_FENCE}\n`)) {
 		return `${block}\n${content}`;
 	}

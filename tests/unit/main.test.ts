@@ -47,6 +47,7 @@ import {
 	type MockAbstractFile,
 	type MockApp,
 } from '../mocks/obsidian.js';
+import { obsidianYaml } from '../setup-yaml.js';
 import { caller, temporaryFolder } from '../support/changes-harness.js';
 
 /** What one loaded plugin recorded. Shared by the stub below and the assertions. */
@@ -64,6 +65,8 @@ const disk: { data: unknown } = { data: null };
 const questions: { text: string; readonly buttons: Map<string, () => void>; hidden: boolean }[] = [];
 
 vi.mock('obsidian', () => ({
+	parseYaml: (text: string) => obsidianYaml.parse(text),
+	stringifyYaml: (value: unknown) => obsidianYaml.stringify(value),
 	// A mock app has no adapter of this class unless a test gives it one, so nothing here writes a history by accident.
 	FileSystemAdapter: class {
 		getBasePath(): string {

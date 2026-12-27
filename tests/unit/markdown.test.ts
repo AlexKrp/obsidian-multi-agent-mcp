@@ -116,6 +116,24 @@ describe('readProperties', () => {
 		});
 	});
 
+	it('leaves text around a hash alone, and still reads the hash as text', () => {
+		const yaml = ['a: 85310e5 # deployed', 'b: "see 12e7 there"', 'c: see 12e7 there', 'd: |', '  12e7', 'e: {f: [1e3, {g: 2e4}], h: 3}'];
+		expect(readProperties(note(FENCE, ...yaml, FENCE)).properties).toEqual({
+			a: '85310e5', b: 'see 12e7 there', c: 'see 12e7 there', d: '12e7\n', e: { f: ['1e3', { g: '2e4' }], h: 3 },
+		});
+	});
+
+	it('gives sets and ordered maps as plain values, which JSON can carry', () => {
+		const { properties } = readProperties(note(FENCE, 'a: !!set {x, y}', 'b: !!omap [{x: 1}]', FENCE));
+		expect(JSON.parse(JSON.stringify(properties))).toEqual({ a: { x: null, y: null }, b: [{ x: 1 }] });
+	});
+
+	it('says so when an alias has nothing behind it, or points at itself', () => {
+		for (const line of ['a: *missing', 'a: &x [*x]']) {
+			expect(readProperties(note(FENCE, line, FENCE)).warnings).toEqual(['unparseable']);
+		}
+	});
+
 	it('reads flat scalars', () => {
 		const result = readProperties(note(FENCE, 'status: active', 'owner: gin', FENCE, 'body'));
 
