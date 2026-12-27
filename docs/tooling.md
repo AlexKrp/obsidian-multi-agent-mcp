@@ -326,7 +326,7 @@ beside the skills.
 
 ## CI
 
-`.github/workflows/ci.yml` runs the same contracts on every pull request and every push to `main`, in one job: secret
+`.github/workflows/ci.yml` runs the same contracts on every pull request and every push to `main`. The job `verify` runs them: secret
 scan, commit messages, contracts and types, the API contract against the version before the change, lint, build, tests.
 Quick checks come first, so a small mistake fails early.
 
@@ -335,6 +335,8 @@ Quick checks come first, so a small mistake fails early.
 - A push that only changes `docs/handoffs/`, `docs/plans/`, or `docs/research/` starts no run.
 - Actions are pinned to a commit. Renovate (`renovate.json`) proposes updates once a week, and security fixes at any time, but
   never for `obsidian`, which follows `minAppVersion`. Its `betterleaks` update also needs the new checksum in `ci.yml`, by hand.
+- The job `renovate` runs Renovate on the change without letting it change anything (`task renovate:check`), and fails when it
+  cannot read its config or the dependencies. Both jobs must pass before a merge.
 - Secrets are found by [Betterleaks](https://github.com/betterleaks/betterleaks), version 2, in the hooks and in CI, with the values hidden.
   A reviewed false positive gets one line in `.betterleaksignore`: the hash of its value, from `betterleaks fingerprint`. Never
   add `-v` to a scan: it sends what it finds to the providers to see whether it works.
