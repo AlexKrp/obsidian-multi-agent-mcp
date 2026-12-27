@@ -1789,8 +1789,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 397,
-      "total_lines": 678,
+      "code_lines": 398,
+      "total_lines": 680,
       "external_imports": [
         "@hono/node-server",
         "node:path",

@@ -549,7 +549,9 @@ export default class MultiAgentMcpPlugin extends Plugin {
 			...(this.changes === null ? {} : { changes: this.changes }),
 			semantic: createSmartConnectionsPort(this.app),
 			obsidian: createObsidianAppPort(this.app, (date, pattern) => {
-				const day = date === null ? moment() : moment(date, 'YYYY-MM-DD', true);
+				// Obsidian's types describe `moment` as a module, which TypeScript 6 and later do not let us call. It is the function.
+				const callMoment = moment as unknown as typeof moment.default;
+				const day = date === null ? callMoment() : callMoment(date, 'YYYY-MM-DD', true);
 				return day.isValid() ? day.format(pattern) : null;
 			}),
 
