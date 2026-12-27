@@ -3,6 +3,13 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## 0.3.1
+
+Released on 2026-12-27. Nothing in `v1` changed.
+
+- The web server library inside the plugin is now Hono 5, and the other libraries have their newest small updates. The plugin works as
+  before: checked in Obsidian 1.13.4 and 1.16.2.
+
 ## 0.3.0
 
 Released on 2026-12-26. It also holds everything under 0.2.1. Nothing in `v1` was removed or renamed.
