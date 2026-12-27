@@ -46,3 +46,4 @@ htmlcov/
 # not repository artifacts: they describe one task, get superseded the moment it
 # is done, and carry no value to the next reader.
 .next-chat-*.md
+docs/handoffs/

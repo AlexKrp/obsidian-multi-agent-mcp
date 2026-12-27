@@ -2,12 +2,9 @@
 
 ## Relationship to the reference project
 
-`../obsidian-api` is a **behavioral reference — not a foundation, not a
-dependency, not a spec.** Its own audit
-(`../obsidian-api/obsidian-api-audit-report-2026-09-22.md`, `decision: no-go`)
-records 16 findings and 10 release-gate failures. It is *mostly* working, which
-makes it a more dangerous template rather than a safer one: its shape looks
-authoritative while its behavior is unverified.
+`../obsidian-api` is an earlier project that is not part of this repository. It is a **behavioral
+reference — not a foundation, not a dependency, not a spec.** Its shape looks authoritative while its
+behavior is unverified.
 
 ### What was taken, and why
 
@@ -45,19 +42,9 @@ into it. See [architecture.md](architecture.md).
 
 ### What is deliberately not carried forward
 
-Its `/openapi.yaml` was declared in `PUBLIC_PATHS` and then never implemented —
-no spec, no route. The whole idea of a declared-but-absent contract is rejected
-here: the document is generated from the routes, and the route table and the
-document cannot disagree because one produces the other.
-
-Its authorization model — one bearer token that could list tags, delete files,
-invoke any Obsidian command, and submit text to Templater — is the single worst
-defect in the audit, and is the reason [credentials.md](credentials.md) exists.
-
-Also not carried forward: scheme-based transport security, a `corsOrigin: "*"`
-default, an unauthenticated certificate download, an over-privileged certificate,
-unguarded read-modify-write, unanchored first-occurrence text replacement, line-
-numbered task mutation, and raw third-party error messages.
+- A contract that is declared but not served. Here the document is generated from the routes, so the two cannot disagree.
+- One token with every right. [credentials.md](credentials.md) describes the roles that replace it.
+- The mistakes listed in `AGENTS.md`, "Do not repeat".
 
 ## Independence
 

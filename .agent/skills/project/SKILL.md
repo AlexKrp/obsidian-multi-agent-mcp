@@ -27,7 +27,7 @@ general Obsidian development patterns.
 
 - **Identity**: product `Multi-Agent MCP`, plugin display name
   `Multi-Agent MCP`, plugin ID `multi-agent-mcp`, MCP server
-  `multi-agent-mcp`, API version `v1`. Never reuse the reference's `rest-api` ID.
+  `multi-agent-mcp`, API version `v1`. Never reuse the ID of the reference project.
 - **Status**: The read path, sessions, and changes to notes are built and contract-tested. The HTTP
   adapter, `src/integrations/`, the vault and search services, the budget and
   rate-limit machinery, the change journal, the OpenAPI generator, and the
@@ -192,8 +192,6 @@ consequences for you as an implementer:
 - `docs/write-model.md` — plan/apply/undo semantics
 - `docs/security.md` — scopes and defaults
 - `docs/compatibility.md` — rules for using `../obsidian-api`
-- `../obsidian-api/obsidian-api-audit-report-2026-09-22.md` — the NO-GO audit;
-  read it before proposing any design that "the old one already does"
 - `manifest.json`, `package.json`, `versions.json` — exist, and `manifest:check`
   fails if they disagree
 
