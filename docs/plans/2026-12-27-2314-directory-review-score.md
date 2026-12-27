@@ -18,7 +18,7 @@ the score with **Review branch** on the plugin's management page. It scans a bra
 | S-4 | A cast to `TFile` in `obsidian-templater.ts` | On purpose: a stand-in for a note that does not exist yet, so `instanceof` has nothing to check | Look for a way without the cast. If there is none, leave it | open |
 | S-5 | Unsafe call, member, assignment, and return in `main.ts`, 6 | All from the one use of `moment` | #25 changed that line after 0.3.1. Look at a new scan first | open |
 | S-6 | `Server` of the MCP library is deprecated | Its replacement wants schemas in its own form. Ours come from the OpenAPI document | Check whether `McpServer` takes ready-made JSON schemas. If not, leave it | open |
-| S-7 | `js-yaml` should be replaced | See below | Decide | open |
+| S-7 | `js-yaml` should be replaced | See below | Use Obsidian's own functions (the user, 2026-12-27) | #30 |
 | S-8 | `global`, 3 | False alarm: the name of a field, not the global object. In `limits.ts` it is part of the published limits | Leave it there. Rename it in `ratelimit.ts` only if a scan shows that it counts | open |
 | S-9 | Scan again, then release | | **Review branch** on the branch with the fixes, compare with the list below, release, and note the new score here | open |
 
@@ -26,13 +26,9 @@ Order: S-1, S-2, and S-3 in one pull request, then a scan. The rest depends on w
 
 ## js-yaml, S-7
 
-Obsidian has its own `parseYaml` and `stringifyYaml`, and the review probably wants those. That is not a simple swap:
-
-- They may read values differently from today: dates, `85310e5`, broken blocks. An agent would then get another value for the same note.
-- `src/core/` imports nothing from Obsidian, so they would have to come in through a port, and the tests would need a stand-in.
-
-Issue #27, js-yaml 5, needs the same first step: tests that pin how values are read and written today. Do that step once, then compare
-`parseYaml` in real Obsidian with the pinned results. If they agree, use it and close #27. If not, keep `js-yaml`.
+Obsidian's `parseYaml` and `stringifyYaml` replace it. Measured first with 83 difficult properties in Obsidian 1.13.4 and 1.16.2: both use
+the `yaml` package inside, so the tests use that one as a stand-in. Two things stay as they were, because Obsidian's reading would lose
+them: text such as `85310e5` is not a number, and a `!!set` or `!!omap` is plain data. This also makes js-yaml 5 (#27) unnecessary.
 
 ## What stays
 
