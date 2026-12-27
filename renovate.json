@@ -4,7 +4,7 @@
   "semanticCommits": "enabled",
   "rangeStrategy": "pin",
   "schedule": ["before 6am on monday"],
-  "dependencyDashboard": true,
+  "dependencyDashboard": { "enabled": true },
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "labels": ["security"],
