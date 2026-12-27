@@ -560,7 +560,7 @@ import { createFactory } from 'hono/factory'
 import { html, raw } from 'hono/html'
 import { stream, streamText, streamSSE } from 'hono/streaming'
 import { testClient } from 'hono/testing'
-import { upgradeWebSocket } from 'hono/cloudflare-workers' // or other adapter
+import { upgradeWebSocket } from '@hono/cloudflare-workers' // or other adapter
 ```
 
 Available helpers: Accepts, Adapter, ConnInfo, Cookie, css, Dev, Factory, html, JWT, Proxy, Route, SSG, Streaming, Testing, WebSocket.
