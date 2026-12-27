@@ -16,7 +16,7 @@
  * `server.listen()` does not throw when a port is taken. It emits `'error'` on the next
  * tick, so a `try`/`catch` around `serve()` catches nothing and the failure disappears.
  * The reference project's consequence was a plugin that looked loaded with no server
- * (docs/transport.md, "Hot application"). So this module never reports failure by
+ * (docs/internal/transport.md, "Hot application"). So this module never reports failure by
  * throwing, never by returning `undefined`, and never by returning `null`: `status()` is
  * always a `ListenerStatus`, `settled()` is a promise that resolves rather than rejects,
  * and a refusal by the validator never reaches `serve` at all.
@@ -39,7 +39,7 @@
  * Stop before rebinding. `validateBinding` refuses a port that is already taken, and this
  * plugin's own listener is holding it while a rebind is being prepared. The composition in
  * `src/main.ts` therefore stops, validates, and starts — in that order — which is also
- * what makes the settings change visible immediately (docs/transport.md, "Hot
+ * what makes the settings change visible immediately (docs/internal/transport.md, "Hot
  * application").
  */
 
@@ -76,7 +76,7 @@ export interface StoppableServer {
  * The options the listener hands to `serve`.
  *
  * Only the three members the transport needs. Notably absent: every CORS option. Docs
- * emit no CORS headers at all (docs/transport.md, "CORS is omitted entirely"), and this
+ * emit no CORS headers at all (docs/internal/transport.md, "CORS is omitted entirely"), and this
  * type is part of that guarantee — there is no seam through which a wildcard could be
  * configured even by accident.
  */
@@ -100,7 +100,7 @@ export type ServeFn = (
  *
  * The validator's reasons are reused verbatim rather than mapped onto a parallel list. Two
  * enums for one set of failures is exactly the drift AGENTS.md's "Core + N features" and
- * docs/open-decisions.md's "one contract" rules exist to prevent: a new refusal would have
+ * docs/internal/open-decisions.md's "one contract" rules exist to prevent: a new refusal would have
  * to be added in two places, and the second would be forgotten. The four reasons that only
  * a real bind can produce are added here.
  */
@@ -116,7 +116,7 @@ export type BindFailureReason =
 /**
  * A bind failure.
  *
- * `message` is written for a settings row and carries no raw Node text: docs/security.md,
+ * `message` is written for a settings row and carries no raw Node text: docs/internal/security.md,
  * "Error hygiene", forbids forwarding a third-party message, and a user needs the port and
  * the remedy, not `listen EADDRINUSE 0.0.0.0:27124`.
  */

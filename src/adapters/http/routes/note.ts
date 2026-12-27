@@ -3,7 +3,7 @@
  *
  * ## Why this route exists at all
  *
- * docs/api-contract.md, "Note reads": "`GET /v1/note?path=` answers 'what is this note' in **one
+ * docs/internal/api-contract.md, "Note reads": "`GET /v1/note?path=` answers 'what is this note' in **one
  * call**: content, revision, properties, tags, headings, and link counts. Sub-resources exist for
  * when more detail is needed, not as a prerequisite for understanding the note." So the default
  * response carries all six, and `/v1/note/structure`, `/v1/note/properties`, and
@@ -17,7 +17,7 @@
  * Every content and structure field below comes from `snapshotOf` in `note-read.ts`, which reads
  * the bytes once and derives the revision and the parse from that one string. `getStructure` is
  * never called. The one exception is the `links` block, which is a whole-vault graph query over
- * Obsidian's eventually-consistent index — permitted by docs/concurrency.md, and labelled in the
+ * Obsidian's eventually-consistent index — permitted by docs/internal/concurrency.md, and labelled in the
  * payload itself with `source: "metadata_cache"` so an agent can see exactly which part of the
  * response the guarantee covers. `tests/contract/note.test.ts` proves the coherence with a fixture
  * whose cached structure deliberately disagrees with its bytes.
@@ -108,7 +108,7 @@ import {
  *
  * `content` is **optional and never null**, and every other field that can be dropped by a budget
  * is optional for the same reason. An absent key means "not returned, see `meta.omitted`"; an empty
- * string, an empty map, and an empty array mean "the note has none". `docs/context-retrieval.md`
+ * string, an empty map, and an empty array mean "the note has none". `docs/internal/context-retrieval.md`
  * makes the same distinction for `omitted` entries, and collapsing the two is the failure this
  * whole envelope exists to prevent.
  */
@@ -227,7 +227,7 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 			const caller = c.get('caller');
 
 			// Admission before any vault access, so a refused request costs one in-flight
-			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
+			// slot rather than a link-graph copy. See `docs/internal/audit-hono-http.md` HTTP-002.
 			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
 			try {
 				const query = c.req.valid('query');

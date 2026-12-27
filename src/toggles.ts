@@ -104,7 +104,7 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		 * **Empty, and that is the correction.**
 		 *
 		 * This entry once declared `dependencies: ['smart-connections']`, which contradicted
-		 * docs/context-retrieval.md: "Context retrieval is **core**. It is built from note
+		 * docs/internal/context-retrieval.md: "Context retrieval is **core**. It is built from note
 		 * content, properties, headings, links, and backlinks — none of which require a
 		 * third-party plugin." Phase 1 is zero-plugin by definition, so the declared
 		 * dependency gated a core route behind a plugin that will never be installed in the

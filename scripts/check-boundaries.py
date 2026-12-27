@@ -3,11 +3,11 @@
 
 Standard library only. The gate behind ``task architecture:spec:check``.
 
-## Why this exists rather than a paragraph in ``docs/architecture.md``
+## Why this exists rather than a paragraph in ``docs/internal/architecture.md``
 
 The audit that prompted it found that **every document in this repository cites
 source paths that all resolve** — twenty files, zero phantom references — while
-the *schematic* layer is badly stale. ``docs/architecture.md`` still shows
+the *schematic* layer is badly stale. ``docs/internal/architecture.md`` still shows
 ``core/audit/``, ``core/changes/``, ``features/``, and ``adapters/mcp/``, none of
 which exist, and omits ``src/contract/``, ``core/auth/``, ``core/features/``, and
 ``adapters/http/routes/``, all of which do.
@@ -34,7 +34,7 @@ layout that cannot drift.
 
 ## What it enforces
 
-The layering invariants from ``docs/architecture.md``, as facts rather than as a
+The layering invariants from ``docs/internal/architecture.md``, as facts rather than as a
 promise: the core does not reach into adapters or integrations, ``obsidian`` is
 imported only by the plugin edge and ``integrations/``, and a feature never
 imports another feature. Plus two checks no prose can hold: an internal import
@@ -73,7 +73,7 @@ LAYERS: tuple[tuple[str, str], ...] = (
 )
 
 # Code-size threshold, in code lines. See `code_lines` for what is counted and
-# `docs/tooling.md` for why comments must not count toward it.
+# `docs/internal/tooling.md` for why comments must not count toward it.
 SIZE_THRESHOLD = 300
 
 # The files permitted to import `obsidian`.

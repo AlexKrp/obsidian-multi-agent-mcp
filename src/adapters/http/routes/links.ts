@@ -3,7 +3,7 @@
  *
  * ## Two sources, kept visibly apart
  *
- * docs/api-contract.md:
+ * docs/internal/api-contract.md:
  *
  * > `links` is the one field sourced from the metadata cache, and it declares that as
  * > `"source": "metadata_cache"`. Counting inbound links means scanning the whole
@@ -42,7 +42,7 @@
  *
  * ## `direction` exists because a link graph has a direction, not two kinds of link
  *
- * docs/api-contract.md: "`in` and `both` cover backlinks; there is no separate `/backlinks`
+ * docs/internal/api-contract.md: "`in` and `both` cover backlinks; there is no separate `/backlinks`
  * resource, because a link graph has a direction rather than two kinds of links, and one call is
  * one round trip instead of two."
  *
@@ -123,7 +123,7 @@ import {
  * ------------------------------------------------------------------------- */
 
 /**
- * The closed set, in the order the endpoint line in docs/api-contract.md writes it.
+ * The closed set, in the order the endpoint line in docs/internal/api-contract.md writes it.
  *
  * Exported so the schema, the refusal message, and the response type cannot disagree about the
  * vocabulary — the same arrangement `FRONT_MATTER_WARNINGS` in `note-read.ts` uses, and the same
@@ -134,7 +134,7 @@ export const LINK_DIRECTIONS = ['out', 'in', 'both'] as const;
 
 export type LinkDirection = (typeof LINK_DIRECTIONS)[number];
 
-/** What a caller gets without saying anything. docs/api-contract.md: "defaulting to `out`". */
+/** What a caller gets without saying anything. docs/internal/api-contract.md: "defaulting to `out`". */
 export const DEFAULT_LINK_DIRECTION: LinkDirection = 'out';
 
 /** The accepted set as prose, for a schema description and a refusal message. */
@@ -158,7 +158,7 @@ function isLinkDirection(value: string): value is LinkDirection {
  * accepted set across the boundary in `recovery.parameters`, which is the channel the contract
  * provides for exactly this.
  *
- * **The rejected value is not echoed.** It is caller-supplied and unbounded, and docs/security.md
+ * **The rejected value is not echoed.** It is caller-supplied and unbounded, and docs/internal/security.md
  * forbids replaying one back into whichever transcript or log the response lands in — while
  * telling the agent nothing it does not already know, since it sent the value.
  */
@@ -206,7 +206,7 @@ export function requireLinkDirection(requested: string | undefined, operation: s
  *
  * ## `target` is the path it resolved to, not the text that was written — REPORTED as a reading
  *
- * docs/api-contract.md's example publishes `"target": "Projects/Research.md"` beside
+ * docs/internal/api-contract.md's example publishes `"target": "Projects/Research.md"` beside
  * `"resolved": true`, and its `unresolved` entries are keyed `linktext` rather than `target`. Both
  * details point the same way: a resolved entry names a **file in the vault**, and the field name for
  * the raw spelling is reserved for the entries that have no path — which is the only place the
@@ -266,7 +266,7 @@ const inboundLinkSchema = z
 /**
  * One target this note writes that resolves to nothing.
  *
- * A first-class result, not an error: docs/api-contract.md, "Broken references are frequently
+ * A first-class result, not an error: docs/internal/api-contract.md, "Broken references are frequently
  * exactly what an agent is looking for, and they are trivially cheap to expose."
  */
 const unresolvedLinkSchema = z
@@ -405,7 +405,7 @@ type UnresolvedLinkValue = {
  * Resolution is sequential and in first-appearance order, and both lists keep that order. The
  * response is then deterministic, and a note with three hundred links cannot turn into three
  * hundred parallel calls against a vault the user is typing in — which is the same instinct
- * docs/concurrency.md's read controls express.
+ * docs/internal/concurrency.md's read controls express.
  */
 interface OutboundGraph {
 	readonly outbound: readonly OutboundLinkValue[];
@@ -466,7 +466,7 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 			const caller = c.get('caller');
 
 			// Admission before any vault access, so a refused request costs one in-flight
-			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
+			// slot rather than a link-graph copy. See `docs/internal/audit-hono-http.md` HTTP-002.
 			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
 			try {
 				const query = c.req.valid('query');

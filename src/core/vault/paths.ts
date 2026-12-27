@@ -25,7 +25,7 @@
  *
  * ## The policy, in order
  *
- * Exactly the order docs/security.md states: normalise, then reject an absolute
+ * Exactly the order docs/internal/security.md states: normalise, then reject an absolute
  * path, then `..` traversal, then a dot-prefixed segment, then an empty path.
  * The accepted result is vault-relative and forward-slashed.
  *
@@ -165,7 +165,7 @@ function percentDecode(input: string): string {
  *
  * The guideline says "normalizes unicode" without naming a form, so the form is a
  * decision with evidence behind it rather than a preference. See
- * docs/open-decisions.md, "Path normalisation form".
+ * docs/internal/open-decisions.md, "Path normalisation form".
  *
  * Obsidian's own vault listing is NFC-normalised even where the filesystem hands
  * back NFD: a 1.13.5 regression had the file watcher compare a raw NFD event name
@@ -233,7 +233,7 @@ function normalizeUnicode(input: string): string {
  * function. This module's own NFC normaliser is the default, and a probe against a
  * disposable vault on Obsidian 1.13.7 has now **confirmed** it: the file index is
  * entirely NFC and writes normalise to it, so the two implementations agree. See
- * docs/open-decisions.md, "Path normalisation form", "Path normalisation port", and
+ * docs/internal/open-decisions.md, "Path normalisation form", "Path normalisation port", and
  * "Provisional and verified".
  *
  * The probe also found the fact that makes this boundary load-bearing rather than
@@ -259,7 +259,7 @@ export type PathNormaliser = (raw: string) => string;
 /**
  * The default normal form, used until Obsidian's is verified against a real vault.
  *
- * NFC plus U+00A0, on the evidence recorded in docs/open-decisions.md. It is
+ * NFC plus U+00A0, on the evidence recorded in docs/internal/open-decisions.md. It is
  * exported rather than kept private because tests inject it explicitly, and
  * because a future service that composes a policy needs to be able to name it.
  */
@@ -290,7 +290,7 @@ function analyse(rawInput: string, normalise: PathNormaliser): PathAnalysis {
 	// Both checks read the string the caller actually sent, which is the only place the
 	// evidence still exists; everything below reads `input`, so the policy and the returned
 	// path still agree about which vault-relative path was meant. See
-	// `docs/audit-obsidian-api.md` OBS-API-001.
+	// `docs/internal/audit-obsidian-api.md` OBS-API-001.
 	const rooted = LEADING_SEPARATOR.test(rawInput) || DRIVE_ROOT.test(collapsed);
 
 	const segments: string[] = [];
@@ -318,7 +318,7 @@ function analyse(rawInput: string, normalise: PathNormaliser): PathAnalysis {
 
 	const normalized = segments.join('/');
 	// Denying every dot-prefixed segment, rather than naming `.obsidian`
-	// specifically, is a deliberate superset of docs/security.md. A user can
+	// specifically, is a deliberate superset of docs/internal/security.md. A user can
 	// rename Obsidian's configuration folder, so a policy that only knew the
 	// default name would leave the renamed one open. Obsidian hides dot-prefixed
 	// entries from the vault index anyway, so refusing them costs an agent
@@ -438,7 +438,7 @@ const MESSAGES: Readonly<Record<PathRejectionReason, string>> = {
  * whichever agent transcript or log the response lands in — while telling the
  * agent nothing it does not already know. The recovery hint instead names the
  * operation and the accepted shape, and `details.reason` carries the machine-
- * readable cause. See docs/security.md, "Error hygiene".
+ * readable cause. See docs/internal/security.md, "Error hygiene".
  */
 function invalidPath(
 	reason: PathRejectionReason,
@@ -467,7 +467,7 @@ function invalidPath(
 	});
 }
 
-/** The first violated rule, in the order docs/security.md states. */
+/** The first violated rule, in the order docs/internal/security.md states. */
 function violation(
 	analysis: PathAnalysis,
 	encoded: boolean,

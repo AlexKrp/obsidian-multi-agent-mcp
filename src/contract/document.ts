@@ -4,7 +4,7 @@
  * `api/openapi.json` is produced here and nowhere else. Nothing hand-writes it
  * and nothing post-processes it, so the committed bytes are exactly the
  * generator's output and the document can only disagree with the routes if the
- * routes changed. See AGENTS.md, "Two priorities", and docs/architecture.md,
+ * routes changed. See AGENTS.md, "Two priorities", and docs/internal/architecture.md,
  * "Contract generation".
  *
  * **Byte-stability is the load-bearing property.** `api:spec:check` regenerates
@@ -47,7 +47,7 @@ export type OpenApiDocument = ReturnType<OpenAPIHono['getOpenAPI31Document']>;
 export const OPENAPI_VERSION = '3.1.0';
 
 /**
- * The document title: the product name recorded in docs/open-decisions.md under
+ * The document title: the product name recorded in docs/internal/open-decisions.md under
  * "Identity and platform".
  *
  * A literal rather than an import of `package.json`, because the manifest is

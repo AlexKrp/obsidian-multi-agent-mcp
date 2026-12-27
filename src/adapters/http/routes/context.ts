@@ -3,7 +3,7 @@
  *
  * ## Why this is the endpoint that matters most, and what it costs to get right
  *
- * `docs/context-retrieval.md` gives the reason: the alternative is a client assembling context from
+ * `docs/internal/context-retrieval.md` gives the reason: the alternative is a client assembling context from
  * three to five round trips, and two failure modes follow from that. Round-trip cost, because each
  * response is context window the agent pays for again. And **undeclared partiality** — a client that
  * stops at its own limit cannot say what it never fetched, so it reports a partial picture as a
@@ -46,7 +46,7 @@
  *
  * Neighbour expansion is the most expensive operation in the API — one file read per neighbour. It
  * draws on the same per-credential file-read budget, the same global in-flight cap, and the same
- * deadline as search (`docs/concurrency.md`), so it takes a slot through the **same** runtime
+ * deadline as search (`docs/internal/concurrency.md`), so it takes a slot through the **same** runtime
  * admission rather than reaching for the limiter separately. That ordering is not incidental:
  * `Runtime.admit` exists so the slot is taken before the work is announced and released before a
  * refusal, and a composition site calling the two halves separately would eventually get it wrong.
@@ -136,7 +136,7 @@ const requestSchema = z
 		 * The response ceiling, in bytes.
 		 *
 		 * **Bytes, not items.** Item counts are a proxy; characters are what fill a context
-		 * window. `docs/context-retrieval.md` is explicit that the budget is in bytes because
+		 * window. `docs/internal/context-retrieval.md` is explicit that the budget is in bytes because
 		 * "item counts are a proxy, characters are what fill a context window".
 		 */
 		max_response_bytes: maxBytesField,
@@ -240,7 +240,7 @@ const dataSchema = z
 		 *
 		 * **Narrowed to the recursive `NoteProperty` shape, not `Record<string, unknown>`** —
 		 * the same component `GET /v1/note` publishes, and deliberately the same one.
-		 * `docs/audit-repository.md` R-009: this route returned the raw YAML map, so a value
+		 * `docs/internal/audit-repository.md` R-009: this route returned the raw YAML map, so a value
 		 * with no JSON spelling was coerced on the way out — `created: 2024-01-01` left as an
 		 * instant the author never wrote — while declaring that it returned arbitrary values.
 		 * It returned narrowed ones all along; the schema now says so.
@@ -272,7 +272,7 @@ const dataSchema = z
 		 * agent can say "I found six, here are three, and here are the three I left out".
 		 *
 		 * Duplicated in `meta.omitted`, which is the whole-list form this API reports everywhere;
-		 * kept here as well because `docs/context-retrieval.md` documents it at `data.omitted`
+		 * kept here as well because `docs/internal/context-retrieval.md` documents it at `data.omitted`
 		 * and a caller reading the doc finds it.
 		 */
 		omitted: z
@@ -302,7 +302,7 @@ const route = createRoute({
 		'neighbour — and draws on the same per-credential read budget, in-flight cap, and deadline ' +
 		'as search. Gated by the `context` feature toggle, which is off by default; `similar` is in ' +
 		'the contract and not served in this build, and asking for it is a typed refusal rather than ' +
-		'an unknown field. See docs/context-retrieval.md.',
+		'an unknown field. See docs/internal/context-retrieval.md.',
 	...scopeExtension('vault:read', 'search:read'),
 	request: {
 		body: { content: { 'application/json': { schema: requestSchema } } },
@@ -432,7 +432,7 @@ export function registerContext(mount: RouteMount, services: ResolvedAppServices
 /**
  * The response body: the bundle, plus the truncation metadata core built.
  *
- * `data.omitted` is the same list as `meta.omitted` on purpose. `docs/context-retrieval.md`
+ * `data.omitted` is the same list as `meta.omitted` on purpose. `docs/internal/context-retrieval.md`
  * documents it at `data.omitted` because that is where a reader of the bundle looks, and
  * `meta.omitted` is where every other route in this API reports it. One list, two places, built
  * once — an agent can read either and they cannot disagree.
@@ -454,7 +454,7 @@ function contextBody(input: {
 	const bundle = input.assembly.bundle;
 
 	// **Narrowed here, at the adapter edge, for the same reason `GET /v1/note` narrows.**
-	// `docs/audit-repository.md` R-009: the assembler returns the raw YAML map, so
+	// `docs/internal/audit-repository.md` R-009: the assembler returns the raw YAML map, so
 	// `created: 2024-01-01` left this route as `"2024-01-01T00:00:00.000Z"` — an instant the
 	// author never wrote — and `!!omap` left as `{}`. Both are wrong values wearing the shape of
 	// correct ones, which is the failure this repository is organised against.
@@ -506,7 +506,7 @@ function contextBody(input: {
 				// The inbound walk is **not** restated here: the assembler already reports that
 				// itself, with its own omission and its own wording, and passing `false` into a
 				// helper whose only job is not to state an unmeasured fact was the defect
-				// `docs/audit-repository.md` R-009 found.
+				// `docs/internal/audit-repository.md` R-009 found.
 				//
 				// The unrepresentable count **is** reported, because this route now narrows, so the
 				// number is measured here rather than inherited. Silent narrowing — a value

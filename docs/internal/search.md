@@ -231,7 +231,7 @@ and still required, and the two search-specific blocks sit beside them. One
 envelope, still. The uniform part stays uniform, and what is genuinely specific to
 search is visible as specific.
 
-`search` is required because `docs/search.md`'s rule — lexical results are never
+`search` is required because `docs/internal/search.md`'s rule — lexical results are never
 presented as semantic — cannot be honoured by a caller who is not told which mode
 answered. `scan` is required for the same reason the byte budget is: a caller
 reasoning about cost needs it on every response, not on the ones that remembered.

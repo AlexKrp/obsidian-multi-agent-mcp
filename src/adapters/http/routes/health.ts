@@ -102,8 +102,8 @@ const healthSchema = z
  *
  * ## Declared scopes — REPORTED as an inference
  *
- * No document names a scope for this route. It is **not** public — docs/credentials.md
- * and docs/api-contract.md single out `GET /v1/capabilities` as reachable without a
+ * No document names a scope for this route. It is **not** public — docs/internal/credentials.md
+ * and docs/internal/api-contract.md single out `GET /v1/capabilities` as reachable without a
  * credential and name no other route, so treating health as public too would be
  * improvising. `metadata:read` is the closest fit in `src/core/auth/scopes.ts`: the
  * response is operational metadata and nothing more, it exposes no vault content and

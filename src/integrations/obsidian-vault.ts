@@ -85,7 +85,7 @@ export type TFileUnportedIsOnlyVaultAndStat = Assert<
  *
  * `parent` is the third because `VaultFolder` names it `parentPath` and carries a **string**.
  * It used to carry a `VaultFolder` and recurse to the root, which is
- * `docs/audit-obsidian-api.md` OBS-API-007 — every `fileOf` allocated one object per level
+ * `docs/internal/audit-obsidian-api.md` OBS-API-007 — every `fileOf` allocated one object per level
  * and no caller read them. Keyed on `parent` rather than `parentPath` because the assertion
  * asks what `TFolder` has that the port does not, and the answer is the field *by name*.
  */
@@ -229,7 +229,7 @@ function propertiesOf(frontmatter: unknown): Readonly<Record<string, unknown>> {
 /**
  * A message that says nothing about the host.
  *
- * docs/security.md, "Error hygiene": no stack traces, no raw third-party messages,
+ * docs/internal/security.md, "Error hygiene": no stack traces, no raw third-party messages,
  * no host filesystem paths outside the vault. Obsidian's read errors name absolute
  * paths such as `/Users/<name>/Vault/Projects/Roadmap.md`, so forwarding one would
  * hand a local process the user's home directory and their vault's location on
@@ -332,7 +332,7 @@ export function createVaultReader(vault: Vault, log: ApiLog = NO_LOG): VaultRead
 			// arbitrary bytes yields U+FFFD — so a PNG would come back as mojibake with a `size`
 			// that contradicts `stat.size`, no frontmatter, no headings, and a confident 200. A
 			// wrong answer wearing a success shape is the failure this repository is organised
-			// against, so the refusal is here. See `docs/audit-obsidian-api.md` OBS-API-002.
+			// against, so the refusal is here. See `docs/internal/audit-obsidian-api.md` OBS-API-002.
 			//
 			// `INVALID_ARGUMENT` and not `INVALID_PATH`: the path policy in
 			// `src/core/vault/paths.ts` is about path *shape*, and this path is well formed.
@@ -343,7 +343,7 @@ export function createVaultReader(vault: Vault, log: ApiLog = NO_LOG): VaultRead
 				return Promise.reject(notANote(file.extension));
 			}
 			// `cachedRead` and not `read`: this path charges the same budget either way
-			// (`docs/concurrency.md`, "Deliberate overcounting") and going to disk for
+			// (`docs/internal/concurrency.md`, "Deliberate overcounting") and going to disk for
 			// content the plugin is about to hand back would waste the user's editor.
 			// A write path must use `read`, and gets its own port.
 			//
@@ -408,7 +408,7 @@ export function createStructureReader(metadataCache: MetadataCache): StructureRe
  * **Not** used by `getStructure`, and deliberately so. A `null` miss is the honest
  * answer for "Obsidian has not indexed this yet", and collapsing it into an empty
  * structure would make a cache miss indistinguishable from a note with nothing in
- * it — the quiet wrong answer `docs/testing.md` asks the harness to make testable
+ * it — the quiet wrong answer `docs/internal/testing.md` asks the harness to make testable
  * (`cached: false`).
  *
  * Exported for the pre-filter path, where a candidate is being tested for *absence*

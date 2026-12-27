@@ -1,7 +1,7 @@
 /**
  * What one scan cost, and how it is reported.
  *
- * Both lexical services produce a `meta.scan` block, and docs/search.md defines it once
+ * Both lexical services produce a `meta.scan` block, and docs/internal/search.md defines it once
  * for the whole search surface:
  *
  * ```json
@@ -21,7 +21,7 @@
  * It counts the reads **this request** performed. A result served from the shared cache
  * reports `0`, because it did read nothing — and reporting the count the original scan
  * made would tell an agent it was throttled when it was not, which is the one thing
- * docs/concurrency.md's "An agent that can see itself being throttled can back off
+ * docs/internal/concurrency.md's "An agent that can see itself being throttled can back off
  * voluntarily" depends on being true. `files_considered` comes from the cached scan
  * instead, so coverage stays visible on a hit.
  *
@@ -37,8 +37,8 @@
  * ## REPORTED — two fields the documents do not show
  *
  * `pre_filter_stale` and `unindexed` are additions. The documents say the pre-filter's
- * bounded staleness "is reported in `meta.scan`" (docs/search.md, "Text search") and
- * that a response "reports it in `meta.scan`" (docs/concurrency.md, "Pre-filter before
+ * bounded staleness "is reported in `meta.scan`" (docs/internal/search.md, "Text search") and
+ * that a response "reports it in `meta.scan`" (docs/internal/concurrency.md, "Pre-filter before
  * reading anything") without naming a field for it, and the five documented fields
  * cannot carry it: `pre_filter` says *what* was filtered, never *whether the filter was
  * reading a fresh index*. Adding an optional field is additive under AGENTS.md,
@@ -102,7 +102,7 @@ export interface ScanReport {
 	 * prose: `properties.status=active`, `path_prefix=Projects/`, comma-separated.
 	 *
 	 * Absent when nothing narrowed the candidate set, which is the "drop the filters for
-	 * exactness" case docs/search.md documents.
+	 * exactness" case docs/internal/search.md documents.
 	 */
 	readonly pre_filter?: string;
 	/**
@@ -233,7 +233,7 @@ const utf8 = new TextEncoder();
  *
  * ## One copy, and it is this one
  *
- * `docs/audit-repository.md` R-011: there were **three**, in this module,
+ * `docs/internal/audit-repository.md` R-011: there were **three**, in this module,
  * `src/adapters/http/routes/note-read.ts`, and `src/core/context/service.ts`, all
  * identical. A header here claimed there was one, which is the failure mode worth naming:
  * three copies of a byte rule is three ceilings that can drift, and the module whose own
@@ -257,7 +257,7 @@ export function byteCostOf(value: unknown): number {
  * was the one that disagreed — answering `correct_request_parameters` where the
  * other two answered `reduce_request_budget`. All three now live in
  * `src/core/budget.ts` as `requireAcceptableByteBudget`, with the majority
- * semantics and one refusal. See `docs/phase-1-issues.md`, F1.
+ * semantics and one refusal. See `docs/internal/phase-1-issues.md`, F1.
  *
  * Zero is legal — a caller asking for a structurally complete but empty response says
  * so explicitly rather than being given a silent default.
@@ -282,7 +282,7 @@ export interface PageRequest {
 	/**
 	 * Fingerprint of the question being paged, minted by the caller and carried into the
 	 * cursor so it cannot be replayed against a different one. `R-005` in
-	 * `docs/audit-repository.md`: a bare offset silently sliced whatever result set it was
+	 * `docs/internal/audit-repository.md`: a bare offset silently sliced whatever result set it was
 	 * handed, and a short one clamped into an empty page that claimed to be complete.
 	 *
 	 * The search services pass their existing cache key, which already encodes service,

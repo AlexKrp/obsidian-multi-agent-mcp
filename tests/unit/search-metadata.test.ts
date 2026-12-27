@@ -1,7 +1,7 @@
 /**
  * Metadata search: property and tag matching with **zero file reads**.
  *
- * docs/search.md's promise for this endpoint is precise — "served entirely from the metadata
+ * docs/internal/search.md's promise for this endpoint is precise — "served entirely from the metadata
  * cache, so it costs no file reads and is cheap under a swarm" — and it is the promise this
  * file measures rather than repeats. Every test asserts against the mock's read ledger, and
  * the first one asserts the ledger is *untouched*, which is the only way "no file reads" can
@@ -64,7 +64,7 @@ function harness(mock: MockApp, reads: MetadataSearchServices['reads'], clock = 
 /** The budgets every request in this file starts from. */
 const BUDGETS = { max_response_bytes: 50_000, max_results: 50, vault_revision: 1 };
 
-/** The request docs/search.md's example shows: one property condition. */
+/** The request docs/internal/search.md's example shows: one property condition. */
 function request(over: Overrides<MetadataSearchRequest> = {}): MetadataSearchRequest {
 	return withOverrides({ property: { name: 'status', equals: 'active' }, ...BUDGETS }, over);
 }
@@ -262,7 +262,7 @@ describe('conditions', () => {
 		const { services } = harness(mixedVault(), alwaysPermit());
 		const assembly = await searchMetadata(listing(), services);
 
-		// REPORTED as an interpretation: docs/search.md's example declares both conditions, and
+		// REPORTED as an interpretation: docs/internal/search.md's example declares both conditions, and
 		// says nothing about neither. A listing reads nothing, so it costs nothing either.
 		expect(assembly.results.map((item) => item.path)).toEqual([
 			'Archive/Gamma.md',

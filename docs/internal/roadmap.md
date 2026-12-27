@@ -31,7 +31,7 @@ Each phase ends with an **exit check**. The next one does not start until it pas
 
 ## Phase 0 — Foundation (complete)
 
-- Repository contracts: Taskfile, Husky, commitlint, secret scanning
+- Repository contracts: Taskfile, Git hooks, commitlint, secret scanning
 - Documentation set and the two priorities
 - Plugin scaffold: manifest, esbuild, TypeScript, vitest, eslint with the
   official Obsidian rules

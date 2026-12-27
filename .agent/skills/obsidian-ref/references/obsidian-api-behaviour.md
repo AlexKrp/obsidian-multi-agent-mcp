@@ -32,7 +32,7 @@ Everything else is a hypothesis the reader must not inherit silently.
 1. `node_modules/obsidian/obsidian.d.ts` — **signatures, types, `@since`
    floors.** Largely silent on behaviour.
 2. Behaviour absent from the `.d.ts` must be **established deliberately** — from
-   the plugin guidelines, from a recorded decision in this repository's `docs/`,
+   the plugin guidelines, from a recorded decision in this repository's `docs/internal/`,
    or from empirical verification against a real vault.
 
 Sources used in this file, and what each one can settle:
@@ -40,9 +40,9 @@ Sources used in this file, and what each one can settle:
 - `../../obsidian-dev/references/plugin-guidelines.md` — `[GUIDELINES]`. The
   official review guidance, and the only prose source in this skill set that
   describes observable behaviour.
-- `docs/search.md`, `docs/concurrency.md`, `docs/security.md`,
-  `docs/open-decisions.md`, `docs/write-model.md` — this repository's recorded
-  decisions, cited as `[repo: docs/x.md]`. They settle *what this project
+- `docs/internal/search.md`, `docs/internal/concurrency.md`, `docs/internal/security.md`,
+  `docs/internal/open-decisions.md`, `docs/internal/write-model.md` — this repository's recorded
+  decisions, cited as `[repo: docs/internal/x.md]`. They settle *what this project
   decided*, not what Obsidian does.
 - Empirical verification against a real vault — the only thing that can settle
   behaviour the guidelines do not mention. Until it is done, mark the entry
@@ -90,11 +90,11 @@ pass every casual test and still disagree with Obsidian on real filenames.
   `\u00A0` while Python-style and shell-style splitting do not. `[JUDGEMENT]`
 - `normalizePath` is **not** a security control. It canonicalises; it does not
   decide what is allowed. Traversal and dot-segment denial are this repository's
-  policy, layered on top — see `[repo: docs/security.md]` § *Path policy*. Never
+  policy, layered on top — see `[repo: docs/internal/security.md]` § *Path policy*. Never
   treat "I called `normalizePath`" as the reason a path is safe. `[JUDGEMENT]`
 - A relative `..` is still refused after normalisation even when it resolves
   inside the vault, because whether it is safe depends on a later resolver.
-  `[repo: docs/open-decisions.md]`, `[repo: docs/security.md]`
+  `[repo: docs/internal/open-decisions.md]`, `[repo: docs/internal/security.md]`
 
 **Needing empirical verification — HIGH.** `[UNVERIFIED]`
 
@@ -167,13 +167,13 @@ it lands:
 - Keep the write model free of dependence on the answer. Per-file results and
   explicit partial-failure reporting cost nothing if reading 1 turns out to be
   right, and they are required anyway because `process` is atomic for one file
-  and **not** across several. `[repo: docs/concurrency.md]`,
-  `[repo: docs/write-model.md]`
+  and **not** across several. `[repo: docs/internal/concurrency.md]`,
+  `[repo: docs/internal/write-model.md]`
 - Never let a `REVISION_CONFLICT` abort depend on the throw propagating. Treat
   the check and the mutation as one synchronous block, so a failed check returns
   the original bytes.
 
-**Scope of atomicity.** `[repo: docs/concurrency.md]` `process` is atomic for a
+**Scope of atomicity.** `[repo: docs/internal/concurrency.md]` `process` is atomic for a
 single file, not across several. That is a property of this repository's write
 model and the underlying filesystem, not something the `.d.ts` asserts.
 
@@ -208,8 +208,8 @@ what the `query` is split on, and how the space-separated words combine (all
 terms, any term, ranked). Only the phrase "the space-separated words" implies
 multi-term handling. Do not infer these; test them.
 
-**The consequence that matters** `[repo: docs/search.md]`, `[repo:
-docs/concurrency.md]`:
+**The consequence that matters** `[repo: docs/internal/search.md]`, `[repo:
+docs/internal/concurrency.md]`:
 
 **Obsidian has no `Vault.search()`.** Verified: `grep -n "^\s\{4\}search" ` over
 `obsidian.d.ts` returns no member named `search` on any class, and the only
@@ -220,15 +220,15 @@ settings fields.
 
 So a lexical search **must obtain the text of every candidate file** and apply
 the callback itself. A search is a bulk read, and every cost, contention, and
-in-flight control in `[repo: docs/concurrency.md]` follows from that one fact.
+in-flight control in `[repo: docs/internal/concurrency.md]` follows from that one fact.
 This is the difference between a search endpoint and a fan-out, and it is not
 recoverable by choosing a different API.
 
 **Practical consequences:**
 
 - Narrow with the metadata cache **before** reading anything. A path-prefix, tag,
-  or property filter can cut candidates at zero I/O. `[repo: docs/concurrency.md]`
-- Budget bytes and file reads, not result counts. `[repo: docs/product.md]`
+  or property filter can cut candidates at zero I/O. `[repo: docs/internal/concurrency.md]`
+- Budget bytes and file reads, not result counts. `[repo: docs/internal/product.md]`
 - Report index freshness and any fallback explicitly; never label lexical
   results as semantic. `AGENTS.md`, architecture invariants.
 
@@ -253,7 +253,7 @@ resolvedLinks: Record<string, Record<string, number>>;
 **Not documented** — nothing about mutability, liveness, or copy-on-read. A bare
 `Record` gives no hint that the object is the cache's own live state.
 
-**Behaviour** `[JUDGEMENT]`, recorded in `[repo: docs/open-decisions.md]`
+**Behaviour** `[JUDGEMENT]`, recorded in `[repo: docs/internal/open-decisions.md]`
 (*Backlinks source*): the object is **live and mutable**, so it must be
 **snapshotted before iterating**:
 
@@ -281,7 +281,7 @@ inverting `resolvedLinks` yourself.
   the `.d.ts` and not guaranteed to match a caller-supplied string; run them
   through the path policy before trusting them. `[JUDGEMENT]`
 - The cache is eventually consistent. Report staleness rather than implying a
-  complete graph. `[repo: docs/concurrency.md]`
+  complete graph. `[repo: docs/internal/concurrency.md]`
 - `unresolvedLinks` (lines 4439-4444) has the same shape and the same caveats.
 
 **Version-gate blind spot.** `[d.ts]` No `@since` tag, so `no-unsupported-api`
@@ -305,30 +305,30 @@ skips it — see the note under `normalizePath`.
 **Not documented:** that the two calls can be interleaved by a write, and
 nothing warns that mixing them is unsafe.
 
-**Behaviour** `[repo: docs/concurrency.md]` § *Snapshot consistency*: a logical
+**Behaviour** `[repo: docs/internal/concurrency.md]` § *Snapshot consistency*: a logical
 "read a note" is normally these two calls in sequence, and **they are not
 atomic**. The file can change between them, so the content and the headings,
 properties, and links describing it can come from different revisions.
 
 **Why that is a correctness bug, not a caching nuance** — the recorded reasoning
-in `docs/concurrency.md`, condensed: an agent that reads a note, derives a
+in `docs/internal/concurrency.md`, condensed: an agent that reads a note, derives a
 section edit from its headings, and writes it back will corrupt the note, and
 will do so *confidently*, because both halves of its input were internally
 plausible.
 
-**The rule** `[repo: docs/concurrency.md]`, `AGENTS.md`:
+**The rule** `[repo: docs/internal/concurrency.md]`, `AGENTS.md`:
 
 - **The metadata cache is a search index and a graph store, never a source of
   truth for content.**
 - **Note reads derive structure from the exact bytes being returned.** Parse
   properties out of the content you just read, with the project's own parser,
-  not from `getFileCache`. `[repo: docs/open-decisions.md]`
+  not from `getFileCache`. `[repo: docs/internal/open-decisions.md]`
 - `getFileCache` is fine for **pre-filtering** a candidate set, where a slightly
   stale answer only changes which files get read.
 - Use `cachedRead` to display and `Vault.read` before modifying, per the `.d.ts`
   guidance above — not to obtain a coherent content-plus-structure pair.
 
-**`@since` note.** `[d.ts]` `docs/tooling.md` records `cachedRead` at 0.9.7,
+**`@since` note.** `[d.ts]` `docs/internal/tooling.md` records `cachedRead` at 0.9.7,
 which matches the `.d.ts`.
 
 ---
@@ -366,7 +366,7 @@ FileManager.processFrontMatter for properties*: "Don't parse YAML manually. This
 method is atomic and ensures consistent formatting."
 
 **But this project parses frontmatter itself anyway, on purpose.**
-`[repo: docs/open-decisions.md]` (*Frontmatter parsing*) uses Obsidian's `parseYaml` on the text of the note because:
+`[repo: docs/internal/open-decisions.md]` (*Frontmatter parsing*) uses Obsidian's `parseYaml` on the text of the note because:
 
 - A value must read as Obsidian shows it. Inside, `parseYaml` is the `yaml` package.
 - The snapshot guarantee requires properties to be parsed **from the bytes a
@@ -390,9 +390,9 @@ So: **"properties" is the user-facing term; "frontmatter" is the API term.** Use
 `AGENTS.md` and `.agent/skills/project/SKILL.md`: the `properties` response
 field, the `.agent/skills/project/SKILL.md` rule *"`properties`, not
 `frontmatter`"*, and the path-normalisation and frontmatter-parsing rows in
-`[repo: docs/open-decisions.md]`.
+`[repo: docs/internal/open-decisions.md]`.
 
-**Version-gate note.** `[d.ts]` `@since 1.4.4`, matching `docs/tooling.md`.
+**Version-gate note.** `[d.ts]` `@since 1.4.4`, matching `docs/internal/tooling.md`.
 
 ---
 
@@ -430,7 +430,7 @@ efficiency: "inefficient for large vaults".
 **Practical consequences:**
 
 - Normalise the argument first. Every caller-supplied path goes through the path
-  policy before it reaches `getFileByPath` — `[repo: docs/security.md]` § *Path
+  policy before it reaches `getFileByPath` — `[repo: docs/internal/security.md]` § *Path
   policy*. `[JUDGEMENT]` A lookup that silently fails on a normalised-vs-raw
   mismatch returns `null` and looks identical to a missing file, which is exactly
   the kind of quiet wrong answer an agent cannot detect.
@@ -442,7 +442,7 @@ efficiency: "inefficient for large vaults".
   `[JUDGEMENT]`
 
 **Version-gate note.** `[d.ts]` `@since 1.5.7`. Comfortably under this project's
-`minAppVersion` of 1.13.0, and listed in `[repo: docs/tooling.md]`'s floors
+`minAppVersion` of 1.13.0, and listed in `[repo: docs/internal/tooling.md]`'s floors
 table.
 
 ---

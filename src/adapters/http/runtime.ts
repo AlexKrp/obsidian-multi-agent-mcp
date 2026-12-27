@@ -3,7 +3,7 @@
  *
  * ## Why this is a seam and not a live reading
  *
- * docs/concurrency.md specifies a global in-flight cap and a monotonic
+ * docs/internal/concurrency.md specifies a global in-flight cap and a monotonic
  * `vault_revision` counter that search results are cached against, and
  * `src/core/ratelimit.ts` implements the counter behind them. Neither is composed
  * into the app yet — T15 owns the first scanner and T17 the listener — so health
@@ -20,7 +20,7 @@
  *
  * ## Read per request, never cached
  *
- * docs/transport.md's hot-application rule applies to counters as much as to
+ * docs/internal/transport.md's hot-application rule applies to counters as much as to
  * toggles: a cached count is a lie with a timestamp on it. Both methods are
  * expected to be trivial and synchronous — a health check that awaited anything
  * would be a health check that can fail for the wrong reason.

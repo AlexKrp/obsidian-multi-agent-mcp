@@ -3,7 +3,7 @@
  *
  * ## The cheap endpoint, and that is the whole design
  *
- * docs/search.md: metadata search "serves the structured case — 'every note where `status`
+ * docs/internal/search.md: metadata search "serves the structured case — 'every note where `status`
  * is `active`' — without a text query. Also core, and served entirely from the metadata
  * cache, so it costs no file reads and is cheap under a swarm."
  *
@@ -17,27 +17,27 @@
  *
  * A result is a path, a title, a modification time, the note's cached tags, and — only when
  * the request asked about a property — that property's value. **No content.** The reason is the
- * one docs/search.md gives: a caller "can page a large result set cheaply and then read only
+ * one docs/internal/search.md gives: a caller "can page a large result set cheaply and then read only
  * what it needs". A result carrying a body would make paging 50 identities cost 50 note
  * bodies, and the byte ceiling would turn "page cheaply" into "page expensively".
  *
  * ## Everything here is cache-derived, and it says so
  *
  * This is the one place in the core where the **cache is the answer** rather than a filter in
- * front of one. docs/concurrency.md permits exactly that: "The cache serves pre-filtering and
+ * front of one. docs/internal/concurrency.md permits exactly that: "The cache serves pre-filtering and
  * graph queries — backlinks, tag listings — where the whole-vault view is the point and slight
  * staleness is acceptable", and a tag listing is a tag listing. That is true of every answer, so it
  * is documented and not sent: `meta.scan.pre_filter_stale` was `true` each time and told nobody
  * anything. `unindexed`, the count of notes that could be missing, is sent.
  *
  * A caller needing exactness reads the note, which parses its properties from its own bytes
- * (docs/concurrency.md, "Snapshot consistency").
+ * (docs/internal/concurrency.md, "Snapshot consistency").
  *
  * ## Only the deadline can stop this walk
  *
  * `ScanReadBudget`'s two triggers are `deadline` and `rate_limit`, and this service honours
  * **only the first**. Charging a file-read budget for cache lookups would be a lie about what
- * the budget measures ("Cost is measured in **file reads**, not requests", docs/search.md), and
+ * the budget measures ("Cost is measured in **file reads**, not requests", docs/internal/search.md), and
  * refusing a zero-read query because the read bucket is empty would mean the one endpoint a
  * throttled agent could still use is the one it cannot reach. The same predicate and the same
  * latch are used, so it remains one mechanism with two triggers; only one trigger is live here,
@@ -48,7 +48,7 @@
  * checks the deadline in batches and stops with a `deadline` omission naming the first
  * candidate it did not judge — a partial, labelled, pageable answer, never an error.
  *
- * REPORTED: docs/search.md's metadata example declares `property`, `tags`, and `max_results`
+ * REPORTED: docs/internal/search.md's metadata example declares `property`, `tags`, and `max_results`
  * only. It does not say whether a `path_prefix` filter narrows this endpoint too, though text
  * search has one and it would cost nothing here. It is **not** implemented, because inventing
  * an undeclared filter is how a contract grows a shape nobody agreed to. The omission is
@@ -106,7 +106,7 @@ export interface MetadataPropertyRequest {
  *
  * Neither `property` nor `tags` is required: with neither, this is a bounded, paged listing
  * of the vault's markdown files with their tags, which costs no reads and is a legitimate
- * thing to want. REPORTED as an interpretation — docs/search.md's example declares both.
+ * thing to want. REPORTED as an interpretation — docs/internal/search.md's example declares both.
  */
 export interface MetadataSearchRequest {
 	/** One property condition. Absent for a listing or a tag-only query. */
@@ -257,7 +257,7 @@ export function normaliseConditions(
 /**
  * The `pre_filter` description for this request, or `null` when nothing narrowed.
  *
- * `properties.status=active` — the same reading docs/search.md's text-search example shows,
+ * `properties.status=active` — the same reading docs/internal/search.md's text-search example shows,
  * from the same formatter in `prefilter.ts`, so the field means one thing across the whole
  * search surface.
  */

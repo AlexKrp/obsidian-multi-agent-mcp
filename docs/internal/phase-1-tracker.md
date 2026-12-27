@@ -122,8 +122,8 @@ reason:
   criticises. It is recorded as blocked, not scheduled; build it when TLS needs it.
 
   **Corrected from Phase 6.** This row and the sentence above both said Phase 6, which
-  `docs/audit-hono-http.md:198` also says; the roadmap puts TLS in **Phase 7 — Release
-  hardening**, and `docs/transport.md` says it arrives last, before public release. The
+  `docs/internal/audit-hono-http.md:198` also says; the roadmap puts TLS in **Phase 7 — Release
+  hardening**, and `docs/internal/transport.md` says it arrives last, before public release. The
   roadmap decides what gets built next, so the tracker was wrong and is now right. The
   audit is left as written: it is a point-in-time record taken at commit `823b7dd`, and
   editing it would falsify the evidence rather than correct the plan.
@@ -151,7 +151,7 @@ agent may notice. Renaming it to `returned_item_bytes` was the smaller option an
 rejected: `returned_bytes` already means "what this cost" everywhere else in the schema, and
 a second spelling for the same quantity is the drift this repository keeps paying for. So the
 field keeps its name and now measures the whole response, `max_response_bytes` bounds the
-payload alone, and `docs/api-contract.md` states in the knob table that the two may disagree
+payload alone, and `docs/internal/api-contract.md` states in the knob table that the two may disagree
 by roughly one envelope. Over-reporting is the survivable error: an agent pacing itself from
 a number that is too large throttles early and loses a little budget, while one pacing itself
 from a number too small spends the context window it came here to protect.
@@ -253,7 +253,7 @@ invalid UTF-8 with a 200** — `JSON.parse` succeeds on replacement characters i
 literal. It now returns `Uint8Array` and decodes once, fatally.
 
 `OBS-API-010` took the free option the audit offered: a folder path is `NOTE_NOT_FOUND`
-and now `docs/api-contract.md` says so, with the reason — the only thing to do with a
+and now `docs/internal/api-contract.md` says so, with the reason — the only thing to do with a
 folder is read a note inside it, so a separate code would not change what an agent does.
 
 `HTTP-010` corrects two comments that reached the right conclusion by the wrong
@@ -307,8 +307,8 @@ against the row above it. All twelve Phase 1 routes are present in the generated
 `audit` — and `?include=` is a declared schema field on the note routes. The journal and
 `task contract:check` are both in place.
 
-**Two documents said Phase 1 was unfinished and neither was code.** `docs/roadmap.md`
-marked only Phase 0 complete, and `docs/README.md` still read "phase 1 is in progress"
+**Two documents said Phase 1 was unfinished and neither was code.** `docs/internal/roadmap.md`
+marked only Phase 0 complete, and `docs/internal/README.md` still read "phase 1 is in progress"
 while every task row was `done`. Both now say complete, and the README names the one thing
 still open: `F6`, the module-size finding, reported rather than gated.
 
@@ -320,11 +320,11 @@ unable to tell what "complete" was measured against.
 
 **Scope change, at the user's direction.** T15b was scoped as "the four search routes" including
 a declared-and-gated `POST /v1/search/semantic`. There is no semantic search in v1, so that route
-is not built, not declared, and not gated — it simply does not exist. `docs/search.md`,
-`docs/api-contract.md`, and `docs/roadmap.md` are corrected to match, and the `search` toggle stays
+is not built, not declared, and not gated — it simply does not exist. `docs/internal/search.md`,
+`docs/internal/api-contract.md`, and `docs/internal/roadmap.md` are corrected to match, and the `search` toggle stays
 in the registry with a description that says plainly it has no effect yet.
 
-The reasoning is recorded in `docs/search.md` because it is the reason this is a decision and not
+The reasoning is recorded in `docs/internal/search.md` because it is the reason this is a decision and not
 an omission: **a declared-but-unreachable endpoint is a promise the version cannot keep, and it
 costs a round trip to learn what `GET /v1/capabilities` could have said outright.** An agent
 reading the capability report sees no feature worth enabling and never tries; `OPERATION_NOT_FOUND`
@@ -396,7 +396,7 @@ with `TRANSPORT_DISABLED` because the shape is identical and only the remedy's o
 user flips a toggle either way. Inventing a fourth status for "a feature is off" would have split a
 closed mapping on one endpoint. `OPERATION_NOT_FOUND` is 404, matching everywhere else.
 
-**A promised distinction nothing guarded.** `docs/context-retrieval.md` decides in a named section
+**A promised distinction nothing guarded.** `docs/internal/context-retrieval.md` decides in a named section
 that a served read is journalled under `context_served` rather than one of the five write and
 rejection operations, and the sixth value was added to the published `operation` enum. **No test
 asserted any of it.** A probe confirmed the service records the entry correctly, with purpose,
@@ -462,7 +462,7 @@ sitting in the tree unreachable.
    a first refusal and minted a fresh `maxWaitMs` budget, sliding the deadline forward
    indefinitely. An agent that could not get a slot hung instead of receiving `RATE_LIMITED`,
    which is the "a long invisible queue is indistinguishable from a hang" failure
-   `docs/concurrency.md` names. Fixed by holding the budget for the duration of one `admit`
+   `docs/internal/concurrency.md` names. Fixed by holding the budget for the duration of one `admit`
    call, with a regression test and a second test proving a later independent wait still gets a
    fresh budget.
 3. **`/v1/capabilities` advertised MCP, which does not exist.** `main.ts` answered
@@ -496,7 +496,7 @@ Two things noted and **not** fixed here, because they are not this task's to set
 
 - **`/v1/audit` was empty. Fixed — the journal observer could not see handler failures.**
   `GET /v1/note?path=Missing.md` returned 404 and left `journal.length === 0`, contradicting the
-  "never an empty endpoint" promise in `docs/api-contract.md`.
+  "never an empty endpoint" promise in `docs/internal/api-contract.md`.
 
   **Root cause: Hono's `compose()` wraps every handler in its own `try`/`catch`** (`hono/dist/compose.js`):
 
@@ -554,7 +554,7 @@ the diff.
    the writes `undo` depends on. That belongs to Phase 2, with evidence from real
    usage rather than a guess made before any write exists.
 2. **`context` declared `dependencies: ['smart-connections']`** while
-   `docs/context-retrieval.md` calls context retrieval core. The registry now
+   `docs/internal/context-retrieval.md` calls context retrieval core. The registry now
    declares none. The service had been working around it with a toggle-only check and
    documenting why; it now uses `requireFeature` like every other feature, and a test
    asserts the registry entry itself so the workaround cannot creep back.
@@ -565,13 +565,13 @@ Three more were found while reading the code against the documents. The code had
 already flagged two of them in comments; all three are now decided in
 [open-decisions.md](open-decisions.md#contract) and the documents corrected.
 
-1. **`meta.scan` and `meta.search` had nowhere to live.** `docs/search.md` published
+1. **`meta.scan` and `meta.search` had nowhere to live.** `docs/internal/search.md` published
    both in `meta`, but `contentMetaSchema` has no such fields. They are now declared
    as **required** fields of a `SearchMeta` that extends the shared `ContentMeta`,
    rather than added to `ContentMeta` — which would have put a `scan` block in the
    contract for `GET /v1/note`, where no scan ever runs.
 2. **`next_cursor` placement.** `src/core/envelope.ts` recorded that
-   `docs/search.md` put it in `data` and `api-contract.md` puts it in `meta`, and
+   `docs/internal/search.md` put it in `data` and `api-contract.md` puts it in `meta`, and
    said the two should be reconciled *before* the search route is written. They now
    are.
 3. **`next_cursor: null` versus absent.** `src/types.ts` flagged `search.md`'s example

@@ -41,8 +41,8 @@ THEME_ONLY_FIELDS = ("modes", "css")
 
 # A listener needs a Node runtime, and mobile Obsidian runs on Capacitor without
 # one, so this plugin cannot function on mobile. Three documents record the
-# decision — docs/product.md, docs/transport.md, and the settled
-# "Identity and platform" table in docs/open-decisions.md. The manifest
+# decision — docs/internal/product.md, docs/internal/transport.md, and the settled
+# "Identity and platform" table in docs/internal/open-decisions.md. The manifest
 # disagreed with all three for one commit, which is exactly why it is a gate
 # rather than a convention: a false value here would ship a plugin that loads on
 # mobile and silently does nothing, the outcome the decision exists to prevent.
@@ -90,7 +90,7 @@ def check_manifest(manifest: dict, package: dict) -> None:
     elif desktop_only is not REQUIRED_DESKTOP_ONLY:
         fail(
             f"manifest.json isDesktopOnly is {desktop_only!r}; "
-            f"docs/open-decisions.md, docs/product.md and docs/transport.md all "
+            f"docs/internal/open-decisions.md, docs/internal/product.md and docs/internal/transport.md all "
             f"record it as {REQUIRED_DESKTOP_ONLY!r}. A listener needs a Node "
             f"runtime, which mobile Obsidian does not provide"
         )

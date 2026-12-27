@@ -2,7 +2,7 @@
 
 Run as `task e2e:load -- --writes`, over either transport. In each round every agent reads the shared
 note, then all of them plan and apply together, so nearly every round has a conflict. Each agent adds one
-line of its own, retries twice after a conflict, and gives up after that, as docs/write-model.md tells it
+line of its own, retries twice after a conflict, and gives up after that, as docs/internal/write-model.md tells it
 to. Some answers are thrown away and asked for again with the same key.
 
 The agents hold what an orchestrator gave them: sessions of its own, which change notes in one folder only.

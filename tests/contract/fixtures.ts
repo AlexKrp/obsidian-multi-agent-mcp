@@ -5,12 +5,12 @@
  *
  * Every test goes through `app.request(...)` on the app `createApp` builds, with the check
  * chain, the zod validators, and the error handler all in place. A handler called directly
- * would test the handler; `docs/testing.md` asks for the *route* — method, path, status,
+ * would test the handler; `docs/internal/testing.md` asks for the *route* — method, path, status,
  * envelope, and refusal — and only the assembled app produces all five.
  *
  * ## The mock vault is composed and then proved unread
  *
- * `docs/testing.md` requires route tests to run against the mock `App`, and
+ * `docs/internal/testing.md` requires route tests to run against the mock `App`, and
  * `task contract:lint` fails if no test imports it. Composing it is not the point; **measuring
  * that these three routes never touch it** is. A discovery, a liveness check, and a journal
  * read that quietly called `cachedRead` would be a real defect — it is what `meta.scan` and the
@@ -194,7 +194,7 @@ export interface MockVaultApp {
  *
  * The runtime is composed here because **every vault-touching route needs one** — the two
  * `POST /v1/search/*` routes, `POST /v1/context`, and now the five note routes, which take
- * admission before any vault access (`docs/audit-hono-http.md` HTTP-002). A route that requires a
+ * admission before any vault access (`docs/internal/audit-hono-http.md` HTTP-002). A route that requires a
  * seam the default fixture does not provide is a route whose tests each re-assemble the same
  * object, and a test harness is exactly the place where a copy is free to drift from the real
  * composition in `src/main.ts` — `links.test.ts` grew its own `createApp` call and had to be
@@ -318,7 +318,7 @@ export async function readSuccess<T = Record<string, unknown>>(response: Respons
  * The same, plus the response's real byte length.
  *
  * `meta.returned_bytes` claims to be the size of the response the caller received
- * (`docs/audit-repository.md` R-006), so a test that wants to check the claim has to measure the
+ * (`docs/internal/audit-repository.md` R-006), so a test that wants to check the claim has to measure the
  * response rather than compare the number to the ceiling it was asked for. Anything that
  * measures against `max_response_bytes` instead is asserting the old contract, where
  * `returned_bytes` was the sum of what the fitters charged and the envelope was free.

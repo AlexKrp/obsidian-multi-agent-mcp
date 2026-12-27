@@ -1,7 +1,7 @@
 /**
  * The pre-filter: narrowing the candidate set without reading a byte.
  *
- * Two claims in docs/concurrency.md carry this file, and both are asserted rather than
+ * Two claims in docs/internal/concurrency.md carry this file, and both are asserted rather than
  * believed:
  *
  * - **"The metadata cache is already built and in-memory. Path prefix, tag, frontmatter
@@ -9,7 +9,7 @@
  *   is the single highest-value control and it costs nothing."** The mock harness keeps a read
  *   ledger, so "costs nothing" is `app.reads.total === 0` rather than a claim.
  * - **"A bounded, documented staleness… the response reports it."** The third block of tests
- *   builds the exact case docs/search.md describes — a file whose properties changed after
+ *   builds the exact case docs/internal/search.md describes — a file whose properties changed after
  *   Obsidian indexed it — and asserts that it is *missed* and that the miss is counted and
  *   published, not hidden.
  */
@@ -256,7 +256,7 @@ describe('modified_after', () => {
 
 describe('the declared staleness', () => {
 	it('misses a file whose properties changed after indexing, and reports the miss', async () => {
-		// The exact case docs/search.md names: Obsidian's index still says `status: draft` for a
+		// The exact case docs/internal/search.md names: Obsidian's index still says `status: draft` for a
 		// note the user has since set to `active`. The pre-filter can only see the index, so the
 		// note is missed — and the miss must be counted rather than hidden.
 		const changed: MockFileFixture = {
@@ -300,7 +300,7 @@ describe('the declared staleness', () => {
 });
 
 describe('describing the filter for meta.scan', () => {
-	it('renders the one property case exactly as docs/search.md shows it', () => {
+	it('renders the one property case exactly as docs/internal/search.md shows it', () => {
 		const described = describeFilters(
 			createFilters({ properties: { status: 'active' } }, NORMALISE),
 		);
@@ -377,7 +377,7 @@ describe('determinism', () => {
 /**
  * The pre-filter observes the budget it was admitted under.
  *
- * `docs/audit-repository.md` R-002: this loop walked the whole listing awaiting a
+ * `docs/internal/audit-repository.md` R-002: this loop walked the whole listing awaiting a
  * `getStructure` per candidate, with no charge, no yield and no deadline check, so a
  * caller's `request_deadline_ms` was never observed here — and a `path_prefix`-free
  * tag filter on a large vault could hold the editor's event loop for the whole pass.

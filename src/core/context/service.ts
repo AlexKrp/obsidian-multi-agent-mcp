@@ -2,8 +2,8 @@
  * Context assembly — the service behind `POST /v1/context`.
  *
  * One note, its structure, its link graph, and its **first-hop** neighbours, in a
- * byte-budgeted bundle with every omission named. See docs/context-retrieval.md for
- * the contract and docs/api-contract.md for the envelope this result is handed to.
+ * byte-budgeted bundle with every omission named. See docs/internal/context-retrieval.md for
+ * the contract and docs/internal/api-contract.md for the envelope this result is handed to.
  *
  * ## Why this lives in core, and what it deliberately does not do
  *
@@ -11,7 +11,7 @@
  * grows without bound as it follows links, and — worse — it stops when it hits a limit
  * without being able to say what it never fetched, so the agent reports a partial picture
  * as a complete one. Moving the assembly here puts the budget and the omission list in one
- * place. It is core because MCP serves the same bundle (docs/architecture.md): if the
+ * place. It is core because MCP serves the same bundle (docs/internal/architecture.md): if the
  * assembly lived in an HTTP route, the two adapters would drift, and rule 5 of AGENTS.md's
  * core + N model requires the *enforcement* to be in the service layer so they cannot
  * disagree about whether the feature is on.
@@ -29,7 +29,7 @@
  *    anything on it.
  * 2. **Structure and content come from one revision.** The bytes are read **once** and
  *    `revisionOf`, `parseNote`, `readOutboundLinks`, and every neighbour excerpt are
- *    derived from that one string (docs/concurrency.md, "Snapshot consistency"; the same
+ *    derived from that one string (docs/internal/concurrency.md, "Snapshot consistency"; the same
  *    discipline `snapshotOf` enforces for the note routes). `StructureReader.getStructure`
  *    is deliberately not called: a response whose properties came from the cache and whose
  *    content came from disk describes a note that never existed.
@@ -41,7 +41,7 @@
  * ## The one cache-backed part, and how it declares itself
  *
  * `graph` and the neighbour candidate list come from `StructureReader.linkSnapshot()`,
- * which is Obsidian's eventually-consistent link index. docs/concurrency.md permits
+ * which is Obsidian's eventually-consistent link index. docs/internal/concurrency.md permits
  * exactly this ("The cache serves pre-filtering and graph queries"), because the
  * whole-vault view is the point and the vault does not change mid-request in any way this
  * API controls. The block carries `source: "metadata_cache"` for the same reason the note
@@ -51,7 +51,7 @@
  *
  * ## `purpose` is declared, recorded, and inert
  *
- * docs/context-retrieval.md: "`purpose` is declared and journalled. It does not change
+ * docs/internal/context-retrieval.md: "`purpose` is declared and journalled. It does not change
  * retrieval today; it exists so the reason for a fetch is auditable, and so the bundle can
  * be shaped differently later without the caller learning a new endpoint."
  *
@@ -78,7 +78,7 @@
  *
  * ## `similar` is declared and not served
  *
- * The vocabulary in docs/context-retrieval.md is `content`, `properties`, `headings`,
+ * The vocabulary in docs/internal/context-retrieval.md is `content`, `properties`, `headings`,
  * `links`, `neighbours`, "and later `similar`". So `similar` is in
  * `similar` is in `CONTEXT_INCLUDE_VALUES` — a caller that sends it must not meet
  * `INVALID_ARGUMENT` for a value the contract itself names — but nothing assembles it, and
@@ -113,20 +113,20 @@
  * This file previously called only `assertFeatureEnabled`, as a documented workaround for the
  * registry declaring `context.dependencies = ['smart-connections']` — a dependency that would
  * have made context assembly unavailable in exactly the zero-plugin configuration
- * docs/context-retrieval.md says the endpoint serves. **The registry has since been corrected
+ * docs/internal/context-retrieval.md says the endpoint serves. **The registry has since been corrected
  * to declare no dependencies**, so the whole-feature gate applies and the workaround is gone.
  *
  * The `search` toggle is checked separately, and only for `similar`: see `assertServed`.
  *
  * ## REPORTED — the places this file and its neighbours disagree
  *
- * - **`omitted` and `truncated` live in `meta`, not in `data`.** docs/context-retrieval.md
- *   shows `omitted` inside `data`; docs/api-contract.md — the document that defines the
+ * - **`omitted` and `truncated` live in `meta`, not in `data`.** docs/internal/context-retrieval.md
+ *   shows `omitted` inside `data`; docs/internal/api-contract.md — the document that defines the
  *   envelope and the one `task contract:check` reads — puts it in `meta`. This follows
  *   api-contract.md, which is also what `buildContentMeta` requires, and the reason is
  *   structural rather than editorial: `ContentEnvelope` cannot be built without `truncated`,
  *   `returned_bytes`, `budget`, and `omitted`, so a bundle that carried its own omissions
- *   would be a second, weaker account of the same facts. docs/context-retrieval.md's example
+ *   would be a second, weaker account of the same facts. docs/internal/context-retrieval.md's example
  *   has been corrected to match.
  * - **The per-neighbour `truncated` is published as `excerpt_truncated`.** One response
  *   would otherwise carry `meta.truncated` (something was not returned) and
@@ -135,12 +135,12 @@
  *   additive for the doc's example and is the route schema's to declare.
  * - **No cursor.** api-contract.md's "Pagination, limits, and truncation" offers
  *   `max_response_bytes`, `max_results`, and `cursor` to every content-bearing operation, but
- *   docs/context-retrieval.md specifies no cursor for this endpoint, and a cursor over a
+ *   docs/internal/context-retrieval.md specifies no cursor for this endpoint, and a cursor over a
  *   strength-and-recency ordering would be a position in a set that changes as the vault
  *   does. Everything not returned is named instead, and the ordering is total
  *   (`compareCandidates` breaks every tie on path), so a caller can predict which
  *   neighbours a larger budget would add. `src/core/cursor.ts` is not used.
- * - **`mutual` is a third relation.** docs/context-retrieval.md's neighbour example carries
+ * - **`mutual` is a third relation.** docs/internal/context-retrieval.md's neighbour example carries
  *   `"relation": "outbound"` with `OmittedItem.relation` documented as `inbound | outbound |
  *   similar`. A note that links to a neighbour *and* is linked back by it is the ordinary
  *   case in an Obsidian vault, and labelling that `outbound` reports a half-truth an agent
@@ -211,7 +211,7 @@ export const PURPOSE_MAX_CHARS = 512;
 /**
  * Validate `purpose` and return it trimmed.
  *
- * Required rather than optional: docs/context-retrieval.md states it in the request body and
+ * Required rather than optional: docs/internal/context-retrieval.md states it in the request body and
  * its whole purpose is auditability, which an absent value defeats. An empty or
  * whitespace-only string is refused for the same reason — "declared and journalled" means
  * declared, not declared as nothing.
@@ -252,7 +252,7 @@ export function requirePurpose(raw: unknown): string {
  *
  * REPORTED: this was one of **three** copies of the check, and the other two are
  * gone. All of them now live in `src/core/budget.ts` as
- * `requireAcceptableByteBudget`. See `docs/phase-1-issues.md`, F1.
+ * `requireAcceptableByteBudget`. See `docs/internal/phase-1-issues.md`, F1.
  */
 
 /* ------------------------------------------------------------------------- *
@@ -396,7 +396,7 @@ export interface ContextRequest {
  *
  * Narrow on purpose: `AdmissionHandle` in `src/core/ratelimit.ts` satisfies it structurally,
  * and nothing else about admission belongs here — the slot is held for the whole request and
- * released by whoever took it. Two triggers, one predicate, exactly as docs/concurrency.md's
+ * released by whoever took it. Two triggers, one predicate, exactly as docs/internal/concurrency.md's
  * "Accounting happens during work" specifies.
  */
 export interface ReadBudget {
@@ -747,7 +747,7 @@ function scanGraph(path: string, tables: LinkSnapshot, rowLimit: number): GraphS
 	}
 
 	// One pass over a map rather than a pass over an array of candidates per edge.
-	// `docs/audit-repository.md` R-013: this was `candidates.find(...)` and then
+	// `docs/internal/audit-repository.md` R-013: this was `candidates.find(...)` and then
 	// `candidates.indexOf(existing)` — two linear scans per inbound edge, over a candidate list
 	// whose size is the outbound degree. Neither side is
 	// capped tightly, so a hub note with 5,000 outbound links was ~10^6 comparisons
@@ -860,7 +860,7 @@ export function compareCandidates(left: Candidate, right: Candidate): number {
  * 200 rather than the caller's `max_results`, deliberately. `max_results` bounds what is
  * **returned**; this bounds what is **considered**, and the two must not be the same number:
  * if they were, a caller asking for `max_results: 1` on a note with three links would get one
- * neighbour and one aggregate omission naming the *note*, when docs/context-retrieval.md is
+ * neighbour and one aggregate omission naming the *note*, when docs/internal/context-retrieval.md is
  * explicit that each refused neighbour is named with its reason. With the cap above the
  * caller's, every refused neighbour inside it is named individually, which is the contract,
  * and the aggregate declaration is reserved for the rare case where the candidate set itself
@@ -913,7 +913,7 @@ interface NeighbourAssembly {
  *
  * The index names a path and the vault does not have readable bytes for it: the file was
  * deleted, renamed, or is failing I/O. `not_cached` is the closed set's member for "this
- * candidate exists and its content was not available to us" (docs/context-retrieval.md names
+ * candidate exists and its content was not available to us" (docs/internal/context-retrieval.md names
  * it for exactly this case), and it is a poor fit for "the file is gone" — but inventing a
  * ninth reason is forbidden, and a wrong-but-declared reason is recoverable where a silent
  * drop is not.

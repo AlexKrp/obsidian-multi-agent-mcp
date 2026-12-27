@@ -298,7 +298,7 @@ describe('RateLimiter mid-scan accounting', () => {
 			global: { burst: 100, refillPerSecond: 0 },
 		});
 		// A reservation of 2 at admission, the rest spent file by file, exactly as
-		// docs/concurrency.md describes the scan loop.
+		// docs/internal/concurrency.md describes the scan loop.
 		limiter.admit('cred_a', 2, 0);
 		let charged = 0;
 		for (let file = 0; file < 100; file += 1) {

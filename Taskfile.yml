@@ -18,7 +18,7 @@ tasks:
       - task --list --sort none
 
   hooks:install:
-    desc: Install Husky's Git hook integration
+    desc: Turn on the Git hooks in .githooks for this clone
     cmds:
       - sh scripts/contract-output.sh hooks:install npm run prepare
 
@@ -64,7 +64,7 @@ tasks:
       - sh scripts/contract-output.sh contract:lint python3 -B scripts/check-contracts.py
 
   docs:check:
-    desc: Check that docs/ is complete, cross-linked, and resolvable
+    desc: Check that docs/internal/ is complete, cross-linked, and resolvable
     cmds:
       - sh scripts/contract-output.sh docs:check python3 -B scripts/check-docs.py
 

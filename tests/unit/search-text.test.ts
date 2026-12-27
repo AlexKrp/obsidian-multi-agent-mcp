@@ -1,7 +1,7 @@
 /**
  * Lexical text search: ranking, budgets, the two abort triggers, and the shared cache.
  *
- * Four claims in docs/search.md and docs/concurrency.md carry this file, and each is driven
+ * Four claims in docs/internal/search.md and docs/internal/concurrency.md carry this file, and each is driven
  * through the real limiter rather than through a stub that agrees with whatever the service
  * happens to do:
  *
@@ -220,7 +220,7 @@ describe('a lexical search', () => {
 					// The index claims a property the note's own bytes do not have. The cache is
 					// allowed to narrow the candidate set on a stale claim; it is not allowed to
 					// describe the note, because the two halves would come from different
-					// revisions (docs/concurrency.md, "Snapshot consistency").
+					// revisions (docs/internal/concurrency.md, "Snapshot consistency").
 					content: '# A\n\nrelease plan\n',
 					properties: { status: 'active' },
 				},
@@ -246,7 +246,7 @@ describe('a lexical search', () => {
 				{
 					path: 'Changed.md',
 					content: '---\nstatus: active\n---\n\nrelease plan\n',
-					// The index still says `draft`: the bounded staleness docs/search.md names.
+					// The index still says `draft`: the bounded staleness docs/internal/search.md names.
 					properties: { status: 'draft' },
 				},
 			],

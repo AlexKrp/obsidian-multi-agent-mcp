@@ -18,8 +18,8 @@
  * ## The snapshot guarantee
  *
  * Properties, headings, and tags are parsed from the bytes this request read, in one `parseNote`
- * call, and `revision` is the hash of those same bytes — the guarantee docs/concurrency.md states
- * and docs/api-contract.md quotes. The `links` block is the cache-backed exception, it is labelled
+ * call, and `revision` is the hash of those same bytes — the guarantee docs/internal/concurrency.md states
+ * and docs/internal/api-contract.md quotes. The `links` block is the cache-backed exception, it is labelled
  * with its own `source` field, and `note-read.ts` explains why the two are kept apart rather than
  * blended into one "structure".
  *
@@ -170,7 +170,7 @@ export function registerNoteStructure(mount: RouteMount, services: ResolvedAppSe
 			const caller = c.get('caller');
 
 			// Admission before any vault access, so a refused request costs one in-flight
-			// slot rather than a link-graph copy. See `docs/audit-hono-http.md` HTTP-002.
+			// slot rather than a link-graph copy. See `docs/internal/audit-hono-http.md` HTTP-002.
 			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
 			try {
 				const query = c.req.valid('query');

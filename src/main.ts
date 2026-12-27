@@ -4,7 +4,7 @@
  * The plugin entry owns lifecycle only: settings persistence, the settings tab,
  * the commands, and **composition**. It contains no vault, search, or write logic,
  * because HTTP and MCP must both sit on top of one shared core. See AGENTS.md and
- * docs/architecture.md.
+ * docs/internal/architecture.md.
  *
  * ## This file is the composition root
  *
@@ -190,7 +190,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 		 * Without them the revision stays at 1 for the life of the process, so a search repeated
 		 * after an edit is served the pre-edit answer under a `result_cache: "hit"` — the
 		 * confidently wrong answer this repository is organised against. See
-		 * `docs/audit-repository.md`, R-001.
+		 * `docs/internal/audit-repository.md`, R-001.
 		 *
 		 * `registerEvent`, not a bare `on`: Obsidian tears plugin event handlers down with the
 		 * plugin, so this needs no `onunload` counterpart and cannot outlive a reload.
@@ -235,7 +235,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 		/**
 		 * The listener teardown, registered **once, here**, before the first bind.
 		 *
-		 * `docs/audit-obsidian-api.md` OBS-API-003 and OBS-API-004, and one edit closes both.
+		 * `docs/internal/audit-obsidian-api.md` OBS-API-003 and OBS-API-004, and one edit closes both.
 		 *
 		 * **003:** registering it inside `startListener` put it *after* the `await` it depends
 		 * on. Obsidian can unload the plugin inside that window, `Component.register` then
@@ -409,7 +409,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 	/**
 	 * Replace the transport settings and rebind.
 	 *
-	 * `docs/transport.md`'s hot-application rule: a change takes effect immediately, so this
+	 * `docs/internal/transport.md`'s hot-application rule: a change takes effect immediately, so this
 	 * stops any existing listener before starting the new one rather than leaving the old port
 	 * held — which would otherwise fail the new bind with `PORT_IN_USE` against itself.
 	 *
@@ -538,7 +538,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 			},
 			environment: {
 				now: () => Date.now(),
-				// `req_` shaped as docs/api-contract.md shows. The random component is what makes
+				// `req_` shaped as docs/internal/api-contract.md shows. The random component is what makes
 				// it a correlation id rather than a counter: two Obsidian windows must not mint
 				// the same value, and a counter would restart with the window.
 				newRequestId: () => `req_${Math.random().toString(36).slice(2, 10)}`,
@@ -570,7 +570,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 			pluginVersion: this.manifest.version,
 			// Delegate to Obsidian's own `normalizePath` rather than our prediction of it. The
 			// probe confirmed the two agree, so this is a preference rather than a risk — see
-			// docs/open-decisions.md, "Provisional and verified".
+			// docs/internal/open-decisions.md, "Provisional and verified".
 			pathNormaliser: obsidianNormalise,
 		};
 		const app = createApp(services);

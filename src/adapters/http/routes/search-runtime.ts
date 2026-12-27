@@ -70,7 +70,7 @@ export interface SearchRuntime {
 	/**
 	 * Take an in-flight slot and charge the read budget, or throw `RATE_LIMITED`.
 	 *
-	 * **Once per request, before any vault access.** `docs/concurrency.md` separates the two
+	 * **Once per request, before any vault access.** `docs/internal/concurrency.md` separates the two
 	 * failure shapes and this is where they part: a bucket empty when the request *arrives* is
 	 * `RATE_LIMITED` with no work done, while a bucket that empties *mid-scan* is a partial answer
 	 * plus a `rate_limit` omission. Discarding useful work with an error would be hostile, so
@@ -141,7 +141,7 @@ export interface AdmissionServices {
  *
  * ## Why the note routes need this
  *
- * `docs/audit-hono-http.md` HTTP-002 recorded that only the two search routes and
+ * `docs/internal/audit-hono-http.md` HTTP-002 recorded that only the two search routes and
  * `POST /v1/context` took admission, so the note routes reached the vault with no
  * per-credential budget, no in-flight cap, and no deadline. That matters more than
  * the missing rate limit: `GET /v1/note/links` materialises a copy of the whole

@@ -7,7 +7,7 @@
  * to a string, so obtaining the string *is* the search: this endpoint is a bulk read
  * wearing a different hat. Ten agents searching a 5,000-note vault is up to 50,000 file
  * reads on the single event loop the user is typing in. Every control here exists because
- * of that, and docs/concurrency.md is the specification being implemented:
+ * of that, and docs/internal/concurrency.md is the specification being implemented:
  *
  * 1. **Pre-filter before reading anything** — `src/core/search/prefilter.ts`, zero file
  *    reads, the single highest-value control in the project.
@@ -27,7 +27,7 @@
  *
  * One predicate (`ScanReadBudget.charge`), two triggers (`stopReason()`), one loop. The
  * mid-scan case deliberately does not return an error: the agent has useful work in hand
- * and discarding it with a 429 would be hostile (docs/concurrency.md, "Accounting
+ * and discarding it with a 429 would be hostile (docs/internal/concurrency.md, "Accounting
  * happens during work").
  *
  * ## Ranking is total, and that is why the scan never stops early
@@ -50,12 +50,12 @@
  * free, and its bounded staleness is declared in `meta.scan`. Everything the response
  * *publishes about a match* — its properties, its headings, its revision, its `updated_at`,
  * and the `snippet` cut from the text — is parsed from the bytes read for **this** result.
- * So docs/concurrency.md's snapshot guarantee holds where it matters (an agent writes
+ * So docs/internal/concurrency.md's snapshot guarantee holds where it matters (an agent writes
  * against what it read), and the cache is used only for the whole-vault narrowing the same
  * document permits it for.
  *
  * `properties` carries **only the property names the request filtered on**, and is absent
- * when the request named none. REPORTED: docs/search.md's example item shows
+ * when the request named none. REPORTED: docs/internal/search.md's example item shows
  * `properties: { "status": "active" }` — the property that example filtered on — but never
  * says whether an unfiltered search returns the whole frontmatter. It does not here, for
  * three reasons. A search result is a *pointer* to a note, and a caller paging 50 results
@@ -76,7 +76,7 @@
  * not fit the byte budget is **both** named in `omitted` *and* pointed at by the cursor, so
  * a caller raising `max_response_bytes` resumes exactly there.
  *
- * REPORTED: docs/search.md shows `next_cursor` inside `data`; `docs/api-contract.md` puts it
+ * REPORTED: docs/internal/search.md shows `next_cursor` inside `data`; `docs/internal/api-contract.md` puts it
  * in `meta`, which is where `buildContentMeta` requires it. This follows api-contract.md,
  * for the reason recorded in `src/core/envelope.ts`: an envelope cannot carry `truncated`
  * truthfully without a cursor, so the cursor belongs with it.
@@ -122,7 +122,7 @@ import {
 /**
  * Candidates read between two event-loop yields.
  *
- * The eight docs/concurrency.md's "Concurrency and yielding" specifies as the within-request
+ * The eight docs/internal/concurrency.md's "Concurrency and yielding" specifies as the within-request
  * read pool. Yielding between batches is what makes the scan cooperative: a 2,000-file scan
  * hands the event loop back 250 times instead of holding it for the whole pass, so a
  * keystroke in the editor gets a slot.
@@ -163,7 +163,7 @@ export interface TextSearchRequest {
 	/**
 	 * The query. Space-separated words and quoted phrases, all of which must appear — see
 	 * `createFallbackMatcher` in `matcher.ts` for the semantics this build ships. Obsidian's
-	 * own differ and are not used; `docs/audit-obsidian-api.md` OBS-API-005.
+	 * own differ and are not used; `docs/internal/audit-obsidian-api.md` OBS-API-005.
 	 */
 	readonly query: string;
 	/**
@@ -367,7 +367,7 @@ export function textSearchCacheKey(
  *
  * ## Why the budget is not part of it
  *
- * `docs/audit-repository.md` R-005 binds a cursor to what it pages through so it cannot be
+ * `docs/internal/audit-repository.md` R-005 binds a cursor to what it pages through so it cannot be
  * replayed against a different query. The budget is deliberately **excluded**: a position in
  * a ranked list does not depend on how much of it the caller asked for, and raising
  * `max_response_bytes` mid-pagination to resume further is a documented, tested behaviour
@@ -508,7 +508,7 @@ async function scanVault(
 	// A pre-filter that stopped early narrowed a subset of the vault, and saying so is the
 	// difference between a partial answer and an answer that merely looks complete. The
 	// omission carries the first file this request never judged: candidates are path-ordered,
-	// so everything from it onward is missing. `docs/audit-repository.md` R-002.
+	// so everything from it onward is missing. `docs/internal/audit-repository.md` R-002.
 	if (outcome.stoppedAt !== null) {
 		omissions.push(omitted(outcome.stoppedAt, services.reads.stopReason() ?? 'rate_limit'));
 		warnings.push(
@@ -658,7 +658,7 @@ async function scanVault(
  *
  * `properties`, `headings`, and the `revision` all come from **this** string, never from the
  * metadata cache — which is what makes the response self-consistent
- * (docs/concurrency.md, "Snapshot consistency"). The cache decided *whether* to read this
+ * (docs/internal/concurrency.md, "Snapshot consistency"). The cache decided *whether* to read this
  * file; it is never used to describe it.
  */
 function itemFor(

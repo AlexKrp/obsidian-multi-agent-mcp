@@ -22,7 +22,7 @@ the [plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidel
 document was confirmed against a live editor.
 
 **Not audited.** The Hono/HTTP surface — routing, middleware, envelopes, budgets,
-the OpenAPI generator — is covered separately in `docs/audit-hono-http.md` and is
+the OpenAPI generator — is covered separately in `docs/internal/audit-hono-http.md` and is
 deliberately out of scope here except where it touches the Obsidian API
 (the listener's bind lifecycle and the transport settings the settings tab owns).
 The MCP adapter does not exist. Write paths do not exist: nothing in `src/` calls
@@ -129,7 +129,7 @@ So `normalizeVaultPath('/Projects/Roadmap.md', obsidianNormalise)` normalises to
 
 The refusal is therefore published and unreachable. `PathRejectionReason` at
 `src/core/vault/paths.ts:56-61` and the message table at `:401-410` both name
-`absolute`, and `docs/security.md` promises it. An agent that sends an absolute
+`absolute`, and `docs/internal/security.md` promises it. An agent that sends an absolute
 path gets either a silently relocated lookup or a `404 NOTE_NOT_FOUND` — a wrong
 answer wearing a success shape. The drive-letter arm (`DRIVE_ROOT`) survives,
 because `C:/x` keeps its colon; only the leading-separator and UNC arms are dead.
@@ -211,7 +211,7 @@ failure mode it is organised against, so it is graded accordingly.
 **Fix.** Gate on the extension at the port boundary, not in the route, so no
 caller can bypass it — `vault-vault.ts` already projects `file.extension` from
 the `TFile` rather than deriving it. Refuse with a typed code
-(`UNSUPPORTED_MEDIA_TYPE` or a note-specific code added to `docs/api-contract.md`
+(`UNSUPPORTED_MEDIA_TYPE` or a note-specific code added to `docs/internal/api-contract.md`
 in the same change) before `cachedRead`, and say so in the recovery hint.
 
 ---
@@ -443,7 +443,7 @@ The consequence is a 404 for something that exists. The recovery hint
 (`search_vault`) is reasonable, so the cost is small — but it is a wrong answer.
 
 **Fix.** Either resolve with `getAbstractFileByPath` and answer a typed
-"not a note" for `instanceof TFolder`, or state in `docs/api-contract.md` that a
+"not a note" for `instanceof TFolder`, or state in `docs/internal/api-contract.md` that a
 folder path is reported as `NOTE_NOT_FOUND` and why. The second is free.
 
 ---
@@ -481,7 +481,7 @@ API.** `PluginSettingTab.getSettingDefinitions`,
 other tagged call is at or below 1.5.7. `manifest.json`, `versions.json`, and
 `package.json` agree on `0.0.0`, and `manifest:check` owns that agreement.
 
-The three untagged APIs are recorded by hand in `docs/tooling.md:98-102`, which
+The three untagged APIs are recorded by hand in `docs/internal/tooling.md:98-102`, which
 is the right thing to do and which I could not improve on. All three predate
 1.0 in practice; `normalizePath` is present in every published reference.
 
@@ -500,12 +500,12 @@ because proving it fires requires lowering `minAppVersion` — an edit outside t
 audit's scope. Four properties follow from the source and matter here:
 
 1. **It reads `minAppVersion` from `manifest.json`** (line 36), so the manifest
-   is the single source and `docs/tooling.md:299-301` is correct that
+   is the single source and `docs/internal/tooling.md:299-301` is correct that
    `manifest:check` does not need to duplicate the API-level check.
 2. **It only sees `@since` tags.** `buildSinceMap` builds from
    `ts.getJSDocTags`, so an untagged symbol is skipped entirely. The three
    untagged APIs in OBS-API-011 are therefore unenforced — exactly as
-   `docs/tooling.md:88-93` states. The doc is accurate; I checked it against the
+   `docs/internal/tooling.md:88-93` states. The doc is accurate; I checked it against the
    rule rather than taking it on trust.
 3. **It visits `MemberExpression`, `NewExpression`, `ClassDeclaration`
    superclasses, and `CallExpression` with an identifier callee** (lines 50-87).
@@ -521,7 +521,7 @@ audit's scope. Four properties follow from the source and matter here:
 
 **The claim in `AGENTS.md:159-160` — that the rule "compares every Obsidian API
 call against `minAppVersion` automatically" — is true for calls and false for
-type positions and untagged symbols.** `docs/tooling.md` states the narrower,
+type positions and untagged symbols.** `docs/internal/tooling.md` states the narrower,
 correct version. `AGENTS.md` should be aligned to it.
 
 ---
@@ -764,14 +764,14 @@ document had to leave open.
 | # | Item | Effort |
 | --- | --- | --- |
 | 1 | **OBS-API-001** — decide the `absolute` contract, then make `rooted` read the raw input. Add the two-normaliser test table. | 2–3 h, incl. deciding the contract |
-| 2 | **OBS-API-002** — gate `cachedRead` on a plaintext extension at the port boundary; add the error code to `docs/api-contract.md`. | 3–4 h |
+| 2 | **OBS-API-002** — gate `cachedRead` on a plaintext extension at the port boundary; add the error code to `docs/internal/api-contract.md`. | 3–4 h |
 | 3 | **OBS-API-003 + OBS-API-004** — one `this.register` call, moved before the await. The same edit fixes both. | 30 min |
 | 4 | **OBS-API-005** — **done**: the adapter is deleted and the `structureOrEmpty` citation is replaced by the rule it stood for. | was 1 h |
 | 5 | **OBS-API-006** — bound the link-table copy and report the omission when the budget runs out. Additive to the contract. | 3–4 h |
 | 6 | **OBS-API-007** — narrow the folder projection; update the `TFolderUnportedIsOnlyTraversal` assertion with it. | 2 h |
-| 7 | **OBS-API-012 / OBS-API-009** — align `AGENTS.md:159-160` and `AGENTS.md:6-9` with the code and with `docs/tooling.md`. | 30 min |
+| 7 | **OBS-API-012 / OBS-API-009** — align `AGENTS.md:159-160` and `AGENTS.md:6-9` with the code and with `docs/internal/tooling.md`. | 30 min |
 | 8 | **OBS-API-008** — `activeWindow.setTimeout` at both sites. | 15 min |
-| 9 | **OBS-API-010** — one line in `docs/api-contract.md`, or a typed "not a note" error. | 10 min / 3 h |
+| 9 | **OBS-API-010** — one line in `docs/internal/api-contract.md`, or a typed "not a note" error. | 10 min / 3 h |
 
 Items 1 and 2 are the two that change what a client observes. Items 3 and 4 are
 the cheapest real improvements in the list. Item 7 is bookkeeping, but it is the

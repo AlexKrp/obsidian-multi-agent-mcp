@@ -83,7 +83,7 @@ describe('GET /v1/health', () => {
 	});
 
 	it('reports the transports actually listening, re-read on every request', async () => {
-		// docs/transport.md: a transport setting hot-applies. A cached answer would report a
+		// docs/internal/transport.md: a transport setting hot-applies. A cached answer would report a
 		// surface the user has just switched off, which is the one thing this endpoint must
 		// never do — so the switch is flipped between two requests on one app.
 		const state = { mcp: true };

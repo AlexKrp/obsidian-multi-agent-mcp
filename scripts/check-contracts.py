@@ -18,11 +18,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 SHELL_TARGETS = (
+    ".githooks/commit-msg",
     ".githooks/pre-commit",
     ".githooks/pre-push",
-    ".husky/commit-msg",
-    ".husky/pre-commit",
-    ".husky/pre-push",
     "scripts/contract-output.sh",
     "scripts/verify.sh",
     "scripts/git-commit.sh",
@@ -74,7 +72,7 @@ REQUIRED_TASKS = (
     "api:spec",
     "api:spec:check",
     # The structure generator. Pinned for the same reason and for one more: the
-    # layering invariants in docs/architecture.md are enforced by this gate and by
+    # layering invariants in docs/internal/architecture.md are enforced by this gate and by
     # nothing else, so removing it would leave the architecture described in prose
     # and checked by no one — which is how the source layout went stale while every
     # cited path still resolved.
@@ -127,7 +125,6 @@ REQUIRED_SCRIPTS = ("prepare", "lint:commit")
 REQUIRED_DEV_DEPS = (
     "@commitlint/cli",
     "@commitlint/config-conventional",
-    "husky",
 )
 
 COMMITLINT_CONFIGS = ("commitlint.config.cjs", "commitlint.config.js")
@@ -209,17 +206,17 @@ def check_runtime_dependencies(runtime: dict[str, str]) -> None:
     The contract tooling itself stays standard-library only, which is why the
     checker files have no runtime dependency of their own. A plugin that pulls in
     a framework is a different matter: the choice belongs in
-    docs/open-decisions.md, and this is the gate that says so. The match is
+    docs/internal/open-decisions.md, and this is the gate that says so. The match is
     exact, not a prefix — the lookarounds stop ``hono`` being satisfied by
     ``@hono/zod-openapi`` and ``zod`` being satisfied by ``zod-openapi``, so a
     substring hit cannot stand in for a decision nobody made.
     """
     if not runtime:
         return
-    decisions = ROOT / "docs" / "open-decisions.md"
+    decisions = ROOT / "docs" / "internal" / "open-decisions.md"
     if not decisions.is_file():
         fail(
-            "missing docs/open-decisions.md; a runtime dependency must be recorded "
+            "missing docs/internal/open-decisions.md; a runtime dependency must be recorded "
             "there and cannot be checked without it"
         )
         return
@@ -228,7 +225,7 @@ def check_runtime_dependencies(runtime: dict[str, str]) -> None:
         if not re.search(rf"(?<![\w@/.-]){re.escape(name)}(?![\w/.-])", text):
             fail(
                 f"package.json declares the runtime dependency {name!r}, which is not "
-                "recorded in docs/open-decisions.md; a runtime dependency is a product "
+                "recorded in docs/internal/open-decisions.md; a runtime dependency is a product "
                 "decision, so record it there first"
             )
 
@@ -260,17 +257,13 @@ def check_package() -> int:
 
 
 def check_hook_delegation() -> None:
-    """Hooks stay thin: Husky delegates, .githooks calls contracts, nobody bypasses."""
-    for name in (".husky/pre-commit", ".husky/pre-push"):
-        if not (ROOT / name).is_file():
-            continue
-        text = read(name)
-        if ".githooks/" not in text:
-            fail(f"{name} must delegate to its .githooks implementation")
+    """Hooks stay thin: an install turns them on, they call contracts, nobody bypasses."""
+    if "core.hooksPath .githooks" not in read("package.json"):
+        fail("the prepare script in package.json must turn on .githooks, or no hook ever runs")
 
-    commit_msg = read(".husky/commit-msg")
+    commit_msg = read(".githooks/commit-msg")
     if "task commit:check" not in commit_msg:
-        fail(".husky/commit-msg must delegate to the commit:check contract")
+        fail(".githooks/commit-msg must delegate to the commit:check contract")
 
     pre_commit = read(".githooks/pre-commit")
     # `verify:commit`, and specifically that — not "task verify". The fast gate's name contains
@@ -365,7 +358,7 @@ MOCK_HARNESS_IMPORT = re.compile(r"""['"][^'"]*mocks/obsidian(?:\.js|\.ts)?['"]"
 def check_mock_harness() -> bool:
     """The mock harness must be imported by a test, or it is decoration.
 
-    docs/testing.md promises that route and tool tests run against a mock ``App``
+    docs/internal/testing.md promises that route and tool tests run against a mock ``App``
     and that ``task contract:lint`` enforces the harness being imported. The
     reference project shipped a complete, working mock that no test ever imported
     while every route went untested, which is worse than shipping none: it reads

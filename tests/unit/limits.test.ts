@@ -16,8 +16,8 @@ import {
 } from '../../src/core/limits.js';
 
 /**
- * One assertion per published number, from docs/api-contract.md and
- * docs/concurrency.md. A changed limit must fail here, so the change is a
+ * One assertion per published number, from docs/internal/api-contract.md and
+ * docs/internal/concurrency.md. A changed limit must fail here, so the change is a
  * deliberate edit to a test that names what moved rather than a quiet drift.
  */
 describe('published limits', () => {

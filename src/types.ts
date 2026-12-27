@@ -65,7 +65,7 @@ import type { ErrorCode, RecoveryHint } from './errors.js';
  * This is the *core* metadata: correlation, version, and human-legegible warnings.
  * It says nothing about how much of the answer arrived, which is deliberate —
  * `ContentMeta` below adds exactly that, and nothing here has to change to allow
- * it. See docs/api-contract.md, "Response envelope".
+ * it. See docs/internal/api-contract.md, "Response envelope".
  */
 export interface ResponseMeta {
 	readonly request_id: string;
@@ -109,10 +109,10 @@ export interface ResponseMeta {
  * `meta.next_cursor ?? 'first'` gets a cursor that is guaranteed to be a real one,
  * whereas a `string | null` field invites a client to treat a null as a value to
  * echo back. `src/core/budget.ts` made the same call for `OmittedItem.relation`, and
- * the two agree. Note that docs/search.md currently shows `null` in its example; see
+ * the two agree. Note that docs/internal/search.md currently shows `null` in its example; see
  * the divergence recorded in the envelope builder.
  *
- * See docs/api-contract.md, "Pagination, limits, and truncation".
+ * See docs/internal/api-contract.md, "Pagination, limits, and truncation".
  */
 export interface ContentMeta extends ResponseMeta {
 	/**
@@ -225,7 +225,7 @@ export interface PluginSettings {
 	 * Whether the REST listener starts at all.
 	 *
 	 * **Off by default, and that is a security decision rather than a convenience one.**
-	 * docs/transport.md's two axes both default to off, and an API that begins listening
+	 * docs/internal/transport.md's two axes both default to off, and an API that begins listening
 	 * the moment a plugin is installed is an API the user did not ask for. Enabling it is
 	 * the deliberate act.
 	 */

@@ -10,7 +10,7 @@
  *
  * ## The vault revision
  *
- * `docs/concurrency.md` specifies a monotonic counter bumped on any vault change, and search
+ * `docs/internal/concurrency.md` specifies a monotonic counter bumped on any vault change, and search
  * results are cached against it. Nothing implemented it, because in Phase 1 nothing changes
  * the vault — so a counter would have read `0` forever while looking live, which is the
  * `NO_RUNTIME` lie in a different costume. Now that a real `App` is composed, the counter has
@@ -118,7 +118,7 @@ export interface Runtime {
 	 * Admit one request against the read budget and the in-flight cap, in that order.
 	 *
 	 * **Every vault-wide read goes through here**, and not through the limiter directly, for
-	 * the reason `docs/concurrency.md` gives: the two gates have a required order. The slot
+	 * the reason `docs/internal/concurrency.md` gives: the two gates have a required order. The slot
 	 * is taken first so a queued request is visible as waiting, and released first if the
 	 * budget refuses, so a request that is about to fail never holds global concurrency while
 	 * it fails. A caller that reached for `rateLimiter` and `inFlight` separately would have

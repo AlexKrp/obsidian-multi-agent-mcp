@@ -106,7 +106,7 @@ function readHeader(request: Request, header: string): string | null {
  * `bearerTokenOf` hands the token to the authenticator and nowhere else, and the parameters
  * here are an identity or `null` plus a `Request`. There is no parameter through which a
  * credential *value* could arrive, which is why "Authentication failures are journalled as
- * counts only" is structural rather than a promise — docs/credentials.md, "Authentication
+ * counts only" is structural rather than a promise — docs/internal/credentials.md, "Authentication
  * mechanics".
  *
  * **Exported** because `POST /v1/context` attributes a served read the same way, and a second
@@ -154,7 +154,7 @@ export function actorOf(identity: CallerIdentity | null, request: Request): Jour
  *
  * The `ApiError` is read for `code` alone. Its `message` never reaches the journal: a
  * third-party error string would then live in a durable, queryable record, which is the
- * failure docs/security.md's error hygiene exists to prevent, and the journal is exactly
+ * failure docs/internal/security.md's error hygiene exists to prevent, and the journal is exactly
  * where such a leak would be hardest to notice.
  */
 export function journalObserverFor(
@@ -279,7 +279,7 @@ export function coreRouteRequirement(): CheckRequirement {
  *
  * ## Why this exists, when `coreRouteRequirement()` already exists
  *
- * docs/api-contract.md, "Required scopes are part of the contract": an operation's `x-scopes`
+ * docs/internal/api-contract.md, "Required scopes are part of the contract": an operation's `x-scopes`
  * "is in the generated document rather than in a side table because the document is what an agent
  * imports". A scope published there is a promise that the server **checks** it — otherwise the
  * document tells an agent its credential is too narrow when it is not, which is a contract that
@@ -303,7 +303,7 @@ export function routeRequirement(...scopes: readonly Scope[]): CheckRequirement 
 /**
  * A requirement that also honours the caller's deadline.
  *
- * `docs/audit-hono-http.md` HTTP-003: `GET /v1/capabilities` advertised a
+ * `docs/internal/audit-hono-http.md` HTTP-003: `GET /v1/capabilities` advertised a
  * `request_deadline_ms` `default`/`ceiling` pair that no caller could move, because nothing
  * ever set `CheckRequirement.deadlineMs`. The plumbing was all present and unused —
  * `clampDeadlineMs`, `deadlineFor`, the ceiling — so the fix is one registration field, not

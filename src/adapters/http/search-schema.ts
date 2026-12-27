@@ -3,7 +3,7 @@
  *
  * ## Why one module, and why here
  *
- * `docs/search.md` defines three search endpoints over one idea, and a fourth reports on all
+ * `docs/internal/search.md` defines three search endpoints over one idea, and a fourth reports on all
  * three. They share a response envelope no other route has, one provenance vocabulary, and one
  * cursor. Declared per route they would be four spellings of one thing and — worse for a
  * repository whose first priority is a durable contract — four *components* with the same name in
@@ -22,7 +22,7 @@
  *
  * ## `SearchMeta` extends `ContentMeta` rather than replacing it
  *
- * `docs/search.md` publishes `meta.search` and `meta.scan`, and the shared `contentMetaSchema` has
+ * `docs/internal/search.md` publishes `meta.search` and `meta.scan`, and the shared `contentMetaSchema` has
  * no room for either. Both alternatives were worse:
  *
  * - **Adding them to `ContentMeta`** would put a `scan` block in the contract for every
@@ -35,7 +35,7 @@
  * So it extends: every `ContentMeta` field is still present and still required, and the two
  * search-specific blocks sit beside them. One envelope, still.
  *
- * Both blocks are **required**. `search` because `docs/search.md`'s central rule — lexical results
+ * Both blocks are **required**. `search` because `docs/internal/search.md`'s central rule — lexical results
  * are never presented as semantic — cannot be honoured by a caller who is not told which mode
  * answered. `scan` because a caller reasoning about cost needs it on every response.
  *
@@ -97,7 +97,7 @@ export type SearchMode = (typeof SEARCH_MODES)[number];
 /**
  * What can answer a search.
  *
- * One member, and the closed set is the point. `docs/search.md`'s central rule is that lexical
+ * One member, and the closed set is the point. `docs/internal/search.md`'s central rule is that lexical
  * results are never presented as semantic, and the only way an agent can honour that without parsing
  * prose is a set it can switch on. `obsidian-core` means no index was involved.
  */
@@ -108,7 +108,7 @@ export type SearchProvider = (typeof SEARCH_PROVIDERS)[number];
 /**
  * Which mode was asked for, which answered, and what produced the answer.
  *
- * `provider` is a literal rather than a string because `docs/search.md`'s rule is that lexical
+ * `provider` is a literal rather than a string because `docs/internal/search.md`'s rule is that lexical
  * results are never presented as semantic, and the only way an agent can honour that without
  * parsing prose is a closed set it can switch on. `obsidian-core` means no index was involved.
  *

@@ -1,7 +1,7 @@
 /**
  * The behavioural mock vault the route and tool tests run against.
  *
- * `docs/testing.md` requires route and tool tests to run against a mock `App`,
+ * `docs/internal/testing.md` requires route and tool tests to run against a mock `App`,
  * and records why that promise is easy to break: the reference project shipped a
  * complete, working mock `App` that **no test ever imported**, while every route
  * went untested. A harness nobody uses reads as coverage it does not provide, so
@@ -24,7 +24,7 @@
  *
  * - content returned by `cachedRead` differing from what the metadata cache
  *   believes about the same file, and changing again between two reads — the
- *   torn read of `docs/concurrency.md`, "Snapshot consistency";
+ *   torn read of `docs/internal/concurrency.md`, "Snapshot consistency";
  * - a file with no cache entry at all, so "a cache miss surfaced rather than
  *   swallowed" is observable instead of assumed;
  * - reads counted per path, so `meta.scan.files_read` and the file-read budget
@@ -198,7 +198,7 @@ export interface MockReadCall {
 /**
  * What the harness saw, and how to change what it will see.
  *
- * This is the substitute for a rate limiter. `docs/concurrency.md` charges one
+ * This is the substitute for a rate limiter. `docs/internal/concurrency.md` charges one
  * unit per file read during a scan and reports `meta.scan.files_read`, so a test
  * needs to know the exact number of reads a request performed. Counting them here
  * measures it; inferring it from a limiter would be a guess with a test-shaped
@@ -706,7 +706,7 @@ export function createMockApp(fixture: MockVaultFixture = {}): MockApp {
 		readCalls.push({ path: file.path, via });
 		entry.reads += 1;
 
-		// Charged before the read, exactly as `docs/concurrency.md` specifies: a
+		// Charged before the read, exactly as `docs/internal/concurrency.md` specifies: a
 		// scan spends a unit by attempting the read, not by succeeding at it.
 		const failure = nextFailure(file.path) ?? entry.readError;
 		if (failure !== undefined) {

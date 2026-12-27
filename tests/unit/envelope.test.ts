@@ -14,7 +14,7 @@ import { ApiError } from '../../src/types.js';
  * the point of the file. `@ts-expect-error` is checked by `tsc --noEmit`, so a
  * guarantee that decays turns `task typecheck` red instead of quietly allowing an
  * envelope that never declares truncation — which an agent would read as a complete
- * answer. See docs/testing.md, "Contract tests", and AGENTS.md, "Definition of
+ * answer. See docs/internal/testing.md, "Contract tests", and AGENTS.md, "Definition of
  * done".
  */
 
@@ -237,7 +237,7 @@ describe('successContent', () => {
 		expect(envelope.meta.api_version).toBe('v1');
 		expect(envelope.meta.truncated).toBe(false);
 		// Not the 18,340 it was handed: the size of the envelope that actually came back.
-		// `docs/audit-repository.md` R-006 — the fitters charge one value in isolation, so the
+		// `docs/internal/audit-repository.md` R-006 — the fitters charge one value in isolation, so the
 		// key names, the braces and the whole of `meta` used to be free, and this number
 		// under-reported on 100% of responses by 10-15% with nothing saying so.
 		expect(envelope.meta.returned_bytes).toBe(byteCostOf(envelope));
@@ -280,7 +280,7 @@ describe('successContent', () => {
 	});
 
 	it('names every omission from a budget-bound context bundle', () => {
-		// docs/context-retrieval.md: "I found 6, here are 3, and here are the 3 I
+		// docs/internal/context-retrieval.md: "I found 6, here are 3, and here are the 3 I
 		// left out" — the property that makes a partial answer usable.
 		const envelope = successContent(
 			{ path: 'Projects/Roadmap.md' },

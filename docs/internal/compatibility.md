@@ -31,8 +31,8 @@ already guards its ADR id ledger with a compare-and-retry precondition **inside*
 comment *"Never use modify or adapter.write."*
 
 That is the correct write pattern, arrived at independently, and it is the one
-this project most needs to get right. `docs/concurrency.md` adopts it rather than
-inventing a variant, and `docs/testing.md` records that the behaviour it depends
+this project most needs to get right. `docs/internal/concurrency.md` adopts it rather than
+inventing a variant, and `docs/internal/testing.md` records that the behaviour it depends
 on — a throwing callback aborting the write — still needs verifying against the
 supported Obsidian range.
 

@@ -56,7 +56,7 @@ import {
 /**
  * `request_deadline_ms`, the one request knob that is a header rather than a field.
  *
- * `docs/audit-hono-http.md` HTTP-003: `/v1/capabilities` advertised this
+ * `docs/internal/audit-hono-http.md` HTTP-003: `/v1/capabilities` advertised this
  * `default`/`ceiling` pair and no caller could move it, because every route that could take
  * a deadline is a `POST` whose body is read *after* the check chain. A header is available
  * when the chain runs and costs nothing to read.
@@ -155,7 +155,7 @@ export const maxItemsField = z
  *
  * ## `returned_bytes` is the response, not the payload
  *
- * `docs/audit-repository.md` R-006. This used to be the sum of what the fitters charged, and
+ * `docs/internal/audit-repository.md` R-006. This used to be the sum of what the fitters charged, and
  * every fitter charges one value in isolation — so key names, braces, `warnings`, `omitted` and
  * the rest of `meta` were free. It under-reported on every response by 10-15%, silently, in the
  * direction that costs an agent tokens.
@@ -163,7 +163,7 @@ export const maxItemsField = z
  * It is now measured on the assembled response (`chargeEnvelope` in `src/core/envelope.ts`), so
  * `returned_bytes` is the size of what was sent. `requested_bytes` still bounds the **payload**
  * only, which is why the two can disagree, and why `returned_bytes` may exceed it by roughly one
- * envelope. `docs/api-contract.md`'s knob table says so in the same words.
+ * envelope. `docs/internal/api-contract.md`'s knob table says so in the same words.
  */
 export const budgetReportSchema = z
 	.object({

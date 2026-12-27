@@ -9,7 +9,7 @@
  * The encoding is deterministic: no randomness, no timestamp, and a fixed key order. It is opaque to the client but
  * not a secret, and it carries nothing about the vault beyond an offset, a revision, and the question.
  *
- * This module imports nothing from `obsidian`. See docs/api-contract.md, "Pagination, limits, and truncation".
+ * This module imports nothing from `obsidian`. See docs/internal/api-contract.md, "Pagination, limits, and truncation".
  */
 
 import { ApiError } from '../errors.js';
@@ -21,7 +21,7 @@ export interface Cursor {
 	/**
 	 * Fingerprint of the question this cursor pages through.
 	 *
-	 * `docs/audit-repository.md` R-005: without it, a cursor is a bare offset, so replaying
+	 * `docs/internal/audit-repository.md` R-005: without it, a cursor is a bare offset, so replaying
 	 * one against a *different* query silently sliced a different result set. If that set had
 	 * fewer rows than the offset, `takePage` clamped, `more` came out false, and the response
 	 * was `{results: []}` with `truncated: false` — an empty answer indistinguishable from a

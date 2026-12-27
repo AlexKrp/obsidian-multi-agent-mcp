@@ -24,7 +24,7 @@
  * - the one place that has to be right about Obsidian's behaviour is one file
  *   rather than a prediction spread across a module and its parity table.
  *
- * The behaviour itself is recorded in docs/open-decisions.md, "Path normalisation
+ * The behaviour itself is recorded in docs/internal/open-decisions.md, "Path normalisation
  * form", on external evidence: Obsidian's vault listing is NFC-normalised even
  * where macOS returns NFD from the filesystem. A 1.13.5 regression had the file
  * watcher compare a raw NFD event name against an NFC listing and made notes

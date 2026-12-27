@@ -185,7 +185,7 @@ change while the eight current violations stand.
 **Fixed for the layout. Recorded as a general hazard.**
 
 All 20 documents were probed for cited `src/*.ts` paths: **zero cite a path that
-does not exist.** What was stale was the schematic layer — `docs/architecture.md`
+does not exist.** What was stale was the schematic layer — `docs/internal/architecture.md`
 listed eight directories that do not exist and omitted four that do, and the
 project skill still described the repository as *"scaffolded and documented."*
 
@@ -289,7 +289,7 @@ and what broke it. A silent deletion would hide the next one.
 
 ### F9 — `node:crypto` in core permanently forecloses mobile
 
-**Fixed. Now recorded in `docs/tooling.md`.**
+**Fixed. Now recorded in `docs/internal/tooling.md`.**
 
 `src/core/vault/revision.ts` imports `node:crypto`. `manifest.json` correctly sets
 `isDesktopOnly: true`, but the reason was not written down, and it is not
@@ -375,7 +375,7 @@ Three things this cost, recorded so they are not repeated:
 
 #### The two gaps that make this unsafe to redo blind
 
-Both are recorded in `docs/open-decisions.md` and neither is closed:
+Both are recorded in `docs/internal/open-decisions.md` and neither is closed:
 
 - **`contract:check` cannot see a request-side rename.** `removed_field` is walked on the
   response side only; the request side checks newly **required** fields. This rename passed
@@ -457,7 +457,7 @@ agent can reason about its budget; this is where the two met.
 **The options, and what each would have cost:**
 
 - *Rename the walk parameter* — chosen, and the reason it was cheap is the finding recorded
-  in `docs/open-decisions.md`: `git tag` is empty and the version is `0.0.0`, so v1 was never
+  in `docs/internal/open-decisions.md`: `git tag` is empty and the version is `0.0.0`, so v1 was never
   published and the rename broke no existing caller. After the first tag the same rename is a
   version bump.
 - *Document the divergence and keep the name* — rejected. It leaves the ambiguity exactly where
@@ -510,5 +510,5 @@ projects' trees.
 
 It is not a task list. **F1, F2, F3, F8, F9, F10, F11, F12, F13, and F14 were fixed
 during this review.** F6 is the only open finding. F4, F5, and F7 are recorded so they are not
-re-diagnosed from scratch. `docs/roadmap.md` decides what gets built next, and
-`docs/open-decisions.md` records anything that changes the agreed direction.
+re-diagnosed from scratch. `docs/internal/roadmap.md` decides what gets built next, and
+`docs/internal/open-decisions.md` records anything that changes the agreed direction.

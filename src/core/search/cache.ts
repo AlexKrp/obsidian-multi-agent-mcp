@@ -6,7 +6,7 @@
  * agents searching the same phrase against the same revision of the same vault is one
  * scan, not two, and on a 5,000-note vault that is the difference between 5,000 file
  * reads and 10,000 on the event loop the user is typing in
- * (docs/concurrency.md, "Shared result cache").
+ * (docs/internal/concurrency.md, "Shared result cache").
  *
  * ## Keyed on `(query, filters, budget, vault_revision)`
  *
@@ -17,7 +17,7 @@
  * difference in the key is a difference in the question.
  *
  * `vault_revision` is part of the key, and it is the *only* invalidation mechanism.
- * Whole-revision invalidation is what docs/search.md specifies ("Invalidation is
+ * Whole-revision invalidation is what docs/internal/search.md specifies ("Invalidation is
  * wholesale on any revision change; per-path invalidation is finer but not worth the
  * complexity yet"), and it is the correct direction to be blunt in: a stale search result
  * served under a new revision is a confidently wrong answer, which is the worst outcome

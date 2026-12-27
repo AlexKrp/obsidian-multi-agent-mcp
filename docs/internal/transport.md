@@ -156,7 +156,7 @@ When it lands:
 
 MCP is a second adapter over the same core, served by the same listener at
 `/mcp`. It is a **transport choice, not a capability**, which is why it is a
-setting rather than a registry toggle. `docs/architecture.md` makes MCP a
+setting rather than a registry toggle. `docs/internal/architecture.md` makes MCP a
 permanent adapter, and folding it into the capability registry would imply it
 might be removed.
 

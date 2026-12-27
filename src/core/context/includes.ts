@@ -42,7 +42,7 @@ import { ApiError } from '../../errors.js';
 /**
  * Every `include` value `POST /v1/context` accepts.
  *
- * The full vocabulary docs/context-retrieval.md names, including `similar`. Declaring the
+ * The full vocabulary docs/internal/context-retrieval.md names, including `similar`. Declaring the
  * value here is what lets a caller that sends it get a typed, actionable refusal instead of
  * `INVALID_ARGUMENT` for something the contract itself lists — and it is what makes the
  * addition of semantic expansion purely additive, with no new vocabulary for an agent to
@@ -95,7 +95,7 @@ export function isContextInclude(value: string): value is ContextInclude {
  * asking the same thing produce the same bundle.
  *
  * **The rejected value is not echoed.** It is caller-supplied and unbounded, and
- * docs/security.md forbids replaying one into whichever transcript or log the response lands
+ * docs/internal/security.md forbids replaying one into whichever transcript or log the response lands
  * in — while telling the agent nothing it does not already know, since it sent the value.
  *
  * @throws ApiError `INVALID_ARGUMENT` naming the accepted set in `recovery.parameters`.

@@ -7,7 +7,7 @@
  * Limits that key on `credential_id` must be drawn by HTTP and MCP alike.
  * If limiting lived in a route handler, an agent could escape its entire budget
  * by switching transports, which would make the cap fiction. See
- * docs/concurrency.md, "Fairness", and docs/architecture.md.
+ * docs/internal/concurrency.md, "Fairness", and docs/internal/architecture.md.
  *
  * WHY THE GLOBAL BUCKET EXISTS
  * Per-credential limits alone would let ten agents burst 10 x the per-credential
@@ -19,7 +19,7 @@
  * away must not cost the other nine.
  *
  * WHY TWO SIGNALS AND NOT ONE
- * docs/concurrency.md, "Accounting happens during work":
+ * docs/internal/concurrency.md, "Accounting happens during work":
  *
  *   - budget empty when the request ARRIVES -> reject with `RATE_LIMITED`
  *     before any work happens. `admit()` throws.
@@ -604,7 +604,7 @@ export interface InFlightConfig {
 	readonly perCredentialCap: number;
 	/**
 	 * How long a refused caller may wait before it is failed. Bounded on
-	 * purpose: docs/concurrency.md is explicit that an unbounded queue is
+	 * purpose: docs/internal/concurrency.md is explicit that an unbounded queue is
 	 * indistinguishable from a hang, and that a long invisible queue takes the
 	 * decision away from an agent that could usefully do something else.
 	 */
@@ -865,7 +865,7 @@ export interface AdmissionHandle {
 	/**
 	 * The single cooperative-abort check: the deadline and the bucket, one
 	 * predicate. Check it per batch in the scan loop and charge only when it
-	 * holds, exactly as docs/concurrency.md describes.
+	 * holds, exactly as docs/internal/concurrency.md describes.
 	 */
 	shouldContinue(): boolean;
 	/** Which trigger stopped the work, so the omission can be named correctly. */
@@ -1011,7 +1011,7 @@ export class RequestGuard {
 	 * another `maxWaitMs`, and this loop never terminated: an agent that could not get a slot
 	 * waited forever instead of being told `RATE_LIMITED`.
 	 *
-	 * That is not a subtle liveness bug, it is the failure `docs/concurrency.md` names
+	 * That is not a subtle liveness bug, it is the failure `docs/internal/concurrency.md` names
 	 * explicitly — "a long invisible queue is indistinguishable from a hang" — arriving through
 	 * the one path that was supposed to bound it.
 	 *

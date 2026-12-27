@@ -1,7 +1,7 @@
 /**
  * The settings tab: the mapping between a control's value and what it stores.
  *
- * `docs/audit-repository.md` R-010. `src/settings.ts` was one of the few files no test
+ * `docs/internal/audit-repository.md` R-010. `src/settings.ts` was one of the few files no test
  * loaded, and its job is small but not trivial: a feature toggle is a member of one list
  * rather than its own stored key, so every control has to translate in both directions, and
  * a translation that is wrong in one direction writes a setting the loader cannot read back.
@@ -221,7 +221,7 @@ describe('writing a control', () => {
 
 		await tab.setControlValue('restEnabled', true);
 
-		// `docs/transport.md`'s hot-application rule: a settings UI that only persisted would
+		// `docs/internal/transport.md`'s hot-application rule: a settings UI that only persisted would
 		// leave the API listening on the old address and report the new one.
 		expect(plugin.plugin.settings.restEnabled).toBe(true);
 		expect(plugin.saved.at(-1)?.restEnabled).toBe(true);

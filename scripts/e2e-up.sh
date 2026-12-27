@@ -34,7 +34,7 @@ done
 
 # Restricted mode is keyed on a per-vault localStorage flag, so a vault opened for
 # the first time blocks community plugins from loading at all. Disabling it is
-# required before the plugin can be enabled; see docs/testing.md.
+# required before the plugin can be enabled; see docs/internal/testing.md.
 printf '["%s"]' "$E2E_PLUGIN_ID" >"$E2E_VAULT/.obsidian/community-plugins.json"
 
 # Keep a delete probe's evidence inside the vault and off the delete-confirmation

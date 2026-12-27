@@ -36,9 +36,9 @@
  * fractional, or not a number, and a range whose end precedes its start; it never
  * reports a position that does not exist, so a snippet can never be cut from one.
  *
- * ## REPORTED — where this and docs/search.md disagree
+ * ## REPORTED — where this and docs/internal/search.md disagree
  *
- * - **`score` is not a 0–1 scale this API can promise.** docs/search.md's example
+ * - **`score` is not a 0–1 scale this API can promise.** docs/internal/search.md's example
  *   shows `"score": 0.91`. `obsidian.d.ts` declares `SearchResult.score` as a
  *   `number` and says nothing about its range, and `prepareSimpleSearch` is
  *   closed-source. The Obsidian matcher therefore **passes Obsidian's own score
@@ -100,7 +100,7 @@ export interface TextMatcher {
  * Declared structurally rather than imported so the conversion stays in core and can
  * be tested without a runtime. Obsidian's own `prepareSimpleSearch` returns a compatible
  * shape and is the natural implementation if that plugin's semantics are ever wanted —
- * `docs/audit-obsidian-api.md` OBS-API-005 recorded the adapter that did it, and it was
+ * `docs/internal/audit-obsidian-api.md` OBS-API-005 recorded the adapter that did it, and it was
  * deleted with the rest of the unreachable adapter.
  */
 export type MatchRange = readonly [number, number];
@@ -351,7 +351,7 @@ function bestPosition(text: string, haystack: string, find: Finder): number {
  * It is not Obsidian's score, and the two are never compared. `meta.search.provider`
  * names the matcher, and a caller that mixes scores from two providers is mixing two
  * scales — which is exactly the "lexical presented as semantic" confusion
- * docs/search.md's rule exists to prevent, one level down.
+ * docs/internal/search.md's rule exists to prevent, one level down.
  *
  * ## Case folding is `toLowerCase`, not full Unicode case folding
  *
@@ -359,8 +359,8 @@ function bestPosition(text: string, haystack: string, find: Finder): number {
  * common Latin cases correctly. It does not implement locale-sensitive matching, and
  * a Turkish `İ` will not fold the way a Turkish locale would. That is stated rather
  * than patched: a full case-folding table would have to be a runtime dependency, and
- * `docs/tooling.md`'s rule is that a dependency arrives with its decision recorded in
- * `docs/open-decisions.md`. The Obsidian matcher has no such caveat.
+ * `docs/internal/tooling.md`'s rule is that a dependency arrives with its decision recorded in
+ * `docs/internal/open-decisions.md`. The Obsidian matcher has no such caveat.
  *
  * ## What is searched
  *

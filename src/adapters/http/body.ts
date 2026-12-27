@@ -1,7 +1,7 @@
 /**
  * The request-body rules this API enforces.
  *
- * `docs/security.md` requires two protections that no code implemented until now, because every
+ * `docs/internal/security.md` requires two protections that no code implemented until now, because every
  * route until now was a `GET` with query parameters and there was nothing to protect:
  *
  * > - A **strict content type** per route. JSON routes accept `application/json` and reject
@@ -39,7 +39,7 @@
  * middleware has no fast path: it measures the stream with a running total and refuses the moment
  * the total passes the ceiling, so the header changes nothing.
  *
- * `docs/audit-hono-http.md` HTTP-010 recorded this paragraph attributing the buffering to
+ * `docs/internal/audit-hono-http.md` HTTP-010 recorded this paragraph attributing the buffering to
  * `bodyLimit`. The conclusion was right and the mechanism was not, and a comment whose
  * conclusion is right for the wrong reason is one a future reader will "simplify" back into a
  * bug — which is the failure `AGENTS.md` names.
@@ -75,7 +75,7 @@ export const JSON_MEDIA_TYPE = 'application/json';
  *
  * The received type is **not** echoed back. It is caller-supplied and unbounded —
  * `Content-Type: application/json; boundary=` followed by a megabyte of text is a valid header —
- * and `docs/security.md` forbids replaying caller text back into whichever transcript or log the
+ * and `docs/internal/security.md` forbids replaying caller text back into whichever transcript or log the
  * response lands in. The accepted type is stated instead, which is what the caller actually needs.
  */
 function unsupportedMediaType(): ApiError {
@@ -118,7 +118,7 @@ function limitName(limit: number): string {
 /**
  * A body that is not JSON.
  *
- * The parse error's own message quotes the offending text, and `docs/security.md` forbids putting
+ * The parse error's own message quotes the offending text, and `docs/internal/security.md` forbids putting
  * caller content or a third-party message into a response. A fixed sentence is the whole answer:
  * the caller knows what it sent.
  */
@@ -175,7 +175,7 @@ export async function guardRequestBody(c: Context, next: Next, limit: number = M
 
 	const bytes = await readBounded(request, limit);
 
-	// **Decoded once, here, and fatally.** `docs/audit-hono-http.md` HTTP-007: this used to
+	// **Decoded once, here, and fatally.** `docs/internal/audit-hono-http.md` HTTP-007: this used to
 	// decode each chunk into a string and re-encode on the way out, which made three things
 	// true that should not have been —
 	//

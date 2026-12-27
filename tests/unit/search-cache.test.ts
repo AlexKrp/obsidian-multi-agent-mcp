@@ -1,7 +1,7 @@
 /**
  * The shared result cache: LRU discipline, revision invalidation, and canonical keys.
  *
- * docs/concurrency.md states the design in four sentences and this file makes each of them
+ * docs/internal/concurrency.md states the design in four sentences and this file makes each of them
  * executable, because a cache whose failure mode is a stale answer is the one defect this
  * repository cannot detect on its own:
  *

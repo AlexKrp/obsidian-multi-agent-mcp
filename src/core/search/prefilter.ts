@@ -7,7 +7,7 @@
  * applied to a string, so obtaining the string *is* the search — a lexical search is a
  * bulk read wearing a different hat. Ten agents searching a 5,000-note vault is up to
  * 50,000 file reads on the single event loop the user is typing in
- * (docs/concurrency.md, "Read costs are wildly uneven").
+ * (docs/internal/concurrency.md, "Read costs are wildly uneven").
  *
  * The metadata cache is already built and in memory, and path prefix, tag, property,
  * and modification time can all narrow the candidate set with **zero file reads**. A
@@ -24,7 +24,7 @@
  * ran, and `meta.scan.unindexed` counts the candidates the cache held no entry for at
  * all. An agent needing exactness drops the filters — every file then becomes a
  * candidate — or reads the note directly. Bounded documented staleness is preferable to
- * silent wrongness (docs/concurrency.md, "Pre-filter before reading anything").
+ * silent wrongness (docs/internal/concurrency.md, "Pre-filter before reading anything").
  *
  * **A cache miss is an exclusion, not a guess.** The question this module would otherwise
  * have to invent is whether a missing cache entry means "no tags" or "unknown": the
@@ -33,7 +33,7 @@
  * read speculatively, and never reported as a match it might not be.
  *
  * Stated here rather than by appeal to `structureOrEmpty`, which
- * `docs/audit-obsidian-api.md` OBS-API-005 found has no caller anywhere: the rule is the
+ * `docs/internal/audit-obsidian-api.md` OBS-API-005 found has no caller anywhere: the rule is the
  * `cached === null` branch below, and that is where a reader should look for it.
  *
  * ## The path prefix needs the normal form, so it is required here too
@@ -48,7 +48,7 @@
  *
  * ## Tags match on segment boundaries, hierarchically
  *
- * REPORTED: docs/search.md specifies `tags` as a filter and never says whether
+ * REPORTED: docs/internal/search.md specifies `tags` as a filter and never says whether
  * `tags: ["project"]` is expected to match `#project/obsidian`. This module answers
  * **yes**, on a segment boundary, for the reason `isWithinPrefix` compares folders
  * segment-wise: a tag hierarchy is not a string prefix, so `#projectile` is not a child
@@ -59,7 +59,7 @@
  *
  * Cached tags carry their leading `#` (`TagCache.tag`'s own convention) and a caller
  * writes `project/obsidian` without one. `normaliseTag` accepts either spelling and
- * yields the cache form, so a caller is never punished for reading docs/search.md's
+ * yields the cache form, so a caller is never punished for reading docs/internal/search.md's
  * example literally.
  *
  * ## This module imports nothing from `obsidian` and reads no bytes
@@ -117,7 +117,7 @@ export interface SearchFilters {
 	/**
 	 * Epoch milliseconds; a candidate must have been modified **at or after** it.
 	 *
-	 * Epoch milliseconds rather than the ISO string docs/search.md's example shows,
+	 * Epoch milliseconds rather than the ISO string docs/internal/search.md's example shows,
 	 * because this is a comparison and not a serialised field: an adapter narrows the
 	 * wire string to a number, and core holds no date-format opinion. The bound comes
 	 * from `VaultFile.mtime`, which `ports.ts` itself calls "for reporting and for coarse
@@ -269,7 +269,7 @@ function clause(label: string, value: string): string | null {
 /**
  * The `pre_filter` description, or `null` when nothing narrowed the candidate set.
  *
- * `properties.status=active` is exactly what docs/search.md's example shows, because
+ * `properties.status=active` is exactly what docs/internal/search.md's example shows, because
  * that is the reading the field was written for. Several filters are comma-separated in
  * a fixed order — path, tags, properties, time — so the same request always produces the
  * same string and a caller can compare two responses' coverage by comparing one short
@@ -431,7 +431,7 @@ export interface PreFilterInput {
 	 *
 	 * ## Why the pre-filter needs it at all
 	 *
-	 * `docs/audit-repository.md` R-002: this loop walked the whole listing, awaiting a
+	 * `docs/internal/audit-repository.md` R-002: this loop walked the whole listing, awaiting a
 	 * `getStructure` per candidate, with no charge, no yield and no deadline check — so the
 	 * `request_deadline_ms` the caller set was not observed here at all, and on a large vault
 	 * this phase alone could hold the editor's event loop for the whole pass.

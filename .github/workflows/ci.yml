@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     # Neither shipped nor read by any check.
-    paths-ignore: ['docs/handoffs/**', 'docs/plans/**', 'docs/research/**']
+    paths-ignore: ['docs/internal/handoffs/**', 'docs/internal/plans/**', 'docs/internal/research/**']
   pull_request:
     # `edited`, because a corrected title has to be checked again.
     types: [opened, synchronize, reopened, edited]

@@ -9,8 +9,8 @@
  * and then cut off at 1500 has learned that this API lies. So there is exactly
  * one declaration here, and everything reads from it.
  *
- * Every value comes from docs/api-contract.md, "Capabilities and discovery", and
- * docs/concurrency.md, "Published limits" and "Concurrency and yielding". The
+ * Every value comes from docs/internal/api-contract.md, "Capabilities and discovery", and
+ * docs/internal/concurrency.md, "Published limits" and "Concurrency and yielding". The
  * unit test asserts each number individually, so changing one is a deliberate and
  * visible edit rather than an accident.
  *
@@ -40,7 +40,7 @@ export interface TokenBucketLimits {
  *
  * ## A deliberately noted, deliberately unimplemented rule
  *
- * docs/concurrency.md, "File-read budgets": a `cachedRead` that hits memory is
+ * docs/internal/concurrency.md, "File-read budgets": a `cachedRead` that hits memory is
  * charged the same as one that hits disk, because per-file cache state is not
  * cheaply knowable. It is **not** implemented or configured here, because charging
  * is the rate limiter's job and this module only publishes numbers — a flag in
@@ -67,8 +67,8 @@ export interface FileReadLimits {
  *
  * ## Documented ambiguity, recorded rather than resolved
  *
- * docs/api-contract.md and docs/concurrency.md both *publish* a single flat
- * `"concurrent_scans": 1`, while docs/concurrency.md, "Concurrency and yielding",
+ * docs/internal/api-contract.md and docs/internal/concurrency.md both *publish* a single flat
+ * `"concurrent_scans": 1`, while docs/internal/concurrency.md, "Concurrency and yielding",
  * *specifies* two limits: "a global in-flight cap (3 concurrent scans) plus a
  * per-credential cap of 1".
  *
@@ -79,8 +79,8 @@ export interface FileReadLimits {
  *
  * | Field | Value | Source |
  * | --- | --- | --- |
- * | `concurrent_scans.per_credential` | 1 | docs/concurrency.md, "Concurrency and yielding" |
- * | `concurrent_scans.global` | 3 | docs/concurrency.md, "Concurrency and yielding" |
+ * | `concurrent_scans.per_credential` | 1 | docs/internal/concurrency.md, "Concurrency and yielding" |
+ * | `concurrent_scans.global` | 3 | docs/internal/concurrency.md, "Concurrency and yielding" |
  *
  * The flat `1` in the capabilities examples of both documents is the
  * per-credential cap, which is the number a single agent actually experiences.
@@ -127,7 +127,7 @@ export interface PublishedLimits {
 	 * its cap is a guard on the request's own event loop rather than on I/O, and it is already
 	 * bounded twice over by `request_deadline_ms` and `concurrent_scans`. That is why this is a
 	 * published default and **not** a ceiling: no request is refused for exceeding it, and none
-	 * should be. See [phase-1-issues.md](../docs/phase-1-issues.md) F13.
+	 * should be. See [phase-1-issues.md](../docs/internal/phase-1-issues.md) F13.
 	 */
 	readonly max_link_rows_walked: number;
 	/**
@@ -136,7 +136,7 @@ export interface PublishedLimits {
 	 * Published rather than kept as a private constant because `errors.ts` documents
 	 * `FILE_TOO_LARGE` as the answer when "the request's payload exceeds a ceiling the contract
 	 * publishes". A ceiling an agent cannot read is a ceiling it cannot pace itself against, and
-   * this one exists because `docs/security.md` requires a real per-route body cap — the reference
+   * this one exists because `docs/internal/security.md` requires a real per-route body cap — the reference
 	 * project registered a catch-all parser that would buffer any unmatched content type up to
 	 * 256 MiB, which is a memory-exhaustion vector for any authenticated client.
 	 *

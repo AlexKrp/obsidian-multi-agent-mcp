@@ -43,7 +43,7 @@
  *
  * ## The snapshot this port is shaped around
  *
- * `docs/concurrency.md`, "Snapshot consistency": content and structure in one
+ * `docs/internal/concurrency.md`, "Snapshot consistency": content and structure in one
  * response must come from the same revision of the file. Two consequences run
  * through every signature below.
  *
@@ -61,7 +61,7 @@
  *
  * The cache is still worth a port — it is a zero-read pre-filter and the whole-vault
  * graph — so it is declared for **graph and pre-filter work only**, and
- * `docs/concurrency.md`'s bounded staleness is the deal. `getStructure` returns
+ * `docs/internal/concurrency.md`'s bounded staleness is the deal. `getStructure` returns
  * `null` for a miss rather than throwing, so "no entry" is observable instead of
  * assumed.
  *
@@ -89,7 +89,7 @@ export interface VaultFolder {
 	/**
 	 * The enclosing folder's path, or `null` for the root.
 	 *
-	 * **A path, not a `VaultFolder`** — `docs/audit-obsidian-api.md` OBS-API-007. This was
+	 * **A path, not a `VaultFolder`** — `docs/internal/audit-obsidian-api.md` OBS-API-007. This was
 	 * the enclosing folder as another projected object, recursing to the root, so every
 	 * `fileOf` allocated one object per level: on a 5,000-note vault three deep that is
 	 * ~15,000 objects per request, none of them shared. Nothing read any of it — `path`
@@ -107,7 +107,7 @@ export interface VaultFolder {
  *
  * `mtime` and `size` come from `stat` at projection time and are a snapshot of
  * *that instant*. They are for reporting and for coarse pre-filtering; they are
- * never a write precondition, because docs/concurrency.md requires revisions to
+ * never a write precondition, because docs/internal/concurrency.md requires revisions to
  * come from content — see `src/core/vault/revision.ts`.
  */
 export interface VaultFile {
@@ -205,7 +205,7 @@ export interface LinkTable {
  * `resolved` keys are source paths and values are rows keyed by destination path;
  * `unresolved` keys are source paths and values are rows keyed by the link text
  * that could not be resolved. That asymmetry is Obsidian's, and it is why
- * `unresolved` is a first-class result in docs/api-contract.md rather than an
+ * `unresolved` is a first-class result in docs/internal/api-contract.md rather than an
  * afterthought: a broken reference is frequently exactly what an agent is looking
  * for.
  */
@@ -232,7 +232,7 @@ export const EMPTY_LINK_SNAPSHOT: LinkSnapshot = Object.freeze({
  *
  * shortcut: that copy is O(sources x links) on every request that touches the graph --
  * `GET /v1/note` included, since it reports link counts -- so on a large vault one read
- * pays for the whole graph. `docs/audit-obsidian-api.md` OBS-API-006. Lazy per-row getters
+ * pays for the whole graph. `docs/internal/audit-obsidian-api.md` OBS-API-006. Lazy per-row getters
  * were built and **rejected**: they are O(sources) and read correctly, but a row mutated
  * between the snapshot and the read would reach the response, and
  * `tests/unit/vault-ports.test.ts` ("is independent of the live resolvedLinks object") is
@@ -317,7 +317,7 @@ export interface VaultReader {
 	 * `meta.scan.files_considered` honestly.
 	 *
 	 * **Reads no bytes.** Listing is a metadata operation, which is what makes
-	 * pre-filtering free (`docs/concurrency.md`, "Pre-filter before reading
+	 * pre-filtering free (`docs/internal/concurrency.md`, "Pre-filter before reading
 	 * anything").
 	 */
 	listMarkdownFiles(): Promise<readonly VaultFile[]>;
@@ -336,7 +336,7 @@ export interface VaultReader {
 	 * between — so a response carrying `size: 412` next to 430 bytes of content is
 	 * arithmetically self-contradictory and an agent has no way to tell which is right.
 	 *
-	 * The snapshot guarantee in docs/concurrency.md covers content and structure
+	 * The snapshot guarantee in docs/internal/concurrency.md covers content and structure
 	 * because those are what an agent edits against. Carrying a stat from a different
 	 * instant quietly reopens the same hole one field over, so the stat travels with
 	 * the bytes it describes rather than being fetched beside them.
@@ -347,7 +347,7 @@ export interface VaultReader {
 	 * @throws ApiError `NOTE_NOT_FOUND` when the path names nothing, `INTERNAL_ERROR`
 	 * for any failure to read. The adapter maps an Obsidian exception to a stable
 	 * code here rather than letting a raw third-party message escape: see
-	 * docs/security.md, "Error hygiene".
+	 * docs/internal/security.md, "Error hygiene".
 	 */
 	read(path: string): Promise<FileSnapshot>;
 }
@@ -370,7 +370,7 @@ export interface FileSnapshot {
  * Whole-vault graph queries and pre-filtering.
  *
  * Everything here is cache-backed and therefore eventually consistent, which
- * docs/concurrency.md accepts as a bounded, declared staleness because the
+ * docs/internal/concurrency.md accepts as a bounded, declared staleness because the
  * whole-vault view is the point. It is deliberately **not** to be used for the
  * structure of a note being read.
  */

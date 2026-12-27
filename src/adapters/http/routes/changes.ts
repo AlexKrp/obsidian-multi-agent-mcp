@@ -2,7 +2,7 @@
  * Plan, apply, and undo a change to one note.
  *
  * The rules live in `src/core/changes/service.ts`. A route here only turns a request into a call and a
- * result into the envelope. See docs/write-model.md.
+ * result into the envelope. See docs/internal/write-model.md.
  */
 
 import { createRoute, z } from '@hono/zod-openapi';

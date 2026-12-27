@@ -7,7 +7,7 @@
  * file proves it the same way the note suite does — a fixture whose cached structure contradicts its
  * bytes — plus one property only this route can show: heading positions are **offsets into the note
  * as it is stored**, so `note.content.slice(offset)` is the heading. An offset computed against a
- * different revision would land in the wrong place, and `docs/write-model.md` addresses sections by
+ * different revision would land in the wrong place, and `docs/internal/write-model.md` addresses sections by
  * heading, so a mislocated offset is a corrupted note rather than a confusing answer.
  *
  * ## The omission path
@@ -244,7 +244,7 @@ describe('GET /v1/note/structure', () => {
 		expect(body.meta.omitted).toContainEqual({ path: ROADMAP, reason: 'max_bytes', relation: 'properties' });
 		// Not `toBeLessThanOrEqual(200)`: `max_response_bytes` bounds the *payload*, and this
 		// number is the whole response including the envelope that reports it. What it must be
-		// is the truth — `docs/audit-repository.md` R-006, and the omission above is the
+		// is the truth — `docs/internal/audit-repository.md` R-006, and the omission above is the
 		// evidence that the ceiling did bound the payload.
 		expect(body.meta.returned_bytes).toBe(bytes);
 		// Everything that did fit is still there: one refusal must not empty the response.

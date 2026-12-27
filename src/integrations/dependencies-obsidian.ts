@@ -21,7 +21,7 @@
  *
  * ## What is deliberately absent
  *
- * No cache. `docs/transport.md`'s hot-application rule applies here too: a user enabling
+ * No cache. `docs/internal/transport.md`'s hot-application rule applies here too: a user enabling
  * Smart Connections mid-session must be reflected without reloading the plugin, and a
  * cached probe is a lie with a timestamp on it. `src/core/dependencies.ts` specifies
  * `status()` as per-request for exactly this reason, and this implementation honours it —
@@ -58,7 +58,7 @@ const PLUGIN_IDS: Readonly<Record<PluginDependency, string>> = Object.freeze({
  * nothing in this build calls it, so treating "installed" as "a feature works" would be a probe
  * answering a question nobody asked. The check is therefore structural — "does the object expose
  * something" — and it is deliberately *not* a version comparison: version support is open decision
- * 2 in `docs/open-decisions.md` and is not asserted yet, so asserting it here would be inventing a
+ * 2 in `docs/internal/open-decisions.md` and is not asserted yet, so asserting it here would be inventing a
  * compatibility claim the project has not made.
  */
 type AvailabilityProbe = (plugin: unknown) => boolean;

@@ -17,7 +17,7 @@
  * of `ContentEnvelope`: an agent that cannot distinguish a complete result from a
  * partial one reports a half-answer as a whole one, so a content-bearing response
  * that forgot to say so would be silently wrong rather than visibly broken. See
- * AGENTS.md, "Two priorities", and docs/api-contract.md, "Pagination, limits, and
+ * AGENTS.md, "Two priorities", and docs/internal/api-contract.md, "Pagination, limits, and
  * truncation".
  */
 
@@ -79,7 +79,7 @@ export function buildMeta(context: RequestContext): ResponseMeta {
  * Build the meta for a content-bearing response.
  *
  * `returned_bytes` is read from `report` rather than passed separately, so the flat
- * field docs/api-contract.md shows and the `budget` object docs/context-retrieval.md
+ * field docs/internal/api-contract.md shows and the `budget` object docs/internal/context-retrieval.md
  * shows are two views of one number and cannot drift apart. Both are present
  * because they answer different questions: `returned_bytes` is the cheap answer to
  * "how much did this cost me", `budget` is the one that also says what was asked
@@ -206,7 +206,7 @@ function restate<E extends ChargeableEnvelope>(envelope: E, bytes: number): E {
  *
  * ## The defect this closes
  *
- * `docs/audit-repository.md` R-006. Every `offer` and `takePage` charges
+ * `docs/internal/audit-repository.md` R-006. Every `offer` and `takePage` charges
  * `JSON.stringify(value)` for one value in isolation, so key names, braces, `meta.warnings`,
  * `meta.omitted`, `meta.scan` and `meta.next_cursor` were all free. Twenty results
  * totalling 49,900 bytes reported `returned_bytes: 49900` against a body of roughly 56 KB —
@@ -225,7 +225,7 @@ function restate<E extends ChargeableEnvelope>(envelope: E, bytes: number): E {
  *
  * `max_response_bytes` bounds the **payload**, and this number is the whole response. The
  * two are no longer the same quantity, so `returned_bytes` can exceed `requested_bytes` —
- * by one envelope, which is bounded and small. `docs/api-contract.md` says so in the knob
+ * by one envelope, which is bounded and small. `docs/internal/api-contract.md` says so in the knob
  * table rather than leaving a reader to notice.
  *
  * That direction is deliberate. An agent pacing itself from a number that is *too large*

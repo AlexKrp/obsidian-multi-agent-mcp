@@ -8,7 +8,7 @@ import { ApiError, ERROR_CODES } from '../../src/types.js';
 /**
  * The error-code registry, held against the document that defines it.
  *
- * `src/types.ts` listed eighteen codes while docs/api-contract.md listed twenty:
+ * `src/types.ts` listed eighteen codes while docs/internal/api-contract.md listed twenty:
  * `TRANSPORT_DISABLED` and `FILE_LOCKED` were documented and never declared. The
  * repository's rule is that a code is added to the doc in the same change that
  * introduces it, so the doc was ahead of the code — and nothing failed. That is the
@@ -22,12 +22,12 @@ import { ApiError, ERROR_CODES } from '../../src/types.js';
  * order disagrees with the doc is a registry two agents will read differently.
  */
 
-const DOC_PATH = join(resolve(import.meta.dirname, '..', '..'), 'docs', 'api-contract.md');
+const DOC_PATH = join(resolve(import.meta.dirname, '..', '..'), 'docs', 'internal', 'api-contract.md');
 
 /**
  * The heading, then the first fenced block beneath it.
  *
- * Anchoring on the heading matters: `docs/api-contract.md` mentions "stable error
+ * Anchoring on the heading matters: `docs/internal/api-contract.md` mentions "stable error
  * codes" in prose and links to the section, so a bare first-match search would
  * happily parse the wrong fence and report a confident, wrong answer. The `m` flag
  * matters too — without it `^` only matches the start of the file, and the test
@@ -51,7 +51,7 @@ function documentedErrorCodes(): readonly string[] {
 	const block = SECTION.exec(source)?.[1];
 	if (block === undefined) {
 		throw new Error(
-			'docs/api-contract.md no longer has a "Stable error codes" heading followed by a ' +
+			'docs/internal/api-contract.md no longer has a "Stable error codes" heading followed by a ' +
 				'```text fence of codes. Either the heading was renamed, the fence was reformatted, ' +
 				'or the list moved to another file — all three are doc edits that must update this ' +
 				'test in the same change, because a parser that cannot find its block cannot report ' +
@@ -115,7 +115,7 @@ describe('the codes the registry was missing', () => {
 	});
 
 	it('marks a held lock retryable, because an unchanged retry can succeed', () => {
-		// docs/api-contract.md specifies retryable: true for a write meeting a held
+		// docs/internal/api-contract.md specifies retryable: true for a write meeting a held
 		// lock: the lock is released on its own schedule, so waiting is a real remedy.
 		expect(new ApiError('FILE_LOCKED', 'A peer holds this path.').retryable).toBe(true);
 	});
