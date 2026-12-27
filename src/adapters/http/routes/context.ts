@@ -66,7 +66,6 @@ import { successContent } from '../../../core/envelope.js';
 import {
 	ACCEPTED_CONTEXT_INCLUDES,
 	CONTEXT_INCLUDE_VALUES,
-	type ContextInclude,
 } from '../../../core/context/includes.js';
 import { normalizeVaultPath } from '../../../core/vault/paths.js';
 import { assembleContext, type ContextAssembly } from '../../../core/context/service.js';

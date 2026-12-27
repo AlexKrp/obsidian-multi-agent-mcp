@@ -87,17 +87,17 @@ export function createSmartConnectionsPort(app: App): SemanticPort {
 					throw notReady('That note is not in the Smart Connections index. It may be new, very short, or excluded there.');
 				}
 			} else {
-				let timer: ReturnType<typeof setTimeout> | undefined;
+				let timer: number | undefined;
 				let failure: unknown;
 				const late = new Promise<undefined>((resolve) => {
-					timer = setTimeout(() => resolve(undefined), EMBED_LIMIT_MS);
+					timer = window.setTimeout(() => resolve(undefined), EMBED_LIMIT_MS);
 				});
 				const embedded = notes.embed_model.embed({ embed_input: to.query, purpose: 'query' }).catch((error: unknown) => {
 					failure = error;
 					return undefined;
 				});
 				vector = (await Promise.race([embedded, late]))?.vec;
-				clearTimeout(timer);
+				window.clearTimeout(timer);
 				if (vector === undefined) {
 					throw notReady('The model in Smart Connections did not answer.', failure);
 				}

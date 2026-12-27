@@ -57,6 +57,8 @@ Templates can run code, so [read this first](docs/guide/features.md#templates).
 - **Network:** the plugin contacts no remote service. It has no telemetry, ads, or updates of its own, and needs no account.
   It only answers programs on your computer, at `127.0.0.1`. An AI agent you connect may send what it reads to its own provider, and
   Smart Connections sends text to an online service if you chose an online model there.
+- **Inside Obsidian:** the plugin uses the list of all your notes, for search and folders. It writes to the clipboard when you press a
+  copy button, and never reads it.
 - **Files outside the vault:** the change history, with the text needed for Undo, and the request log are kept in your user's
   application data folder, under `multi-agent-mcp`. There they are not synced with the vault, and agents cannot read them as
   notes. On macOS that is `~/Library/Application Support/multi-agent-mcp`.

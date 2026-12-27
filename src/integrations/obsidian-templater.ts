@@ -154,7 +154,7 @@ export async function withoutTemplater(app: App, path: string, create: () => Pro
 	try {
 		await create();
 	} finally {
-		setTimeout(() => pending.delete(path), HOLD_MS);
+		window.setTimeout(() => pending.delete(path), HOLD_MS);
 	}
 }
 
@@ -168,7 +168,7 @@ export function createTemplaterPort(app: App): TemplatePort {
 	};
 
 	/** A stand-in for the note that does not exist yet, so `tp.file.title` and the like are right. */
-	function noteToBe(path: string, like: TFile): TFile {
+	function noteToBe<Note extends object>(path: string, like: Note): Note {
 		const cut = path.lastIndexOf('/');
 		const name = path.slice(cut + 1);
 		const parentPath = cut < 0 ? '/' : path.slice(0, cut);
@@ -179,7 +179,7 @@ export function createTemplaterPort(app: App): TemplatePort {
 				vault, path: parentPath, name: parentPath.slice(parentPath.lastIndexOf('/') + 1), children: [], parent: root,
 			});
 		const now = Date.now();
-		return Object.assign(Object.create(Object.getPrototypeOf(like) as object) as TFile, {
+		return Object.assign(Object.create(Object.getPrototypeOf(like) as object) as Note, {
 			vault, path, name, basename: name.replace(/\.md$/, ''), extension: 'md', parent, stat: { ctime: now, mtime: now, size: 0 },
 		});
 	}
@@ -296,7 +296,7 @@ export function createTemplaterPort(app: App): TemplatePort {
 				const path =
 					typeof link === 'string'
 						? metadataCache.getFirstLinkpathDest(/^\[\[([^#]*)(?:#.*)?\]\]$/.exec(link)?.[1] ?? '', '')?.path
-						: (link as TFile | null)?.path;
+						: (link as { readonly path?: string } | null)?.path;
 				// An included note runs as a template too.
 				return path !== undefined && isInside(inFolder, path) ? original(link) : refuse('tp.file.include of a note outside the templates folder');
 			};
@@ -318,7 +318,7 @@ export function createTemplaterPort(app: App): TemplatePort {
 			}
 			return text;
 		};
-		const timer = setTimeout(
+		const timer = window.setTimeout(
 			() => void halt(open.length > 0 ? questions() : invalid('The template did not finish within ten seconds.')),
 			RENDER_LIMIT_MS,
 		);
@@ -335,7 +335,7 @@ export function createTemplaterPort(app: App): TemplatePort {
 				throw failed(error);
 			}
 		} finally {
-			clearTimeout(timer);
+			window.clearTimeout(timer);
 			await own.teardown();
 		}
 		throw questions();

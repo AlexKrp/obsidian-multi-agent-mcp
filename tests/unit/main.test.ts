@@ -47,7 +47,7 @@ import {
 	type MockAbstractFile,
 	type MockApp,
 } from '../mocks/obsidian.js';
-import { obsidianYaml } from '../setup-yaml.js';
+import { obsidianYaml } from '../setup.js';
 import { caller, temporaryFolder } from '../support/changes-harness.js';
 
 /** What one loaded plugin recorded. Shared by the stub below and the assertions. */

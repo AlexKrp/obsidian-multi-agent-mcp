@@ -76,7 +76,7 @@ import {
 	type BudgetOmissionReason,
 	type OmittedItem,
 } from '../../../core/budget.js';
-import { MAX_BYTES_PER_RESPONSE, MAX_LINK_ROWS_WALKED } from '../../../core/limits.js';
+import { MAX_LINK_ROWS_WALKED } from '../../../core/limits.js';
 import { parseNote, type FrontMatterWarning, type ParsedNote } from '../../../core/vault/markdown.js';
 import { normalizeVaultPath, noteNotFound, type PathNormaliser } from '../../../core/vault/paths.js';
 import { frontMatterWarnings } from '../advisories.js';

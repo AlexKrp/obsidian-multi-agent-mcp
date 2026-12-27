@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 11
     },
-    "internal_edges": 414,
+    "internal_edges": 412,
     "known_cycles": 2,
     "over_size_threshold": 19
   },
@@ -332,8 +332,8 @@
     {
       "path": "src/adapters/http/routes/context.ts",
       "layer": "adapters",
-      "code_lines": 255,
-      "total_lines": 531,
+      "code_lines": 254,
+      "total_lines": 530,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -770,8 +770,8 @@
     {
       "path": "src/adapters/mcp/endpoint.ts",
       "layer": "adapters",
-      "code_lines": 240,
-      "total_lines": 300,
+      "code_lines": 241,
+      "total_lines": 302,
       "external_imports": [
         "@modelcontextprotocol/server",
         "hono",
@@ -1091,8 +1091,8 @@
     {
       "path": "src/core/context/service.ts",
       "layer": "core",
-      "code_lines": 481,
-      "total_lines": 1108,
+      "code_lines": 479,
+      "total_lines": 1106,
       "external_imports": [
         "asked for and got nothing"
       ],
@@ -1236,7 +1236,6 @@
         "src/core/budget.ts",
         "src/core/context/service.ts",
         "src/core/runtime.ts",
-        "src/core/search/scan.ts",
         "src/core/search/text.ts"
       ]
     },
@@ -1366,15 +1365,13 @@
     {
       "path": "src/core/search/scan.ts",
       "layer": "core",
-      "code_lines": 134,
-      "total_lines": 432,
+      "code_lines": 132,
+      "total_lines": 430,
       "external_imports": [],
       "internal_imports": [
         "src/core/budget.ts",
         "src/core/cursor.ts",
-        "src/core/limits.ts",
-        "src/core/ratelimit.ts",
-        "src/errors.ts"
+        "src/core/ratelimit.ts"
       ],
       "importers": [
         "src/adapters/http/routes/browse.ts",
@@ -1598,7 +1595,6 @@
         "src/core/features/gate.ts",
         "src/core/ratelimit.ts",
         "src/core/search/metadata.ts",
-        "src/core/search/scan.ts",
         "src/core/search/semantic.ts",
         "src/core/search/text.ts",
         "src/core/vault/browse.ts",
