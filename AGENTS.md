@@ -462,7 +462,7 @@ the token is the entire boundary.
 
 - A non-loopback bind is refused unless TLS is enabled. This is enforced in the
   transport validator and covered by a test, not by convention.
-- TLS is added last, before public release. It must be additive: no path, schema,
+- TLS comes with the optional LAN bind, not before. It must be additive: no path, schema,
   or operation changes, and the OpenAPI `servers` block gains an entry rather than
   being rewritten.
 - When TLS arrives it must be a properly scoped server certificate, never exposed

@@ -46,7 +46,6 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | The first search after Obsidian starts is slow, because the notes come from the disk | Phase 6 |
 | A section edit is refused when it is not certain where the section ends, such as with an underlined heading. `replace_text` works | By design |
 | The settings tab shows the last 20 changes. Older ones are undone over the API | Open |
-| Versions older than 1.15.1 have no load test | [Open decision 9](open-decisions.md), Phase 7 |
 
 ## Obsidian versions
 

@@ -733,7 +733,7 @@ describe('the mounted chain', () => {
 		app.onError(errorHandlerFor(chain));
 		app.use('*', middlewareFor(chain, coreRequirement('rest')));
 		app.get('/v1/note', () => {
-			throw new Error('Templater: template /Users/gin/Vault/tpl.md not found');
+			throw new Error('Templater: template /Users/someone/Vault/tpl.md not found');
 		});
 
 		const response = await app.request('/v1/note');
@@ -741,7 +741,7 @@ describe('the mounted chain', () => {
 
 		expect(response.status).toBe(500);
 		expect(serialised).not.toContain('Templater');
-		expect(serialised).not.toContain('/Users/gin');
+		expect(serialised).not.toContain('/Users/someone');
 		expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
 	});
 

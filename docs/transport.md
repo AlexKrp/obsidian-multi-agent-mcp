@@ -133,10 +133,10 @@ port, even if it somehow obtained a token.
 The reference project shipped `corsOrigin: "*"` by default, which removed that
 protection for free. Omitting CORS costs nothing here and closes a real hole.
 
-## TLS arrives last, before public release
+## TLS arrives with the LAN bind
 
-TLS is added as the final step before the public release, and it must be
-**additive**:
+The plugin is published without TLS, because it listens on loopback only. TLS is
+added together with the optional LAN bind, and it must be **additive**:
 
 - No path, schema, or operation changes.
 - The OpenAPI `servers` block gains an entry rather than being rewritten.

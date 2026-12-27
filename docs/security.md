@@ -30,7 +30,7 @@ acceptable is a listener reachable from another machine.
 - While TLS is absent, the credential is the entire boundary, because any local
   process can reach the port. This is why least privilege matters more here, not
   less.
-- TLS is the last thing added before public release, and must be additive. See
+- TLS comes with the optional LAN bind, and must be additive. See
   [transport.md](transport.md).
 
 ### CORS is omitted

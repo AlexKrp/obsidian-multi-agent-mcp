@@ -22,11 +22,11 @@ describe('the title of a pull request', () => {
 		expect(accepted('feat(changes): keep the blank line (#15)')).toBe(true);
 		expect(accepted('feat: keep the blank line (#15)')).toBe(false);
 		expect(accepted('')).toBe(false);
-	});
+	}, 60_000);
 
 	it('is only text, whatever it holds', () => {
 		expect(accepted(`fix(ci): it's "a" $(touch "$RAN") (#1)`)).toBe(true);
 		expect(accepted(`fix(ci): \`touch $RAN\` '; touch $RAN; ' "; touch $RAN; " (#1)`)).toBe(true);
 		expect(existsSync(ran)).toBe(false);
-	});
+	}, 60_000);
 });

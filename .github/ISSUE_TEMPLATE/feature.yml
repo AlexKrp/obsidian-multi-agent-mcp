@@ -1,0 +1,10 @@
+name: Idea
+description: Something you want agents to be able to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to get done, and what stops you today?
+    validations:
+      required: true

@@ -5,7 +5,7 @@ is removed or renamed without a `v2`.
 
 ## 0.3.0
 
-It also holds everything under 0.2.1, which was not released on its own. Nothing in `v1` was removed or renamed.
+Released on 2026-12-26. It also holds everything under 0.2.1. Nothing in `v1` was removed or renamed.
 
 - **Find a note by its file name:** `search_metadata` takes `name`, part of the file name. Letter case and accents do not count,
   no file is read, and it works together with folder, tags, and property.
@@ -13,7 +13,7 @@ It also holds everything under 0.2.1, which was not released on its own. Nothing
 
 ## 0.2.1
 
-From the second use by a team of eight agents. Nothing in `v1` was removed or renamed.
+Not released on its own, part of 0.3.0. From the second use by a team of eight agents. Nothing in `v1` was removed or renamed.
 
 - **`insert_before` keeps the blank line** above a heading: a note that had one there has one after the new text too.
 - **Limits:** the tools say that one call can ask for at most 50,000 bytes, not only that this is the default.
@@ -21,7 +21,7 @@ From the second use by a team of eight agents. Nothing in `v1` was removed or re
 
 ## 0.2.0
 
-From the first use by a team of eight agents. Nothing in `v1` was removed or renamed.
+Released on 2026-12-26. From the first use by a team of eight agents. Nothing in `v1` was removed or renamed.
 
 - **Correct text in a busy note:** `replace_text` takes `"any"` instead of a revision when the text is in the note exactly once, so
   an agent can correct its own line while others keep writing. A conflict says so when this is the way out.
@@ -35,7 +35,7 @@ From the first use by a team of eight agents. Nothing in `v1` was removed or ren
 
 ## 0.1.0
 
-First release. It runs in Obsidian 1.13 or newer on a desktop, and was tested on macOS with Claude Code.
+Released on 2026-12-26. First release. It runs in Obsidian 1.13 or newer on a desktop, and was tested on macOS with Claude Code.
 
 - **MCP and HTTP:** agents reach the vault through either one, only from this computer, and only after you switch it on.
 - **Reading:** browse folders, tags, and properties; read notes or parts of them; search by text, by properties, and by

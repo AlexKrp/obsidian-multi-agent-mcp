@@ -6,7 +6,7 @@ see, and can be undone from the settings tab.
 
 It runs inside Obsidian on your computer and listens only there. Nothing works until you switch it on.
 
-**State:** early. Tested with Obsidian 1.16.2 on macOS and with Claude Code. Try it on a copy of your vault first.
+**State:** early. Tested with Obsidian 1.13.4 to 1.16.2 on macOS and with Claude Code. Try it on a copy of your vault first.
 What each version brings is in the [changelog](CHANGELOG.md).
 
 ## Install
@@ -85,6 +85,12 @@ curl http://127.0.0.1:27124/v1/folder -H "Authorization: Bearer $SESSION"
 
 Every route is described in [api/openapi.json](api/openapi.json) and explained in the
 [API contract](docs/api-contract.md).
+
+## Help and problems
+
+Look at the [known issues](docs/known-issues.md) first, then
+[open an issue](https://github.com/AlexKrp/obsidian-multi-agent-mcp/issues/new/choose). Report a vulnerability privately, as
+[SECURITY.md](SECURITY.md) says. Pull requests are welcome.
 
 ## Develop
 

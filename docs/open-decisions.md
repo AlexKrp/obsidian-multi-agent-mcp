@@ -83,7 +83,7 @@ Status values:
 | Transport model | Exposure-based, not scheme-based | Cleartext on loopback is acceptable because that traffic cannot be sniffed off-host. A non-loopback listener is not, so it is refused unless TLS is on |
 | Non-loopback bind | Refused without TLS, enforced in the transport validator | Convention does not survive contact with a settings UI |
 | CORS | Omitted entirely | Agents are not browsers. Absence stops a hostile page reading cross-origin responses even if it obtained a token. The reference shipped `corsOrigin: "*"`, giving that away |
-| TLS | Last step before public release, additive | No path, schema, or operation changes; the `servers` block gains an entry. The reference's certificate was over-privileged and its certificate download was unauthenticated — none of that carries forward |
+| TLS | Comes with the optional LAN bind, additive. Changed on 2026-12-27, was "before public release" | The plugin listens on loopback only, where TLS protects nothing. No path, schema, or operation changes; the `servers` block gains an entry. The reference's certificate was over-privileged and its certificate download was unauthenticated — none of that carries forward |
 | Path policy | `normalizePath`, then reject absolute, `..`, `.obsidian`, and empty | The reference had no path policy at all, and caller strings flowed straight into vault, link, and template APIs |
 | Body limits | Strict content type and a real per-route cap | The reference registered a catch-all that buffered any content type up to 256 MiB |
 | Error hygiene | No stacks, no raw third-party messages | The reference forwarded raw `e.message` from four plugins while its README claimed otherwise |
@@ -273,11 +273,9 @@ Each with the trigger that closes it.
    team's size makes the manual step a bottleneck.
 8. **Separate retention for read and write journal entries.** Closed in Phase 4; see "Read-journal
    retention" above.
-9. **Whether search is fast enough in the background on older Obsidian.** Settled for
-   1.15.1: the scan yields with `MessageChannel`, and five agents pass while minimized; see
-   the [Phase 3 results](phase-3-tracker.md#fixed-the-scan-pauses-by-message). Older versions
-   are unchecked. Closes with the Phase 7 compatibility matrix: run `task e2e:load` with
-   `--window minimized` on the oldest supported version.
+9. **Whether search is fast enough in the background on older Obsidian.** Closed on 2026-12-27: on 1.13.4, the oldest
+   version that can be downloaded, five agents pass over MCP with the window visible and minimized. Searches took 323 ms at
+   the 95th percentile while minimized. `task e2e:check` passes there and on 1.13.7, all 186 questions.
 
 ## Rejected
 
