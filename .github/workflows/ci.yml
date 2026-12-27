@@ -40,6 +40,17 @@ jobs:
         with:
           version: 3.53.1
 
+      - name: Install betterleaks (pinned, checksum-verified)
+        env:
+          BETTERLEAKS_VERSION: 2.0.3
+          BETTERLEAKS_SHA256: 08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac
+        run: |
+          f="$RUNNER_TEMP/betterleaks.tar.gz"
+          curl -fsSL --retry 5 --retry-all-errors --connect-timeout 30 --max-time 300 -o "$f" \
+            "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/betterleaks_${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$BETTERLEAKS_SHA256  $f" | sha256sum -c -
+          tar -xzf "$f" -C "$RUNNER_TEMP" betterleaks
+          sudo install "$RUNNER_TEMP/betterleaks" /usr/local/bin/betterleaks
       - name: Secret scan of the whole history
         run: task secrets:history
       - name: Install

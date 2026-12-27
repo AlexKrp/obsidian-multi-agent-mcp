@@ -101,12 +101,16 @@ tasks:
   secrets:staged:
     desc: Scan staged additions for obvious exposed secrets
     cmds:
-      - sh scripts/contract-output.sh secrets:staged sh scripts/secret-scan.sh staged
+      # pipefail, so that a failed git diff is not an empty, clean scan.
+      - >-
+        sh scripts/contract-output.sh secrets:staged bash -o pipefail -c
+        'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/
+        | betterleaks stdin --git-diff --no-banner --log-level warn --redact --ignore-file .betterleaksignore'
 
   secrets:history:
     desc: Scan the complete Git history for obvious exposed secrets
     cmds:
-      - sh scripts/contract-output.sh secrets:history sh scripts/secret-scan.sh history
+      - sh scripts/contract-output.sh secrets:history betterleaks git --no-banner --log-level warn --redact --ignore-file .betterleaksignore .
 
   verify:
     desc: Run every local validation applicable before a commit or a push

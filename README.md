@@ -103,7 +103,8 @@ Look at the [known issues](docs/known-issues.md) first, then
 
 ## Develop
 
-You need [Node.js](https://nodejs.org) and [Task](https://taskfile.dev). `task deps:node` and `task build` make the same
+You need [Node.js](https://nodejs.org), [Task](https://taskfile.dev), and, to commit,
+[Betterleaks](https://github.com/betterleaks/betterleaks) 2. `task deps:node` and `task build` make the same
 three files. `task contracts:list` shows everything this repository can do. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and
 the [documentation index](docs/README.md).
 
