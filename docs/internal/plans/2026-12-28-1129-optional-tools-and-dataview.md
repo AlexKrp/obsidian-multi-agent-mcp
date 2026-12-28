@@ -93,7 +93,8 @@ Where this table differs from the text below, it counts, also over the next one.
 | `index.initialized` is not true: refuse | Refused only while notes are missing **and** still arriving. One failed read in Dataview's first pass, such as a note that changes meanwhile, leaves the flag false until a restart. It happened in D-7, with every note in the index. Dataview itself answers then |
 | Refused functions: the regular expression ones | `split` too. It takes a pattern |
 | `FROM` anywhere | Only before the other lines. Dataview refuses it later, after it has gone through the whole vault once |
-| A task or list item inside a table | Its line, as in `TASK`. Whole, `TABLE file.tasks` would send every field of every task |
+| Only the first line of a task | The lines below it are in a column `more`, which is there only when a returned task has some, and are cut at 200 characters with a `…`. Without it a due date on the second line was lost without notice, and an agent missed an overdue task |
+| A task or list item inside a table | Its text, cut in the same way. As an object, `TABLE file.tasks` would send every field of every task |
 | The name of the first row left out | Cut at 300 characters, because a group can be named by a paragraph |
 
 ### What the trial changed
@@ -255,6 +256,18 @@ every agent asked what is overdue in a tenth of the vault, added a task to one s
 - No line was lost, and every query saw what its agent had just written: 120 rounds, no error.
 - The longest freeze was 62 ms. The overdue question took 176 to 186 ms in the middle and 257 ms at most, waiting for each other included.
 - Done with a throwaway script. Not checked: a minimized window, more than five agents, and a query over the whole vault at the same time.
+
+### Ordinary questions to Claude Code
+
+On 2026-12-28, in Obsidian 1.16.2 with the test vault, because the user has no Dataview in their own. A mock studio: projects with due dates, people,
+books, a long archive, nested, numbered, and cancelled tasks, a task over two lines, the same task under two headings. 21 questions without the
+word Dataview, but for two that give a query to run. Judged by the notes and the answer.
+
+- Before `more`: Sonnet 5.6 21 of 21, Haiku 5.5 41 of 42. Haiku missed an overdue task, because its date was on the second line and not in the answer.
+- After: Sonnet 21 of 21, and Haiku 20 of 20 on the two questions about that task. No note was changed that should not be, and no web request left.
+- With Dataview off, or the tool switched off, the agents found the same answers by reading notes.
+- Haiku often reads the notes one by one instead of asking Dataview. Right as well, with more calls.
+- Text that a person types is seen after about 2 seconds, when Obsidian saves the note. `behind` is 0 until then. It is so for every read.
 
 ### If the answer to question 1 is shape B
 

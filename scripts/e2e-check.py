@@ -644,7 +644,8 @@ def dataview(port: int) -> list[str]:
         tasks = [["Shapes/Relaunch.md", "Open tasks", "- [ ] Call the printer [due:: 2026-12-01]", False],
                  ["Shapes/Relaunch.md", "Open tasks", "1. [ ] Ask Kim", False], ["Shapes/Relaunch.md", "Open tasks", "- [ ] Order", False]]
         found = query('TASK FROM "Shapes/Relaunch"')
-        expect("tasks, right after the note was written", (found.get("data") or found["error"]).get("rows"), tasks)
+        expect("tasks, right after the note was written, with the lines below the first one as more", found.get("data") or found["error"],
+               {"columns": ["note", "heading", "task", "completed", "more"], "rows": [*([*task, None] for task in tasks[:2]), [*tasks[2], "more chairs"]]})
         expect("nothing is behind", (found["meta"].get("index"), found["meta"]["warnings"]), ({"notes": len(SEED) + 2, "behind": 0}, []))
         due = 'TASK FROM "Shapes" WHERE !completed AND due AND due <= date("2026-12-28")'
         expect("what is overdue", table(due), (["note", "heading", "task", "completed"], tasks[:1]))

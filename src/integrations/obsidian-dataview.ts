@@ -35,10 +35,17 @@ function notReady(message: string, cause?: unknown): ApiError {
 
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
 
-/** A task or list item as its first line in the note. Dataview joins the lines after it without their indent. */
-function lineOf({ symbol, status, text, task }: Fields): string {
-	const first = String(text).split(/\r?\n/, 1)[0] ?? '';
-	return task === true ? `${String(symbol)} [${String(status)}] ${first}` : `${String(symbol)} ${first}`;
+/** Characters of a task below its first line. Enough for a date there, and a long note under each task does not fill the answer. */
+const MORE_MAX_CHARS = 200;
+
+/** A task or list item: its first line as in the note, and the lines below, or null. Dataview takes the indent off those. */
+function linesOf({ symbol, status, text, task }: Fields): readonly [string, string | null] {
+	const [first = '', ...below] = String(text).split(/\r?\n/);
+	const more = below.join('\n');
+	return [
+		task === true ? `${String(symbol)} [${String(status)}] ${first}` : `${String(symbol)} ${first}`,
+		below.length === 0 ? null : more.length > MORE_MAX_CHARS ? `${more.slice(0, MORE_MAX_CHARS)}…` : more,
+	];
 }
 
 function toJson(value: unknown): unknown {
@@ -74,7 +81,7 @@ function toJson(value: unknown): unknown {
 	}
 	if (typeof value['symbol'] === 'string' && 'text' in value) {
 		// Whole, one task holds every field of its note, the other tasks included.
-		return lineOf(value);
+		return linesOf(value).filter((part) => part !== null).join('\n');
 	}
 	return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, toJson(inner)]));
 }
@@ -98,9 +105,11 @@ function tableOf({ type, values, headers, idMeaning, primaryMeaning }: Result, l
 				break;
 			}
 			const section = task['section'] as Fields | undefined;
-			rows.push([task['path'], section?.['type'] === 'header' ? section['subpath'] : null, lineOf(task), task['completed']]);
+			const [first, more] = linesOf(task);
+			rows.push([task['path'], section?.['type'] === 'header' ? section['subpath'] : null, first, task['completed'], more]);
 		}
-		return { columns: ['note', 'heading', 'task', 'completed'], rows };
+		const columns = ['note', 'heading', 'task', 'completed'];
+		return rows.some((row) => row[4] !== null) ? { columns: [...columns, 'more'], rows } : { columns, rows: rows.map((row) => row.slice(0, 4)) };
 	}
 	const shown = values.slice(0, limit);
 	if (type === 'table' && headers !== undefined) {

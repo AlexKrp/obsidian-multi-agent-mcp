@@ -33,12 +33,13 @@ const tableSchema = z.object({
 	columns: resultList(z.string()).openapi({
 		description:
 			'The first is note, or group after GROUP BY. For TABLE the names from the query follow, for LIST value when it has one. ' +
-			'For TASK they are always note, heading, task, completed.',
+			'For TASK they are note, heading, task, completed, and more when a task goes on below its first line.',
 	}),
 	rows: resultList(resultList(z.unknown())).openapi({
 		description:
 			'One value for each column. A note or link is its path, a date or duration ISO 8601. "task" is the first line of the ' +
-			'task as it stands in the note, unless there are unusual spaces around the box. A heading is without its formatting. ' +
+			'task as it stands in the note, unless there are unusual spaces around the box, and "more" the lines below it without ' +
+			'their indent, which end with … after 200 characters. A heading is without its formatting. ' +
 			'What has no JSON form is null.',
 	}),
 });

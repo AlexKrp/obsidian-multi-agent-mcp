@@ -204,7 +204,8 @@ const TOOL_TEXTS: readonly ToolText[] = [
 			'"Due:: 2026-01-05", comparisons, sorting, and totals; for one property use search_metadata. Start with TABLE, ' +
 			'LIST, or TASK, then FROM "Folder" or #tag, as narrow as you can. A missing field counts as smaller than any ' +
 			'value, so write "due AND due <= date(today)". A task without a field shows the one of its note. A row whose ' +
-			'calculation fails is left out without notice. To change a task, replace the text in its "task" column.',
+			'calculation fails is left out without notice. To change a task, replace the text in its "task" column; "more" is the ' +
+			'rest of a task of several lines.',
 		session: 'opened',
 		wording: { query: 'Such as TASK FROM "Projects" WHERE !completed.', max_results: 'Most rows. There are no pages.' },
 	},

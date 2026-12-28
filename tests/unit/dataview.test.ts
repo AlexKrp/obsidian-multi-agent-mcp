@@ -33,7 +33,7 @@ describe('a value from Dataview', () => {
 		['a function', () => 1, null],
 		['a list', [dv.link('A.md'), [dv.date('2026-01-01')]], ['A.md', ['2026-01-01']]],
 		['an object', { when: dv.date('2026-01-01'), path: 'mine' }, { when: '2026-01-01', path: 'mine' }],
-		['a task, without the fields of its note', dv.task('A.md', 'Call\nmore'), '- [ ] Call'],
+		['a task, without the fields of its note', dv.task('A.md', 'Call\nmore'), '- [ ] Call\nmore'],
 		['a list item', { symbol: '1.', text: 'Milk', task: false, children: [] }, '1. Milk'],
 	])('%s', async (_, value, wanted) => {
 		expect(await run(table([[dv.link('N.md'), value]], ['File', 'v']))).toEqual({ columns: ['note', 'v'], rows: [['N.md', wanted]] });
@@ -63,6 +63,29 @@ describe('an answer from Dataview', () => {
 			columns: ['note', 'heading', 'task', 'completed'],
 			rows: [['A.md', 'To do', '- [ ] one', false], ['B.md', null, '2. [x] two', true]],
 		});
+	});
+});
+
+describe('a task of several lines', () => {
+	it('keeps its first line apart, for replace_text, and gives the others as more', async () => {
+		const values = [dv.task('A.md', 'Send it to\nthe board [due:: 2026-12-22]\r\ntoday'), dv.task('A.md', 'two')];
+		expect(await run({ value: { type: 'task', values } })).toEqual({
+			columns: ['note', 'heading', 'task', 'completed', 'more'],
+			rows: [
+				['A.md', null, '- [ ] Send it to', false, 'the board [due:: 2026-12-22]\ntoday'],
+				['A.md', null, '- [ ] two', false, null],
+			],
+		});
+	});
+
+	it('shows where a long one is cut', async () => {
+		const values = [dv.task('A.md', `one\n${'x'.repeat(201)}`)];
+		expect(await run({ value: { type: 'task', values } })).toMatchObject({ rows: [['A.md', null, '- [ ] one', false, `${'x'.repeat(200)}…`]] });
+	});
+
+	it('beyond the limit adds no column', async () => {
+		const values = [dv.task('A.md', 'one'), dv.task('A.md', 'two\nmore')];
+		expect((await run({ value: { type: 'task', values } }, 1)) as object).toMatchObject({ columns: ['note', 'heading', 'task', 'completed'] });
 	});
 });
 

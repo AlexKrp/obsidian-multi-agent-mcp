@@ -44,11 +44,13 @@ The agent writes the query, and the user's Dataview plugin runs it. It adds what
 comparisons, sorting, and totals. Tested with Dataview 0.5.68.
 
 - **One shape for all types.** `columns` and `rows`. The first column is `note`, or `group` after `GROUP BY`, also with
-  `WITHOUT ID`. A `TASK` always gives `note`, `heading`, `task`, `completed`, with groups written out in order.
-- **Values are plain JSON.** A note or link is its path, a date or duration ISO 8601, a task inside a table its line. What has no
+  `WITHOUT ID`. A `TASK` gives `note`, `heading`, `task`, `completed`, with groups written out in order.
+- **Values are plain JSON.** A note or link is its path, a date or duration ISO 8601, a task inside a table its text. What has no
   JSON form is null. No other field of a task is sent: whole, 100 tasks of one note are 12 MB.
 - **`task` is the first line of the task in the note**, so `replace_text` can find it. It does not match when there are unusual
   spaces around the box, and not only once when the same line is there twice.
+- **The lines of a task below its first one are in `more`**, a column that is there only when a returned task has some. They have no
+  indent and end with `…` after 200 characters, because a long note under each task would fill the answer.
 - **`FROM` is required**, because a query over the whole vault can hold Obsidian for 0.4 seconds with 10,000 tasks. It
   can still name the whole vault: what decides is the number of tasks.
 - **Refused:** `csv(`, `CALENDAR`, and the functions that take a pattern (`regextest`, `regexmatch`, `regexreplace`, `split`). Why, and what
