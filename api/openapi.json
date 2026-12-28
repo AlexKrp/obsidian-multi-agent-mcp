@@ -942,6 +942,65 @@
           "meta"
         ]
       },
+      "DataviewIndex": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Notes in the vault."
+          },
+          "behind": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Notes whose newest text Dataview has not read yet. What the answer says about them can be old."
+          }
+        },
+        "required": [
+          "notes",
+          "behind"
+        ]
+      },
+      "DataviewProvenance": {
+        "type": "object",
+        "properties": {
+          "requested_mode": {
+            "type": "string",
+            "enum": [
+              "dataview"
+            ]
+          },
+          "used_mode": {
+            "type": "string",
+            "enum": [
+              "dataview"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "dataview"
+            ]
+          },
+          "index_revision": {
+            "type": "string",
+            "description": "Dataview's own number for its index. It goes up when a note is read again."
+          },
+          "degraded": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          }
+        },
+        "required": [
+          "requested_mode",
+          "used_mode",
+          "provider",
+          "index_revision",
+          "degraded"
+        ]
+      },
       "DeleteFile": {
         "type": "object",
         "properties": {
@@ -2408,6 +2467,97 @@
           "concurrent_scans",
           "request_deadline_ms",
           "in_flight_wait_ms"
+        ]
+      },
+      "QueryDataviewRequest": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "A Dataview query that starts with TABLE, LIST, or TASK, and says FROM where. Not allowed: csv(, regextest, regexmatch, regexreplace, and split.",
+            "example": "TABLE status, due FROM \"Projects\" WHERE status != \"done\" SORT due"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Most rows to return. There are no pages."
+          },
+          "max_response_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 50000,
+            "description": "Ceiling on the payload bytes this response may carry — `data`, not the envelope. The reported `returned_bytes` is the whole response and can exceed this by roughly one envelope. Default and maximum 50000."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "QueryDataviewResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "columns": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The first is note, or group after GROUP BY. For TABLE the names from the query follow, for LIST value when it has one. For TASK they are always note, heading, task, completed."
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {}
+                },
+                "description": "One value for each column. A note or link is its path, a date or duration ISO 8601. \"task\" is the first line of the task as it stands in the note, unless there are unusual spaces around the box. A heading is without its formatting. What has no JSON form is null."
+              }
+            },
+            "required": [
+              "columns",
+              "rows"
+            ]
+          },
+          "meta": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentMeta"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "$ref": "#/components/schemas/DataviewProvenance"
+                  },
+                  "index": {
+                    "$ref": "#/components/schemas/DataviewIndex"
+                  }
+                },
+                "required": [
+                  "search",
+                  "index"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "data",
+          "meta"
         ]
       },
       "RecoveryHint": {
@@ -6546,6 +6696,135 @@
           },
           "503": {
             "description": "The listener or the feature is off, or Smart Connections is missing or not ready. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, INTEGRATION_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search/dataview": {
+      "post": {
+        "operationId": "query_dataview",
+        "tags": [
+          "search"
+        ],
+        "summary": "Run a Dataview query.",
+        "description": "A table of notes, a list, or tasks, in one shape. Needs the Dataview plugin and the \"dataview\" feature. A query changes nothing. Dataview leaves out a row whose calculation fails and does not say so.",
+        "x-scopes": [
+          "search:read"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+              "example": 5000
+            },
+            "required": false,
+            "description": "Milliseconds this request may spend before it stops and reports a partial answer. Default 5000, ceiling 30000; anything above the ceiling is clamped to it. Only the routes that scan the vault honour it.",
+            "name": "request_deadline_ms",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueryDataviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rows, in the order of the query.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryDataviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query that Dataview cannot read, that fails for every row, or that is not allowed. One of: INVALID_ARGUMENT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live session. Open one with POST /v1/sessions. One of: AUTH_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session's role does not hold a scope this route needs. One of: PERMISSION_DENIED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A budget or a body over its published limit. One of: RESULT_LIMIT_EXCEEDED, FILE_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A Content-Type other than application/json. One of: UNSUPPORTED_MEDIA_TYPE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The read budget or the concurrency cap refused on arrival. One of: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A fault on this side. One of: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The listener or the feature is off, or Dataview is missing or still reading the vault. One of: TRANSPORT_DISABLED, FEATURE_DISABLED, INTEGRATION_UNAVAILABLE.",
             "content": {
               "application/json": {
                 "schema": {

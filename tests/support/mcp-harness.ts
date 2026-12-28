@@ -7,8 +7,9 @@ import { expect, vi } from 'vitest';
 import { createApp, type AppServices } from '../../src/adapters/http/app.js';
 import { createMcpEndpoint } from '../../src/adapters/mcp/endpoint.js';
 import { CredentialStore, type RoleCredential } from '../../src/core/auth/credentials.js';
-import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
+import { createObsidianDependencyProbe } from '../../src/integrations/dependencies-obsidian.js';
 import { createObsidianAppPort } from '../../src/integrations/obsidian-app.js';
+import { createDataviewPort } from '../../src/integrations/obsidian-dataview.js';
 import { createSmartConnectionsPort } from '../../src/integrations/obsidian-smart-connections.js';
 import type { ApiLog } from '../../src/core/log.js';
 import type { FeatureId } from '../../src/toggles.js';
@@ -53,13 +54,14 @@ export async function setUp(
 		log,
 		vault: portsOver(changes.mock),
 		semantic: createSmartConnectionsPort(changes.mock as unknown as App),
+		dataview: createDataviewPort(changes.mock as unknown as App),
 		obsidian: createObsidianAppPort(changes.mock as unknown as App, () => null),
 		changes: changes.service,
 		journal,
 		transport: { enabled: (id) => on[id] },
 		auth: store,
 		sessions: store,
-		features: { enabled: () => features, dependencies: () => NO_DEPENDENCIES },
+		features: { enabled: () => features, dependencies: () => createObsidianDependencyProbe(changes.mock as unknown as App).status() },
 	};
 	const mcp = createMcpEndpoint(services, store);
 	const rest = createApp(services);

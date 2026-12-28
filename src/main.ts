@@ -60,6 +60,7 @@ import { askUser, questionOf } from './integrations/ask-user.js';
 import { createApiLog } from './integrations/api-log.js';
 import { historyFolder, openChangeStore } from './integrations/change-store.js';
 import { createObsidianAppPort } from './integrations/obsidian-app.js';
+import { createDataviewPort } from './integrations/obsidian-dataview.js';
 import { createSmartConnectionsPort } from './integrations/obsidian-smart-connections.js';
 import { createTemplaterPort } from './integrations/obsidian-templater.js';
 import { createObsidianDependencyProbe } from './integrations/dependencies-obsidian.js';
@@ -550,6 +551,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 			sessions: this.credentials,
 			...(this.changes === null ? {} : { changes: this.changes }),
 			semantic: createSmartConnectionsPort(this.app),
+			dataview: createDataviewPort(this.app),
 			obsidian: createObsidianAppPort(this.app, (date, pattern) => {
 				// Obsidian's types describe `moment` as a module, which TypeScript 6 and later do not let us call. It is the function.
 				const callMoment = moment as unknown as typeof moment.default;

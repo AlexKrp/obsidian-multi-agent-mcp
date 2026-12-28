@@ -50,6 +50,7 @@ def main() -> int:
         failed += look(load.Client("mcp", status["port"], status["token"], "check"))
         failed += change(status["port"])
         failed += borrow(status["port"])
+        failed += dataview(status["port"])
         failed += delegate(status["port"])
         failed += logged(status)
     finally:
@@ -581,6 +582,116 @@ def borrow(port: int) -> list[str]:
         if "templater-obsidian" not in on:
             load.evaluate("app.plugins.disablePluginAndSave('templater-obsidian').then(()=>true)")
         for feature in ("changes", "templates", "search"):
+            load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',{json.dumps(feature in features)}).then(()=>true)")
+        load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(writer['role'])}).then(()=>true)")
+    return failed
+
+
+def dataview(port: int) -> list[str]:
+    """Queries, with the real Dataview."""
+    failed: list[str] = []
+    if not load.evaluate("'dataview' in app.plugins.manifests"):
+        print("skip Dataview queries: install the plugin in the test vault, see docs/internal/testing.md")
+        return failed
+    features = load.evaluate(f"{load.PLUGIN}.settings.features")
+    was_on = load.evaluate("app.plugins.enabledPlugins.has('dataview')")
+    writer = load.prepare("writer")
+    client = load.Client("mcp", port, writer["token"], "check Dataview")
+
+    def expect(question: str, actual: object, wanted: object) -> None:
+        good = actual == wanted
+        print(f"{'ok  ' if good else 'FAIL'} {question}" + ("" if good else f": wanted {wanted!r}, got {actual!r}"))
+        if not good:
+            failed.append(question)
+
+    def query(text: str, **more: object) -> dict:
+        return client.call("query_dataview", {"query": text, **more})[1]
+
+    def table(text: str) -> object:
+        answer = query(text)
+        return (answer["data"]["columns"], answer["data"]["rows"]) if answer["ok"] else answer["error"]
+
+    def refusal(text: str) -> tuple[str, str]:
+        error = query(text).get("error") or {"code": "none", "message": ""}
+        return error["code"], error["message"]
+
+    def change(path: str, revision: str | None, **operation: object) -> dict:
+        answer = client.call("change_note", {"path": path, "expected_revision": revision, "operation": operation})[1]
+        return answer.get("data") or answer["error"]
+
+    def listed() -> bool:
+        reply = load.request(port, writer["token"], "POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})[1]
+        return "query_dataview" in [tool["name"] for tool in reply["result"]["tools"]]
+
+    relaunch = ("---\nstatus: active\nwhen: 2026-01-05\nempty:\n---\n# Relaunch\n\nTook:: 1 hour 30 minutes\n\nSee:: [[Shapes/Other#Tasks]]\n\n"
+                "## Open: tasks\n\n- [ ] Call the printer [due:: 2026-12-01]\n    1. [ ] Ask Kim\n- [ ] Order\n  more chairs\n")
+    other = "---\nstatus: done\n---\n## Tasks\n\n* [x] Old one\n- [ ] No date\n"
+    try:
+        if was_on:
+            load.evaluate("app.plugins.disablePluginAndSave('dataview').then(()=>true)")
+        load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('dataview',false).then(()=>true)")
+        expect("Dataview off, agents are not told about it", (listed(), refusal('TASK FROM "Shapes"')[0]), (False, "FEATURE_DISABLED"))
+        for feature in ("changes", "dataview"):
+            load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',true).then(()=>true)")
+        expect("on, but the plugin is not running", (listed(), refusal('TASK FROM "Shapes"')[0]), (True, "INTEGRATION_UNAVAILABLE"))
+        load.evaluate("app.plugins.enablePluginAndSave('dataview').then(()=>true)")
+        ready = ("(async()=>{for(let n=0;n<120;n++){if(app.plugins.plugins.dataview?.api?.index.initialized)return true;"
+                 "await new Promise((r)=>window.setTimeout(r,250))}return false})()")
+        expect("Dataview has read the vault", load.evaluate(ready), True)
+
+        made = change("Shapes/Relaunch.md", None, type="create_file", content=relaunch)
+        change("Shapes/Other.md", None, type="create_file", content=other)
+        tasks = [["Shapes/Relaunch.md", "Open tasks", "- [ ] Call the printer [due:: 2026-12-01]", False],
+                 ["Shapes/Relaunch.md", "Open tasks", "1. [ ] Ask Kim", False], ["Shapes/Relaunch.md", "Open tasks", "- [ ] Order", False]]
+        found = query('TASK FROM "Shapes/Relaunch"')
+        expect("tasks, right after the note was written", (found.get("data") or found["error"]).get("rows"), tasks)
+        expect("nothing is behind", (found["meta"].get("index"), found["meta"]["warnings"]), ({"notes": len(SEED) + 2, "behind": 0}, []))
+        due = 'TASK FROM "Shapes" WHERE !completed AND due AND due <= date("2026-12-28")'
+        expect("what is overdue", table(due), (["note", "heading", "task", "completed"], tasks[:1]))
+        ticked = change("Shapes/Relaunch.md", made["new_revision"], type="replace_text", find=tasks[0][2],
+                        replace=tasks[0][2].replace("[ ]", "[x]"), expected_count=1)
+        expect("a task is ticked by the text in its column, and then no longer open", ("new_revision" in ticked, table(due)[1]), (True, []))
+        for number in range(10):
+            change("Shapes/Relaunch.md", "any", type="append_to_section", content=f"- [ ] More {number}")
+            count = len(query('TASK FROM "Shapes/Relaunch" WHERE startswith(text, "More")')["data"]["rows"])
+            if count != number + 1:
+                expect("a query sees every line written before it", count, number + 1)
+                break
+        else:
+            expect("a query sees every line written before it", True, True)
+
+        expect("a table with each kind of value", table('TABLE WITHOUT ID when, Took, See, empty, nothing, file.name AS "Name" FROM "Shapes" WHERE when'),
+               (["note", "when", "Took", "See", "empty", "nothing", "Name"],
+                [["Shapes/Relaunch.md", "2026-01-05", "PT1H30M", "Shapes/Other.md#Tasks", None, None, "Relaunch"]]))
+        expect("tasks inside a table are lines", table('TABLE file.tasks AS t FROM "Shapes/Other"')[1], [["Shapes/Other.md", ["* [x] Old one", "- [ ] No date"]]])
+        expect("totals for each group", table('TABLE length(rows) AS n FROM "Shapes" GROUP BY status'), (["group", "n"], [["active", 1], ["done", 1]]))
+        expect("a list with a value", table('LIST status FROM "Shapes" SORT file.name'),
+               (["note", "value"], [["Shapes/Other.md", "done"], ["Shapes/Relaunch.md", "active"]]))
+        expect("a list of groups", table('LIST FROM "Shapes" GROUP BY status'), (["group"], [["active"], ["done"]]))
+        expect("tasks in groups", table('TASK FROM "Shapes/Other" GROUP BY completed')[1],
+               [["Shapes/Other.md", "Tasks", "- [ ] No date", False], ["Shapes/Other.md", "Tasks", "* [x] Old one", True]])
+        cut = query('LIST FROM "Shapes" SORT file.name', max_results=1)
+        expect("more than was asked for", (cut["data"]["rows"], cut["meta"]["truncated"], cut["meta"]["omitted"]),
+               ([["Shapes/Other.md"]], True, [{"path": "Shapes/Relaunch.md", "reason": "max_items"}]))
+
+        for text, wanted in {
+            "TASK WHERE !completed": "FROM",
+            'LIST FROM csv("http://127.0.0.1:1/x.csv")': "csv(",
+            'CALENDAR file.day FROM "Shapes"': "TABLE, LIST, or TASK",
+            'LIST FROM "Shapes"\nWHERE status = )': "line 2, column 16",
+            'LIST FROM "Shapes" WHERE status =': "not finished",
+            'LIST FROM "Shapes" WHERE status = "act': "not finished",
+            'LIST FROM "Shapes" WHERE round(status) > 1': "in this step: where",
+            'TABLE round(status) FROM "Shapes"': "in this step: columns",
+            'LIST FROM "Shapes" WHERE status FROM #a': "FROM comes once",
+        }.items():
+            code, message = refusal(text)
+            expect(f"refused: {text!r}", (code, wanted in message or message), ("INVALID_ARGUMENT", True))
+    finally:
+        load.evaluate("(async()=>{const f=app.vault.getAbstractFileByPath('Shapes');if(f)await app.vault.delete(f,true);return true})()")
+        if not was_on:
+            load.evaluate("app.plugins.disablePluginAndSave('dataview').then(()=>true)")
+        for feature in ("changes", "dataview"):
             load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',{json.dumps(feature in features)}).then(()=>true)")
         load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(writer['role'])}).then(()=>true)")
     return failed

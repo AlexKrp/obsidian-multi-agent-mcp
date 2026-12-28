@@ -165,13 +165,14 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 	{
 		id: 'dataview',
 		label: 'Dataview queries',
-		description: 'Run Dataview queries and return their results.',
+		description:
+			'Let agents ask the Dataview plugin for tasks, and for tables of notes by their fields. A query changes nothing, but ' +
+			'a slow one can freeze Obsidian until you restart it.',
 		defaultEnabled: false,
 		scopes: ['search:read'],
 		dependencies: ['dataview'],
 		hotReloadable: true,
 		optionalInMcp: true,
-		planned: true,
 	},
 	{
 		id: 'delete',
