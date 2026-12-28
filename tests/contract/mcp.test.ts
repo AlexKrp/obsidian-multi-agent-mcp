@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { breakingToolChanges, renderMcpTools } from '../../src/contract/mcp-tools.js';
 import { MAX_CHANGE_BODY_BYTES, MAX_REQUEST_BODY_BYTES } from '../../src/core/limits.js';
+import { FEATURE_IDS, type FeatureId } from '../../src/toggles.js';
 import { MCP_URL, PLAN_A, setUp, type Envelope } from '../support/mcp-harness.js';
 
 const WRITER_TOOLS = ['change_note', 'plan_changes', 'apply_changes', 'undo_changes'];
@@ -254,8 +255,60 @@ describe('the tools a role sees', () => {
 	});
 
 	it('costs an agent under 20 KB', async () => {
+		const sizeOf = (tools: readonly { name: string; description?: string | undefined; inputSchema: unknown }[]) =>
+			JSON.stringify(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))).length;
+		// The harness has no optional feature on, and the committed contract has them all.
 		const { tools } = await (await setUp()).connect();
-		expect(JSON.stringify(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))).length).toBeLessThan(20_000);
+		expect(sizeOf(tools)).toBeLessThan(20_000);
+		expect(sizeOf(JSON.parse(renderMcpTools()) as typeof tools)).toBeLessThan(20_000);
+	});
+});
+
+describe('the tools of optional features', () => {
+	const WITHOUT: readonly FeatureId[] = ['context', 'changes', 'delete'];
+	const WITH: readonly FeatureId[] = [...WITHOUT, 'templates', 'dataview'];
+
+	it('name no operation of a feature that is off', async () => {
+		const listed = async (features: readonly FeatureId[]) =>
+			JSON.stringify((await (await setUp({ rest: true, mcp: true }, features)).connect()).tools);
+		expect(await listed(WITHOUT)).not.toMatch(/create_from_template|CreateFromTemplate/);
+		expect(await listed(WITH)).toContain('create_from_template');
+	});
+
+	it('follow a switch while a client is connected, which the call answers by name', async () => {
+		const features = [...WITH];
+		const { client, tools, call, open } = await (await setUp({ rest: true, mcp: true }, features)).connect();
+		const session = await open();
+		features.splice(features.indexOf('templates'), 1);
+		expect((await client.listTools()).tools).not.toEqual(tools);
+		const refused = await call('change_note', {
+			session, path: 'New.md', expected_revision: null, operation: { type: 'create_from_template', template: 'T.md' },
+		});
+		expect(refused.error.code).toBe('FEATURE_DISABLED');
+	});
+
+	it.each([
+		['writer', 'off', WITHOUT],
+		['writer', 'on', WITH],
+		['reader', 'off', WITHOUT],
+		['reader', 'on', WITH],
+	] as const)('describe no tool that a %s is not shown, with them %s', async (role, _, features) => {
+		const { tools } = await (await setUp({ rest: true, mcp: true }, features, role)).connect();
+		const every = (JSON.parse(renderMcpTools()) as { name: string }[]).map(({ name }) => name);
+		const listed = tools.map(({ name }) => name);
+		const unlisted = tools.flatMap((tool) => {
+			const said: string[] = [];
+			JSON.stringify(tool, (key, value: unknown) => {
+				if (key === 'description' && typeof value === 'string') {
+					said.push(value);
+				}
+				return value;
+			});
+			return every
+				.filter((name) => !listed.includes(name) && new RegExp(`\\b${name}\\b`).test(said.join(' ')))
+				.map((name) => `${tool.name}: ${name}`);
+		});
+		expect(unlisted).toEqual([]);
 	});
 });
 
@@ -485,7 +538,7 @@ describe('the committed tool contract', () => {
 	const tool = (properties: object, required: string[] = []) => ({ name: 'read', inputSchema: { properties, required } });
 
 	it('is what the endpoint serves', async () => {
-		const { tools } = await (await setUp()).connect();
+		const { tools } = await (await setUp({ rest: true, mcp: true }, FEATURE_IDS)).connect();
 		expect(JSON.parse(renderMcpTools())).toEqual(tools);
 	});
 

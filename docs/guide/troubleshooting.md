@@ -24,6 +24,11 @@
 | `INTEGRATION_UNAVAILABLE` | Smart Connections or Templater is missing, off, or still loading | Install it or switch it on, wait a moment, then restart Obsidian |
 | `RATE_LIMITED` | It asked for too much in a short time | It should wait and go on. Smaller questions help |
 
+## The agent does not see the tool
+
+Agents are told about templates only while **Templates** is on under [Features](features.md). If you switched it on while the
+agent was connected, connect the agent again. In most apps, starting a new chat or restarting the app does that.
+
 ## Search does not find a note
 
 - By words, every word must be in the note. Ask with fewer words.

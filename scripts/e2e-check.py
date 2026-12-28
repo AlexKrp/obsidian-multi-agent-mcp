@@ -483,7 +483,13 @@ def borrow(port: int) -> list[str]:
     def write(path: str, text: str) -> None:
         load.evaluate(f"app.vault.create({json.dumps(path)},{json.dumps(text)}).then(()=>true)")
 
+    def listed() -> bool:
+        reply = load.request(port, writer["token"], "POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})[1]
+        return "create_from_template" in json.dumps(reply["result"]["tools"])
+
     try:
+        load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('templates',false).then(()=>true)")
+        expect("templates off, agents are not told about them", listed(), False)
         load.evaluate(f"(()=>{{app.saveLocalStorage({local},{{trigger_on_file_creation:true}});return true}})()")
         load.evaluate("app.plugins.disablePlugin('templater-obsidian').then(()=>app.plugins.enablePlugin('templater-obsidian')).then(()=>true)")
         # Never switched off again: Smart Connections 4.7.2 cannot start twice in one session.
@@ -491,6 +497,7 @@ def borrow(port: int) -> list[str]:
             load.evaluate("app.plugins.enablePlugin('smart-connections').then(()=>true)")
         for feature in ("changes", "templates", "search"):
             load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',true).then(()=>true)")
+        expect("templates on, agents are told about them", listed(), True)
 
         # Templater runs now without being listed as enabled, and this has to hold then too.
         made = plan("Ran.md", type="create_file", content="<%* tR+=6*7 %>")
@@ -574,8 +581,7 @@ def borrow(port: int) -> list[str]:
         if "templater-obsidian" not in on:
             load.evaluate("app.plugins.disablePluginAndSave('templater-obsidian').then(()=>true)")
         for feature in ("changes", "templates", "search"):
-            if feature not in features:
-                load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',false).then(()=>true)")
+            load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',{json.dumps(feature in features)}).then(()=>true)")
         load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(writer['role'])}).then(()=>true)")
     return failed
 

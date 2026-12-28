@@ -2874,7 +2874,7 @@
   },
   {
     "name": "find_daily_note",
-    "description": "Where the daily note is, for today or another day, and whether it exists. Never guess its path. It creates nothing. If exists is false and you should write to it, create it at that path: with create_from_template and template_path if there is one, otherwise with create_file. If the template cannot be used, read it and fill it in yourself.",
+    "description": "Where the daily note is, for today or another day, and whether it exists. Never guess its path. It creates nothing. If exists is false and you should write to it, create it at that path with create_file. If there is a template_path, read that template and write its text filled in. Try create_from_template with template_path first.",
     "inputSchema": {
       "type": "object",
       "properties": {

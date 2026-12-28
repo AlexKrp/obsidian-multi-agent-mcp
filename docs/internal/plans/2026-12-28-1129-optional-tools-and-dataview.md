@@ -3,8 +3,8 @@
 Goal: a vault that does not use Templater or Dataview pays nothing for them in the MCP tool list, and a vault that uses Dataview can let
 agents query its fields and tasks.
 
-**Status: planned, nothing built.** Two parts, two pull requests. Part 1 is useful alone. Part 2 needs part 1, an answer to
-[question 1](#open-questions), and the trial D-1. What Dataview is and does: [research](../research/2026-12-28-0951-dataview.md).
+**Status: part 1 is built, part 2 is not.** Two parts, two pull requests. Part 1 is useful alone. Part 2 needs part 1 and an answer to
+[question 1](#open-questions). The trial D-1 is done. What Dataview is and does: [research](../research/2026-12-28-0951-dataview.md).
 
 ## Decided with the user on 2026-12-28
 
@@ -71,18 +71,33 @@ old cases, list them as exceptions in the test and note them in `known-issues.md
 
 | Task | What | Checked by | State |
 | --- | --- | --- | --- |
-| O-1 | Registry field, `buildTools`, the endpoint | The tests above, `task contract:check` | open |
-| O-2 | The settings sentence | Unit test, and a look at the row in the isolated Obsidian | open |
-| O-3 | Regenerate: `task api:spec`, `task architecture:spec` | `api/mcp-tools.json` changes only in the text of `find_daily_note`. `openapi.json` does not change | open |
-| O-4 | Real Obsidian: `borrow()` in `scripts/e2e-check.py` lists the tools before and after it switches templates on | `task e2e:check` with Templater installed | open |
-| O-5 | Agents: `task e2e:eval -- --agents 3`, before and after | No task goes wrong that went right before | open |
-| O-6 | Docs, see [below](#docs) | `task docs:check`, `task verify`, `task check` | open |
+| O-1 | Registry field, `buildTools`, the endpoint | The tests above, `task contract:check` | done: 19,238 bytes without templates, 19,957 with them |
+| O-2 | The settings sentence | Unit test, and a look at the row in the isolated Obsidian | done |
+| O-3 | Regenerate: `task api:spec`, `task architecture:spec` | `api/mcp-tools.json` changes only in the text of `find_daily_note`. `openapi.json` does not change | done |
+| O-4 | Real Obsidian: `borrow()` in `scripts/e2e-check.py` lists the tools before and after it switches templates on | `task e2e:check` with Templater installed | done: 197 checks in Obsidian 1.16.2 |
+| O-5 | Agents: `task e2e:eval -- --agents 3`, before and after | No task goes wrong that went right before | done: 24 of 24 before and after. A daily note from a template, which those tasks do not cover: 3 of 3 with the switch off, and 3 of 3 with it on |
+| O-6 | Docs, see [below](#docs) | `task docs:check`, `task verify`, `task check` | done |
 
 ## Part 2 — `query_dataview`
 
 Branch `feat/dataview-queries`, from `main` after part 1 is merged.
 
 **This part assumes shape A of the research: the agent sends a Dataview query.** That was the recommendation. The user has not confirmed it.
+
+### What the trial changed
+
+D-1 ran on 2026-12-28 in Dataview 0.5.68: [results](../research/2026-12-28-1308-dataview-trial.md). Where it differs from the text below, this table counts.
+
+| Below | Now |
+| --- | --- |
+| `FROM` is open | **Required.** Whole-vault queries stopped Obsidian for up to 441 ms, on 2,000 notes with 10,000 tasks. On a tenth it was 8 to 69 ms, and 139 ms once in 120 runs |
+| `LIMIT` | It proves that there is more, but saves no time. `FROM` can still name the whole vault, so it makes a freeze rarer, not impossible |
+| The limit for the wait | 220 ms, then answer with `behind` and the warning. Only notes of about 1 MB, or with thousands of tasks, take longer |
+| `index.pages.get(path)?.mtime` | It is a date object: compare `mtime.toMillis()` |
+| A parse error has a line and column | Not when the query just ends. Then, and when the place is our own `LIMIT` line, say that the query is not finished |
+| `task` is the Markdown line | Only its first line, `${symbol} [${status}] ${text}`. Unusual spaces around the box do not match, and neither does a line that is there twice: say so in the schema |
+| A task's own fields | A task without `due` shows the `due` of its note. The tool text has to say it |
+| `csv(` | Sends a request only for an address that ends in `.csv`, and reads only `.csv` files, hidden ones too. It stays refused |
 
 ### Facts it rests on
 
@@ -211,7 +226,7 @@ Write the results in a new research note. **Do not go on if they contradict this
 | Task | What | Checked by | State |
 | --- | --- | --- | --- |
 | D-0 | The user's answer to question 1 | | open |
-| D-1 | The trial, and its research note | The table above | open |
+| D-1 | The trial, and its research note | The table above | done |
 | D-2 | Schema, route, and generated files, with a port that is not there yet | `task contract:check`, nothing broken in `v1` | open |
 | D-3 | `obsidian-dataview.ts` and `fakeDataview` | Unit tests | open |
 | D-4 | `core/search/dataview.ts`: refusals, `LIMIT`, the wait | Contract tests | open |
