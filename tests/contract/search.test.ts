@@ -98,6 +98,7 @@ function appOver(
 		matcher: createFallbackMatcher(),
 		textCache: noResultCache<ScannedResult<TextSearchItem>>(),
 		metadataCache: noResultCache<ScannedResult<MetadataSearchItem>>(),
+		pause: async () => undefined,
 		admit: async () => overrides.admit?.() ?? permissiveAdmission(),
 	};
 

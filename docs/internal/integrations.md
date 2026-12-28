@@ -35,7 +35,7 @@ than silently receiving degraded results.
 | --- | --- | --- |
 | Smart Connections | `search` | Semantic search and related notes. Built |
 | Templater | `templates` | `create_from_template`. Built, see [security.md](security.md#templates-are-programs) |
-| Dataview | `dataview` | Dataview queries. Not built |
+| Dataview | `dataview` | `query_dataview`. Built, see [search.md](search.md#dataview-queries), and for users the [guide](../guide/dataview.md) |
 
 Weekly, monthly, and yearly notes are not planned. Daily notes need no third-party plugin: `GET /v1/daily-note` reads the settings of Obsidian's own Daily notes
 plugin. Those are not in its public API, so only `src/integrations/obsidian-app.ts` touches them, and

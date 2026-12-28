@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { breakingToolChanges, renderMcpTools } from '../../src/contract/mcp-tools.js';
 import { MAX_CHANGE_BODY_BYTES, MAX_REQUEST_BODY_BYTES } from '../../src/core/limits.js';
+import { ApiError } from '../../src/errors.js';
 import { FEATURE_IDS, type FeatureId } from '../../src/toggles.js';
+import { defaultSearchRuntime } from './fixtures.js';
 import { MCP_URL, PLAN_A, setUp, type Envelope } from '../support/mcp-harness.js';
 
 const WRITER_TOOLS = ['change_note', 'plan_changes', 'apply_changes', 'undo_changes'];
@@ -254,13 +256,13 @@ describe('the tools a role sees', () => {
 		expect((await call('read_note', { path: 'Beta.md', max_response_bytes: most + 1 })).ok).toBe(false);
 	});
 
-	it('costs an agent under 20 KB', async () => {
+	it('costs an agent under 20 KB, and under 22 KB with every optional feature', async () => {
 		const sizeOf = (tools: readonly { name: string; description?: string | undefined; inputSchema: unknown }[]) =>
 			JSON.stringify(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))).length;
 		// The harness has no optional feature on, and the committed contract has them all.
 		const { tools } = await (await setUp()).connect();
 		expect(sizeOf(tools)).toBeLessThan(20_000);
-		expect(sizeOf(JSON.parse(renderMcpTools()) as typeof tools)).toBeLessThan(20_000);
+		expect(sizeOf(JSON.parse(renderMcpTools()) as typeof tools)).toBeLessThan(22_000);
 	});
 });
 
@@ -273,6 +275,13 @@ describe('the tools of optional features', () => {
 			JSON.stringify((await (await setUp({ rest: true, mcp: true }, features)).connect()).tools);
 		expect(await listed(WITHOUT)).not.toMatch(/create_from_template|CreateFromTemplate/);
 		expect(await listed(WITH)).toContain('create_from_template');
+	});
+
+	it('list the Dataview tool only while its feature is on', async () => {
+		const names = async (features: readonly FeatureId[]) =>
+			(await (await setUp({ rest: true, mcp: true }, features)).connect()).tools.map(({ name }) => name);
+		expect(await names(WITHOUT)).not.toContain('query_dataview');
+		expect((await names(WITH)).filter((name) => name === 'query_dataview')).toHaveLength(1);
 	});
 
 	it('follow a switch while a client is connected, which the call answers by name', async () => {
@@ -332,6 +341,20 @@ describe('a call that is repeated', () => {
 		const ask = async (session: string) => warned(await call('read_note', { session, path: 'None.md' }));
 		expect([await ask(one), await ask(two), await ask(one), await ask(two), await ask(one)]).toEqual([false, false, false, false, true]);
 	});
+
+	it('is noticed when the refusal names another waiting time each time', async () => {
+		let wait = 0;
+		const admit = () => {
+			wait += 7;
+			return Promise.reject(new ApiError('RATE_LIMITED', 'Later.', { retryable: true, recovery: { action: 'retry_after_delay', parameters: { retry_after_ms: wait } } }));
+		};
+		const { connect } = await setUp(undefined, undefined, undefined, undefined, { search: { ...defaultSearchRuntime(), admit } });
+		const { call, open } = await connect();
+		const session = await open();
+		const ask = async () => warned(await call('read_note', { session, path: 'Beta.md' }));
+		expect([await ask(), await ask(), await ask()]).toEqual([false, false, true]);
+		expect(wait).toBe(21);
+	});
 });
 
 describe('the same call over REST and MCP', () => {
@@ -360,6 +383,7 @@ describe('the same call over REST and MCP', () => {
 		['read_workspace', {}, '/v1/workspace', 'GET'],
 		['open_note', { path: 'Beta.md' }, '/v1/workspace/open', 'POST'],
 		['search_semantic', { query: 'x' }, '/v1/search/semantic', 'POST'],
+		['query_dataview', { query: 'TASK FROM #x' }, '/v1/search/dataview', 'POST'],
 		['plan_changes', { path: 'Beta.md', expected_revision: 'old', operation: { type: 'delete_file' } }, '/v1/changes/plan', 'POST'],
 		['apply_changes', { change_id: 'chg_none', idempotency_key: 'k' }, '/v1/changes/apply', 'POST'],
 		['undo_changes', { change_id: 'chg_none', idempotency_key: 'k' }, '/v1/changes/undo', 'POST'],

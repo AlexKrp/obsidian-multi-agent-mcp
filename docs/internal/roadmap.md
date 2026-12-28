@@ -182,7 +182,7 @@ told which tools to use. Passed 2026-12-25.
   `mtime + size + hash`
 - Background, incremental, cancellable, resumable index build with job status, in a child
   process if the load tests show it is needed
-- Dataview behind its toggle
+- Dataview behind its toggle. Built early, in the [plan](plans/2026-12-28-1129-optional-tools-and-dataview.md)
 - The `prepare` seam, so an external rules layer can be applied under a
   precondition and journalled
 - Each integration as a typed adapter in `src/integrations/`

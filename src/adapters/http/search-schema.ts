@@ -228,6 +228,27 @@ export const semanticMetaSchema = contentMetaSchema.extend({
 	scan: scanBlockSchema,
 });
 
+/** Dataview reads notes on its own, so an answer says how many of them it has not caught up with. */
+export const dataviewMetaSchema = contentMetaSchema.extend({
+	search: z
+		.object({
+			requested_mode: z.literal('dataview'),
+			used_mode: z.literal('dataview'),
+			provider: z.literal('dataview'),
+			index_revision: z.string().openapi({ description: "Dataview's own number for its index. It goes up when a note is read again." }),
+			degraded: z.literal(false),
+		})
+		.openapi('DataviewProvenance'),
+	index: z
+		.object({
+			notes: z.number().int().nonnegative().openapi({ description: 'Notes in the vault.' }),
+			behind: z.number().int().nonnegative().openapi({
+				description: 'Notes whose newest text Dataview has not read yet. What the answer says about them can be old.',
+			}),
+		})
+		.openapi('DataviewIndex'),
+});
+
 export const searchMetaSchema = contentMetaSchema.extend({
 	search: searchBlockSchema,
 	scan: scanBlockSchema,

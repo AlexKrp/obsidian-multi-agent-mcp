@@ -60,6 +60,7 @@ import { askUser, questionOf } from './integrations/ask-user.js';
 import { createApiLog } from './integrations/api-log.js';
 import { historyFolder, openChangeStore } from './integrations/change-store.js';
 import { createObsidianAppPort } from './integrations/obsidian-app.js';
+import { createDataviewPort } from './integrations/obsidian-dataview.js';
 import { createSmartConnectionsPort } from './integrations/obsidian-smart-connections.js';
 import { createTemplaterPort } from './integrations/obsidian-templater.js';
 import { createObsidianDependencyProbe } from './integrations/dependencies-obsidian.js';
@@ -464,7 +465,12 @@ export default class MultiAgentMcpPlugin extends Plugin {
 	 * `unknown` would need a cast at every read, and a cast is where a schema stops being enforced.
 	 */
 	private searchRuntime(): SearchRuntime {
+		const pause = async (): Promise<void> =>
+			new Promise((resolve) => {
+				window.setTimeout(resolve, 0);
+			});
 		return {
+			pause,
 			matcher: createFallbackMatcher(),
 			textCache: new LruResultCache<ScannedResult<TextSearchItem>>(),
 			metadataCache: new LruResultCache<ScannedResult<MetadataSearchItem>>(),
@@ -479,13 +485,9 @@ export default class MultiAgentMcpPlugin extends Plugin {
 					expectedCost: request.expectedCost,
 					...(request.deadlineAtMs === null ? {} : { deadlineAtMs: request.deadlineAtMs }),
 					now: request.now,
-					// Waiting for a slot polls in a loop, so it pauses on a timer. The scan's own
-					// pause has no delay and would keep the CPU busy for the whole wait.
 					yieldToEventLoop: () => {
 						waitingSince ??= Date.now();
-						return new Promise<void>((resolve) => {
-							window.setTimeout(resolve, 0);
-						});
+						return pause();
 					},
 				});
 				if (waitingSince !== null) {
@@ -550,6 +552,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 			sessions: this.credentials,
 			...(this.changes === null ? {} : { changes: this.changes }),
 			semantic: createSmartConnectionsPort(this.app),
+			dataview: createDataviewPort(this.app),
 			obsidian: createObsidianAppPort(this.app, (date, pattern) => {
 				// Obsidian's types describe `moment` as a module, which TypeScript 6 and later do not let us call. It is the function.
 				const callMoment = moment as unknown as typeof moment.default;
