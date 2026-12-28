@@ -34,6 +34,7 @@ export async function setUp(
 	features: readonly FeatureId[] = ['context', 'changes', 'delete'],
 	as: RoleCredential['role'] = 'writer',
 	files: readonly MockFileFixture[] = [{ path: 'Plan A.md', content: PLAN_A }, { path: 'Beta.md', content: '# Beta' }],
+	more: Partial<AppServices> = {},
 ) {
 	let saved: readonly RoleCredential[] = [];
 	const changes = await openChanges({ files });
@@ -62,6 +63,7 @@ export async function setUp(
 		auth: store,
 		sessions: store,
 		features: { enabled: () => features, dependencies: () => createObsidianDependencyProbe(changes.mock as unknown as App).status() },
+		...more,
 	};
 	const mcp = createMcpEndpoint(services, store);
 	const rest = createApp(services);

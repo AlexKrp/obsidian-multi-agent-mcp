@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { breakingToolChanges, renderMcpTools } from '../../src/contract/mcp-tools.js';
 import { MAX_CHANGE_BODY_BYTES, MAX_REQUEST_BODY_BYTES } from '../../src/core/limits.js';
+import { ApiError } from '../../src/errors.js';
 import { FEATURE_IDS, type FeatureId } from '../../src/toggles.js';
+import { defaultSearchRuntime } from './fixtures.js';
 import { MCP_URL, PLAN_A, setUp, type Envelope } from '../support/mcp-harness.js';
 
 const WRITER_TOOLS = ['change_note', 'plan_changes', 'apply_changes', 'undo_changes'];
@@ -338,6 +340,20 @@ describe('a call that is repeated', () => {
 		const [one, two] = [await open(), await open()];
 		const ask = async (session: string) => warned(await call('read_note', { session, path: 'None.md' }));
 		expect([await ask(one), await ask(two), await ask(one), await ask(two), await ask(one)]).toEqual([false, false, false, false, true]);
+	});
+
+	it('is noticed when the refusal names another waiting time each time', async () => {
+		let wait = 0;
+		const admit = () => {
+			wait += 7;
+			return Promise.reject(new ApiError('RATE_LIMITED', 'Later.', { retryable: true, recovery: { action: 'retry_after_delay', parameters: { retry_after_ms: wait } } }));
+		};
+		const { connect } = await setUp(undefined, undefined, undefined, undefined, { search: { ...defaultSearchRuntime(), admit } });
+		const { call, open } = await connect();
+		const session = await open();
+		const ask = async () => warned(await call('read_note', { session, path: 'Beta.md' }));
+		expect([await ask(), await ask(), await ask()]).toEqual([false, false, true]);
+		expect(wait).toBe(21);
 	});
 });
 

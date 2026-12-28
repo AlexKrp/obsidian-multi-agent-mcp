@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 12
     },
-    "internal_edges": 435,
+    "internal_edges": 437,
     "known_cycles": 2,
     "over_size_threshold": 19
   },
@@ -364,8 +364,8 @@
     {
       "path": "src/adapters/http/routes/dataview.ts",
       "layer": "adapters",
-      "code_lines": 134,
-      "total_lines": 144,
+      "code_lines": 152,
+      "total_lines": 164,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -380,6 +380,7 @@
         "src/core/auth/scopes.ts",
         "src/core/budget.ts",
         "src/core/envelope.ts",
+        "src/core/limits.ts",
         "src/core/search/dataview.ts",
         "src/core/search/scan.ts",
         "src/errors.ts"
@@ -574,8 +575,8 @@
     {
       "path": "src/adapters/http/routes/search-runtime.ts",
       "layer": "adapters",
-      "code_lines": 84,
-      "total_lines": 194,
+      "code_lines": 85,
+      "total_lines": 196,
       "external_imports": [],
       "internal_imports": [
         "src/core/ratelimit.ts",
@@ -1272,6 +1273,7 @@
         "src/adapters/http/routes/audit.ts",
         "src/adapters/http/routes/capabilities.ts",
         "src/adapters/http/routes/changes.ts",
+        "src/adapters/http/routes/dataview.ts",
         "src/adapters/http/routes/note-read.ts",
         "src/adapters/mcp/endpoint.ts",
         "src/adapters/mcp/tools.ts",
@@ -1312,6 +1314,7 @@
         "src/adapters/mcp/endpoint.ts",
         "src/core/context/service.ts",
         "src/core/runtime.ts",
+        "src/core/search/dataview.ts",
         "src/core/search/scan.ts",
         "src/core/search/text.ts"
       ]
@@ -1349,11 +1352,12 @@
     {
       "path": "src/core/search/dataview.ts",
       "layer": "core",
-      "code_lines": 88,
-      "total_lines": 109,
+      "code_lines": 132,
+      "total_lines": 172,
       "external_imports": [],
       "internal_imports": [
         "src/core/features/gate.ts",
+        "src/core/ratelimit.ts",
         "src/core/vault/ports.ts",
         "src/errors.ts"
       ],
@@ -1879,8 +1883,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 402,
-      "total_lines": 684,
+      "code_lines": 405,
+      "total_lines": 685,
       "external_imports": [
         "@hono/node-server",
         "node:path",

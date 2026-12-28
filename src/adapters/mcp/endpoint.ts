@@ -112,7 +112,7 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 
 	const remembered = new Map<string, Map<string, { readonly answer: string; readonly times: number }>>();
 
-	/** How many times in a row this session got this same answer to this same call. */
+	/** How many times in a row this session got this same answer to this same call. A refusal counts by its code, because a waiting time in it changes. */
 	const timesAnswered = (session: string, call: unknown, answer: unknown): number => {
 		if (!remembered.has(session)) {
 			for (const id of remembered.keys()) {
@@ -186,7 +186,7 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 				if (opens) {
 					envelope.meta.warnings.push(`Your session is ${String(session)}. Pass it as "session" on every later call.`);
 				}
-				const times = typeof session === 'string' ? timesAnswered(session, [tool.path, rest], [envelope.data, envelope.error]) : 1;
+				const times = typeof session === 'string' ? timesAnswered(session, [tool.path, rest], envelope.error?.code ?? envelope.data) : 1;
 				if (times >= REPEATS_BEFORE_WARNING) {
 					envelope.meta.warnings.push(
 						`You have asked exactly this ${String(times)} times and the answer is the same. Use it, ask something else, or stop and report.`,
@@ -288,7 +288,7 @@ function requestFor(
 interface Envelope {
 	readonly ok: boolean;
 	readonly data?: Record<string, unknown>;
-	readonly error?: unknown;
+	readonly error?: { readonly code: string };
 	readonly meta: { readonly warnings: string[] };
 }
 

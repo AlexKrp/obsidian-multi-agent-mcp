@@ -6804,7 +6804,7 @@
             }
           },
           "429": {
-            "description": "The read budget or the concurrency cap refused on arrival. One of: RATE_LIMITED.",
+            "description": "The read budget or the concurrency cap refused on arrival, or its turn did not come within ten seconds. One of: RATE_LIMITED.",
             "content": {
               "application/json": {
                 "schema": {

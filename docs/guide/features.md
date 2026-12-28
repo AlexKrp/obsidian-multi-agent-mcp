@@ -94,6 +94,7 @@ switch is on. Look through your templates before you switch it on. A template wh
 
 The agent asks your [Dataview](https://community.obsidian.md/plugins/dataview) plugin. That way it finds tasks and fields such as
 `Due:: 2026-01-05`, compares and sorts them, and adds them up, without reading every note. Install Dataview, then switch this on.
+[Set it up and try it](dataview.md)
 
 A query never changes a note. To tick a task that it found, the agent also needs **Change notes**.
 

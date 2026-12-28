@@ -31,7 +31,9 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | A plugin that another plugin starts later, without enabling it in Obsidian, counts as missing for semantic search, templates, and Dataview queries | Open, unlikely |
 | Semantic search takes about 0.7 seconds with 580 notes and 21,000 sections, because Smart Connections looks up each section slowly. It works in short slices, so Obsidian stays usable | Open, grows with the vault |
 | Finding a template's questions runs its script once with made-up answers. A script that calls the web or writes by its own means, not through `tp`, does that with them | By design |
-| A Dataview query over many tasks holds Obsidian still while it runs: up to 0.4 seconds for 10,000 tasks. A pattern written to be slow can freeze it | Accepted, see [security.md](security.md#dataview-queries) |
+| A Dataview query over many tasks holds Obsidian still while it runs: about 0.3 to 0.7 seconds for 10,000 tasks. Several queries take turns. A pattern written to be slow can freeze it | Accepted, see [security.md](security.md#dataview-queries) |
+| Dataview gets several times slower when it is switched off and on again in one session. Restarting Obsidian helps | Not ours |
+| `task e2e:check` stopped once in four runs because Obsidian's command line did not answer while the script created a template | Open, cause unknown |
 | Dataview leaves out a row whose calculation fails, and neither it nor the answer says so. The tool text does | Not ours |
 | `create_from_template` cannot use a template whose script writes files, such as one that takes the next number from a list | By design |
 | `find_daily_note` tells a reader too how to create the note, though a reader cannot. A try answers `PERMISSION_DENIED` | Open, harmless |

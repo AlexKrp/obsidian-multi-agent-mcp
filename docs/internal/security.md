@@ -127,7 +127,8 @@ of Dataview that runs JavaScript. The rules:
 - **Functions that take a pattern are refused by name**, and `FROM` is required. Both only prevent mistakes. A name can be put
   together in the query, and `FROM` can name the whole vault.
 - **What stays open: a query can freeze Obsidian** until the user restarts it, if an agent wants that or a note tricked it into it.
-  Dataview cannot be stopped while it runs, so neither the deadline nor the limits help. No note is lost by it. The switch is
+  Dataview cannot be stopped while it runs, so the deadline does not help. Many queries cannot do it: they take turns with rests between
+  them, see [search.md](search.md#dataview-queries). No note is lost by it. The switch is
   off by default, and its text says so. Accepted by the user on 2026-12-28.
 
 ## Path policy

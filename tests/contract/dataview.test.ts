@@ -8,7 +8,7 @@ import { createDataviewPort } from '../../src/integrations/obsidian-dataview.js'
 import type { FeatureId } from '../../src/toggles.js';
 import { createMockApp } from '../mocks/obsidian.js';
 import { dv, fakeDataview, withPlugins } from '../support/plugins.js';
-import { appWithMockVault, portsOver, readFailure, readSuccess } from './fixtures.js';
+import { appWithMockVault, defaultSearchRuntime, portsOver, readFailure, readSuccess } from './fixtures.js';
 
 const FILES = ['A.md', 'B.md', 'C.md'].map((path) => ({ path, mtime: 5 }));
 const TASKS = { value: { type: 'task', values: ['one', 'two', 'three'].map((text, at) => dv.task(FILES[at]?.path ?? '', text)) } };
@@ -18,15 +18,32 @@ interface Table {
 	readonly rows: readonly (readonly unknown[])[];
 }
 
-function setUp(options: { answer?: Parameters<typeof fakeDataview>[1]; features?: readonly FeatureId[]; installed?: boolean; onYield?: (turn: number) => void } = {}) {
-	const mock = createMockApp({ files: FILES });
-	const fake = fakeDataview(FILES, options.answer ?? TASKS);
+function setUp(options: { answer?: Parameters<typeof fakeDataview>[1]; features?: readonly FeatureId[]; installed?: boolean; onYield?: (turn: number) => void; takesMs?: number; files?: typeof FILES } = {}) {
+	const files = options.files ?? FILES;
+	const mock = createMockApp({ files });
+	const fake = fakeDataview(files, options.answer ?? TASKS);
 	withPlugins(mock, { dataview: fake.plugin });
 	let [now, turns] = [1_000, 0];
+	const { api } = fake.plugin;
+	const ask = api.query.bind(api);
+	const runs: (readonly [number, number])[] = [];
+	api.query = async (...args) => {
+		const from = now;
+		now += options.takesMs ?? 0;
+		runs.push([from, now]);
+		return ask(...args);
+	};
 	const { app } = appWithMockVault({}, {
 		vault: portsOver(mock),
 		dataview: createDataviewPort(mock as unknown as App),
 		environment: { now: () => now, newRequestId: () => 'req' },
+		search: {
+			...defaultSearchRuntime(),
+			pause: async () => {
+				now += 10;
+				await Promise.resolve();
+			},
+		},
 		yieldToEventLoop: async () => {
 			now += 10;
 			turns += 1;
@@ -39,7 +56,10 @@ function setUp(options: { answer?: Parameters<typeof fakeDataview>[1]; features?
 	});
 	const query = async (text: string, more: object = {}): Promise<Response> =>
 		app.request('/v1/search/dataview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: text, ...more }) });
-	return { ...fake, query, turns: () => turns };
+	const pass = (ms: number): void => {
+		now += ms;
+	};
+	return { ...fake, query, pass, ran: () => runs, turns: () => turns };
 }
 
 describe('POST /v1/search/dataview', () => {
@@ -145,13 +165,86 @@ describe("Dataview's first pass over the vault", () => {
 	});
 
 	it('does not block for ever on a note that Dataview never reads', async () => {
-		const { query, index } = setUp();
+		const { query, index, pass } = setUp();
 		index.initialized = false;
 		index.pages.delete('B.md');
 		await readFailure(await query('TASK FROM #a'), 503, 'INTEGRATION_UNAVAILABLE');
+		await readFailure(await query('TASK FROM #a'), 503, 'INTEGRATION_UNAVAILABLE');
+		pass(5_000);
 		const { data, meta } = await readSuccess<Table>(await query('TASK FROM #a'));
 		expect(data.rows).toHaveLength(3);
 		expect(meta).toMatchObject({ warnings: [expect.stringContaining('1 of 3 notes')], index: { behind: 1 } });
+	});
+});
+
+describe('what keeps an agent from going in circles', () => {
+	it('never answers one agent early because another has just seen the same notes missing', async () => {
+		const { query, index, asked } = setUp();
+		index.initialized = false;
+		index.pages.clear();
+		const answers = await Promise.all(['LIST FROM #a', 'LIST FROM #b', 'LIST FROM #c'].map(async (text) => query(text)));
+		for (const answer of answers) {
+			const { error } = await readFailure(answer, 503, 'INTEGRATION_UNAVAILABLE');
+			expect(error.recovery).toEqual({ action: 'retry_after_delay', parameters: { retry_after_ms: 2_000 } });
+		}
+		expect(asked).toEqual([]);
+	});
+
+	it('does not wait for more notes than it can, which would only slow Dataview down', async () => {
+		const files = Array.from({ length: 51 }, (_, at) => ({ path: `N${String(at)}.md`, mtime: 5 }));
+		const { query, index, turns } = setUp({ files });
+		index.pages.clear();
+		expect((await readSuccess<Table>(await query('LIST FROM #a'))).meta).toMatchObject({ index: { behind: 51 } });
+		index.initialized = false;
+		await readFailure(await query('LIST FROM #a'), 503, 'INTEGRATION_UNAVAILABLE');
+		expect(turns()).toBe(0);
+	});
+
+	it('runs one query at a time, and leaves Obsidian as long a rest as each one took', async () => {
+		const { query, ran } = setUp({ takesMs: 400 });
+		await Promise.all(['a', 'b', 'c'].map(async (tag) => readSuccess(await query(`LIST FROM #${tag}`))));
+		const rests = ran().slice(1).map(([from], at) => from - (ran()[at]?.[1] ?? 0));
+		expect(rests).toHaveLength(2);
+		for (const rest of rests) {
+			expect(rest).toBeGreaterThanOrEqual(400);
+			expect(rest).toBeLessThan(800);
+		}
+	});
+
+	it('rests after a query that failed too, and never longer than five seconds', async () => {
+		const { query, ran } = setUp({ takesMs: 3_600_000, answer: { error: "Unrecognized query operation 'x'" } });
+		await readFailure(await query('LIST FROM #a'), 400, 'INVALID_ARGUMENT');
+		await readFailure(await query('LIST FROM #a'), 400, 'INVALID_ARGUMENT');
+		const [first, second] = ran();
+		expect((second?.[0] ?? 0) - (first?.[1] ?? 0)).toBe(5_000);
+	});
+
+	it('refuses a query whose turn does not come within ten seconds, and serves the next', async () => {
+		const { query } = setUp({ takesMs: 4_000 });
+		const answers = await Promise.all(['a', 'b', 'c', 'd'].map(async (tag) => query(`LIST FROM #${tag}`)));
+		const codes = answers.map(({ status }) => status);
+		expect(codes).toContain(429);
+		expect(codes.filter((code) => code === 200).length).toBeGreaterThan(1);
+		await readSuccess(await query('LIST FROM #a'));
+	});
+
+	it.each([
+		[1_000, 'Raise max_response_bytes, or ask'],
+		[49_000, 'No limit is large enough. Ask'],
+	])('says what to do when not even one row fits: %i', async (limit, advice) => {
+		const values = [['A.md', 'x'.repeat(limit === 1_000 ? 3_000 : 60_000)]];
+		const { query } = setUp({ answer: { value: { type: 'table', headers: ['File', 'v'], idMeaning: { type: 'path' }, values } } });
+		const { data, meta } = await readSuccess<Table>(await query('TABLE v FROM #a', { max_response_bytes: limit }));
+		expect(data.rows).toEqual([]);
+		expect(meta).toMatchObject({ truncated: true, warnings: [expect.stringContaining(advice)] });
+	});
+
+	it('names what is not in the vault only when there are no rows', async () => {
+		const { query } = setUp({ answer: { value: { type: 'task', values: [] } } });
+		const warned = async (text: string) => (await readSuccess<Table>(await query(text))).meta['warnings'];
+		expect(await warned('TASK FROM "Nowhere" OR "A" OR "B.md" OR "" WHERE text = "from x"')).toEqual([expect.stringMatching(/^No note is named "Nowhere" or/)]);
+		expect(await warned('TASK FROM #a')).toEqual([]);
+		expect((await readSuccess<Table>(await setUp().query('TASK FROM "Nowhere"'))).meta['warnings']).toEqual([]);
 	});
 });
 

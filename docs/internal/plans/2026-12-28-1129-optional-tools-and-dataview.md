@@ -93,6 +93,8 @@ Where this table differs from the text below, it counts, also over the next one.
 | `index.initialized` is not true: refuse | Refused only while notes are missing **and** still arriving. One failed read in Dataview's first pass, such as a note that changes meanwhile, leaves the flag false until a restart. It happened in D-7, with every note in the index. Dataview itself answers then |
 | Refused functions: the regular expression ones | `split` too. It takes a pattern |
 | `FROM` anywhere | Only before the other lines. Dataview refuses it later, after it has gone through the whole vault once |
+| A second query just runs | Queries take turns, with a rest after each, and wait up to 10 seconds. From the [audit](../research/2026-12-28-1503-dataview-agent-safety-audit.md), with six more fixes |
+| "Stuck" when a second query sees the same notes missing | Only after 5 seconds. With several agents that query was a moment ago |
 | Only the first line of a task | The lines below it are in a column `more`, which is there only when a returned task has some, and are cut at 200 characters with a `…`. Without it a due date on the second line was lost without notice, and an agent missed an overdue task |
 | A task or list item inside a table | Its text, cut in the same way. As an object, `TABLE file.tasks` would send every field of every task |
 | The name of the first row left out | Cut at 300 characters, because a group can be named by a paragraph |

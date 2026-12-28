@@ -144,6 +144,7 @@ Status values:
 | Seeing and opening notes on screen | Behind the `workspace` switch, off by default | What a person is looking at is private in a way shared notes are not, and opening one moves their typing |
 | Semantic search and related notes | One tool, `search_semantic` | Both answer "what is close to this", with the same result |
 | Dataview queries | The agent writes the query, in one tool, `query_dataview`. Decided on 2026-12-28 | Everything Dataview can do, models know the language, and the least code. The price is that a query can freeze Obsidian; see [security.md](security.md#dataview-queries). Filling in fields instead would have closed that, but without totals and calculations |
+| Too many Dataview queries | They wait on our side, in turn, up to 10 seconds, instead of being refused | Refused agents asked again at once: 34 to 45 calls for a question that takes 8 to 13. See the [audit](research/2026-12-28-1503-dataview-agent-safety-audit.md) |
 | Templates | An operation of `change_note` and `plan_changes`, not a tool | `plan_changes` shows the result before anything is written, and undo works |
 | Scopes for the new routes | Existing ones | A credential keeps the scopes it was made with, so a new scope would lock out every existing one |
 | `read_revision` and `query_audit` as MCP tools | No | `read_note` and `apply_changes` return the revision, and an agent has the `change_id` from its own apply. Reopen the second if agents lose ids |

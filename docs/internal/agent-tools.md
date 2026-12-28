@@ -65,6 +65,7 @@ A limit in the text comes from the constant that enforces it, so it cannot go st
 
 **A repeated call is answered, with a warning.** The third time in a row that a session gets the same answer to the same
 call, `meta.warnings` says so. It is never refused: waiting for a change is a good reason to ask again.
+A refusal is compared by its code, because the waiting time in it changes.
 
 ## Authentication
 

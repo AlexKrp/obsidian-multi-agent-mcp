@@ -57,10 +57,14 @@ comparisons, sorting, and totals. Tested with Dataview 0.5.68.
   stays open, is in [security.md](security.md#dataview-queries).
 - **It sees what was just written.** Dataview reads a changed note a few milliseconds later, so a query first waits for it, at most
   220 ms. After that it answers, with the number of notes in `meta.index.behind` and a warning. Only very long notes take that long, and
-  a query does not wait for the same change twice.
+  a query does not wait for the same change twice, or at all when more than 50 notes are missing.
 - **While Dataview reads the vault for the first time**, the answer is `INTEGRATION_UNAVAILABLE`, marked retryable. Its own flag for that,
   `index.initialized`, stays false until a restart when one single read failed, such as a note that a sync changed meanwhile. So the flag
-  alone refuses nothing: if no more notes arrive between two queries, the second is answered, with the warning.
+  alone refuses nothing: once the same notes have been missing for 5 seconds, a query is answered, with the warning.
+- **One query at a time, the agents in turn, then a rest as long as the query took.** So Obsidian is free half of the time, however many ask.
+  A query waits up to 10 seconds for its turn, without a slot of the other searches, and then answers `RATE_LIMITED`. It waits
+  because an agent cannot: see the [audit](research/2026-12-28-1503-dataview-agent-safety-audit.md).
+- **It says why there are no rows**, if it can: a name after `FROM` that no note or folder has, or a first row that is larger than the answer may be.
 - **There are no pages.** With more rows than `max_results`, at most 200, or more than fits, the answer stops there, `truncated` is
   true, and `omitted` names the first row left out.
 - **Dataview does not say everything.** A row whose calculation fails is left out, and Dataview does not count those. A missing field is

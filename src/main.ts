@@ -465,7 +465,12 @@ export default class MultiAgentMcpPlugin extends Plugin {
 	 * `unknown` would need a cast at every read, and a cast is where a schema stops being enforced.
 	 */
 	private searchRuntime(): SearchRuntime {
+		const pause = async (): Promise<void> =>
+			new Promise((resolve) => {
+				window.setTimeout(resolve, 0);
+			});
 		return {
+			pause,
 			matcher: createFallbackMatcher(),
 			textCache: new LruResultCache<ScannedResult<TextSearchItem>>(),
 			metadataCache: new LruResultCache<ScannedResult<MetadataSearchItem>>(),
@@ -480,13 +485,9 @@ export default class MultiAgentMcpPlugin extends Plugin {
 					expectedCost: request.expectedCost,
 					...(request.deadlineAtMs === null ? {} : { deadlineAtMs: request.deadlineAtMs }),
 					now: request.now,
-					// Waiting for a slot polls in a loop, so it pauses on a timer. The scan's own
-					// pause has no delay and would keep the CPU busy for the whole wait.
 					yieldToEventLoop: () => {
 						waitingSince ??= Date.now();
-						return new Promise<void>((resolve) => {
-							window.setTimeout(resolve, 0);
-						});
+						return pause();
 					},
 				});
 				if (waitingSince !== null) {
