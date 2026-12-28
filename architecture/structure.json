@@ -1219,8 +1219,8 @@
     {
       "path": "src/core/limits.ts",
       "layer": "core",
-      "code_lines": 71,
-      "total_lines": 237,
+      "code_lines": 65,
+      "total_lines": 231,
       "external_imports": [],
       "internal_imports": [],
       "importers": [
@@ -1257,7 +1257,7 @@
     {
       "path": "src/core/ratelimit.ts",
       "layer": "core",
-      "code_lines": 611,
+      "code_lines": 609,
       "total_lines": 1052,
       "external_imports": [],
       "internal_imports": [

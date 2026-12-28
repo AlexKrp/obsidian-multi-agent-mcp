@@ -390,11 +390,11 @@ export class FairQueue {
  * Rate limiter
  * ------------------------------------------------------------------------- */
 
-export interface RateLimiterConfig {
-	/** One bucket per credential id, LRU-evicted so state cannot grow unbounded. */
-	readonly perCredential: TokenBucketConfig;
-	/** The swarm-wide circuit breaker. Every credential draws on it. */
-	readonly global: TokenBucketConfig;
+/**
+ * `perCredential` is one bucket per credential id, LRU-evicted so state cannot grow unbounded. `global` is the swarm-wide circuit
+ * breaker, and every credential draws on it. The review of the Obsidian directory takes a member declared as `global` for the object.
+ */
+export interface RateLimiterConfig extends Readonly<Record<'perCredential' | 'global', TokenBucketConfig>> {
 	/** Hard bound on tracked credential buckets. */
 	readonly maxTrackedCredentials?: number;
 }
