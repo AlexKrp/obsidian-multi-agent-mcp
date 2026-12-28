@@ -53,10 +53,7 @@ export interface TokenBucketLimits {
  * safe direction, and charging accurately to save a fraction of a disk-avoiding
  * read would weaken the only control that stops the editor freezing.
  */
-export interface FileReadLimits {
-	readonly per_credential: TokenBucketLimits;
-	readonly global: TokenBucketLimits;
-}
+export type FileReadLimits = Readonly<Record<'per_credential' | 'global', TokenBucketLimits>>;
 
 /**
  * The in-flight scan caps.
@@ -87,10 +84,7 @@ export interface FileReadLimits {
  * Neither document is edited here: the wire shape of `limits` belongs to the
  * capabilities route, and the orchestrator reconciles the prose when it lands.
  */
-export interface ConcurrentScanLimits {
-	readonly per_credential: number;
-	readonly global: number;
-}
+export type ConcurrentScanLimits = Readonly<Record<'per_credential' | 'global', number>>;
 
 /**
  * The request deadline.

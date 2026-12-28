@@ -13,14 +13,14 @@ the score with **Review branch** on the plugin's management page. It scans a bra
 | # | Finding | What it is | What to do | State |
 | --- | --- | --- | --- | --- |
 | S-1 | Imports that are never used, 7 | Real. Five names in four files | Remove them. If only a comment uses a name, write it there as plain code | done |
-| S-2 | No attestation for `main.js` and `styles.css` | Real. Proof that the files were built from this source | `actions/attest` in `release.yml`, pinned, for all three files, with `id-token: write` and `attestations: write` on the release job only | in `release.yml`, runs for the first time with the next release |
+| S-2 | No attestation for `main.js` and `styles.css` | Real. Proof that the files were built from this source | `actions/attest` in `release.yml`, pinned, for all three files, with `id-token: write` and `attestations: write` on the release job only | done with 0.3.2, all three signatures verified |
 | S-3 | `setTimeout` and `clearTimeout` without `window`, 5 | Real, no effect today | Use `window.` in `src/integrations/`, and see that the tests have a `window` there | done |
 | S-4 | A cast to `TFile` in `obsidian-templater.ts` | On purpose: a stand-in for a note that does not exist yet, so `instanceof` has nothing to check | Look for a way without the cast. If there is none, leave it | done: the helper is typed by the object it copies |
 | S-5 | Unsafe call, member, assignment, and return in `main.ts`, 6 | All from the one use of `moment` | #25 changed that line after 0.3.1. Look at a new scan first | done with #25, gone from our own lint |
 | S-6 | `Server` of the MCP library is deprecated | Its replacement wants schemas in its own form. Ours come from the OpenAPI document | Check whether `McpServer` takes ready-made JSON schemas. If not, leave it | done: `McpServer`, with our own handlers on the server inside it |
 | S-7 | `js-yaml` should be replaced | See below | Use Obsidian's own functions (the user, 2026-12-27) | done, #30 |
-| S-8 | `global`, 3 | False alarm: the name of a field, not the global object. In `limits.ts` it is part of the published limits | Leave it there. Rename it in `ratelimit.ts` only if a scan shows that it counts | open |
-| S-9 | Scan again, then release | | **Review branch** on the branch with the fixes, compare with the list below, release, and note the new score here | open |
+| S-8 | `global`, 3 | False alarm: the name of a field, not the global object. In `limits.ts` it is part of the published limits | Leave it there. Rename it in `ratelimit.ts` only if a scan shows that it counts | the three types now name the field as text. The API and the built plugin are the same. To be confirmed by a scan |
+| S-9 | Scan again, then release | | **Review branch** on the branch with the fixes, compare with the list below, release, and note the new score here | 0.3.2 scanned on 2026-12-28, see below. The next scan is for S-8 |
 
 Our own `task lint` shows most of these findings, because it uses the same Obsidian rules. For `src/`, four of the rules are now errors,
 so they cannot come back.
@@ -45,6 +45,17 @@ vault".
 | Clipboard | Only the copy buttons in the settings. They write and never read |
 
 Malware, obfuscation, and network scans say "not available". That is on the directory's side.
+
+## The review of 0.3.2
+
+Four findings are left, as the user pasted them on 2026-12-28:
+
+| Level | Finding | |
+| --- | --- | --- |
+| Warning | `global`, 3 | S-8. Our own lint has a newer version of this rule, which does not report the name of a field |
+| Warning | Direct file system access | Stays, see above |
+| Recommendation | Vault enumeration | Stays, see above |
+| Recommendation | Clipboard access | Stays, see above |
 
 ## The review of 0.3.1, as shown
 
