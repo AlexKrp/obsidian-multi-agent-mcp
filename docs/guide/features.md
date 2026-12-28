@@ -63,9 +63,25 @@ A deleted note goes to the trash that you chose in Obsidian, and you can undo it
 
 ### Templates
 
-The agent creates a note from one of your Templater templates and answers the questions that the template asks.
+The agent creates a note from one of your Templater templates and answers the questions that the template asks. No window opens, so
+you do not have to be there.
+
+![A meeting note that was made from a template with four questions](images/template-note.png)
+
+How it goes:
+
+1. The agent chooses the template. The plugin answers with every question it found, and the choices of each list.
+2. The agent takes the answers from what you said or from your notes, and sends them together.
+3. The note is created, and [you can undo it](undo-and-history.md). If a question depends on an earlier answer, the agent is asked again.
+
+Text questions and pick-lists work (`tp.system.prompt` and `tp.system.suggester`), also when your own scripts ask them. Lists where you
+pick several things (`tp.system.multi_suggester`) and templates that read the clipboard do not.
+
+**To find the questions, the template first runs with made-up answers.** That text is thrown away. But if your own script calls a web
+address or another program directly, it does so with those answers too.
 
 **Templates can run code.** Agents can use only the ones in your templates folder, and cannot change that folder while this
 switch is on. Look through your templates before you switch it on. A template whose script writes other files cannot be used.
 
-> Create a meeting note from my "Meeting" template for tomorrow's call with the printer.
+> Create a meeting note from my "Meeting" template for tomorrow's call with the printer. Ask me if you do not know
+> an answer.

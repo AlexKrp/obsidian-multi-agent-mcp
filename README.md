@@ -1,17 +1,66 @@
 # Multi-Agent MCP
 
-An Obsidian plugin that lets one AI agent, or a team of them, work with your vault, over MCP or HTTP. Agents can look around, search,
-read, and, if you allow it, change notes. Every change is planned first, never overwrites a newer edit it can
-see, and can be undone from the settings tab.
+**Give your AI agents a safe way into your Obsidian vault.** They search and read your notes, fill in your Templater templates by
+themselves, and work as a team without overwriting each other. And you can undo what they change.
 
-It runs inside Obsidian on your computer and listens only there. Nothing works until you switch it on.
+[![Release](https://img.shields.io/github/v/release/AlexKrp/obsidian-multi-agent-mcp)](https://github.com/AlexKrp/obsidian-multi-agent-mcp/releases/latest)
+[![CI](https://github.com/AlexKrp/obsidian-multi-agent-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AlexKrp/obsidian-multi-agent-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/AlexKrp/obsidian-multi-agent-mcp)](LICENSE)
 
-**State:** early. Tested with Obsidian 1.13.4 to 1.16.2 on macOS and with Claude Code. Try it on a copy of your vault first.
-What each version brings is in the [changelog](CHANGELOG.md).
+[**Install**](https://community.obsidian.md/plugins/multi-agent-mcp) · [Quick start](#quick-start) ·
+[User guide](docs/guide/README.md) · [Changelog](CHANGELOG.md)
 
-## Start
+## Why this one
 
-You need Obsidian 1.13 or newer on a computer.
+- **Your templates work without you.** The agent answers what a Templater template asks. No window pops up, and nobody has to click.
+- **Made for a team.** Up to five agents can read and write at once. If a note changed since an agent read it, an edit that could
+  overwrite the change is refused, and the agent reads again.
+- **Undo built in.** The settings show who changed what, and you can take a change back there, as long as the note was not changed again.
+- **You decide what is allowed.** Agents can only read until you allow more. Give each its own credential, and revoke it at any time.
+- **Local and private.** It runs inside Obsidian and listens only on your computer. No account and no telemetry.
+- **Careful with tokens.** Agents can read one section in place of a whole note. Answers have a size limit and say what was left out.
+
+## Templates that fill themselves in
+
+Many Templater templates ask questions: which project, who was there, what was decided. Normally that opens a window and waits for
+you. Here the agent gets the questions and answers them.
+
+You say:
+
+> Create a meeting note from my "Meeting" template for the call with the printer. Kim and Noa were there. We took the recycled
+> paper, 120 g, and the proofs arrive on Friday. Noa sends the files to the printer.
+
+1. **The agent picks the template.** The plugin runs it and returns all its questions at once, with the choices of each list:
+
+   ```json
+   [
+     { "question": "Which project?", "choices": ["Relaunch", "Newsletter", "Office move"] },
+     { "question": "Who was there?" },
+     { "question": "What was decided?" },
+     { "question": "Who sends the files, and to whom?" }
+   ]
+   ```
+
+2. **The agent answers them in one go,** and the note is there, with your properties, links, and layout:
+
+<img src="https://raw.githubusercontent.com/AlexKrp/obsidian-multi-agent-mcp/main/docs/guide/images/template-note.png" width="600" alt="The finished meeting note in Obsidian, with its properties, a link to the project, the decision, and the next step">
+
+Your own template scripts can ask questions too. In a test, five Claude agents started together, and each filled in a template with
+three questions. All five notes were exactly right, each within 4 to 6 seconds.
+
+Needs the [Templater](https://community.obsidian.md/plugins/templater-obsidian) plugin and the "Templates" switch. Templates can run
+code, so [read this first](docs/guide/features.md#templates).
+
+## See what they do, and take it back
+
+<img src="https://raw.githubusercontent.com/AlexKrp/obsidian-multi-agent-mcp/main/docs/guide/images/sessions-and-undo.png" width="700" alt="The plugin's settings, with two live sessions and what each one did, and a recent change with an undo link">
+
+The settings list every agent at work, how much it read and changed, and the recent changes. Click a change to undo it, or the cross to
+end a session. [More about undo and history](docs/guide/undo-and-history.md)
+
+## Quick start
+
+You need Obsidian 1.13 or newer on a computer. The plugin is still young, so try it on a copy of your vault first.
 
 1. Open the [plugin's page](https://community.obsidian.md/plugins/multi-agent-mcp), press **Add to Obsidian**, then install and
    enable it. You can also [install it by hand](docs/guide/getting-started.md#1-install-the-plugin).
@@ -26,6 +75,26 @@ claude --mcp-config /path/to/that-file.json
 
 Then ask something like "What did I write about the relaunch?"
 
+To let an agent write, [switch on changes and create a `writer`](docs/guide/getting-started.md#4-let-it-change-notes).
+
+## What agents can do
+
+**From the start:** read notes, search them, follow links, look through folders, tags, and properties, and find the daily note.
+
+**When you switch it on,** under **Features** in the settings:
+
+| Switch | Lets agents | Try |
+| --- | --- | --- |
+| Change notes | Create, edit, and move notes, with a `writer` or `lead` credential | "Add 'Call the printer' to the tasks in Projects/Relaunch" |
+| Templates | Create notes from your Templater templates, together with "Change notes" | "Create a meeting note from my Meeting template" |
+| Semantic search | Search by meaning and find related notes. Needs the Smart Connections plugin | "Find notes about being tired of meetings, whatever words I used" |
+| Context assembly | Get a note and its links in one answer | "Read Projects/Relaunch with everything around it" |
+| Open notes | See which notes you have open, and open one for you | "Summarize the note that I have open" |
+| Delete notes | Move notes to the trash, together with "Change notes" | "Delete the note Inbox/Old draft" |
+
+**With a team:** one agent can lead, and give each helper its own rights, such as only reading, or changing notes in one folder.
+[Set up a team](docs/guide/teams.md)
+
 ## User guide
 
 - [Get started](docs/guide/getting-started.md), step by step, up to the first change
@@ -35,22 +104,12 @@ Then ask something like "What did I write about the relaunch?"
 - [Undo, history, and logs](docs/guide/undo-and-history.md)
 - [Problems and answers](docs/guide/troubleshooting.md)
 
-## What agents can do
+## How it is tested
 
-With a `reader` credential: read notes, search them, follow links, and look through folders, tags, and properties.
-
-The rest is off until you switch it on, under **Features** in the settings:
-
-| Switch | Lets agents |
-| --- | --- |
-| Context assembly | Get a note and its links in one answer |
-| Open notes | See which notes you have open, and open one for you |
-| Semantic search | Search by meaning and find related notes. Needs the Smart Connections plugin |
-| Change notes | Create, edit, and move notes, with a `writer` or `lead` credential |
-| Delete notes | Move notes to the trash, together with "Change notes" |
-| Templates | Create notes from your Templater templates, together with "Change notes" |
-
-Templates can run code, so [read this first](docs/guide/features.md#templates).
+Before a release, the plugin runs in a real Obsidian, versions 1.13.4 and 1.16.2, with the real Templater and
+Smart Connections and with several clients at once. So far that is on macOS with Claude Code. Other MCP clients that connect over HTTP
+should work, but are not tested, and neither are Windows and Linux.
+[Tell us](https://github.com/AlexKrp/obsidian-multi-agent-mcp/issues/new/choose) how it goes there.
 
 ## Network and files outside the vault
 
