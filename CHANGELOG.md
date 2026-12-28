@@ -13,6 +13,8 @@ Nothing in `v1` was removed or renamed.
 - The warning about a call that is repeated now also comes when each refusal names another waiting time.
 - **With Templates off, agents are not told about templates**, which saves some of their context. After you switch it on or off,
   an agent that is connected sees the change when it connects again.
+- **Recent changes** in the settings now says "created" for a note that an agent made from a template. It said "edited".
+- **README:** a new start page, with an example of an agent that fills in a template.
 
 ## 0.3.2
 
