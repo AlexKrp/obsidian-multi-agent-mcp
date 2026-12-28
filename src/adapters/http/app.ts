@@ -57,13 +57,14 @@ import type { ChangeService } from '../../core/changes/service.js';
 import { ChangeJournal } from '../../core/journal.js';
 import { NO_LOG, type ApiLog } from '../../core/log.js';
 import { nfcNormalise, type PathNormaliser } from '../../core/vault/paths.js';
-import type { AppPort, SemanticPort, VaultPorts } from '../../core/vault/ports.js';
+import type { AppPort, DataviewPort, SemanticPort, VaultPorts } from '../../core/vault/ports.js';
 import { errorResponse, invalidArgumentFromValidation } from './errors.js';
 import { NO_RUNTIME, type RuntimeStatus } from './runtime.js';
 import { registerCapabilities } from './routes/capabilities.js';
 import { registerAudit } from './routes/audit.js';
 import { registerBrowse } from './routes/browse.js';
 import { registerChanges } from './routes/changes.js';
+import { registerDataview } from './routes/dataview.js';
 import { registerHealth } from './routes/health.js';
 import { registerNoteLinks } from './routes/links.js';
 import { registerSearchRoutes } from './routes/search.js';
@@ -157,6 +158,8 @@ export interface AppServices {
 	readonly obsidian?: AppPort;
 	/** The semantic index. Absent means semantic search answers `INTERNAL_ERROR`. */
 	readonly semantic?: SemanticPort;
+	/** The Dataview plugin. Absent means its queries answer `INTERNAL_ERROR`. */
+	readonly dataview?: DataviewPort;
 	/** Toggle state and third-party plugin availability. */
 	readonly features?: FeatureState;
 	/** The clock and the correlation-id source. */
@@ -242,6 +245,7 @@ export interface ResolvedAppServices extends CheckServices {
 	readonly changes: ChangeService | null;
 	readonly obsidian: AppPort | null;
 	readonly semantic: SemanticPort | null;
+	readonly dataview: DataviewPort | null;
 	readonly vault: VaultPorts | null;
 	readonly journal: ChangeJournal;
 	readonly log: ApiLog;
@@ -276,6 +280,7 @@ export function resolveAppServices(services: AppServices): ResolvedAppServices {
 		changes: services.changes ?? null,
 		obsidian: services.obsidian ?? null,
 		semantic: services.semantic ?? null,
+		dataview: services.dataview ?? null,
 		features: services.features ?? NO_FEATURES,
 		environment,
 		// Per app, not module state: two apps in one process must not share a
@@ -591,6 +596,7 @@ export function createApp(services: AppServices): OpenAPIHono {
 	registerChanges(mount, resolved);
 	registerBrowse(mount, resolved);
 	registerSemantic(mount, resolved);
+	registerDataview(mount, resolved);
 
 	return app;
 }

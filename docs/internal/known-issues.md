@@ -27,11 +27,16 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | Daily notes follow Obsidian's own plugin. Settings of the community plugin Periodic Notes are not read | Open |
 | Smart Connections 4.7.2 stops working when it is switched off and on again in one session, and semantic search then says it is not ready. Restarting Obsidian helps | Not ours |
 | Once, the first search by meaning found nothing and gave no warning, right after a run that had added and removed 1,000 notes. It did not happen again in three runs, two of them after a restart | Open, cause not found |
-| After an update, Templater or Smart Connections may work differently inside, and the feature then answers `INTEGRATION_UNAVAILABLE`. `task e2e:check` shows it | By design |
-| A plugin that another plugin starts later, without enabling it in Obsidian, counts as missing for semantic search and templates | Open, unlikely |
+| After an update, Templater, Smart Connections, or Dataview may work differently inside, and the feature then answers `INTEGRATION_UNAVAILABLE`. `task e2e:check` shows it | By design |
+| A plugin that another plugin starts later, without enabling it in Obsidian, counts as missing for semantic search, templates, and Dataview queries | Open, unlikely |
 | Semantic search takes about 0.7 seconds with 580 notes and 21,000 sections, because Smart Connections looks up each section slowly. It works in short slices, so Obsidian stays usable | Open, grows with the vault |
 | Finding a template's questions runs its script once with made-up answers. A script that calls the web or writes by its own means, not through `tp`, does that with them | By design |
+| A Dataview query over many tasks holds Obsidian still while it runs: about 0.3 to 0.7 seconds for 10,000 tasks. Several queries take turns. A pattern written to be slow can freeze it | Accepted, see [security.md](security.md#dataview-queries) |
+| Dataview gets several times slower when it is switched off and on again in one session. Restarting Obsidian helps | Not ours |
+| `task e2e:check` stopped once in four runs because Obsidian's command line did not answer while the script created a template | Open, cause unknown |
+| Dataview leaves out a row whose calculation fails, and neither it nor the answer says so. The tool text does | Not ours |
 | `create_from_template` cannot use a template whose script writes files, such as one that takes the next number from a list | By design |
+| `find_daily_note` tells a reader too how to create the note, though a reader cannot. A try answers `PERMISSION_DENIED` | Open, harmless |
 | An agent cannot end its own session. It times out, or the user ends it | Open |
 | Moving a note does not rewrite links to it. The plan warns, with the number of notes | By design: undo could not take the rewrites back |
 | An edit made outside this API in the instant before a move or a delete can be missed. Obsidian has no single step for either | Open, unlikely |

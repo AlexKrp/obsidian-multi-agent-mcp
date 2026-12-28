@@ -45,6 +45,8 @@ Keep Obsidian open. The agent can reach your notes only while it runs.
 - "List the notes tagged `idea` that have no status."
 - "What is in today's daily note?"
 
+For questions about tasks, dates, and totals, [add Dataview](dataview.md).
+
 In the plugin's settings, the agent now appears under **Live sessions**, with the number of notes it read.
 
 ## 4. Let it change notes

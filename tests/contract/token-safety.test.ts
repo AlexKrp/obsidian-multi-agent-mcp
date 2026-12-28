@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { setUp, type Envelope } from '../support/mcp-harness.js';
+import { dv, fakeDataview, withPlugins } from '../support/plugins.js';
 
 const LINE = 'The team wrote this down so that nobody has to ask again, and it is reviewed every spring.\n';
 const FILES = [
@@ -36,6 +37,7 @@ const ROWS: Readonly<Record<string, readonly [Record<string, unknown>, number, n
 	read_workspace: [{}, 2_000, null],
 	open_note: [{ path: 'Star.md' }, 2_000, null],
 	search_semantic: [{ query: 'spring' }, 2_000, 2_000],
+	query_dataview: [{ query: 'TASK FROM "Notes"' }, 20_000, 3_000],
 	change_note: [{ path: 'New.md', expected_revision: null, operation: { type: 'create_file', content: LINE.repeat(200) } }, 1_000, null],
 	plan_changes: [{ path: 'Newer.md', expected_revision: null, operation: { type: 'create_file', content: LINE.repeat(200) } }, 1_000, 1_000],
 	apply_changes: [{ change_id: 'chg_none', idempotency_key: 'k' }, 1_000, null],
@@ -52,7 +54,12 @@ describe('what an answer costs', () => {
 
 	// For each test, because the history folder is removed after each one.
 	beforeEach(async () => {
-		agent = await (await setUp(undefined, ['context', 'changes', 'delete', 'workspace'], 'writer', FILES)).connect();
+		const set = await setUp(undefined, ['context', 'changes', 'delete', 'workspace', 'dataview'], 'writer', FILES);
+		const { mock } = set.changes;
+		const notes = mock.vault.getMarkdownFiles().map(({ path, stat }) => ({ path, mtime: stat.mtime }));
+		const values = notes.map(({ path }) => dv.task(path, `${LINE.trim()} [due:: 2026-12-28]\n${LINE.repeat(20)}`));
+		withPlugins(mock, { dataview: fakeDataview(notes, { value: { type: 'task', values } }).plugin });
+		agent = await set.connect();
 		session = await agent.open();
 	});
 

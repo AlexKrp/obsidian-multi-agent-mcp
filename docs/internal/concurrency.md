@@ -161,6 +161,13 @@ because a long invisible queue is indistinguishable from a hang — which is the
 failure it was meant to prevent — and it takes the decision away from an agent
 that could usefully do something else.
 
+### Dataview queries take turns
+
+A Dataview query is one block that nothing can interrupt, so the scan limits do not fit it. One runs at a time, the agents in turn, and then none
+for as long as it took, at most 5 seconds. A query waits up to 10 seconds for its turn, longer than for a scan slot, because an agent
+that is refused asks again at once and pays for each try. Measured in the
+[audit](research/2026-12-28-1503-dataview-agent-safety-audit.md).
+
 ### Fairness
 
 Limits key on `credential_id`, with a fair queue. A first-come-first-served

@@ -25,6 +25,7 @@ import { buildOpenApiDocument } from '../../contract/document.js';
 import type { CredentialStore } from '../../core/auth/credentials.js';
 import { MAX_CHANGE_BODY_BYTES } from '../../core/limits.js';
 import { ANONYMOUS_CREDENTIAL_ID } from '../../core/ratelimit.js';
+import { FEATURE_TOGGLES, type FeatureId } from '../../toggles.js';
 import { createApp, errorHandlerFor, resolveAppServices, type AppServices } from '../http/app.js';
 import { createCheckChain, middlewareFor, type Authenticator, type ChainEnv } from '../http/middleware.js';
 import { journalObserverFor, logRequest } from '../http/routes/mount.js';
@@ -60,10 +61,22 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 		auth: heldBy(credentials),
 		sessions: credentials,
 	});
-	const tools = new Map(
-		// The document the repository commits, so what is served and `api/mcp-tools.json` cannot differ.
-		buildTools(buildOpenApiDocument()).map((tool) => [tool.listed.name, tool]),
-	);
+	// The document the repository commits, so what is served and `api/mcp-tools.json` cannot differ.
+	const document = buildOpenApiDocument();
+	/** Every tool in full, so a call for one that is not listed still gets the app's own answer. */
+	const tools = new Map(buildTools(document).map((tool) => [tool.listed.name, tool]));
+
+	const optional = FEATURE_TOGGLES.filter(({ optionalInMcp }) => optionalInMcp).map(({ id }) => id);
+	/** One list for each set of optional features that were on. */
+	const lists = new Map<string, readonly McpTool[]>();
+	const listedNow = (): readonly McpTool[] => {
+		const enabled = resolved.features.enabled();
+		const off = new Set<FeatureId>(optional.filter((id) => !enabled.includes(id)));
+		const key = [...off].join();
+		const list = lists.get(key) ?? buildTools(document, (id) => !off.has(id));
+		lists.set(key, list);
+		return list;
+	};
 
 	const unclaimed = new Set<string>();
 	const isLive = (id: string): boolean => credentials.sessions().some((session) => session.id === id);
@@ -99,7 +112,7 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 
 	const remembered = new Map<string, Map<string, { readonly answer: string; readonly times: number }>>();
 
-	/** How many times in a row this session got this same answer to this same call. */
+	/** How many times in a row this session got this same answer to this same call. A refusal counts by its code, because a waiting time in it changes. */
 	const timesAnswered = (session: string, call: unknown, answer: unknown): number => {
 		if (!remembered.has(session)) {
 			for (const id of remembered.keys()) {
@@ -134,10 +147,11 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 			);
 			// Its own tool list would check the input before the app does, and a refusal would lose its code and hint.
 			const { server } = mcp;
-			// By role only: a switch can change while a client is connected, and the list would then be wrong.
+			// By role, and by the switches of the optional features as they are now. A client that keeps an older list
+			// gets FEATURE_DISABLED from the call.
 			const mayChange = authInfo?.scopes.includes('vault:update') === true;
 			server.setRequestHandler('tools/list', () => ({
-				tools: [...tools.values()].filter(({ forWriters }) => mayChange || !forWriters).map(({ listed }) => listed),
+				tools: listedNow().filter(({ forWriters }) => mayChange || !forWriters).map(({ listed }) => listed),
 			}));
 			server.setRequestHandler('tools/call', async ({ params }) => {
 				const tool = tools.get(params.name);
@@ -172,7 +186,7 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 				if (opens) {
 					envelope.meta.warnings.push(`Your session is ${String(session)}. Pass it as "session" on every later call.`);
 				}
-				const times = typeof session === 'string' ? timesAnswered(session, [tool.path, rest], [envelope.data, envelope.error]) : 1;
+				const times = typeof session === 'string' ? timesAnswered(session, [tool.path, rest], envelope.error?.code ?? envelope.data) : 1;
 				if (times >= REPEATS_BEFORE_WARNING) {
 					envelope.meta.warnings.push(
 						`You have asked exactly this ${String(times)} times and the answer is the same. Use it, ask something else, or stop and report.`,
@@ -183,8 +197,8 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 			return mcp;
 		},
 		// The SDK would otherwise write to the user's console by itself. Its errors are mostly clients that
-		// break the protocol, so they are details. No subscriptions, because the tool list only changes
-		// when the plugin does.
+		// break the protocol, so they are details. No subscriptions, so a client that is connected is not told
+		// that a switch changed the tool list: it sees it when it connects again.
 		{
 			responseMode: 'json',
 			logger: { debug: fromSdk, warn: fromSdk },
@@ -274,7 +288,7 @@ function requestFor(
 interface Envelope {
 	readonly ok: boolean;
 	readonly data?: Record<string, unknown>;
-	readonly error?: unknown;
+	readonly error?: { readonly code: string };
 	readonly meta: { readonly warnings: string[] };
 }
 

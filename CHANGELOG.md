@@ -3,10 +3,16 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
-## Not released yet
+## Unreleased
 
-Nothing in `v1` changed.
+Nothing in `v1` was removed or renamed.
 
+- **Dataview queries:** with the new switch on, agents can ask your Dataview plugin for tasks and for tables of fields, with sorting and
+  totals. A query changes nothing, but a slow one can freeze Obsidian until you restart it. Several agents take turns. Tested with
+  Dataview 0.5.68. [How to use it](docs/guide/dataview.md)
+- The warning about a call that is repeated now also comes when each refusal names another waiting time.
+- **With Templates off, agents are not told about templates**, which saves some of their context. After you switch it on or off,
+  an agent that is connected sees the change when it connects again.
 - **Recent changes** in the settings now says "created" for a note that an agent made from a template. It said "edited".
 - **README:** a new start page, with an example of an agent that fills in a template.
 

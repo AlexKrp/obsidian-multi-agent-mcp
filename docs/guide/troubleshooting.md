@@ -21,13 +21,21 @@
 | `PERMISSION_DENIED` | Its role or session does not allow this | Give it another [role](agents-and-rights.md), or press **Allow** if it is a lead |
 | `AUTH_REQUIRED` | Its session ended, or its credential is gone | Usually it opens a new session by itself. If not, create a new credential |
 | `REVISION_CONFLICT` | The note changed since the agent read it | Nothing was lost. The agent should read it again and retry |
-| `INTEGRATION_UNAVAILABLE` | Smart Connections or Templater is missing, off, or still loading | Install it or switch it on, wait a moment, then restart Obsidian |
+| `INTEGRATION_UNAVAILABLE` | Smart Connections, Templater, or Dataview is missing, off, or still loading | Install it or switch it on, wait a moment, then restart Obsidian |
 | `RATE_LIMITED` | It asked for too much in a short time | It should wait and go on. Smaller questions help |
+
+## The agent does not see the tool
+
+Agents are told about templates and Dataview only while **Templates** or **Dataview queries** is on under
+[Features](features.md). If you switched it on while the
+agent was connected, connect the agent again. In most apps, starting a new chat or restarting the app does that.
 
 ## Search does not find a note
 
 - By words, every word must be in the note. Ask with fewer words.
 - By meaning, new and very short notes may be missing until Smart Connections has read them.
+- With Dataview, a task or field is missing when the calculation in the query fails for it. Ask again with a simpler question.
+  [More about Dataview](dataview.md#if-something-is-missing)
 - Only notes are searched, not PDFs or images.
 
 ## Searching is slow

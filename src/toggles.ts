@@ -80,6 +80,8 @@ export interface FeatureToggle {
 	readonly hotReloadable: boolean;
 	/** Reserved for a later version. Not offered in settings, because switching it on would do nothing. */
 	readonly planned?: true;
+	/** Left out of the MCP tool list while off: it only helps people who already use the plugin behind it. */
+	readonly optionalInMcp?: true;
 }
 
 export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
@@ -148,6 +150,7 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		scopes: ['vault:create'],
 		dependencies: ['templater'],
 		hotReloadable: true,
+		optionalInMcp: true,
 	},
 	{
 		id: 'commands',
@@ -162,12 +165,14 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 	{
 		id: 'dataview',
 		label: 'Dataview queries',
-		description: 'Run Dataview queries and return their results.',
+		description:
+			'Let agents ask the Dataview plugin for tasks, and for tables of notes by their fields. A query changes nothing, but ' +
+			'a slow one can freeze Obsidian until you restart it.',
 		defaultEnabled: false,
 		scopes: ['search:read'],
 		dependencies: ['dataview'],
 		hotReloadable: true,
-		planned: true,
+		optionalInMcp: true,
 	},
 	{
 		id: 'delete',

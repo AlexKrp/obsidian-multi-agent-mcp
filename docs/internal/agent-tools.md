@@ -10,7 +10,7 @@ the primary agent interface.
 ## Tools
 
 A tool's name **is** its route's `operationId`, so there is one vocabulary for both adapters.
-There are eighteen. Four change notes, `open_note` changes what the user sees, and the rest read:
+There are nineteen. Four change notes, `open_note` changes what the user sees, and the rest read:
 
 | Tool | `session` argument | Scope | Core or feature |
 | --- | --- | --- | --- |
@@ -21,6 +21,7 @@ There are eighteen. Four change notes, `open_note` changes what the user sees, a
 | `search_text` | opened when missing | `search:read` | Core |
 | `search_metadata` | opened when missing | `search:read` | Core |
 | `search_semantic` | opened when missing | `search:read` | `search` feature, and the Smart Connections plugin |
+| `query_dataview` | opened when missing | `search:read` | `dataview` feature, and the Dataview plugin. Not listed while the feature is off |
 | `read_context` | opened when missing | `vault:read`, `search:read` | `context` feature |
 | `list_folder` | opened when missing | `vault:read` | Core |
 | `list_tags`, `list_properties` | opened when missing | `metadata:read` | Core |
@@ -49,16 +50,22 @@ limits, budgets, the journal, and read counts are the same code rather than a co
 and output schemas are generated from the app's own OpenAPI document. Only the
 descriptions are written by hand.
 
-The tool list never depends on toggles. A disabled feature answers `FEATURE_DISABLED`. It does depend on the role: a
-`reader` is not shown the four tools that change notes, because their descriptions are a third of the list. A role
-cannot change while a client is connected, and a switch can.
+The tool list does not depend on toggles, with one exception: what only helps with Templater or Dataview is
+listed only while its switch is on (`optionalInMcp` in `src/toggles.ts`). That is the operation `create_from_template` and the
+tool `query_dataview`. The switch decides, not whether the plugin is installed, because plugins load one after another
+and the list would change while Obsidian starts. A call to something that is not listed answers `FEATURE_DISABLED`, as any
+disabled feature does. A connected client sees the change after it connects again.
 
-**The list is under 20 KB, and a test keeps it there.** An agent pays for it at every step. A description says when to
+The list does depend on the role: a `reader` is not shown the four tools that change notes, because their descriptions are
+a third of the list.
+
+**The list is under 20 KB with both off and under 22 KB with both on, and a test checks both.** An agent pays for it at every step. A description says when to
 use a tool and what goes wrong, once. Inputs that mean the same everywhere share one wording.
 A limit in the text comes from the constant that enforces it, so it cannot go stale.
 
 **A repeated call is answered, with a warning.** The third time in a row that a session gets the same answer to the same
 call, `meta.warnings` says so. It is never refused: waiting for a change is a good reason to ask again.
+A refusal is compared by its code, because the waiting time in it changes.
 
 ## Authentication
 

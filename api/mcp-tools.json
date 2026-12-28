@@ -2874,7 +2874,7 @@
   },
   {
     "name": "find_daily_note",
-    "description": "Where the daily note is, for today or another day, and whether it exists. Never guess its path. It creates nothing. If exists is false and you should write to it, create it at that path: with create_from_template and template_path if there is one, otherwise with create_file. If the template cannot be used, read it and fill it in yourself.",
+    "description": "Where the daily note is, for today or another day, and whether it exists. Never guess its path. It creates nothing. If exists is false and you should write to it, create it at that path with create_file. If there is a template_path, read that template and write its text filled in. Try create_from_template with template_path first.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3495,6 +3495,269 @@
             "files_matched",
             "elapsed_ms",
             "result_cache"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "_meta": {
+      "anthropic/maxResultSizeChars": 100000
+    }
+  },
+  {
+    "name": "query_dataview",
+    "description": "Ask Dataview for tasks, or for a table of notes by their fields. Use it for tasks, inline fields such as \"Due:: 2026-01-05\", comparisons, sorting, and totals; for one property use search_metadata. Start with TABLE, LIST, or TASK, then FROM \"Folder\" or #tag, as narrow as you can. A missing field counts as smaller than any value, so write \"due AND due <= date(today)\". A task without a field shows the one of its note. A row whose calculation fails is left out without notice. To change a task, replace the text in its \"task\" column; \"more\" is the rest of a task of several lines.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string",
+          "description": "Yours, once you have one."
+        },
+        "query": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Such as TASK FROM \"Projects\" WHERE !completed."
+        },
+        "max_results": {
+          "type": "integer",
+          "maximum": 200,
+          "default": 50,
+          "description": "Most rows. There are no pages."
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "default": 50000,
+          "description": "Content bytes, at most 50000."
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "columns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The first is note, or group after GROUP BY. For TABLE the names from the query follow, for LIST value when it has one. For TASK they are note, heading, task, completed, and more when a task goes on below its first line."
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {}
+              },
+              "description": "One value for each column. A note or link is its path, a date or duration ISO 8601. \"task\" is the first line of the task as it stands in the note, unless there are unusual spaces around the box, and \"more\" the lines below it without their indent, which end with … after 200 characters. A heading is without its formatting. What has no JSON form is null."
+            }
+          },
+          "required": [
+            "columns",
+            "rows"
+          ]
+        },
+        "meta": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ContentMeta"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "search": {
+                  "$ref": "#/$defs/DataviewProvenance"
+                },
+                "index": {
+                  "$ref": "#/$defs/DataviewIndex"
+                }
+              },
+              "required": [
+                "search",
+                "index"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "$defs": {
+        "ContentMeta": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string"
+            },
+            "api_version": {
+              "type": "string"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "Whether this is a partial answer."
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. Same value as budget.returned_bytes."
+            },
+            "budget": {
+              "$ref": "#/$defs/BudgetReport"
+            },
+            "omitted": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OmittedItem"
+              }
+            },
+            "next_cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request_id",
+            "api_version",
+            "warnings",
+            "truncated",
+            "returned_bytes",
+            "budget",
+            "omitted"
+          ]
+        },
+        "BudgetReport": {
+          "type": "object",
+          "properties": {
+            "requested_bytes": {
+              "type": "integer"
+            },
+            "returned_bytes": {
+              "type": "integer",
+              "description": "Serialised size of this response in bytes, envelope included. May exceed requested_bytes, which bounds the payload alone."
+            },
+            "requested_items": {
+              "type": "integer"
+            },
+            "returned_items": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "requested_bytes",
+            "returned_bytes",
+            "requested_items",
+            "returned_items"
+          ]
+        },
+        "OmittedItem": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Where the omitted item can be found again."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "max_items",
+                "max_bytes",
+                "deadline",
+                "rate_limit",
+                "path_filter",
+                "depth_limit",
+                "cursor",
+                "not_cached",
+                "retention"
+              ]
+            },
+            "relation": {
+              "type": "string",
+              "description": "Why the item was a candidate at all."
+            }
+          },
+          "required": [
+            "path",
+            "reason"
+          ]
+        },
+        "DataviewProvenance": {
+          "type": "object",
+          "properties": {
+            "requested_mode": {
+              "type": "string",
+              "enum": [
+                "dataview"
+              ]
+            },
+            "used_mode": {
+              "type": "string",
+              "enum": [
+                "dataview"
+              ]
+            },
+            "provider": {
+              "type": "string",
+              "enum": [
+                "dataview"
+              ]
+            },
+            "index_revision": {
+              "type": "string",
+              "description": "Dataview's own number for its index. It goes up when a note is read again."
+            },
+            "degraded": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            }
+          },
+          "required": [
+            "requested_mode",
+            "used_mode",
+            "provider",
+            "index_revision",
+            "degraded"
+          ]
+        },
+        "DataviewIndex": {
+          "type": "object",
+          "properties": {
+            "notes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Notes in the vault."
+            },
+            "behind": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Notes whose newest text Dataview has not read yet. What the answer says about them can be old."
+            }
+          },
+          "required": [
+            "notes",
+            "behind"
           ]
         }
       }
