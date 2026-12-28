@@ -3,6 +3,13 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## Not released yet
+
+Nothing in `v1` changed.
+
+- **Recent changes** in the settings now says "created" for a note that an agent made from a template. It said "edited".
+- **README:** a new start page, with an example of an agent that fills in a template.
+
 ## 0.3.2
 
 Released on 2026-12-28. Nothing in `v1` was removed or renamed.

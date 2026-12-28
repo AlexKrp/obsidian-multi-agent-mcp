@@ -58,6 +58,7 @@ const RECENT_CHANGES = 20;
 
 const CHANGE_WORDS: Partial<Record<ChangeRecord['operation'], string>> = {
 	create_file: 'created',
+	create_from_template: 'created',
 	move_file: 'moved',
 	delete_file: 'deleted',
 	undo: 'undid a change in',

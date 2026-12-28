@@ -407,6 +407,13 @@ describe('recent changes', () => {
 		expect(rows(tab)[1]?.action).toBeUndefined();
 	});
 
+	it('says that a note from a template was created', async () => {
+		const { changes, tab } = await changed();
+		const made = changes.service.recent(1).map((each) => ({ ...each, record: { ...each.record, operation: 'create_from_template' as const } }));
+		vi.spyOn(changes.service, 'recent').mockReturnValue(made);
+		expect(rows(tab)[0]?.name).toBe('Undo: created Alpha.md');
+	});
+
 	it('says why an undo was refused, and leaves the later edit', async () => {
 		const { changes, append, tab } = await changed();
 		await append('three', 'k2');

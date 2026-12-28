@@ -1845,8 +1845,8 @@
     {
       "path": "src/settings.ts",
       "layer": "entry",
-      "code_lines": 592,
-      "total_lines": 684,
+      "code_lines": 593,
+      "total_lines": 685,
       "external_imports": [
         "obsidian"
       ],
