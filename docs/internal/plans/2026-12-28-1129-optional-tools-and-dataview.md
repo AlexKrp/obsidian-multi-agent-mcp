@@ -3,8 +3,8 @@
 Goal: a vault that does not use Templater or Dataview pays nothing for them in the MCP tool list, and a vault that uses Dataview can let
 agents query its fields and tasks.
 
-**Status: part 1 is built, part 2 is not.** Two parts, two pull requests. Part 1 is useful alone. Part 2 needs part 1 and an answer to
-[question 1](#open-questions). The trial D-1 is done. What Dataview is and does: [research](../research/2026-12-28-0951-dataview.md).
+**Status: both parts are built.** Part 1 is merged, as pull request 37. Part 2 is on `feat/dataview-queries`, not merged. The user chose
+shape A on 2026-12-28, see [question 1](#open-questions). What Dataview is and does: [research](../research/2026-12-28-0951-dataview.md).
 
 ## Decided with the user on 2026-12-28
 
@@ -82,7 +82,19 @@ old cases, list them as exceptions in the test and note them in `known-issues.md
 
 Branch `feat/dataview-queries`, from `main` after part 1 is merged.
 
-**This part assumes shape A of the research: the agent sends a Dataview query.** That was the recommendation. The user has not confirmed it.
+**Shape A of the research: the agent sends a Dataview query.** Confirmed by the user on 2026-12-28.
+
+### What building it changed
+
+Where this table differs from the text below, it counts, also over the next one.
+
+| Below | Now |
+| --- | --- |
+| `index.initialized` is not true: refuse | Refused only while notes are missing **and** still arriving. One failed read in Dataview's first pass, such as a note that changes meanwhile, leaves the flag false until a restart. It happened in D-7, with every note in the index. Dataview itself answers then |
+| Refused functions: the regular expression ones | `split` too. It takes a pattern |
+| `FROM` anywhere | Only before the other lines. Dataview refuses it later, after it has gone through the whole vault once |
+| A task or list item inside a table | Its line, as in `TASK`. Whole, `TABLE file.tasks` would send every field of every task |
+| The name of the first row left out | Cut at 300 characters, because a group can be named by a paragraph |
 
 ### What the trial changed
 
@@ -225,15 +237,24 @@ Write the results in a new research note. **Do not go on if they contradict this
 
 | Task | What | Checked by | State |
 | --- | --- | --- | --- |
-| D-0 | The user's answer to question 1 | | open |
+| D-0 | The user's answer to question 1 | | done: A |
 | D-1 | The trial, and its research note | The table above | done |
-| D-2 | Schema, route, and generated files, with a port that is not there yet | `task contract:check`, nothing broken in `v1` | open |
-| D-3 | `obsidian-dataview.ts` and `fakeDataview` | Unit tests | open |
-| D-4 | `core/search/dataview.ts`: refusals, `LIMIT`, the wait | Contract tests | open |
-| D-5 | The MCP tool, and the limit for the full list | MCP and token tests | open |
-| D-6 | Real Obsidian: a `dataview()` beside `borrow()` in `scripts/e2e-check.py`, skipped when the plugin is missing. It ticks a task and asks again | `task e2e:check`, on the newest and the oldest supported Obsidian | open |
-| D-7 | Agents: three tasks for `task e2e:eval`: what is overdue, a total for each group, and "tick this task". Then five agents at once | All right in three runs. No freeze over 100 ms, no lost change | open |
-| D-8 | Docs, see below | `task docs:check`, `task verify`, `task check` | open |
+| D-2 | Schema, route, and generated files, with a port that is not there yet | `task contract:check`, nothing broken in `v1` | done |
+| D-3 | `obsidian-dataview.ts` and `fakeDataview` | Unit tests | done |
+| D-4 | `core/search/dataview.ts`: refusals, `LIMIT`, the wait | Contract tests | done |
+| D-5 | The MCP tool, and the limit for the full list | MCP and token tests | done: 21,025 bytes with everything on, 19,957 without Dataview |
+| D-6 | Real Obsidian: a `dataview()` beside `borrow()` in `scripts/e2e-check.py`, skipped when the plugin is missing. It ticks a task and asks again | `task e2e:check`, on the newest and the oldest supported Obsidian | done: 222 checks in 1.16.2 and in 1.13.4 |
+| D-7 | Agents: three tasks for `task e2e:eval`: what is overdue, a total for each group, and "tick this task". Then five agents at once | All right in three runs. No freeze over 100 ms, no lost change | done: 9 of 9, with 1 to 3 calls. Five agents, [below](#five-agents-at-once) |
+| D-8 | Docs, see below | `task docs:check`, `task verify`, `task check` | done |
+
+### Five agents at once
+
+Three runs of about 8 seconds on 2026-12-28, in Obsidian 1.16.2 with a visible window, over MCP, on 2,000 notes with 10,000 tasks. In each of 8 rounds,
+every agent asked what is overdue in a tenth of the vault, added a task to one shared note, looked for it, ticked it, and looked again.
+
+- No line was lost, and every query saw what its agent had just written: 120 rounds, no error.
+- The longest freeze was 62 ms. The overdue question took 176 to 186 ms in the middle and 257 ms at most, waiting for each other included.
+- Done with a throwaway script. Not checked: a minimized window, more than five agents, and a query over the whole vault at the same time.
 
 ### If the answer to question 1 is shape B
 
@@ -272,8 +293,8 @@ calculations go too. Write its schema into this plan before D-2.
 
 ## Open questions
 
-1. **Shape A or B?** A: the agent writes the query. Everything Dataview can do, and the least code, but the first risk stays. B: the agent sends fields. No such
-   risk, less power, more code. Recommended: A. Needed before D-2; part 1 and D-1 do not depend on it.
+1. **Shape A or B?** Answered on 2026-12-28: A. The choice was: A: the agent writes the query. Everything Dataview can do, and the least code, but the first risk stays. B: the agent sends fields. No such
+   risk, less power, more code.
 2. **One release or two?** Recommended: both parts as 0.4.0.
 
 **Pushing, merging, releasing, and the real vault each need the user's yes.**

@@ -1,6 +1,6 @@
 # Search
 
-Search is split across four endpoints, all defined in
+Search is split across five endpoints, all defined in
 [api-contract.md](api-contract.md).
 
 | Endpoint | Availability | Provider |
@@ -8,6 +8,7 @@ Search is split across four endpoints, all defined in
 | `POST /v1/search/text` | Core | `obsidian-core` |
 | `POST /v1/search/metadata` | Core | `obsidian-core` |
 | `POST /v1/search/semantic` | `search` feature | `smart-connections` |
+| `POST /v1/search/dataview` | `dataview` feature | `dataview` |
 | `GET  /v1/search/status` | Core | reports the first two |
 
 The first two need no plugin, no toggle, and no index. Searching this vault is core.
@@ -32,6 +33,37 @@ Send `query`, or `related_to` with the path of a note to find the notes closest 
 - **It never falls back to words.** Without the plugin, or while its index loads, it answers
   `INTEGRATION_UNAVAILABLE`.
 - There are no pages. `max_results` is at most 50.
+
+## Dataview queries
+
+```json
+{ "query": "TASK FROM \"Projects\" WHERE !completed AND due AND due <= date(today) SORT due", "max_results": 50 }
+```
+
+The agent writes the query, and the user's Dataview plugin runs it. It adds what the other searches lack: tasks, inline fields,
+comparisons, sorting, and totals. Tested with Dataview 0.5.68.
+
+- **One shape for all types.** `columns` and `rows`. The first column is `note`, or `group` after `GROUP BY`, also with
+  `WITHOUT ID`. A `TASK` always gives `note`, `heading`, `task`, `completed`, with groups written out in order.
+- **Values are plain JSON.** A note or link is its path, a date or duration ISO 8601, a task inside a table its line. What has no
+  JSON form is null. No other field of a task is sent: whole, 100 tasks of one note are 12 MB.
+- **`task` is the first line of the task in the note**, so `replace_text` can find it. It does not match when there are unusual
+  spaces around the box, and not only once when the same line is there twice.
+- **`FROM` is required**, because a query over the whole vault can hold Obsidian for 0.4 seconds with 10,000 tasks. It
+  can still name the whole vault: what decides is the number of tasks.
+- **Refused:** `csv(`, `CALENDAR`, and the functions that take a pattern (`regextest`, `regexmatch`, `regexreplace`, `split`). Why, and what
+  stays open, is in [security.md](security.md#dataview-queries).
+- **It sees what was just written.** Dataview reads a changed note a few milliseconds later, so a query first waits for it, at most
+  220 ms. After that it answers, with the number of notes in `meta.index.behind` and a warning. Only very long notes take that long, and
+  a query does not wait for the same change twice.
+- **While Dataview reads the vault for the first time**, the answer is `INTEGRATION_UNAVAILABLE`, marked retryable. Its own flag for that,
+  `index.initialized`, stays false until a restart when one single read failed, such as a note that a sync changed meanwhile. So the flag
+  alone refuses nothing: if no more notes arrive between two queries, the second is answered, with the warning.
+- **There are no pages.** With more rows than `max_results`, at most 200, or more than fits, the answer stops there, `truncated` is
+  true, and `omitted` names the first row left out.
+- **Dataview does not say everything.** A row whose calculation fails is left out, and Dataview does not count those. A missing field is
+  smaller than any value. A task without a field shows the one of its note.
+- An error says the line and column, or the step that failed, never in Dataview's words, because those can quote a note.
 
 ## Why separate endpoints
 

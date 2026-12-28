@@ -122,9 +122,36 @@ describe('POST /v1/search/dataview', () => {
 	it('says what is missing', async () => {
 		await readFailure(await setUp({ features: [] }).query('LIST FROM #a'), 503, 'FEATURE_DISABLED');
 		await readFailure(await setUp({ installed: false }).query('LIST FROM #a'), 503, 'INTEGRATION_UNAVAILABLE');
+	});
+});
+
+describe("Dataview's first pass over the vault", () => {
+	it('is waited for while notes keep coming, and refused as something to retry', async () => {
+		const { query, index, read, asked } = setUp();
+		index.initialized = false;
+		index.pages.clear();
+		for (const path of ['A.md', 'B.md']) {
+			const { error } = await readFailure(await query('LIST FROM #a'), 503, 'INTEGRATION_UNAVAILABLE');
+			expect(error).toMatchObject({ retryable: true, message: expect.stringContaining('of 3 notes are left') as string });
+			read(path, 5);
+		}
+		expect(asked).toEqual([]);
+	});
+
+	it('is not needed once every note is there, because one failed read leaves it unfinished for good', async () => {
 		const { query, index } = setUp();
 		index.initialized = false;
-		expect((await readFailure(await query('LIST FROM #a'), 503, 'INTEGRATION_UNAVAILABLE')).error.retryable).toBe(true);
+		expect((await readSuccess<Table>(await query('TASK FROM #a'))).meta).toMatchObject({ warnings: [], index: { behind: 0 } });
+	});
+
+	it('does not block for ever on a note that Dataview never reads', async () => {
+		const { query, index } = setUp();
+		index.initialized = false;
+		index.pages.delete('B.md');
+		await readFailure(await query('TASK FROM #a'), 503, 'INTEGRATION_UNAVAILABLE');
+		const { data, meta } = await readSuccess<Table>(await query('TASK FROM #a'));
+		expect(data.rows).toHaveLength(3);
+		expect(meta).toMatchObject({ warnings: [expect.stringContaining('1 of 3 notes')], index: { behind: 1 } });
 	});
 });
 

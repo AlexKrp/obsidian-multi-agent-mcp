@@ -22,8 +22,9 @@ Everything else is off until you switch it on in the plugin's settings, under **
 | Change notes | Create, edit, and move notes | A `writer` or `lead` credential |
 | Delete notes | Delete notes | Change notes |
 | Templates | Create notes from your templates | Change notes, and the Templater plugin |
+| Dataview queries | Find tasks, and sort, compare, and add up the fields of your notes | The Dataview plugin |
 
-**Command execution**, **Dataview queries**, **Change events**, and **Legacy API adapter** are not built yet.
+**Command execution**, **Change events**, and **Legacy API adapter** are not built yet.
 
 ### Context assembly
 
@@ -88,3 +89,18 @@ switch is on. Look through your templates before you switch it on. A template wh
 
 > Create a meeting note from my "Meeting" template for tomorrow's call with the printer. Ask me if you do not know
 > an answer.
+
+### Dataview queries
+
+The agent asks your [Dataview](https://community.obsidian.md/plugins/dataview) plugin. That way it finds tasks and fields such as
+`Due:: 2026-01-05`, compares and sorts them, and adds them up, without reading every note. Install Dataview, then switch this on.
+
+A query never changes a note. To tick a task that it found, the agent also needs **Change notes**.
+
+**A slow query can freeze Obsidian** until you restart it. The agent has to name a folder or tag, which makes that rare, but
+cannot rule it out. Your notes are not harmed by it.
+
+While this switch is off, agents are not told about Dataview. An agent that is already connected sees the change after it
+connects again.
+
+> Which tasks in "Projects" are overdue? Sort them by date.

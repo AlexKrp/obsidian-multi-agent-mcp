@@ -674,6 +674,11 @@ def dataview(port: int) -> list[str]:
         expect("more than was asked for", (cut["data"]["rows"], cut["meta"]["truncated"], cut["meta"]["omitted"]),
                ([["Shapes/Other.md"]], True, [{"path": "Shapes/Relaunch.md", "reason": "max_items"}]))
 
+        # One failed read during the first pass leaves this flag false until a restart, though every note is there.
+        load.evaluate("((app.plugins.plugins.dataview.api.index.initialized=false),true)")
+        expect("an answer without the flag for the first pass", query(due)["ok"], True)
+        load.evaluate("((app.plugins.plugins.dataview.api.index.initialized=true),true)")
+
         for text, wanted in {
             "TASK WHERE !completed": "FROM",
             'LIST FROM csv("http://127.0.0.1:1/x.csv")': "csv(",

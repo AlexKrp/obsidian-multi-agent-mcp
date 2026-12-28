@@ -136,13 +136,14 @@ function failureOf(error: string): DataviewFailure {
 export function createDataviewPort(app: App): DataviewPort {
 	function ready(): Api {
 		const api = (pluginOf(app, 'dataview') as { readonly api?: Partial<Api> } | null)?.api;
-		if (typeof api?.query !== 'function' || api.index?.initialized !== true || !(api.index.pages instanceof Map)) {
-			throw notReady('Dataview is still reading the vault, or this version of it is not supported.');
+		if (typeof api?.query !== 'function' || !(api.index?.pages instanceof Map)) {
+			throw notReady('Dataview is still starting, or this version of it is not supported.');
 		}
 		return api as Api;
 	}
 
 	return {
+		finishedFirstPass: () => ready().index.initialized,
 		behind(files) {
 			const { pages } = ready().index;
 			return files.filter(({ path, mtime }) => pages.get(path)?.mtime.toMillis() !== mtime);

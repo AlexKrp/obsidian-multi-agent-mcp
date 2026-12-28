@@ -226,15 +226,17 @@ recorded environment on every `task test` run.
 task e2e:check
 ```
 
-It asks about ninety questions with known answers, over MCP, in about a minute. Run it before closing a phase and after an Obsidian update. The unit tests cannot
+It asks about 220 questions with known answers, over MCP, in about a minute. Run it before closing a phase and after an Obsidian update. The unit tests cannot
 replace it: they run against a stand-in, so a wrong belief about Obsidian is wrong in both. That
 is how tag filters missed every tag set in the properties. It needs the seed vault without `Load/`.
 
-Semantic search and templates are asked about only when the real plugins are in the test vault. To install them,
+Semantic search, templates, and Dataview queries are asked about only when the real plugins are in the test vault. To install them,
 put `main.js`, `manifest.json`, and `styles.css` from the latest GitHub release of each into
-`../test-vault/.obsidian/plugins/<id>/`: `templater-obsidian` from `silentvoid13/Templater`, and
-`smart-connections` from `brianpetro/obsidian-smart-connections`. `task e2e:reset` keeps them. `task e2e:up` starts
-with both off, so they do not disturb other tests, and the check switches them on. Smart Connections downloads its
+`../test-vault/.obsidian/plugins/<id>/`: `templater-obsidian` from `silentvoid13/Templater`,
+`smart-connections` from `brianpetro/obsidian-smart-connections`, and `dataview` from `blacksmithgu/obsidian-dataview`, where
+the release to take is 0.5.68, the one in the plugin directory. `task e2e:reset` keeps them. `task e2e:up` starts
+with all of them off, so they do not disturb other tests, and the check switches them on. Each time Dataview is switched on it slows
+Obsidian a little until the next start, so restart before you measure anything. Smart Connections downloads its
 model the first time.
 
 #### The load test
@@ -272,6 +274,9 @@ cannot fill the list of sessions for the others.
 
 Four tasks are about loops, and only this plugin runs them: a note that somebody changes halfway, a search that finds
 nothing, a note too long for one answer, and a feature that is off. They pass only within a set number of calls.
+
+Three tasks need Dataview in the test vault and are skipped without it: what is overdue, a total for each group, and ticking a
+task. Only this plugin runs them.
 
 #### The guard, and why it is this shape
 

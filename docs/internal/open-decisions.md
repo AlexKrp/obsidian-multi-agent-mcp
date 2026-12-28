@@ -143,6 +143,7 @@ Status values:
 | Reading a long note | By character offset, `content_from`, or one section by its heading, `section` | An offset needs a first read to know it. A heading is often known, and a wrong one is answered with the list |
 | Seeing and opening notes on screen | Behind the `workspace` switch, off by default | What a person is looking at is private in a way shared notes are not, and opening one moves their typing |
 | Semantic search and related notes | One tool, `search_semantic` | Both answer "what is close to this", with the same result |
+| Dataview queries | The agent writes the query, in one tool, `query_dataview`. Decided on 2026-12-28 | Everything Dataview can do, models know the language, and the least code. The price is that a query can freeze Obsidian; see [security.md](security.md#dataview-queries). Filling in fields instead would have closed that, but without totals and calculations |
 | Templates | An operation of `change_note` and `plan_changes`, not a tool | `plan_changes` shows the result before anything is written, and undo works |
 | Scopes for the new routes | Existing ones | A credential keeps the scopes it was made with, so a new scope would lock out every existing one |
 | `read_revision` and `query_audit` as MCP tools | No | `read_note` and `apply_changes` return the revision, and an agent has the `change_id` from its own apply. Reopen the second if agents lose ids |
@@ -254,8 +255,8 @@ Each with the trigger that closes it.
 
 1. **GitHub organization and repository location.** Closes before the first
    release, not the first commit.
-2. **Supported versions of Smart Connections and Templater.** Closed on 2026-12-25: tested with Smart Connections
-   4.7.2, and Templater 2.25.0 and 2.27.0. Neither has a public API for this, so no range is promised. A version that looks
+2. **Supported versions of Smart Connections, Templater, and Dataview.** Closed on 2026-12-25: tested with Smart Connections
+   4.7.2, and Templater 2.25.0 and 2.27.0, and on 2026-12-28 with Dataview 0.5.68. None promises to keep what we use, so no range is promised. A version that looks
    different inside is refused with `INTEGRATION_UNAVAILABLE`.
 3. **First MCP client compatibility targets.** Closed: Claude Code. See "Adapters" above.
 4. **Embedding strategy for semantic search.** Closed on 2026-12-25: the index and the model of the user's own

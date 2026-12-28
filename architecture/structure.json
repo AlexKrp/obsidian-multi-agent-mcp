@@ -1349,8 +1349,8 @@
     {
       "path": "src/core/search/dataview.ts",
       "layer": "core",
-      "code_lines": 80,
-      "total_lines": 99,
+      "code_lines": 88,
+      "total_lines": 109,
       "external_imports": [],
       "internal_imports": [
         "src/core/features/gate.ts",
@@ -1562,8 +1562,8 @@
     {
       "path": "src/core/vault/ports.ts",
       "layer": "core",
-      "code_lines": 185,
-      "total_lines": 608,
+      "code_lines": 186,
+      "total_lines": 610,
       "external_imports": [
         "count zero"
       ],
@@ -1759,8 +1759,8 @@
     {
       "path": "src/integrations/obsidian-dataview.ts",
       "layer": "integrations",
-      "code_lines": 144,
-      "total_lines": 161,
+      "code_lines": 145,
+      "total_lines": 162,
       "external_imports": [
         "obsidian"
       ],

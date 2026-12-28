@@ -492,6 +492,8 @@ export type DataviewFailure =
 
 /** The user's Dataview plugin. Every call throws `INTEGRATION_UNAVAILABLE` while it cannot answer. */
 export interface DataviewPort {
+	/** False during its first pass over the vault, and for good when one read failed in that pass. So it does not mean that an answer is wrong. */
+	finishedFirstPass(): boolean;
 	/** Which of these files Dataview has not read since they last changed. */
 	behind(files: readonly VaultFile[]): readonly VaultFile[];
 	/** Goes up with every note Dataview reads. */

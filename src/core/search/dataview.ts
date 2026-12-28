@@ -80,15 +80,25 @@ export async function queryDataview(query: string, limit: number, deps: Dataview
 	let behind = dataview.behind(files);
 	const until = Math.min(deps.now() + CATCH_UP_MS, deps.deadlineAtMs ?? Infinity);
 	const isNew = ({ path, mtime }: VaultFile): boolean => waitedFor.get(path) !== mtime;
-	while (behind.some(isNew) && deps.now() < until) {
+	while (behind.some((file) => isNew(file) || !dataview.finishedFirstPass()) && deps.now() < until) {
 		await deps.yieldToEventLoop();
 		// Looked up again, because another agent may have changed or deleted one meanwhile.
 		const now = await Promise.all(behind.map(({ path }) => deps.files.getFile(path)));
 		behind = dataview.behind(now.filter((file) => file !== null));
 	}
+	// With the same notes missing as before, it is not reading but stuck on them, and the rest can be answered.
+	const isStuck = behind.length === waitedFor.size && !behind.some(isNew);
 	waitedFor.clear();
 	for (const { path, mtime } of behind) {
 		waitedFor.set(path, mtime);
+	}
+
+	if (behind.length > 0 && !isStuck && !dataview.finishedFirstPass()) {
+		throw new ApiError('INTEGRATION_UNAVAILABLE', `Dataview is still reading the vault: ${String(behind.length)} of ${String(files.length)} notes are left.`, {
+			retryable: true,
+			recovery: { action: 'retry_later' },
+			details: { feature: 'dataview', reason: 'not_ready' },
+		});
 	}
 
 	const answer = await dataview.run(`${query}\nLIMIT ${String(limit + 1)}`, limit + 1);

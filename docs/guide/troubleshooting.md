@@ -26,13 +26,15 @@
 
 ## The agent does not see the tool
 
-Agents are told about templates only while **Templates** is on under [Features](features.md). If you switched it on while the
+Agents are told about templates and Dataview only while **Templates** or **Dataview queries** is on under
+[Features](features.md). If you switched it on while the
 agent was connected, connect the agent again. In most apps, starting a new chat or restarting the app does that.
 
 ## Search does not find a note
 
 - By words, every word must be in the note. Ask with fewer words.
 - By meaning, new and very short notes may be missing until Smart Connections has read them.
+- With Dataview, a task or field is missing when the calculation in the query fails for it. Ask again with a simpler question.
 - Only notes are searched, not PDFs or images.
 
 ## Searching is slow

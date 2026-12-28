@@ -91,8 +91,7 @@ describe('a Dataview that cannot answer', () => {
 	it('is not ready, whatever it lacks', async () => {
 		const good = fakeDataview([], table([], ['File']));
 		const { api } = good.plugin;
-		for (const plugin of [{}, { api: {} }, { api: { ...api, query: undefined } }, { api: { ...api, index: { ...good.index, initialized: false } } },
-			{ api: { ...api, index: { initialized: true, pages: {} } } }]) {
+		for (const plugin of [{}, { api: {} }, { api: { ...api, query: undefined } }, { api: { ...api, index: { initialized: true, pages: {} } } }]) {
 			expect(() => portOf(plugin).behind([])).toThrow(expect.objectContaining({ code: 'INTEGRATION_UNAVAILABLE', retryable: true }));
 		}
 		for (const type of ['calendar', 'table']) {
