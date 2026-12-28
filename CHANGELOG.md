@@ -3,6 +3,13 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## Unreleased
+
+Nothing in `v1` was removed or renamed.
+
+- **With Templates off, agents are not told about templates**, which saves some of their context. After you switch it on or off,
+  an agent that is connected sees the change when it connects again.
+
 ## 0.3.2
 
 Released on 2026-12-28. Nothing in `v1` was removed or renamed.

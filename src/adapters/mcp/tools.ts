@@ -8,6 +8,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 
 import { LIMITS, MAX_BYTES_PER_RESPONSE } from '../../core/limits.js';
+import type { FeatureId } from '../../toggles.js';
 
 type Json = Record<string, unknown>;
 
@@ -28,6 +29,10 @@ interface ToolText {
 	readonly acts?: true;
 	/** Input schemas that replace the route's, where that would repeat another tool. The app still checks the real one. */
 	readonly schemas?: Readonly<Record<string, Json>>;
+	/** Listed only while this feature is on. */
+	readonly feature?: FeatureId;
+	/** A sentence added to the description while its feature is on. */
+	readonly whenOn?: { readonly feature: FeatureId; readonly text: string };
 }
 
 // Every agent pays for every word below at every step, so each one is here because an agent goes wrong without it.
@@ -160,9 +165,9 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		name: 'find_daily_note',
 		description:
 			'Where the daily note is, for today or another day, and whether it exists. Never guess its path. It ' +
-			'creates nothing. If exists is false and you should write to it, create it at that path: with ' +
-			'create_from_template and template_path if there is one, otherwise with create_file. If the template ' +
-			'cannot be used, read it and fill it in yourself.',
+			'creates nothing. If exists is false and you should write to it, create it at that path with create_file. ' +
+			'If there is a template_path, read that template and write its text filled in.',
+		whenOn: { feature: 'templates', text: 'Try create_from_template with template_path first.' },
 		session: 'opened',
 		wording: { date: "YYYY-MM-DD. Leave it out for the user's today." },
 	},
@@ -248,6 +253,9 @@ const TOOL_TEXTS: readonly ToolText[] = [
 /** Claude Code writes a result over 50,000 characters to a file unless the tool declares more. */
 const MAX_RESULT_CHARS = LIMITS.max_bytes_per_response * 2;
 
+/** Operations that are a feature's own. While it is off, no schema offers them. */
+const OPERATION_FEATURES: Readonly<Record<string, FeatureId>> = { CreateFromTemplate: 'templates' };
+
 const SESSION_INPUT = { type: 'string', description: 'Yours, once you have one.' };
 
 /** One tool as listed, and the request that serves it. */
@@ -281,14 +289,14 @@ export interface ToolSource {
 
 const COMPONENT = '#/components/schemas/';
 
-/** Build every tool, in the order an agent meets them. */
-export function buildTools(document: ToolSource): readonly McpTool[] {
+/** Build the tools, in the order an agent meets them. Without `isOn`, every one of them in full. */
+export function buildTools(document: ToolSource, isOn: (id: FeatureId) => boolean = () => true): readonly McpTool[] {
 	const components: Readonly<Record<string, Json>> = { ...document.components?.schemas };
 	const operations = Object.entries((document.paths ?? {}) as Record<string, Record<string, Operation>>).flatMap(
 		([path, methods]) => Object.entries(methods).map(([method, operation]) => ({ path, method, operation })),
 	);
 
-	return TOOL_TEXTS.map((text) => {
+	return TOOL_TEXTS.filter(({ feature }) => feature === undefined || isOn(feature)).map((text) => {
 		const found = operations.find(({ operation }) => operation.operationId === text.name);
 		if (found === undefined) {
 			throw new Error(`no route has the operationId ${text.name}, so the MCP tool cannot be built`);
@@ -302,9 +310,10 @@ export function buildTools(document: ToolSource): readonly McpTool[] {
 			forWriters: text.forWriters === true,
 			listed: {
 				name: text.name,
-				description: text.description,
-				inputSchema: { ...concise(selfContained(inputOf(operation, text, components), components)), type: 'object' },
-				outputSchema: selfContained(success?.content?.['application/json']?.schema ?? {}, components),
+				description:
+					text.whenOn !== undefined && isOn(text.whenOn.feature) ? `${text.description} ${text.whenOn.text}` : text.description,
+				inputSchema: { ...concise(selfContained(inputOf(operation, text, components), components, isOn)), type: 'object' },
+				outputSchema: selfContained(success?.content?.['application/json']?.schema ?? {}, components, isOn),
 				annotations:
 					text.changesNotes === true
 						? { readOnlyHint: false, destructiveHint: true, idempotentHint: true }
@@ -355,12 +364,18 @@ function resolve(schema: Json, components: Readonly<Record<string, Json>>): Json
  * Copy a schema so that it stands alone: every component it reaches moves into its own `$defs`.
  *
  * `discriminator` is left out: it is an OpenAPI keyword, and its mapping points at components a tool lacks.
+ * So is a choice from a list, such as one operation, whose feature is off.
  */
-function selfContained(schema: Json, components: Readonly<Record<string, Json>>): Json {
+function selfContained(schema: Json, components: Readonly<Record<string, Json>>, isOn: (id: FeatureId) => boolean): Json {
 	const defs: Record<string, unknown> = {};
+	const isListed = (entry: unknown): boolean => {
+		const ref = (entry as Json | null)?.['$ref'];
+		const feature = typeof ref === 'string' ? OPERATION_FEATURES[ref.slice(COMPONENT.length)] : undefined;
+		return feature === undefined || isOn(feature);
+	};
 	const copy = (value: unknown): unknown => {
 		if (Array.isArray(value)) {
-			return value.map(copy);
+			return value.filter(isListed).map(copy);
 		}
 		if (typeof value !== 'object' || value === null) {
 			return value;

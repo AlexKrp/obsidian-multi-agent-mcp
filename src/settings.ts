@@ -616,6 +616,9 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 				if (missing.length > 0) {
 					notes.push(`Unavailable until ${missing.join(', ')} is installed.`);
 				}
+				if (toggle.optionalInMcp) {
+					notes.push('Agents that are connected see the change after they connect again.');
+				}
 
 				return {
 					name: toggle.label,

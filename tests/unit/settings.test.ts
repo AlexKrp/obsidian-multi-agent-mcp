@@ -268,6 +268,16 @@ describe('the tab it renders', () => {
 		// explanation" failure, so its presence is asserted rather than assumed.
 		expect(groups[1]?.items?.map((item) => item.name)).toContain('Server status');
 	});
+
+	it('says that connected agents see Templates change only after they connect again', () => {
+		const rows = tabOver(pluginOver()).getSettingDefinitions().find((group) => group.heading === 'Features')?.items;
+		const desc = (name: string) => rows?.find((item) => item.name === name)?.desc;
+		const sentence = 'Agents that are connected see the change after they connect again.';
+
+		expect(desc('Templates')).toContain(sentence);
+		expect(desc('Semantic search')).toBeDefined();
+		expect(desc('Semantic search')).not.toContain(sentence);
+	});
 });
 
 describe('credentials', () => {

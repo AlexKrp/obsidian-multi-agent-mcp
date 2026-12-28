@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 11
     },
-    "internal_edges": 412,
+    "internal_edges": 414,
     "known_cycles": 2,
     "over_size_threshold": 19
   },
@@ -770,8 +770,8 @@
     {
       "path": "src/adapters/mcp/endpoint.ts",
       "layer": "adapters",
-      "code_lines": 241,
-      "total_lines": 302,
+      "code_lines": 251,
+      "total_lines": 316,
       "external_imports": [
         "@modelcontextprotocol/server",
         "hono",
@@ -785,7 +785,8 @@
         "src/contract/document.ts",
         "src/core/auth/credentials.ts",
         "src/core/limits.ts",
-        "src/core/ratelimit.ts"
+        "src/core/ratelimit.ts",
+        "src/toggles.ts"
       ],
       "importers": [
         "src/main.ts"
@@ -794,13 +795,14 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 371,
-      "total_lines": 428,
+      "code_lines": 381,
+      "total_lines": 443,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],
       "internal_imports": [
-        "src/core/limits.ts"
+        "src/core/limits.ts",
+        "src/toggles.ts"
       ],
       "importers": [
         "src/adapters/mcp/endpoint.ts",
@@ -1845,8 +1847,8 @@
     {
       "path": "src/settings.ts",
       "layer": "entry",
-      "code_lines": 592,
-      "total_lines": 684,
+      "code_lines": 595,
+      "total_lines": 687,
       "external_imports": [
         "obsidian"
       ],
@@ -1865,14 +1867,16 @@
     {
       "path": "src/toggles.ts",
       "layer": "entry",
-      "code_lines": 152,
-      "total_lines": 264,
+      "code_lines": 155,
+      "total_lines": 268,
       "external_imports": [],
       "internal_imports": [
         "src/core/auth/scopes.ts"
       ],
       "importers": [
         "src/adapters/http/middleware.ts",
+        "src/adapters/mcp/endpoint.ts",
+        "src/adapters/mcp/tools.ts",
         "src/contract/cli.ts",
         "src/core/capabilities/service.ts",
         "src/core/dependencies.ts",

@@ -66,6 +66,9 @@ A deleted note goes to the trash that you chose in Obsidian, and you can undo it
 The agent creates a note from one of your Templater templates and answers the questions that the template asks. No window opens, so
 you do not have to be there.
 
+While this switch is off, agents are not told about templates. An agent that is already connected sees the change after it
+connects again.
+
 ![A meeting note that was made from a template with four questions](images/template-note.png)
 
 How it goes:
