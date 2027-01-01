@@ -66,4 +66,7 @@ check there comes with R-5.
 
 ## Later
 
-TypeScript 7: remove the rule of R-7 once `typescript-eslint` allows it. TypeScript 6 is in, and `moment` in `src/main.ts` is ready for both.
+Done on 2027-01-01: **TypeScript 7.1.2 checks the types, and TypeScript 6 stays installed for lint.** `typescript-eslint` 8.79 can take its types
+from 7, but still needs 6 beside it, and that mode refuses `allowDefaultProject` and `extraFileExtensions`, which `eslint.config.mts` uses. The rule of
+R-7 now holds TypeScript below 7.2, the newest that `typescript-eslint` allows. TypeScript 6 goes when
+[typescript-eslint 13496](https://github.com/typescript-eslint/typescript-eslint/issues/13496) is done.

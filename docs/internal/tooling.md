@@ -64,6 +64,7 @@ than none. The bytes buy a document that cannot drift from the routes.
 | Concern | Choice | Reason |
 | --- | --- | --- |
 | Language | TypeScript, `strict` | The reference shipped 10 type errors that esbuild transpiled silently |
+| Compiler | TypeScript 7 checks the types, TypeScript 6 stays for lint | `typescript-eslint` still needs the API of version 6. `tsc` is 7 (`@typescript/native`), `typescript` is 6 (`@typescript/typescript6`) |
 | Bundler | esbuild to CJS `main.js` | Obsidian loads `main.js` as CommonJS |
 | Output | `main.js`, git-ignored | Required by the plugin layout, and never committed |
 | Types | `obsidian` pinned to `1.13.1` | `latest` makes a build unreproducible |
