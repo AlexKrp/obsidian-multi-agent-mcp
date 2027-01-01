@@ -30,7 +30,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FileSystemAdapter, type App } from 'obsidian';
 
@@ -181,6 +181,7 @@ interface LoadedPlugin {
 	onload(): Promise<void>;
 	applyTransportSettings(changes: { readonly restEnabled?: boolean; readonly mcpEnabled?: boolean }): Promise<unknown>;
 	setFeatureEnabled(id: string, enabled: boolean): Promise<void>;
+	applyBackgroundSpeed(): void;
 	settings: PluginSettings;
 	readonly credentials: CredentialStore;
 	readonly changes: ChangeService;
@@ -357,6 +358,93 @@ describe('the two transport switches', () => {
 		expect(handles).toHaveLength(2);
 		expect(handles[0]?.stop).toHaveBeenCalled();
 		expect(plugin.listener).toBeNull();
+	});
+});
+
+describe('full speed in the background', () => {
+	const OPTION = 'disable-renderer-backgrounding';
+
+	/** Electron's own options for the whole app, which outlive the plugin. */
+	function electron(): Map<string, string> {
+		const options = new Map<string, string>();
+		vi.stubGlobal('electron', {
+			remote: {
+				app: {
+					commandLine: {
+						appendSwitch: (name: string, value = '') => void options.set(name, value),
+						removeSwitch: (name: string) => void options.delete(name),
+						hasSwitch: (name: string) => options.has(name),
+						getSwitchValue: (name: string) => options.get(name) ?? '',
+					},
+				},
+			},
+		});
+		return options;
+	}
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('is off until the user switches it on', async () => {
+		const options = electron();
+		const plugin = await load(createMockApp());
+		await plugin.applyTransportSettings({ mcpEnabled: true });
+		expect(options.has(OPTION)).toBe(false);
+	});
+
+	it('is there only while the server is on, and gone after an unload', async () => {
+		const options = electron();
+		disk.data = { backgroundSpeed: true };
+		const plugin = await load(createMockApp());
+		expect(options.has(OPTION)).toBe(false);
+		await plugin.applyTransportSettings({ mcpEnabled: true });
+		expect(options.has(OPTION)).toBe(true);
+		await plugin.applyTransportSettings({ mcpEnabled: false });
+		expect(options.has(OPTION)).toBe(false);
+
+		await plugin.applyTransportSettings({ mcpEnabled: true });
+		registrations.cleanups.forEach((cleanup) => cleanup());
+		expect(options.has(OPTION)).toBe(false);
+	});
+
+	it('follows its switch, also after a restart', async () => {
+		const options = electron();
+		const plugin = await load(createMockApp());
+		await plugin.applyTransportSettings({ mcpEnabled: true });
+		plugin.settings = { ...plugin.settings, backgroundSpeed: true };
+		plugin.applyBackgroundSpeed();
+		expect(options.has(OPTION)).toBe(true);
+		await plugin.applyTransportSettings({});
+
+		options.clear();
+		const restarted = await load(createMockApp());
+		expect(options.has(OPTION)).toBe(true);
+		restarted.settings = { ...restarted.settings, backgroundSpeed: false };
+		restarted.applyBackgroundSpeed();
+		expect(options.has(OPTION)).toBe(false);
+	});
+
+	it('leaves the option alone when the user started Obsidian with it', async () => {
+		const options = electron();
+		options.set(OPTION, '');
+		disk.data = { backgroundSpeed: true };
+		const plugin = await load(createMockApp());
+		await plugin.applyTransportSettings({ mcpEnabled: true });
+		await plugin.applyTransportSettings({ mcpEnabled: false });
+		expect(options.get(OPTION)).toBe('');
+	});
+
+	it('does not stop the server where Electron refuses', async () => {
+		vi.stubGlobal('electron', {
+			get remote(): never {
+				throw new Error('not available');
+			},
+		});
+		disk.data = { backgroundSpeed: true };
+		const plugin = await load(createMockApp());
+		await plugin.applyTransportSettings({ mcpEnabled: true });
+		expect(plugin.listener).not.toBeNull();
 	});
 });
 

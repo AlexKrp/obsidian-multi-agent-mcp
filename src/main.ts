@@ -58,6 +58,7 @@ import type { MetadataSearchItem } from './core/search/metadata.js';
 import type { DependencyStatus } from './core/dependencies.js';
 import { askUser, questionOf } from './integrations/ask-user.js';
 import { createApiLog } from './integrations/api-log.js';
+import { setBackgroundSpeed } from './integrations/background-speed.js';
 import { historyFolder, openChangeStore } from './integrations/change-store.js';
 import { createObsidianAppPort } from './integrations/obsidian-app.js';
 import { createDataviewPort } from './integrations/obsidian-dataview.js';
@@ -258,6 +259,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 			(this.app as { [LAST_CHANGE]?: Promise<unknown> | undefined })[LAST_CHANGE] = this.changes?.stop();
 			this.bindGeneration += 1;
 			this.closeListener();
+			setBackgroundSpeed(false);
 			this.questions.forEach((notice) => notice.hide());
 			void this.requestLog?.flush();
 		});
@@ -348,6 +350,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 			features?: unknown;
 			debugLogging?: unknown;
 			requestLog?: unknown;
+			backgroundSpeed?: unknown;
 			restEnabled?: unknown;
 			mcpEnabled?: unknown;
 			restHost?: unknown;
@@ -366,6 +369,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 			features: sanitiseFeatureIds(requested),
 			debugLogging: stored?.debugLogging === true,
 			requestLog: stored?.requestLog !== false,
+			backgroundSpeed: stored?.backgroundSpeed === true,
 			restEnabled: stored?.restEnabled === true,
 			mcpEnabled: stored?.mcpEnabled === true,
 			// Host and port are narrowed rather than trusted. A hand-edited file, or one written
@@ -513,6 +517,7 @@ export default class MultiAgentMcpPlugin extends Plugin {
 		// Before the early return, so switching off also replaces a bind still in flight.
 		this.bindGeneration += 1;
 		const generation = this.bindGeneration;
+		this.applyBackgroundSpeed();
 		if (!this.serverEnabled()) {
 			return {
 				state: 'stopped',
@@ -638,6 +643,13 @@ export default class MultiAgentMcpPlugin extends Plugin {
 		this.mcp = null;
 		this.listener?.stop();
 		this.listener = null;
+	}
+
+	/** Only while the server is on: without agents there is nothing to be fast for. */
+	applyBackgroundSpeed(): void {
+		if (!setBackgroundSpeed(this.settings.backgroundSpeed && this.serverEnabled())) {
+			this.log.debug('this Obsidian offers no way to stay fast in the background');
+		}
 	}
 
 	/** Whether the port should be open: one port serves both transports. */

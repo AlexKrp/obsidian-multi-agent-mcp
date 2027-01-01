@@ -41,7 +41,15 @@ agent was connected, connect the agent again. In most apps, starting a new chat 
 ## Searching is slow
 
 - The first search after Obsidian starts reads notes from the disk. Later ones are faster.
-- Searching is slower while Obsidian is minimized or hidden.
+- Obsidian becomes much slower while its window is covered by another app, hidden, or minimized. **Full speed in the background**, under
+  **Server** in the plugin's settings, prevents that. It is off at first, because it can use more battery and processor time. If Obsidian was already out of sight when it started, show
+  its window once.
+- On battery a Mac can go to sleep after a few minutes, and then agents get no answer at all.
+
+## Obsidian uses more battery or processor time in the background
+
+With **Full speed in the background** on, your other plugins also work at full speed while the window is out of sight, such as Smart Connections
+while it reads new notes. Switch it off if that matters more to you than quick answers. It counts for every open vault.
 - In a vault with clearly more than 2,000 notes, narrow the search to a folder or a tag.
 
 ## Undo is refused

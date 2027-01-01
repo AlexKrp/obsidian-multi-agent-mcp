@@ -41,6 +41,9 @@ Weekly, monthly, and yearly notes are not planned. Daily notes need no third-par
 plugin. Those are not in its public API, so only `src/integrations/obsidian-app.ts` touches them, and
 `task e2e:check` asks a real Obsidian about them.
 
+Electron is not in the public API either. `src/integrations/background-speed.ts` uses one option of it, to keep Obsidian fast while its window is
+out of sight, and does without where it is missing.
+
 ## Capability discovery
 
 Dependency state is reported by `GET /v1/capabilities` and the `vault_capabilities`

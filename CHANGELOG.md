@@ -3,6 +3,15 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## Unreleased
+
+Nothing in `v1` was removed or renamed.
+
+- **Full speed in the background**, a new switch under **Server** in the settings. Obsidian becomes much slower while its window is covered,
+  hidden, or minimized: reading a note took 30 to 80 ms instead of 7, and a search up to 0.9 seconds instead of 0.06. With the switch on,
+  agents no longer wait. Tested in Obsidian 1.16.2 on a Mac.
+  **It is off by default, because it can use more battery and processor time:** your other plugins then also work at full speed in the background.
+
 ## 0.4.1
 
 Released on 2027-01-01. Nothing in `v1` was removed or renamed.
