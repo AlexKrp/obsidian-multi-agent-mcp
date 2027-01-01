@@ -470,6 +470,21 @@ describe('changing a note', () => {
 		expect(changes.text('Plan A.md')?.split('\n').slice(-2).sort()).toEqual(['From one.', 'From two.']);
 	});
 
+	it('names a next step after a conflict that the tool takes as it is', async () => {
+		const { changes, connect } = await setUp();
+		const { call, open } = await connect();
+		const session = await open();
+		const body = { session, path: 'Plan A.md', expected_revision: 'sha256:old' };
+		const section = { ...body, operation: { type: 'replace_section', heading: ['Plan'], content: 'x' } };
+		const read = (await call('change_note', section)).error.recovery;
+		expect((await call(read?.tool ?? '', { session, ...read?.parameters })).data).toMatchObject({ path: 'Plan A.md', content: PLAN_A });
+
+		const added = { ...body, operation: append('Added.') };
+		const again = (await call('change_note', added)).error.recovery;
+		expect((await call(again?.tool ?? '', { ...added, ...again?.parameters })).ok).toBe(true);
+		expect(changes.text('Plan A.md')).toBe(`${PLAN_A}\nAdded.`);
+	});
+
 	it('gives the first answer again when an apply is repeated', async () => {
 		const { changes, connect } = await setUp();
 		const { call, open } = await connect();

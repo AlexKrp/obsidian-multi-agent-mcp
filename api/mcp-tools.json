@@ -7,7 +7,7 @@
       "properties": {
         "session": {
           "type": "string",
-          "description": "Yours, when opening one for a subagent."
+          "description": "Yours, when opening one for a subagent. Leave it out to get one for yourself."
         },
         "name": {
           "type": "string",

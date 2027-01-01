@@ -293,7 +293,7 @@ export interface ReadFailure {
 		readonly code: string;
 		readonly message: string;
 		readonly retryable: boolean;
-		readonly recovery: { readonly action: string; readonly parameters?: Record<string, unknown> } | null;
+		readonly recovery: { readonly action: string; readonly tool?: string; readonly parameters?: Record<string, unknown> } | null;
 	};
 	readonly meta: { readonly request_id: string; readonly api_version: string; readonly warnings: readonly string[] };
 }

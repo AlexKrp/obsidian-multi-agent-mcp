@@ -106,7 +106,7 @@ export function registerSessions(mount: RouteMount, services: ResolvedAppService
 			const { name, rights, folder } = c.req.valid('json');
 			const { session, token } = services.sessions.open(caller.identity.credentialId, name ?? null, {
 				rights,
-				folder: folder === undefined ? undefined : normalizeVaultPath(folder.replace(/\/$/, ''), services.pathNormaliser, 'open_session'),
+				folder: folder === undefined ? undefined : normalizeVaultPath(folder.replace(/\/$/, ''), services.pathNormaliser, 'folder'),
 			});
 
 			mount.journal.append(

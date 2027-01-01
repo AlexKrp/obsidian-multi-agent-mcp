@@ -84,7 +84,7 @@ export function createTurns(): <T>(request: TurnRequest, work: () => Promise<T>)
 function refuse(message: string, details: Readonly<Record<string, unknown>> = {}, cause?: string): ApiError {
 	return new ApiError('INVALID_ARGUMENT', message, {
 		retryable: false,
-		recovery: { action: 'correct_request_parameters', tool: 'query_dataview', parameters: { field: 'query' } },
+		recovery: { action: 'correct_request_parameters', parameters: { field: 'query' } },
 		details: { field: 'query', ...details },
 		cause,
 	});

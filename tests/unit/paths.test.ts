@@ -412,22 +412,10 @@ describe('normalizeVaultPath — the error itself', () => {
 		expect(api.message).not.toMatch(/\n\s+at\s/);
 	});
 
-	it('offers a recovery hint naming the operation and the accepted shape', () => {
-		const api = expectRejected(
-			() => normalizeVaultPath('../escape.md', normalise, 'read_note'),
-			'traversal',
-		);
-		expect(api.recovery?.action).toBe(PATH_RECOVERY_ACTION);
-		expect(api.recovery?.tool).toBe('read_note');
-		expect(api.recovery?.parameters?.['path']).toBe('Projects/Roadmap.md');
-		expect(api.details?.['example']).toBe('Projects/Roadmap.md');
-	});
-
-	it('omits tool rather than inventing one when the operation is unknown', () => {
-		const api = expectRejected(() => normalizeVaultPath('../escape.md', normalise), 'traversal');
-		expect(api.recovery?.action).toBe(PATH_RECOVERY_ACTION);
-		expect(api.recovery).not.toHaveProperty('tool');
-		expect(api.details?.['operation']).toBeNull();
+	it('names the field to correct, and no path that an agent could take for a note', () => {
+		const bad = (field?: string) => expectRejected(() => normalizeVaultPath('../escape.md', normalise, field), 'traversal');
+		expect(bad().recovery).toEqual({ action: PATH_RECOVERY_ACTION, parameters: { field: 'path' } });
+		expect(bad('folder').recovery).toEqual({ action: PATH_RECOVERY_ACTION, parameters: { field: 'folder' } });
 	});
 });
 

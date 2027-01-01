@@ -228,13 +228,12 @@ export const maxInboundRowsQueryField = z.coerce
  * One wrapper over `normalizeVaultPath` rather than four call sites of it, for two reasons: the
  * `PathNormaliser` is passed visibly at every one of them — `paths.ts` requires that argument
  * precisely so no caller can silently default it, and a wrapper that hid it would undo that — and
- * the operation id a path refusal points back at is a per-route argument that has to be stated at
- * every call site anyway.
+ * a refusal names the request field the path came from, which only the caller knows.
  *
  * @throws ApiError `INVALID_PATH` on any violation of the path policy.
  */
-export function resolveNotePath(raw: unknown, normalise: PathNormaliser, operation: string): string {
-	return normalizeVaultPath(raw, normalise, operation);
+export function resolveNotePath(raw: unknown, normalise: PathNormaliser, field = 'path'): string {
+	return normalizeVaultPath(raw, normalise, field);
 }
 
 /* ------------------------------------------------------------------------- *
@@ -303,7 +302,7 @@ export const includeQueryField = z
  *
  * @throws ApiError `INVALID_ARGUMENT` naming the accepted set in `recovery.parameters`.
  */
-export function requireNoteInclude(requested: string | undefined, operation: string): NoteInclude | undefined {
+export function requireNoteInclude(requested: string | undefined): NoteInclude | undefined {
 	if (requested === undefined || isNoteInclude(requested)) {
 		return requested;
 	}
@@ -311,7 +310,6 @@ export function requireNoteInclude(requested: string | undefined, operation: str
 		retryable: false,
 		recovery: {
 			action: 'correct_request_parameters',
-			tool: operation,
 			parameters: { parameter: 'include', accepted: [...NOTE_INCLUDE_VALUES] },
 		},
 		details: { parameter: 'include', accepted: [...NOTE_INCLUDE_VALUES] },

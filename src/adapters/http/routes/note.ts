@@ -71,6 +71,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 
 import { budgetReport, createBudget, requireAcceptableByteBudget } from '../../../core/budget.js';
 import { scopeExtension } from '../../../core/auth/scopes.js';
+import { checkAll } from '../../../core/checks.js';
 import { findSection, invalidOperation } from '../../../core/changes/operations.js';
 import { successContent } from '../../../core/envelope.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
@@ -232,9 +233,11 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 			try {
 				const query = c.req.valid('query');
 
-				requireAcceptableByteBudget(query.max_response_bytes);
-				const include = requireNoteInclude(query.include, 'read_note');
-				const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note');
+				const { include, path } = checkAll({
+					max_response_bytes: () => requireAcceptableByteBudget(query.max_response_bytes),
+					include: () => requireNoteInclude(query.include),
+					path: () => resolveNotePath(query.path, services.pathNormaliser),
+				});
 
 				const vault = requireVault(services);
 				// `GET /v1/note` runs the inbound walk but publishes no `max_inbound_rows` knob — that
@@ -253,13 +256,12 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 						throw invalidOperation(
 							'include=metadata leaves the text out, and content_from and section ask for it. Send one of them.',
 							{ field: 'include' },
-							'read_note',
 						);
 					}
 					const { start, end } =
 						query.section === undefined
 							? { start: 0, end: content.length }
-							: findSection(content, query.section.split(' > '), 'section', 'read_note');
+							: findSection(content, query.section.split(' > '), 'section');
 					const from = query.content_from ?? start;
 					if (from < start || from > end) {
 						throw invalidOperation(
@@ -267,7 +269,6 @@ export function registerNote(mount: RouteMount, services: ResolvedAppServices): 
 								? `The note has ${String(end)} characters, so nothing starts at ${String(from)}.`
 								: `That section runs from ${String(start)} to ${String(end)}, so content_from cannot be ${String(from)}.`,
 							{ field: 'content_from', total: end },
-							'read_note',
 						);
 					}
 					const to = fittingEnd(budget, content.slice(0, end), from);

@@ -61,7 +61,7 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		session: 'optional',
 		acts: true,
 		schemas: {
-			session: { type: 'string', description: 'Yours, when opening one for a subagent.' },
+			session: { type: 'string', description: 'Yours, when opening one for a subagent. Leave it out to get one for yourself.' },
 			rights: { type: 'string', enum: ['read', 'write'] },
 			folder: { type: 'string', description: 'With "write": changes only in this folder.' },
 		},

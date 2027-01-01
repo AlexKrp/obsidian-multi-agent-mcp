@@ -59,6 +59,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
 
 import { scopeExtension } from '../../../core/auth/scopes.js';
+import { requireAcceptableByteBudget } from '../../../core/budget.js';
+import { checkAll } from '../../../core/checks.js';
 import {
 	PURPOSE_MAX_CHARS,
 } from '../../../core/context/service.js';
@@ -68,7 +70,7 @@ import {
 	CONTEXT_INCLUDE_VALUES,
 } from '../../../core/context/includes.js';
 import { normalizeVaultPath } from '../../../core/vault/paths.js';
-import { assembleContext, type ContextAssembly } from '../../../core/context/service.js';
+import { assembleContext, requirePurpose, type ContextAssembly } from '../../../core/context/service.js';
 import { maxBytesField, maxItemsField, omittedItemSchema, requestDeadlineMsHeader } from '../budget.js';
 import { REQUEST_DEADLINE_MS_HEADER } from '../middleware.js';
 import { frontMatterWarnings } from '../advisories.js';
@@ -373,16 +375,21 @@ export function registerContext(mount: RouteMount, services: ResolvedAppServices
 			// `safeParse` below exists only to convert a failure — the shape is already validated.
 			const body = c.req.valid('json');
 			const request = {
-				// `normalizeVaultPath(raw, normalise, operation)` — **not** `pathNormalise` alone.
+				// `normalizeVaultPath(raw, normalise)` — **not** `pathNormalise` alone.
 				// The injected normaliser is NFC: it fixes a spelling and enforces nothing.
 				// Traversal and `.obsidian` denial live in `normalizeVaultPath`, so calling the
 				// normaliser directly is a route that accepts `../escape.md`. The policy is one
 				// file for exactly this reason: a second rule here would be a second set of rules
 				// free to disagree about traversal, and the one that loses is the one that matters.
-				path: normalizeVaultPath(body.path, services.pathNormaliser, 'read_context'),
-				purpose: body.purpose,
+				...checkAll({
+					path: () => normalizeVaultPath(body.path, services.pathNormaliser),
+					purpose: () => requirePurpose(body.purpose),
+					max_response_bytes: () => {
+						requireAcceptableByteBudget(body.max_response_bytes);
+						return body.max_response_bytes;
+					},
+				}),
 				include: body.include,
-				max_response_bytes: body.max_response_bytes,
 				max_results: body.max_results,
 			};
 

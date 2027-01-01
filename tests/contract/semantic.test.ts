@@ -121,6 +121,6 @@ describe('POST /v1/search/semantic', () => {
 		await readFailure(await search({ related_to: 'New.md' }), 503, 'INTEGRATION_UNAVAILABLE');
 		smart.env.state = 'loading';
 		const loading = await readFailure(await search({ query: 'vegetables' }), 503, 'INTEGRATION_UNAVAILABLE');
-		expect(loading.error).toMatchObject({ retryable: true, recovery: { tool: 'search_text' } });
+		expect(loading.error).toMatchObject({ retryable: true, recovery: { action: 'retry_later_or_search_text' } });
 	});
 });

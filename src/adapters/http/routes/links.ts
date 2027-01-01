@@ -97,6 +97,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 
 import { budgetReport, createBudget, requireAcceptableByteBudget, type OmittedItem } from '../../../core/budget.js';
 import { scopeExtension } from '../../../core/auth/scopes.js';
+import { checkAll } from '../../../core/checks.js';
 import { successContent } from '../../../core/envelope.js';
 import { ApiError } from '../../../errors.js';
 import { readOutboundLinks } from '../../../core/vault/markdown.js';
@@ -179,7 +180,7 @@ const directionQueryField = z
  *
  * @throws ApiError `INVALID_ARGUMENT` naming the accepted set in `recovery.parameters`.
  */
-export function requireLinkDirection(requested: string | undefined, operation: string): LinkDirection {
+export function requireLinkDirection(requested: string | undefined): LinkDirection {
 	if (requested === undefined) {
 		return DEFAULT_LINK_DIRECTION;
 	}
@@ -190,7 +191,6 @@ export function requireLinkDirection(requested: string | undefined, operation: s
 		retryable: false,
 		recovery: {
 			action: 'correct_request_parameters',
-			tool: operation,
 			parameters: { parameter: 'direction', accepted: [...LINK_DIRECTIONS] },
 		},
 		details: { parameter: 'direction', accepted: [...LINK_DIRECTIONS] },
@@ -471,9 +471,11 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 			try {
 				const query = c.req.valid('query');
 
-				requireAcceptableByteBudget(query.max_response_bytes);
-				const direction = requireLinkDirection(query.direction, 'read_note_links');
-				const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_links');
+				const { direction, path } = checkAll({
+					max_response_bytes: () => requireAcceptableByteBudget(query.max_response_bytes),
+					direction: () => requireLinkDirection(query.direction),
+					path: () => resolveNotePath(query.path, services.pathNormaliser),
+				});
 
 				const vault = requireVault(services);
 				// One read, for every direction. The 404 has to be the same answer whichever way

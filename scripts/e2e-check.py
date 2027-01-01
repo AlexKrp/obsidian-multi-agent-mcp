@@ -341,7 +341,20 @@ def change(port: int) -> list[str]:
         expect("a longer text corrects it again", disk(marked), windows.replace("one", "85310e5"))
         expect("a correction is undone", answer(post("undo", {"change_id": again["data"]["change_id"], "idempotency_key": "undo fix"})), "ok")
         old = agent.call("change_note", {**fix, "expected_revision": "sha256:old"})[1]
-        expect("a conflict offers the way without a read", old["error"]["recovery"]["parameters"].get("expected_revision"), "any")
+        hint = old["error"]["recovery"]
+        expect("a conflict offers the way without a read", hint["action"], "send_again_with")
+        again = agent.call(hint["tool"], {**fix, "operation": longer, **hint["parameters"]})[1]
+        expect("and that way works", [answer(again), disk(marked)], ["ok", windows.replace("one", "85310e5")])
+        expect("which is undone", answer(post("undo", {"change_id": again["data"]["change_id"], "idempotency_key": "undo hint"})), "ok")
+        hint = agent.call("change_note", {"path": marked, "expected_revision": "sha256:old", "operation": {
+            "type": "replace_section", "heading": ["Marked"], "content": "x"}})[1]["error"]["recovery"]
+        expect("any other conflict names a read that works", answer(agent.call(hint["tool"], hint["parameters"])[1]), "ok")
+        limited = load.mcp(port, writer["token"], "open_session", {"name": "x", "rights": "write", "folder": "X"})[1]["data"]["credential_id"]
+        outside = {"path": "Hint.md", "expected_revision": None, "operation": {"type": "create_file", "content": "x"}}
+        hint = load.mcp(port, writer["token"], "plan_changes", {**outside, "session": limited})[1]["error"]["recovery"]
+        free = load.mcp(port, writer["token"], hint["tool"], hint.get("parameters", {}))[1]["data"]["credential_id"]
+        expect("a session limited to a folder gets out by doing what it is told",
+               answer(load.mcp(port, writer["token"], "plan_changes", {**outside, "session": free})[1]), "ok")
         expect("a whole section needs a revision", answer(agent.call("change_note", {**blind, "operation": {
             "type": "replace_section", "heading": ["Marked"], "content": "x"}})[1]), "INVALID_ARGUMENT")
         expect("the note is as before", disk(marked), windows)
@@ -461,7 +474,12 @@ def delegate(port: int) -> list[str]:
         load.evaluate(f"({load.PLUGIN}.credentials.end({json.dumps(boss)}),true)")
         expect("helpers end with their lead", short(call("read_note", session=helper, path="Beta Note.md")), ("AUTH_REQUIRED", "open_session"))
         expect("an ended lead opens nobody", short(call("open_session", session=boss)), ("AUTH_REQUIRED", "open_session"))
-        again = call("open_session", name="again", rights="write")["data"]["credential_id"]
+        reads = call("open_session", name="looks", rights="read")["data"]["credential_id"]
+        stuck = call("open_session", session=reads, name="again", rights="write")
+        expect("a lead that asks with the session it reads with is told how", short(stuck), ("PERMISSION_DENIED", "open_session"))
+        asked = call(stuck["error"]["recovery"]["tool"], **stuck["error"]["recovery"]["parameters"])["data"]
+        expect("and then the user is asked", asked["waiting_for_user"], True)
+        again = asked["credential_id"]
         load.evaluate(f"({load.PLUGIN}.decide({json.dumps(again)},false),true)")
         expect("a no is final", [short(create("Team/N.md", session=again)), short(call("open_session", name="more", rights="write"))],
                [("PERMISSION_DENIED", "report_to_user")] * 2)

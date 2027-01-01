@@ -52,7 +52,7 @@ export async function searchSemantic(request: SemanticRequest, deps: SemanticDep
 	if ((query === '') === (request.related_to === undefined)) {
 		throw new ApiError('INVALID_ARGUMENT', 'Send either query, with some text in it, or related_to.', {
 			retryable: false,
-			recovery: { action: 'correct_request_parameters', tool: 'search_semantic', parameters: { field: 'query' } },
+			recovery: { action: 'correct_request_parameters', parameters: { field: 'query' } },
 		});
 	}
 	const { files } = deps;

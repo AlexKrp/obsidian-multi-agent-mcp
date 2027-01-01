@@ -1,6 +1,6 @@
 /** The MCP endpoint through the official client, the real app, and the real credential store. No socket. */
 
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { Client, StreamableHTTPClientTransport, type Tool } from '@modelcontextprotocol/client';
 import type { App } from 'obsidian';
 import { expect, vi } from 'vitest';
 
@@ -22,11 +22,24 @@ export const MCP_URL = 'http://127.0.0.1:27124/mcp';
 export interface Envelope {
 	readonly ok: boolean;
 	readonly data: Record<string, unknown>;
-	readonly error: { readonly code: string; readonly recovery: { readonly action: string; readonly tool?: string } | null };
+	readonly error: { readonly code: string; readonly message: string; readonly recovery: { readonly action: string; readonly tool?: string; readonly parameters?: Record<string, unknown> } | null };
 	readonly meta: Record<string, unknown>;
 }
 
 export const PLAN_A = '# Plan\n\nShip the release plan. [[Beta]]';
+
+/** When a refusal names a tool, that tool takes its parameters as they are. With `send_again_with` they are only what changes. */
+function expectCallable(recovery: Envelope['error']['recovery'], tools: readonly Tool[]): void {
+	if (recovery?.tool === undefined) {
+		return;
+	}
+	const schema = tools.find(({ name }) => name === recovery.tool)?.inputSchema;
+	const sent = Object.keys(recovery.parameters ?? {});
+	expect(Object.keys(schema?.properties ?? {}), `${recovery.action}: ${recovery.tool}`).toEqual(expect.arrayContaining(sent));
+	if (recovery.action !== 'send_again_with') {
+		expect(sent, `${recovery.action}: ${recovery.tool}`).toEqual(expect.arrayContaining([...(schema?.required ?? [])]));
+	}
+}
 
 /** The endpoint, the REST app beside it, and a client for as many agents as a test needs. */
 export async function setUp(
@@ -85,6 +98,9 @@ export async function setUp(
 			const envelope = result.structuredContent as Envelope;
 			expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(envelope) }]);
 			expect(result.isError === true).toBe(!envelope.ok);
+			if (!envelope.ok) {
+				expectCallable(envelope.error.recovery, tools);
+			}
 			return envelope;
 		};
 		const open = async (name?: string) =>

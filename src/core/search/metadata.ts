@@ -59,6 +59,7 @@
 
 import { ApiError } from '../../errors.js';
 import { budgetReport, requireAcceptableByteBudget, type BudgetReport, type OmittedItem } from '../budget.js';
+import { checkAll } from '../checks.js';
 import type { CachedStructure, VaultFile, VaultPorts } from '../vault/ports.js';
 import { canonicalKey, type ResultCache } from './cache.js';
 import { folded } from './matcher.js';
@@ -335,8 +336,10 @@ export async function searchMetadata(
 	request: MetadataSearchRequest,
 	services: MetadataSearchServices,
 ): Promise<MetadataSearchAssembly> {
-	requireAcceptableByteBudget(request.max_response_bytes);
-	const conditions = normaliseConditions(request, services.normalise);
+	const { conditions } = checkAll({
+		max_response_bytes: () => requireAcceptableByteBudget(request.max_response_bytes),
+		conditions: () => normaliseConditions(request, services.normalise),
+	});
 	const described = describeConditions(conditions);
 	const startedAt = services.now();
 

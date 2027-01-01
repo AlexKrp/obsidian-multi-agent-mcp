@@ -136,12 +136,12 @@ describe('one change, from plan to undo', () => {
 });
 
 describe('a stale revision', () => {
-	it('is refused when planning, with the current one', async () => {
+	it('is refused when planning, and the next step is to read', async () => {
 		const { post, planBody } = await setUp();
 		const body = await readFailure(
 			await post('plan', { ...planBody(APPEND), expected_revision: revisionOf('old') }), 409, 'REVISION_CONFLICT',
 		);
-		expect(body.error.recovery?.parameters).toMatchObject({ current_revision: revisionOf(TEXT) });
+		expect(body.error.recovery).toEqual({ action: 'read_latest', tool: 'read_note', parameters: { path: 'Alpha.md' } });
 	});
 
 	it('is refused inside the write itself, when the note changes after every earlier check', async () => {
@@ -609,7 +609,7 @@ describe('adding text without reading first', () => {
 	it('is refused for a plan, a missing note, a reader, and with the switch off', async () => {
 		const { changes, change, post, scopes } = await setUp();
 		const { error } = await readFailure(await post('plan', ADD), 400, 'INVALID_ARGUMENT');
-		expect(error.recovery).toMatchObject({ tool: 'change_note', parameters: { field: 'expected_revision' } });
+		expect(error.recovery).toEqual({ action: 'correct_request_parameters', parameters: { field: 'expected_revision' } });
 		await readFailure(await change({ ...ADD, path: 'No.md' }), 404, 'NOTE_NOT_FOUND');
 		scopes.held = ROLE_SCOPES.reader;
 		await readFailure(await change(ADD), 403, 'PERMISSION_DENIED');
@@ -772,25 +772,74 @@ describe('correcting exact text without reading first', () => {
 describe('the way out of a conflict', () => {
 	const stale = (operation: object) => ({ path: 'Alpha.md', expected_revision: revisionOf('old'), operation });
 	const fix = { type: 'replace_text', find: 'one', replace: 'two', expected_count: 1 };
+	const BETA: MockFileFixture = { path: 'Beta.md', content: 'taken' };
+	const hintOf = async (answer: Response) => (await readFailure(answer, 409, 'REVISION_CONFLICT')).error;
+	const reading = (path: string) => ({ action: 'read_latest', tool: 'read_note', parameters: { path } });
+	type App = Awaited<ReturnType<typeof setUp>>['app'];
+	/** Do what the hint says, to the letter. */
+	const follow = (app: App, { recovery }: Awaited<ReturnType<typeof hintOf>>) =>
+		app.request(`/v1/note?${new URLSearchParams(recovery?.parameters as Record<string, string>).toString()}`, {
+			headers: { authorization: 'Bearer aic_test' },
+		});
 
-	it.each<[string, object]>([['append_to_section', APPEND], ['replace_text', fix]])('is "any" for %s, and it works', async (_, operation) => {
-		const { change } = await setUp();
-		const { error } = await readFailure(await change(stale(operation)), 409, 'REVISION_CONFLICT');
-		expect(error.recovery).toMatchObject({ action: 'read_latest', parameters: { current_revision: revisionOf(TEXT), expected_revision: 'any' } });
-		await readSuccess(await change({ ...stale(operation), expected_revision: 'any' }));
+	it.each<[string, object, string]>([
+		['append_to_section', APPEND, '# Alpha\none\ntwo\n\n## Tasks\n- a\n- theirs\n'],
+		['replace_text', fix, '# Alpha\ntwo\n\n## Tasks\n- a\n- theirs\n'],
+	])('is the same %s with "any", which is made once and keeps the other text', async (_, operation, text) => {
+		const { changes, change, planBody } = await setUp();
+		const body = planBody(operation);
+		await changes.writer.edit('Alpha.md', (now) => `${now}- theirs\n`);
+		const { message, recovery } = await hintOf(await change(body));
+		expect(recovery).toEqual({ action: 'send_again_with', tool: 'change_note', parameters: { path: 'Alpha.md', expected_revision: 'any' } });
+		expect(message).toContain('needs no read');
+		const again = { ...body, ...recovery?.parameters };
+		await readSuccess(await change(again));
+		await readSuccess(await change(again));
+		expect(changes.text('Alpha.md')).toBe(text);
 	});
 
-	it('is a read for everything else, and for a plan', async () => {
-		const { change, post } = await setUp();
+	it('is a read that works for everything else', async () => {
+		const { app, changes, change, post, plan, apply, undo } = await setUp();
+		const done = await plan(APPEND);
+		await apply(done.change_id, 'k1');
+		const late = await plan({ ...APPEND, content: 'late' });
+		await changes.writer.edit('Alpha.md', (now) => `${now}- theirs\n`);
 		const answers = [
 			await change(stale({ ...fix, expected_count: 2 })),
 			await change(stale({ type: 'replace_section', heading: ['Tasks'], content: 'x' })),
 			await post('plan', stale(APPEND)),
+			await apply(late.change_id, 'k2'),
+			await undo(done.change_id, 'k3'),
 		];
 		for (const answer of answers) {
-			const { error } = await readFailure(answer, 409, 'REVISION_CONFLICT');
-			expect(error.recovery?.parameters).not.toHaveProperty('expected_revision');
+			const error = await hintOf(answer);
+			expect(error.recovery).toEqual(reading('Alpha.md'));
+			expect((await readSuccess<{ content: string }>(await follow(app, error))).data.content).toContain('- theirs');
 		}
+	});
+
+	it('is a read of the note that is in the way, and the message says so', async () => {
+		const { app, post, planBody } = await setUp({ files: [ALPHA, BETA] });
+		for (const body of [planBody({ type: 'move_file', to_path: 'Beta.md' }), { ...planBody({ type: 'create_file', content: 'x' }, 'Beta.md'), expected_revision: null }]) {
+			const error = await hintOf(await post('plan', body));
+			expect(error.message).toContain('That path is taken');
+			expect(error.recovery).toEqual(reading('Beta.md'));
+			expect((await readSuccess<{ content: string }>(await follow(app, error))).data.content).toBe('taken');
+		}
+	});
+
+	it('finds a note whose name differs only in letter case', async () => {
+		const { app, plan, apply } = await setUp();
+		const error = await hintOf(await apply((await plan({ type: 'create_file', content: 'x' }, 'ALPHA.md')).change_id, 'k1'));
+		expect(error.recovery).toEqual(reading('ALPHA.md'));
+		const gone = (await readFailure(await follow(app, error), 404, 'NOTE_NOT_FOUND')).error;
+		expect(gone.recovery).toMatchObject({ tool: 'search_metadata' });
+		const found = await app.request('/v1/search/metadata', {
+			method: 'POST',
+			headers: { authorization: 'Bearer aic_test', 'content-type': 'application/json' },
+			body: JSON.stringify(gone.recovery?.parameters),
+		});
+		expect(JSON.stringify((await readSuccess(found)).data)).toContain('"Alpha.md"');
 	});
 
 	it('is a read when it is not known what was written, because "any" could write it twice', async () => {
@@ -805,7 +854,7 @@ describe('the way out of a conflict', () => {
 		// The second time the note is simply at another revision, which must not hide what happened the first time.
 		for (const answer of [await change(body), await change(body)]) {
 			const { error } = await readFailure(answer, 409, 'REVISION_CONFLICT');
-			expect(error.recovery?.parameters).not.toHaveProperty('expected_revision');
+			expect(error.recovery).toEqual(reading('Alpha.md'));
 		}
 	});
 });

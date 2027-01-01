@@ -57,11 +57,10 @@ on. A bare 404 is unrecoverable; a typed error is not.
   "ok": false,
   "error": {
     "code": "TRANSPORT_DISABLED",
-    "message": "The MCP transport is disabled.",
+    "message": "The MCP transport is disabled. Only the user can switch it on, in Obsidian settings → Multi-Agent MCP → Server.",
     "retryable": false,
     "recovery": {
       "action": "enable_transport",
-      "tool": "read_capabilities",
       "parameters": { "transport": "mcp" }
     }
   },

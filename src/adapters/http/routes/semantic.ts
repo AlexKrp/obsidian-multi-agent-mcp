@@ -4,6 +4,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 
 import { scopeExtension } from '../../../core/auth/scopes.js';
 import { budgetReport, createBudget, omitted, requireAcceptableByteBudget, type OmittedItem } from '../../../core/budget.js';
+import { checkAll } from '../../../core/checks.js';
 import { buildContentMeta, chargeEnvelope } from '../../../core/envelope.js';
 import { scanReport } from '../../../core/search/scan.js';
 import { searchSemantic } from '../../../core/search/semantic.js';
@@ -108,17 +109,21 @@ export function registerSemantic(mount: RouteMount, services: ResolvedAppService
 		if (semantic === null) {
 			throw new ApiError('INTERNAL_ERROR', 'No semantic index is composed into this app.', { retryable: false });
 		}
-		requireAcceptableByteBudget(body.max_response_bytes);
-		const at = (path: string): string => resolveNotePath(path, services.pathNormaliser, 'search_semantic');
+		const at = (path: string, field: string): string => resolveNotePath(path, services.pathNormaliser, field);
 		const prefix = (body.path_prefix ?? '').replace(/\/$/, '');
+		const { related_to, path_prefix } = checkAll({
+			max_response_bytes: () => requireAcceptableByteBudget(body.max_response_bytes),
+			related_to: () => (body.related_to === undefined ? undefined : at(body.related_to, 'related_to')),
+			path_prefix: () => (prefix === '' ? '' : at(prefix, 'path_prefix')),
+		});
 		const started = services.environment.now();
 		const admission = await admitVaultRead(services, identity.credentialId, deadlineAtMs);
 		try {
 			const answer = await searchSemantic(
 				{
 					query: body.query,
-					related_to: body.related_to === undefined ? undefined : at(body.related_to),
-					path_prefix: prefix === '' ? '' : at(prefix),
+					related_to,
+					path_prefix,
 					max_results: body.max_results,
 				},
 				{

@@ -198,7 +198,6 @@ describe('GET /v1/health', () => {
 
 		expect(body.error.recovery).toEqual({
 			action: 'enable_transport',
-			tool: 'read_capabilities',
 			parameters: { transport: 'rest' },
 		});
 		expect(body.error.retryable).toBe(false);
