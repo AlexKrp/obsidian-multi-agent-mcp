@@ -3,6 +3,13 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## 0.4.1
+
+Released on 2027-01-01. Nothing in `v1` was removed or renamed.
+
+- **Maintenance only:** newer versions of the bundled web server library (Hono 5.0.8) and of the package that checks requests. Nothing changes
+  in how you or your agents use the plugin. Tested with five agents at once in Obsidian 1.16.2.
+
 ## 0.4.0
 
 Released on 2026-12-28. Nothing in `v1` was removed or renamed.
