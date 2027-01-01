@@ -3,7 +3,9 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
-## Unreleased
+## 0.5.1
+
+Released on 2027-01-02. No route, tool, action, or error code of `v1` was removed or renamed.
 
 - **After a write conflict, agents get one next step that works.** The refusal told them to call `read_note` with fields that it refuses. Now it says
   either to send the same change again with `expected_revision` `"any"` (new action `send_again_with`), or to read the note.
@@ -15,7 +17,7 @@ is removed or renamed without a `v2`.
   - After a plan that was already applied and undone, the agent reads the note first.
   - **For programs that read `recovery` themselves:** `tool` is only there when that tool takes `parameters` as they are. So it is gone when the
     caller has to correct its own request, and after `FEATURE_DISABLED` and `TRANSPORT_DISABLED`. `INVALID_PATH` names the field and no example
-    path. No action was renamed.
+    path.
 - **One refusal names every mistake in a call**, such as a bad path together with a limit that is too high. Several at once are
   `INVALID_ARGUMENT`. A single one is answered as before.
 - Moving or creating a note onto a name that is taken now says so, and not that the note has another revision.

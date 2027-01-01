@@ -3,7 +3,7 @@
 Goal: an agent that does exactly what a refusal says, and nothing else, gets its work done or ends at a person. And it needs one refusal, not five,
 to learn what is wrong with its call.
 
-**Status: agreed by the user on 2027-01-01, as a repair within `v1`. Built on the local branch. N-9 waits for the user's yes.**
+**Status: agreed by the user on 2027-01-01, as a repair within `v1`. Built on the local branch. The user agreed to the release on 2027-01-02. The real vault and the article still wait for their yes.**
 
 The measure is the user's article "Writing an agent-first API": rule 6, follow every hint to its end, and rule 7, ask for everything in the first
 refusal. The other rules already hold, or the article changes and not the plugin, see [the article](#the-article).
@@ -90,7 +90,7 @@ Decided here, and open to objection:
 | N-6 | `scripts/e2e-check.py`: a lead that read first asks as the hint says, and a session limited to a folder gets out | `task e2e:check` has no failure in real Obsidian | done: 232 of 232, in Obsidian 1.16.2 |
 | N-7 | Docs: the rule in `api-contract.md`, and `agent-tools.md`, `credentials.md`, `transport.md`, `docs/guide/troubleshooting.md`, `CHANGELOG.md`. Two examples show `scopes` and `instructions` in `recovery`, which the code never sent, and one sentence names a tool `search_vault` that does not exist | `task docs:check` | done |
 | N-8 | `task architecture:spec`, `task api:spec`, `task verify`, `task check` | All pass | done |
-| N-9 | Pull request, merge, release 0.5.1 together with the conflict fix, real vault | **Each needs the user's yes.** Every run on the commit is green | open |
+| N-9 | Pull request, merge, release 0.5.1 together with the conflict fix, real vault | Every run on the commit is green | pull request, merge, and release agreed on 2027-01-02; the real vault waits for the user's yes |
 
 All of it is one commit, because the steps change the same lines and the pull request is squashed anyway.
 
