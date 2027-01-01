@@ -121,6 +121,7 @@ function pluginOver(initial: Partial<PluginSettings> = {}) {
 			requestLog: null as RequestLog | null,
 			listenerHandle: () => null,
 			serverEnabled: () => settings.restEnabled || settings.mcpEnabled,
+			applyBackgroundSpeed: vi.fn(),
 			dependencyStatus: () => NO_DEPENDENCIES,
 			capabilities: () => ({
 				api_version: 'v1',
@@ -447,6 +448,18 @@ describe('recent changes', () => {
 
 	it('shows why agents cannot change notes', () => {
 		expect(rows(tabOver(pluginOver()))[0]?.name).toBe('Agents cannot change notes');
+	});
+});
+
+describe('full speed in the background', () => {
+	it('is off until it is switched on, and a change is saved and applied at once', async () => {
+		const plugin = pluginOver();
+		const tab = tabOver(plugin);
+		expect(tab.getControlValue('backgroundSpeed')).toBe(false);
+		await tab.setControlValue('backgroundSpeed', true);
+		expect(tab.getControlValue('backgroundSpeed')).toBe(true);
+		expect(plugin.saved.at(-1)?.backgroundSpeed).toBe(true);
+		expect(plugin.plugin.applyBackgroundSpeed).toHaveBeenCalledTimes(1);
 	});
 });
 

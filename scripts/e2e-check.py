@@ -53,6 +53,7 @@ def main() -> int:
         failed += dataview(status["port"])
         failed += delegate(status["port"])
         failed += logged(status)
+        failed += background()
     finally:
         load.evaluate(f"{load.PLUGIN}.credentials.revokeRole({json.dumps(status['role'])}).then(()=>true)")
         load.evaluate(f"{load.PLUGIN}.applyTransportSettings({json.dumps(before)}).then(()=>true)")
@@ -61,6 +62,26 @@ def main() -> int:
         "failed": failed,
     }, indent=2, ensure_ascii=False))
     return 1 if failed else 0
+
+
+def background() -> list[str]:
+    """Electron keeps the window fast out of sight while the server is on, and only then."""
+    failed: list[str] = []
+    before = load.evaluate(f"{load.PLUGIN}.settings.backgroundSpeed")
+    option = "window.electron.remote.app.commandLine.hasSwitch('disable-renderer-backgrounding')"
+    for question, on, switch, wanted in (
+        ("fast in the background", True, True, True),
+        ("with its switch off", True, False, False),
+        ("with the server off", False, True, False),
+        ("as it was", True, before, before),
+    ):
+        load.evaluate(f"(async()=>{{const p={load.PLUGIN};p.settings={{...p.settings,backgroundSpeed:{json.dumps(switch)}}};"
+                      f"await p.applyTransportSettings({{restEnabled:{json.dumps(on)},mcpEnabled:{json.dumps(on)}}});return true}})()")
+        actual = load.evaluate(option)
+        print(f"{'ok  ' if actual is wanted else 'FAIL'} {question}" + ("" if actual is wanted else f": wanted {wanted}, got {actual}"))
+        if actual is not wanted:
+            failed.append(question)
+    return failed
 
 
 def logged(status: dict) -> list[str]:

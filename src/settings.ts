@@ -108,6 +108,9 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		if (key === 'requestLog') {
 			return this.plugin.settings.requestLog;
 		}
+		if (key === 'backgroundSpeed') {
+			return this.plugin.settings.backgroundSpeed;
+		}
 		if (key === 'restEnabled') {
 			return this.plugin.settings.restEnabled;
 		}
@@ -147,12 +150,15 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 			await this.plugin.setFeatureEnabled(feature, value === true);
 			return;
 		}
-		if (key === 'debugLogging' || key === 'requestLog') {
+		if (key === 'debugLogging' || key === 'requestLog' || key === 'backgroundSpeed') {
 			this.plugin.settings = {
 				...this.plugin.settings,
 				[key]: value === true,
 			};
 			await this.plugin.saveSettings();
+			if (key === 'backgroundSpeed') {
+				this.plugin.applyBackgroundSpeed();
+			}
 			return;
 		}
 		if (key === 'restEnabled' || key === 'mcpEnabled') {
@@ -254,6 +260,16 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 					desc: 'The port to listen on. Changing it restarts the server.',
 					aliases: ['port'],
 					control: { type: 'number' as const, key: 'restPort', defaultValue: this.plugin.settings.restPort },
+				},
+				{
+					name: 'Full speed in the background',
+					desc:
+						'Obsidian becomes much slower while its window is covered, hidden, or minimized, and agents wait. ' +
+						'This prevents it while the server is on. Your other plugins and every other open vault then also work ' +
+						'at full speed. A change takes effect the next time the window goes out of sight. ' +
+						'Note: Turning this option on can use more battery and processor time.',
+					aliases: ['minimized', 'hidden', 'battery', 'slow'],
+					control: { type: 'toggle' as const, key: 'backgroundSpeed', defaultValue: false },
 				},
 				state,
 			],

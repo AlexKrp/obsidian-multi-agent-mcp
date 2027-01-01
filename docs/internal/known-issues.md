@@ -21,7 +21,7 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | What happens | State |
 | --- | --- |
 | A role revoked on one synced device stays valid on another until the plugin reloads there, and that device's next save can bring it back | Open |
-| A vault clearly larger than 2,000 notes can have searches cut off while Obsidian is minimized | Phase 6 index |
+| A vault clearly larger than 2,000 notes can have searches cut off while Obsidian is minimized and "Full speed in the background" is off | Phase 6 index |
 | Ten agents failed the load test in Phase 2, not repeated since. Five is the supported size | Not planned |
 | Files that are not notes are listed, but cannot be read, created, or changed | Open |
 | Daily notes follow Obsidian's own plugin. Settings of the community plugin Periodic Notes are not read | Open |
@@ -46,7 +46,9 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | Tags such as `#tv`, `#3-`, or a colour code are listed when they are in the text, because Obsidian reads them as tags | Not ours |
 | `read_note` gives tags without `#`, and `search_metadata` with it. Every filter takes both | `v2`, because it changes published values |
 | An undo in a note that others keep changing is refused. Correct the text back with `replace_text` and `"any"` | By design |
-| A text search is slow while Obsidian is hidden or minimized, because each pause takes longer there. Fewer pauses made reading notes two to three times slower, so they stay. [Measured](plans/2026-12-26-1520-first-pilot-fixes.md#part-4-faster-search-while-obsidian-is-in-the-background) | Phase 6 |
+| With "Full speed in the background" off, everything is slow while Obsidian is covered, hidden, or minimized. [Measured](research/2027-01-01-2011-obsidian-in-the-background.md) | By design |
+| "Full speed in the background" starts to count the next time the window goes out of sight. An Obsidian that starts out of sight stays slow until it is shown once | Open, unlikely |
+| With two vaults open, switching "Full speed in the background" or the server off in one also ends it for the other, until the server there restarts | Open, unlikely |
 | The test Obsidian lost its window twice when the plugin was reloaded after a load test with the window minimized, with the old code and with the new. It did not happen in eleven more reloads | Open, cause unknown |
 | `task e2e:load` right after `task e2e:check` in the same test Obsidian shows one freeze of 1.0 to 1.4 seconds, in five runs of five. In a fresh one there is none, in ten of ten. The code before Hono 5 does the same. In daily use it was not seen | Open, cause unknown |
 | The first search after Obsidian starts is slow, because the notes come from the disk | Phase 6 |

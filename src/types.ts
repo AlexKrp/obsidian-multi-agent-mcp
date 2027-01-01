@@ -221,6 +221,8 @@ export interface PluginSettings {
 	readonly debugLogging: boolean;
 	/** Keep a line for every request on this computer. On by default: a log started after a problem does not explain it. */
 	readonly requestLog: boolean;
+	/** While the server is on, keep Obsidian fast when its window cannot be seen. Off by default: it can use more battery and processor time. */
+	readonly backgroundSpeed: boolean;
 	/**
 	 * Whether the REST listener starts at all.
 	 *
@@ -244,6 +246,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	features: [],
 	debugLogging: false,
 	requestLog: true,
+	backgroundSpeed: false,
 	restEnabled: false,
 	mcpEnabled: false,
 	restHost: DEFAULT_BINDING_HOST,

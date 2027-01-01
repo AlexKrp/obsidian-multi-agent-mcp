@@ -10,16 +10,16 @@
     "entry": "src root"
   },
   "counts": {
-    "modules": 87,
+    "modules": 88,
     "by_layer": {
       "adapters": 32,
       "contract": 5,
       "core": 33,
       "entry": 5,
       "features": 0,
-      "integrations": 12
+      "integrations": 13
     },
-    "internal_edges": 437,
+    "internal_edges": 438,
     "known_cycles": 2,
     "over_size_threshold": 19
   },
@@ -1704,6 +1704,17 @@
       ]
     },
     {
+      "path": "src/integrations/background-speed.ts",
+      "layer": "integrations",
+      "code_lines": 32,
+      "total_lines": 51,
+      "external_imports": [],
+      "internal_imports": [],
+      "importers": [
+        "src/main.ts"
+      ]
+    },
+    {
       "path": "src/integrations/change-store.ts",
       "layer": "integrations",
       "code_lines": 463,
@@ -1883,8 +1894,8 @@
     {
       "path": "src/main.ts",
       "layer": "entry",
-      "code_lines": 405,
-      "total_lines": 685,
+      "code_lines": 415,
+      "total_lines": 697,
       "external_imports": [
         "@hono/node-server",
         "node:path",
@@ -1910,6 +1921,7 @@
         "src/core/vault/yaml.ts",
         "src/integrations/api-log.ts",
         "src/integrations/ask-user.ts",
+        "src/integrations/background-speed.ts",
         "src/integrations/change-store.ts",
         "src/integrations/dependencies-obsidian.ts",
         "src/integrations/obsidian-app.ts",
@@ -1931,8 +1943,8 @@
     {
       "path": "src/settings.ts",
       "layer": "entry",
-      "code_lines": 596,
-      "total_lines": 688,
+      "code_lines": 612,
+      "total_lines": 704,
       "external_imports": [
         "obsidian"
       ],
@@ -1974,8 +1986,8 @@
     {
       "path": "src/types.ts",
       "layer": "entry",
-      "code_lines": 69,
-      "total_lines": 252,
+      "code_lines": 71,
+      "total_lines": 255,
       "external_imports": [],
       "internal_imports": [
         "src/adapters/http/transport.ts",

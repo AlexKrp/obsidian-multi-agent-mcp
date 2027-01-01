@@ -155,6 +155,11 @@ A full 2,000-file scan takes about 0.06 seconds visible and 0.5 to 0.7 minimized
 Obsidian has the notes in memory. Five agents at once stay under 3.2 seconds minimized; see
 the [Phase 3 results](phase-3-tracker.md#fixed-the-scan-pauses-by-message).
 
+**Those slow figures are from before "Full speed in the background".** Chromium gives a window nobody can see the lowest priority, and
+computing is then 10 to 20 times slower. With that switch on, `src/integrations/background-speed.ts` sets Electron's
+option against it while the server is on. It is off by default, so the slow figures and the `MessageChannel` pause still count.
+[Measured](research/2027-01-01-2011-obsidian-in-the-background.md).
+
 When the in-flight cap is reached the request waits briefly (2s) and then fails
 with `RATE_LIMITED` and `retry_after`. **Queueing is not used as the default**,
 because a long invisible queue is indistinguishable from a hang — which is the
