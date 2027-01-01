@@ -22,7 +22,7 @@ export const MCP_URL = 'http://127.0.0.1:27124/mcp';
 export interface Envelope {
 	readonly ok: boolean;
 	readonly data: Record<string, unknown>;
-	readonly error: { readonly code: string; readonly recovery: { readonly action: string; readonly tool?: string } | null };
+	readonly error: { readonly code: string; readonly recovery: { readonly action: string; readonly tool?: string; readonly parameters?: Record<string, unknown> } | null };
 	readonly meta: Record<string, unknown>;
 }
 

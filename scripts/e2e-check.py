@@ -341,7 +341,14 @@ def change(port: int) -> list[str]:
         expect("a longer text corrects it again", disk(marked), windows.replace("one", "85310e5"))
         expect("a correction is undone", answer(post("undo", {"change_id": again["data"]["change_id"], "idempotency_key": "undo fix"})), "ok")
         old = agent.call("change_note", {**fix, "expected_revision": "sha256:old"})[1]
-        expect("a conflict offers the way without a read", old["error"]["recovery"]["parameters"].get("expected_revision"), "any")
+        hint = old["error"]["recovery"]
+        expect("a conflict offers the way without a read", hint["action"], "send_again_with")
+        again = agent.call(hint["tool"], {**fix, "operation": longer, **hint["parameters"]})[1]
+        expect("and that way works", [answer(again), disk(marked)], ["ok", windows.replace("one", "85310e5")])
+        expect("which is undone", answer(post("undo", {"change_id": again["data"]["change_id"], "idempotency_key": "undo hint"})), "ok")
+        hint = agent.call("change_note", {"path": marked, "expected_revision": "sha256:old", "operation": {
+            "type": "replace_section", "heading": ["Marked"], "content": "x"}})[1]["error"]["recovery"]
+        expect("any other conflict names a read that works", answer(agent.call(hint["tool"], hint["parameters"])[1]), "ok")
         expect("a whole section needs a revision", answer(agent.call("change_note", {**blind, "operation": {
             "type": "replace_section", "heading": ["Marked"], "content": "x"}})[1]), "INVALID_ARGUMENT")
         expect("the note is as before", disk(marked), windows)

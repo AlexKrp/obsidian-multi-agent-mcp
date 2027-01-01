@@ -673,7 +673,7 @@ feature; deleting also needs `delete`. Defined in [write-model.md](write-model.m
 
 | Code | When | What to do |
 | --- | --- | --- |
-| `REVISION_CONFLICT` | The note is not as the agent read it, or the new path is taken | Send it again with `"any"` if `recovery` offers that. Otherwise read, plan again, retry at most twice |
+| `REVISION_CONFLICT` | The note is not as the agent read it, or the new path is taken | Do what `recovery` says: `send_again_with` is the same call with the fields it names, `read_latest` is a read. Retry at most twice |
 | `PLAN_EXPIRED` | The plan is older than ten minutes, Obsidian restarted, or the change was undone since | Read the note, then plan again |
 | `JOURNAL_UNAVAILABLE` | The change cannot be recorded, so it is not made | The user looks in settings |
 

@@ -20,7 +20,7 @@
 | `FEATURE_DISABLED` | A switch is off | Switch it on under [Features](features.md), if you want that |
 | `PERMISSION_DENIED` | Its role or session does not allow this | Give it another [role](agents-and-rights.md), or press **Allow** if it is a lead |
 | `AUTH_REQUIRED` | Its session ended, or its credential is gone | Usually it opens a new session by itself. If not, create a new credential |
-| `REVISION_CONFLICT` | The note changed since the agent read it | Nothing was lost. The agent should read it again and retry |
+| `REVISION_CONFLICT` | The note changed since the agent read it | Nothing was lost. The answer tells the agent what to do: send the change again, or read the note first |
 | `INTEGRATION_UNAVAILABLE` | Smart Connections, Templater, or Dataview is missing, off, or still loading | Install it or switch it on, wait a moment, then restart Obsidian |
 | `RATE_LIMITED` | It asked for too much in a short time | It should wait and go on. Smaller questions help |
 

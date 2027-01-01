@@ -1089,8 +1089,8 @@
     {
       "path": "src/core/changes/service.ts",
       "layer": "core",
-      "code_lines": 595,
-      "total_lines": 701,
+      "code_lines": 592,
+      "total_lines": 699,
       "external_imports": [
         "node:crypto"
       ],

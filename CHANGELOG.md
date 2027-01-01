@@ -3,6 +3,13 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## Unreleased
+
+- **After a write conflict, agents get one next step that works.** The refusal told them to call `read_note` with fields that it refuses. Now it says
+  either to send the same change again with `expected_revision` `"any"` (new action `send_again_with`), or to read the note.
+  **For programs that read `recovery` themselves:** `current_revision` is no longer in it. `read_note` returns the revision together with the text.
+- Moving or creating a note onto a name that is taken now says so, and not that the note has another revision.
+
 ## 0.5.0
 
 Released on 2027-01-01. Nothing in `v1` was removed or renamed.

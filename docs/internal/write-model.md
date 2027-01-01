@@ -82,7 +82,9 @@ position, so it needs a revision, and so does every plan. What keeps it safe:
   of the note, so it has to read before any change that does not take `"any"`.
 - **Nothing is tried again when it is not known whether the text was written.**
 
-A `REVISION_CONFLICT` on one of these two, sent with a revision, holds `"expected_revision": "any"` in its recovery.
+**After a `REVISION_CONFLICT`, `recovery` names one next step that works as it is.** For one of these two operations it is `send_again_with`: the same
+`change_note` again, with `expected_revision` `"any"`. For everything else, and when it is not known what was written, it is `read_latest`:
+`read_note` with the `path`. The current revision is not in the answer, because with it an agent could write over text that it has not seen.
 
 ## Structured operations
 

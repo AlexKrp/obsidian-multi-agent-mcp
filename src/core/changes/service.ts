@@ -162,7 +162,7 @@ export class ChangeService {
 		try {
 			return await this.changeNow(request, caller);
 		} catch (error: unknown) {
-			throw takesAnyRevision(request.operation) ? offeringAny(error) : error;
+			throw takesAnyRevision(request.operation) ? offeringAny(error, request.path) : error;
 		}
 	}
 
@@ -554,7 +554,7 @@ export class ChangeService {
 		}
 		const { content } = await this.deps.files.read(path);
 		if (revision !== ANY_REVISION && revisionOf(content) !== revision) {
-			throw conflict(path, revisionOf(content));
+			throw conflict(path, revision === null ? null : revisionOf(content));
 		}
 		return content;
 	}
@@ -630,6 +630,7 @@ export class ChangeService {
 	}
 }
 
+/** The hint holds only what `read_note` takes. The revision stays in `details`, unsent: with it, an agent could write over text it has not seen. */
 export function conflict(path: string, currentRevision: string | null): ApiError {
 	return new ApiError(
 		'REVISION_CONFLICT',
@@ -638,23 +639,20 @@ export function conflict(path: string, currentRevision: string | null): ApiError
 			: 'The note is not at the revision you expected. Nothing was written.',
 		{
 			retryable: false,
-			recovery: { action: 'read_latest', tool: 'read_note', parameters: { path, current_revision: currentRevision } },
+			recovery: { action: 'read_latest', tool: 'read_note', parameters: { path } },
+			details: { current_revision: currentRevision },
 		},
 	);
 }
 
 /** The same conflict, with the way out that needs no read. Not when it is unknown what was written: that could be done twice. */
-function offeringAny(error: unknown): unknown {
-	if (!(error instanceof ApiError) || error.code !== 'REVISION_CONFLICT' || error.recovery === null) {
-		return error;
-	}
-	const { parameters } = error.recovery;
-	if (typeof parameters?.['current_revision'] !== 'string') {
+function offeringAny(error: unknown, path: string): unknown {
+	if (!(error instanceof ApiError) || error.code !== 'REVISION_CONFLICT' || typeof error.details?.['current_revision'] !== 'string') {
 		return error;
 	}
 	return new ApiError(error.code, `${error.message} Send the same change with expected_revision "any": it needs no read.`, {
 		retryable: error.retryable,
-		recovery: { ...error.recovery, parameters: { ...parameters, expected_revision: ANY_REVISION } },
+		recovery: { action: 'send_again_with', tool: 'change_note', parameters: { path, expected_revision: ANY_REVISION } },
 	});
 }
 
