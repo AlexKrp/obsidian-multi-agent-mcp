@@ -152,7 +152,7 @@ export function registerRevision(mount: RouteMount, services: ResolvedAppService
 			const admission = await admitVaultRead(services, caller.identity.credentialId, caller.deadlineAtMs);
 			try {
 				const query = c.req.valid('query');
-				const path = resolveNotePath(query.path, services.pathNormaliser, 'read_revision');
+				const path = resolveNotePath(query.path, services.pathNormaliser);
 
 				// `revisionProbeOf`, not `snapshotOf`: one read and one hash, with no `parseNote`
 				// behind it. That is the whole difference between this route and `/v1/note`, and it

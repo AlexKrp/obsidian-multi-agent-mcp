@@ -256,7 +256,7 @@ export class CredentialStore {
 		if (asked.folder !== undefined && rights === 'read') {
 			throw new ApiError('INVALID_ARGUMENT', 'folder limits changes, not reading, so it needs rights to be "write".', {
 				retryable: false,
-				recovery: { action: 'correct_request_parameters', tool: 'open_session', parameters: { field: 'folder' } },
+				recovery: { action: 'correct_request_parameters', parameters: { field: 'folder' } },
 			});
 		}
 		if (asked.rights === 'write') {
@@ -345,7 +345,7 @@ export class CredentialStore {
 		if (name === null) {
 			throw new ApiError('INVALID_ARGUMENT', 'Asking for rights "write" needs a name, because the user is shown who asks.', {
 				retryable: false,
-				recovery: { action: 'correct_request_parameters', tool: 'open_session', parameters: { field: 'name' } },
+				recovery: { action: 'correct_request_parameters', parameters: { field: 'name' } },
 			});
 		}
 		if (this.now() < (this.quietUntil.get(roleId) ?? 0)) {

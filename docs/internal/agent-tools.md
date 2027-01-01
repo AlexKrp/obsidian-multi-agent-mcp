@@ -90,10 +90,11 @@ The main session gives each subagent a session with its own rights and puts the 
 
 | `recovery.action` | When | What the agent does |
 | --- | --- | --- |
-| `open_session` | It never asked to change notes | A lead asks once. A subagent reports to its main session |
+| `open_session` | It never asked to change notes, or chose to read only or one folder | A lead asks once, **without** its session in that call, and goes on with the new one. A subagent reports to its main session |
 | `ask_user_to_allow_changes` | The user has not answered | Tells the user, then stops |
 | `report_to_user` | The user said no | Reports it, and does not ask again |
 | `report_to_opener` | Its main session gave it fewer rights | Reports it to that agent |
+| `enable_feature`, `enable_transport`, `mint_credential` | Only the user can change it | Tells the user if the task needs it, and otherwise goes on without |
 
 ## Discovery
 

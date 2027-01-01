@@ -69,7 +69,7 @@ function unsupported(): ApiError {
 function invalid(message: string, parameters: Readonly<Record<string, unknown>> = { field: 'operation' }, cause?: unknown): ApiError {
 	return new ApiError('INVALID_ARGUMENT', message, {
 		retryable: false,
-		recovery: { action: 'correct_request_parameters', tool: 'plan_changes', parameters },
+		recovery: { action: 'correct_request_parameters', parameters },
 		cause,
 	});
 }
@@ -365,7 +365,6 @@ export function createTemplaterPort(app: App): TemplatePort {
 					retryable: false,
 					recovery: {
 						action: 'correct_request_parameters',
-						tool: 'plan_changes',
 						parameters: { field: 'operation.template', templates, ...(templates.length === all.length ? {} : { templates_total: all.length }) },
 					},
 				});

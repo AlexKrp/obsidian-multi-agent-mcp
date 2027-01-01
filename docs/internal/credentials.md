@@ -439,10 +439,11 @@ hint tells it what to ask the user for, in human terms:
 ```json
 "recovery": {
   "action": "mint_credential",
-  "scopes": ["vault:update"],
-  "instructions": "Ask the user to create a credential whose role holds these scopes in Obsidian settings → Multi-Agent MCP → Credentials."
+  "parameters": { "scopes": ["vault:update"] }
 }
 ```
+
+The message asks for a credential that holds them, in Obsidian settings → Multi-Agent MCP → Credentials.
 
 The agent can then report precisely what is missing rather than a bare denial.
 

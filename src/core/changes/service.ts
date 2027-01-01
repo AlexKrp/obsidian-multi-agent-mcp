@@ -11,9 +11,10 @@ import { createHash } from 'node:crypto';
 import { ApiError } from '../../errors.js';
 import type { Scope } from '../auth/scopes.js';
 import { requireFolder, requireScopes, type SessionLimit } from '../auth/session-limit.js';
+import { checkAll } from '../checks.js';
 import { requireFeature, type GateContext } from '../features/gate.js';
 import type { JournalActor } from '../journal.js';
-import { isInside, noteNotFound } from '../vault/paths.js';
+import { isInside, noteNotFound, PATH_RECOVERY_ACTION } from '../vault/paths.js';
 import type { TemplatePort, VaultReader, VaultWriter } from '../vault/ports.js';
 import { revisionOf } from '../vault/revision.js';
 import { settle, type ChangeHistory, type ChangeIntent, type ChangeRecord } from './history.js';
@@ -121,7 +122,7 @@ export class ChangeService {
 	async plan(request: PlanRequest, caller: ChangeCaller): Promise<ChangePlan> {
 		const { operation } = request;
 		if (request.expectedRevision === ANY_REVISION) {
-			throw invalidOperation('A plan is made for one exact revision. Use change_note for "any".', { field: 'expected_revision' }, 'change_note');
+			throw invalidOperation('A plan is made for one exact revision. Use change_note for "any".', { field: 'expected_revision' });
 		}
 		const { effect, diff } = await this.prepare(request, caller);
 
@@ -398,7 +399,15 @@ export class ChangeService {
 		const { operation } = request;
 		const { type } = operation;
 		this.requireAvailable(type, caller.gate);
-		requireNotePath(request.path, type === 'create_file' || type === 'create_from_template');
+		checkAll({
+			path: () => requireNotePath(request.path, type === 'create_file' || type === 'create_from_template'),
+			to_path: () => {
+				if (operation.type === 'move_file') {
+					requireNotePath(operation.to_path, true, 'operation.to_path');
+				}
+			},
+			expected_revision: () => requireFittingRevision(request),
+		});
 		requireFolder([request.path, operation.type === 'move_file' ? operation.to_path : null], caller.limit);
 		if (type === 'create_from_template') {
 			// A template is a program, so even a plan needs the right to create.
@@ -481,23 +490,21 @@ export class ChangeService {
 	}
 
 	private planGone(change: string): ApiError {
-		return new ApiError(
-			'PLAN_EXPIRED',
-			this.appliedChange(change) === undefined
-				? 'This plan does not exist any more. Plans last ten minutes and end when Obsidian restarts.'
-				: 'This plan was already applied, and undone since or applied by somebody else. Read the note first.',
-			{ retryable: false, recovery: { action: 'plan_again', tool: 'plan_changes' } },
-		);
+		const applied = this.appliedChange(change);
+		return applied === undefined
+			? new ApiError('PLAN_EXPIRED', 'This plan does not exist any more. Plans last ten minutes and end when Obsidian restarts. Plan the change again.', {
+					retryable: false,
+					recovery: { action: 'plan_again' },
+				})
+			: new ApiError('PLAN_EXPIRED', 'This plan was already applied, and undone since or applied by somebody else. Read the note first.', {
+					retryable: false,
+					recovery: { action: 'read_latest', tool: 'read_note', parameters: { path: applied.path } },
+				});
 	}
 
 	private async effectOf(request: PlanRequest): Promise<{ readonly effect: Effect; readonly diff: NoteDiff }> {
 		const { path, expectedRevision, operation } = request;
 		if (operation.type === 'create_file' || operation.type === 'create_from_template') {
-			if (expectedRevision !== null) {
-				throw invalidOperation(`${operation.type} needs expected_revision to be null: the note must not exist yet.`, {
-					field: 'expected_revision',
-				});
-			}
 			await this.requireState(path, null);
 			const newText = withoutBom(
 				operation.type === 'create_file' ? operation.content : await this.requireTemplates().render(operation.template, path, operation.answers ?? {}),
@@ -507,20 +514,8 @@ export class ChangeService {
 				diff: diffOf('', newText),
 			};
 		}
-		if (expectedRevision === null) {
-			throw invalidOperation('Pass the revision you read as expected_revision. Only creating a note takes null.', {
-				field: 'expected_revision',
-			});
-		}
-		if (expectedRevision === ANY_REVISION && !takesAnyRevision(operation)) {
-			throw invalidOperation(
-				'Only append_to_section, and replace_text with expected_count 1, take "any". Read the note and pass its revision.',
-				{ field: 'expected_revision' },
-			);
-		}
 		const oldText = (await this.requireState(path, expectedRevision)) ?? '';
 		if (operation.type === 'move_file') {
-			requireNotePath(operation.to_path, true);
 			await this.requireState(operation.to_path, null);
 			return {
 				effect: { path, to: operation.to_path, before: expectedRevision, after: expectedRevision, newText: null },
@@ -681,10 +676,26 @@ export function journalUnavailable(message?: string): ApiError {
 	);
 }
 
+/** Whether this operation takes what the agent sent as the revision, before the note is looked at. */
+function requireFittingRevision({ expectedRevision, operation }: PlanRequest): void {
+	const creates = operation.type === 'create_file' || operation.type === 'create_from_template';
+	const message =
+		creates && expectedRevision !== null
+			? `${operation.type} needs expected_revision to be null: the note must not exist yet.`
+			: !creates && expectedRevision === null
+				? 'Pass the revision you read as expected_revision. Only creating a note takes null.'
+				: expectedRevision === ANY_REVISION && !takesAnyRevision(operation)
+					? 'Only append_to_section, and replace_text with expected_count 1, take "any". Read the note and pass its revision.'
+					: null;
+	if (message !== null) {
+		throw invalidOperation(message, { field: 'expected_revision' });
+	}
+}
+
 /** Characters some system refuses in a file name, or that break a link to the note. */
 const UNSAFE_NAME = /[\\:*?"<>|#^[\]\p{Cc}]/u;
 
-function requireNotePath(path: string, isNew: boolean): void {
+function requireNotePath(path: string, isNew: boolean, field = 'path'): void {
 	const message = !path.endsWith('.md')
 		? 'Only Markdown notes can be changed, so the path must end in .md.'
 		: isNew && (UNSAFE_NAME.test(path) || path.split('/').some((part) => /[. ]$/.test(part)))
@@ -693,7 +704,7 @@ function requireNotePath(path: string, isNew: boolean): void {
 	if (message !== null) {
 		throw new ApiError('INVALID_PATH', message, {
 			retryable: false,
-			recovery: { action: 'retry_with_vault_relative_path', tool: 'plan_changes', parameters: { path: 'Projects/Roadmap.md' } },
+			recovery: { action: PATH_RECOVERY_ACTION, parameters: { field } },
 		});
 	}
 }

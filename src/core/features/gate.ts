@@ -28,12 +28,12 @@ export function assertFeatureEnabled(id: FeatureId, context: GateContext): void 
 	const toggle = requireToggle(id);
 	throw new ApiError(
 		'FEATURE_DISABLED',
-		`The "${toggle.label}" feature is disabled.`,
+		`The "${toggle.label}" feature is disabled. Only the user can switch it on, in Obsidian settings → Multi-Agent MCP → Features. ` +
+			'Tell them if the task needs it. Otherwise go on without it.',
 		{
 			retryable: false,
 			recovery: {
 				action: 'enable_feature',
-				tool: 'read_capabilities',
 				parameters: { feature: id },
 			},
 			details: { feature: id },
@@ -50,7 +50,8 @@ export function assertDependenciesAvailable(id: FeatureId, context: GateContext)
 	}
 	throw new ApiError(
 		'INTEGRATION_UNAVAILABLE',
-		`The "${toggle.label}" feature requires ${missing.join(', ')}.`,
+		`The "${toggle.label}" feature requires ${missing.join(', ')}. Only the user can install it or switch it on, in Obsidian. ` +
+			'Tell them if the task needs it. Otherwise go on without it.',
 		{
 			retryable: false,
 			details: { feature: id, missing_dependencies: missing },

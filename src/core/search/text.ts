@@ -91,6 +91,7 @@
 
 import { ApiError } from '../../errors.js';
 import { budgetReport, omitted, requireAcceptableByteBudget, type BudgetReport, type OmittedItem } from '../budget.js';
+import { checkAll } from '../checks.js';
 import { MAX_FILES_PER_REQUEST } from '../limits.js';
 import type { AbortReason } from '../ratelimit.js';
 import { parseNote } from '../vault/markdown.js';
@@ -421,8 +422,10 @@ export async function searchText(
 	request: TextSearchRequest,
 	services: TextSearchServices,
 ): Promise<TextSearchAssembly> {
-	const query = requireSearchQuery(request.query);
-	requireAcceptableByteBudget(request.max_response_bytes);
+	const { query } = checkAll({
+		query: () => requireSearchQuery(request.query),
+		max_response_bytes: () => requireAcceptableByteBudget(request.max_response_bytes),
+	});
 
 	const filters = createFilters(request.filters, services.normalise);
 	const described = describeFilters(filters);

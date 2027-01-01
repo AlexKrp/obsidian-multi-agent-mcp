@@ -57,10 +57,10 @@ export type NoteEdit = Exclude<EditOperation, { readonly type: 'replace_file' | 
 
 const MAX_HEADINGS_IN_ERROR = 50;
 
-export function invalidOperation(message: string, parameters: Readonly<Record<string, unknown>>, tool = 'plan_changes'): ApiError {
+export function invalidOperation(message: string, parameters: Readonly<Record<string, unknown>>): ApiError {
 	return new ApiError('INVALID_ARGUMENT', message, {
 		retryable: false,
-		recovery: { action: 'correct_request_parameters', tool, parameters },
+		recovery: { action: 'correct_request_parameters', parameters },
 	});
 }
 
@@ -162,7 +162,7 @@ interface Section {
  *
  * `field` is the request field a refusal points at.
  */
-export function findSection(content: string, wanted: readonly string[], field: string, tool: string): Section {
+export function findSection(content: string, wanted: readonly string[], field: string): Section {
 	const headings = readHeadings(content);
 	const open: { readonly level: number; readonly text: string }[] = [];
 	const paths = headings.map(({ level, text }) => {
@@ -189,7 +189,6 @@ export function findSection(content: string, wanted: readonly string[], field: s
 				available_headings: paths.slice(0, MAX_HEADINGS_IN_ERROR),
 				headings_not_listed: Math.max(0, paths.length - MAX_HEADINGS_IN_ERROR),
 			},
-			tool,
 		);
 	}
 	const after = headings.slice(index + 1);
@@ -205,7 +204,7 @@ export function findSection(content: string, wanted: readonly string[], field: s
 
 /** A section that is about to be changed, so it is refused when its end is not certain. */
 function sectionOf(content: string, wanted: readonly string[]): Section {
-	const section = findSection(content, wanted, 'operation.heading', 'plan_changes');
+	const section = findSection(content, wanted, 'operation.heading');
 	if (!sectionIsCertain(content, section.start, section.end)) {
 		throw invalidOperation(
 			'It is not certain where this section ends: it has an underlined heading, or a heading or code ' +

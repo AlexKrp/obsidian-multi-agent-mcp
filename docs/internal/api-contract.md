@@ -176,6 +176,14 @@ Error:
 }
 ```
 
+**When `recovery` has a `tool`, that tool takes `parameters` as they are.** With `send_again_with` they replace fields of the call before. When the
+caller has to correct its own call, or a person has to act, there is no `tool`, and `parameters` only describes: the field, or the feature. Two
+tests hold this: every refusal in the MCP tests is checked, and `tests/contract/recovery.test.ts` follows each hint to its end.
+
+**A refusal names every mistake it can see.** One mistake has its own code and hint. Several are one `INVALID_ARGUMENT` with `fields` and every
+message (`src/core/checks.ts`). It comes in up to three steps: unknown fields and wrong types, then the rules for one value, such as a path or a
+limit, then what needs the vault.
+
 `request_id` is always server-generated. Adapters serialise exactly this shape,
 so an agent parses one structure regardless of transport.
 
@@ -227,7 +235,7 @@ rather than an oversight. `getFileByPath` resolves a `TFile | null`, so a folder
 answers `null` exactly as a missing file does, and nothing downstream distinguishes
 them. Distinguishing them would need a second code that means "this exists, and it is
 not a note" — a distinction an agent cannot act on differently, since the only thing
-to do with a folder is to read a note inside it. The `search_vault` recovery hint
+to do with a folder is to read a note inside it. The `search_metadata` recovery hint
 points at the right place either way. (`docs/internal/audit-obsidian-api.md` OBS-API-010.)
 
 `PERMISSION_DENIED` names its remedy in human terms, because no API endpoint
@@ -236,10 +244,11 @@ creates or widens a role credential:
 ```json
 "recovery": {
   "action": "mint_credential",
-  "scopes": ["vault:update"],
-  "instructions": "Ask the user to create a credential with these scopes in Obsidian settings → Multi-Agent MCP → Credentials."
+  "parameters": { "scopes": ["vault:update"] }
 }
 ```
+
+The message says it in words: ask the user to create one that does, in Obsidian settings → Multi-Agent MCP → Credentials.
 
 ## Contention metadata
 
@@ -674,7 +683,7 @@ feature; deleting also needs `delete`. Defined in [write-model.md](write-model.m
 | Code | When | What to do |
 | --- | --- | --- |
 | `REVISION_CONFLICT` | The note is not as the agent read it, or the new path is taken | Do what `recovery` says: `send_again_with` is the same call with the fields it names, `read_latest` is a read. Retry at most twice |
-| `PLAN_EXPIRED` | The plan is older than ten minutes, Obsidian restarted, or the change was undone since | Read the note, then plan again |
+| `PLAN_EXPIRED` | The plan is older than ten minutes, Obsidian restarted, or the change was undone since | Do what `recovery` says: `plan_again`, or `read_latest` if the plan was applied before |
 | `JOURNAL_UNAVAILABLE` | The change cannot be recorded, so it is not made | The user looks in settings |
 
 A body here may hold `max_change_body_bytes`, because it carries note text. Other routes keep the much

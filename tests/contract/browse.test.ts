@@ -231,7 +231,6 @@ describe('content_from', () => {
 		for (const wanted of ['Task', 'Tasks']) {
 			const { error } = await readFailure(await get(`/v1/note?path=Long.md&section=${wanted}`), 400, 'INVALID_ARGUMENT');
 			expect(error.recovery).toMatchObject({
-				tool: 'read_note',
 				parameters: { field: 'section', available_headings: [['A'], ['A', 'Tasks'], ['B'], ['B', 'Tasks']] },
 			});
 		}

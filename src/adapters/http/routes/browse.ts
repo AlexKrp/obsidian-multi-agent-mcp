@@ -266,7 +266,7 @@ export function registerBrowse(mount: RouteMount, services: ResolvedAppServices)
 		const { path: asked, ...page } = c.req.valid('query');
 		requireAcceptableByteBudget(page.max_response_bytes);
 		const trimmed = asked.replace(/\/$/, '');
-		const path = trimmed === '' ? '' : resolveNotePath(trimmed, services.pathNormaliser, 'list_folder');
+		const path = trimmed === '' ? '' : resolveNotePath(trimmed, services.pathNormaliser);
 		const entries = await admitted(c, () => folderEntries(requireApp(services), path));
 		const wire = entries.map((entry) =>
 			entry.kind === 'folder'
@@ -342,7 +342,7 @@ export function registerBrowse(mount: RouteMount, services: ResolvedAppServices)
 		const found = await admitted(c, async () => {
 			const day = dailyNote(requireApp(services), date ?? null);
 			// The folder and the pattern are the user's own text, so the path is checked like any other.
-			const path = resolveNotePath(day.path, services.pathNormaliser, 'find_daily_note');
+			const path = resolveNotePath(day.path, services.pathNormaliser);
 			return { date: day.date, path, exists: (await requireVault(services).files.getFile(path)) !== null, template_path: day.template };
 		});
 		return c.json(success(found, c.get('caller').envelope), 200);
@@ -354,7 +354,7 @@ export function registerBrowse(mount: RouteMount, services: ResolvedAppServices)
 	});
 
 	mount.app.openapi({ ...openNoteRoute, middleware: guard(routeRequirement('vault:read'), 'open_note') }, async (c) => {
-		const path = resolveNotePath(c.req.valid('json').path, services.pathNormaliser, 'open_note');
+		const path = resolveNotePath(c.req.valid('json').path, services.pathNormaliser);
 		if (!(await admitted(c, () => showNote(requireApp(services), path, gate())))) {
 			throw noteNotFound(path);
 		}

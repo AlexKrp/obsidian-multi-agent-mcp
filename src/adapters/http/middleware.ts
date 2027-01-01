@@ -491,12 +491,11 @@ function transportStep(services: CheckServices): CheckStep {
 			const transport = run.requirement.transport;
 			throw new ApiError(
 				'TRANSPORT_DISABLED',
-				`The ${TRANSPORT_LABELS[transport]} transport is disabled.`,
+				`The ${TRANSPORT_LABELS[transport]} transport is disabled. Only the user can switch it on, in Obsidian settings → Multi-Agent MCP → Server.`,
 				{
 					retryable: false,
 					recovery: {
 						action: 'enable_transport',
-						tool: 'read_capabilities',
 						parameters: { transport },
 					},
 					details: { transport },

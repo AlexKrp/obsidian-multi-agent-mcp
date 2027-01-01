@@ -609,7 +609,7 @@ describe('adding text without reading first', () => {
 	it('is refused for a plan, a missing note, a reader, and with the switch off', async () => {
 		const { changes, change, post, scopes } = await setUp();
 		const { error } = await readFailure(await post('plan', ADD), 400, 'INVALID_ARGUMENT');
-		expect(error.recovery).toMatchObject({ tool: 'change_note', parameters: { field: 'expected_revision' } });
+		expect(error.recovery).toEqual({ action: 'correct_request_parameters', parameters: { field: 'expected_revision' } });
 		await readFailure(await change({ ...ADD, path: 'No.md' }), 404, 'NOTE_NOT_FOUND');
 		scopes.held = ROLE_SCOPES.reader;
 		await readFailure(await change(ADD), 403, 'PERMISSION_DENIED');

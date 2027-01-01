@@ -11,6 +11,7 @@ import { budgetReport, createBudget, requireAcceptableByteBudget } from '../../.
 import { scopeExtension, type Scope } from '../../../core/auth/scopes.js';
 import type { ChangeRecord } from '../../../core/changes/history.js';
 import { ANY_REVISION, MAX_PLANS_PER_SESSION, type ChangeCaller, type ChangeResult, type ChangeService, type PlanRequest } from '../../../core/changes/service.js';
+import { checkAll } from '../../../core/checks.js';
 import { success, successContent } from '../../../core/envelope.js';
 import { MAX_BYTES_PER_RESPONSE, MAX_CHANGE_BODY_BYTES } from '../../../core/limits.js';
 import { ApiError } from '../../../errors.js';
@@ -387,26 +388,30 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 	};
 
 	const requested = (
-		operationId: string,
 		{ path, expected_revision, operation }: Pick<z.output<typeof planRequestSchema>, 'path' | 'expected_revision' | 'operation'>,
 	): PlanRequest => {
-		const at = (each: string): string => resolveNotePath(each, services.pathNormaliser, operationId);
+		const at = (each: string, field: string): string => resolveNotePath(each, services.pathNormaliser, field);
 		return {
-			path: at(path),
 			expectedRevision: expected_revision,
-			operation:
-				operation.type === 'move_file'
-					? { ...operation, to_path: at(operation.to_path) }
-					: operation.type === 'create_from_template'
-						? { ...operation, template: at(operation.template) }
-						: operation,
+			...checkAll({
+				path: () => at(path, 'path'),
+				operation: () =>
+					operation.type === 'move_file'
+						? { ...operation, to_path: at(operation.to_path, 'operation.to_path') }
+						: operation.type === 'create_from_template'
+							? { ...operation, template: at(operation.template, 'operation.template') }
+							: operation,
+			}),
 		};
 	};
 
 	mount.app.openapi({ ...planRoute, middleware: guard('vault:read', 'plan_changes') }, async (c) => {
 		const body = c.req.valid('json');
-		requireAcceptableByteBudget(body.max_response_bytes);
-		const plan = await admitted(c, (caller) => requireChanges(services).plan(requested('plan_changes', body), caller));
+		const { request } = checkAll({
+			max_response_bytes: () => requireAcceptableByteBudget(body.max_response_bytes),
+			request: () => requested(body),
+		});
+		const plan = await admitted(c, (caller) => requireChanges(services).plan(request, caller));
 		const { envelope, identity } = c.get('caller');
 		services.sessions?.recordRead(identity.credentialId, plan.path);
 		// The agent sent the text of a new note, and can still read one it is about to delete.
@@ -445,7 +450,7 @@ export function registerChanges(mount: RouteMount, services: ResolvedAppServices
 
 	mount.app.openapi({ ...changeRoute, middleware: guard('vault:read', 'change_note') }, async (c) => {
 		const body = c.req.valid('json');
-		const result = await admitted(c, (caller) => requireChanges(services).change(requested('change_note', body), caller));
+		const result = await admitted(c, (caller) => requireChanges(services).change(requested(body), caller));
 		// Handing out the revision of a text the agent never read would let it replace that text.
 		return c.json(settled(c, result, linksWarning(result.linkedFrom), body.expected_revision === ANY_REVISION), 200);
 	});

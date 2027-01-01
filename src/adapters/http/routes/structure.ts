@@ -39,6 +39,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 
 import { budgetReport, createBudget, requireAcceptableByteBudget } from '../../../core/budget.js';
 import { scopeExtension } from '../../../core/auth/scopes.js';
+import { checkAll } from '../../../core/checks.js';
 import { successContent } from '../../../core/envelope.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
 import { contentEnvelope, errorRefusal, jsonBody, SESSION_REFUSALS } from '../schema.js';
@@ -175,8 +176,10 @@ export function registerNoteStructure(mount: RouteMount, services: ResolvedAppSe
 			try {
 				const query = c.req.valid('query');
 
-				requireAcceptableByteBudget(query.max_response_bytes);
-				const path = resolveNotePath(query.path, services.pathNormaliser, 'read_note_structure');
+				const { path } = checkAll({
+					max_response_bytes: () => requireAcceptableByteBudget(query.max_response_bytes),
+					path: () => resolveNotePath(query.path, services.pathNormaliser),
+				});
 
 				const vault = requireVault(services);
 				const snapshot = await snapshotOf(vault, path);

@@ -46,7 +46,7 @@
  * silently relocating.
  */
 
-import { ApiError, type RecoveryHint } from '../../errors.js';
+import { ApiError } from '../../errors.js';
 
 /**
  * Why a path was refused. Structured and closed, so an agent can branch on the
@@ -61,13 +61,6 @@ export type PathRejectionReason =
 
 /** Recovery action offered on every `INVALID_PATH`. */
 export const PATH_RECOVERY_ACTION = 'retry_with_vault_relative_path';
-
-/**
- * A fixed, valid vault-relative path used to show the accepted shape.
- *
- * Deliberately not the caller's rejected string: see `invalidPath` for why.
- */
-const PATH_POLICY_EXAMPLE = 'Projects/Roadmap.md';
 
 /** The policy, restated for an agent that has to construct the next call. */
 const PATH_POLICY_SUMMARY =
@@ -437,31 +430,21 @@ const MESSAGES: Readonly<Record<PathRejectionReason, string>> = {
  * escape sequences, or bidirectional overrides, and it would be replayed into
  * whichever agent transcript or log the response lands in — while telling the
  * agent nothing it does not already know. The recovery hint instead names the
- * operation and the accepted shape, and `details.reason` carries the machine-
- * readable cause. See docs/internal/security.md, "Error hygiene".
+ * request field. It holds no example path, which an agent could take for a
+ * note. `details.reason` carries the machine-readable cause. See
+ * docs/internal/security.md, "Error hygiene".
  */
 function invalidPath(
 	reason: PathRejectionReason,
 	encoded: boolean,
-	operation: string | undefined,
+	field: string,
 ): ApiError {
-	const recovery: RecoveryHint =
-		operation === undefined
-			? { action: PATH_RECOVERY_ACTION, parameters: { path: PATH_POLICY_EXAMPLE } }
-			: {
-					action: PATH_RECOVERY_ACTION,
-					tool: operation,
-					parameters: { path: PATH_POLICY_EXAMPLE },
-				};
-
 	return new ApiError('INVALID_PATH', MESSAGES[reason], {
 		retryable: false,
-		recovery,
+		recovery: { action: PATH_RECOVERY_ACTION, parameters: { field } },
 		details: {
 			reason,
 			encoded,
-			operation: operation ?? null,
-			example: PATH_POLICY_EXAMPLE,
 			policy: PATH_POLICY_SUMMARY,
 		},
 	});
@@ -495,10 +478,8 @@ function violation(
  * boundary where that gets narrowed. Every caller passing a `string` still
  * typechecks unchanged.
  *
- * `operation` is the caller's own operation name, so the recovery hint can
- * point back at the call that has to be retried. It is optional because a
- * caller may not have a name yet; the hint then omits `tool` rather than
- * inventing one.
+ * `field` is the request field the path came from, so the recovery hint can
+ * point at what has to be corrected.
  *
  * `normalise` is the delegated normal form. It is REQUIRED, not defaulted, so
  * that the normal form in force is visible at every call site and TypeScript
@@ -514,16 +495,16 @@ function violation(
 export function normalizeVaultPath(
 	input: unknown,
 	normalise: PathNormaliser,
-	operation?: string,
+	field = 'path',
 ): string {
 	if (typeof input !== 'string') {
-		throw invalidPath('not_a_string', false, operation);
+		throw invalidPath('not_a_string', false, field);
 	}
 
 	const analysis = analyse(input, normalise);
 	const direct = violation(analysis, false);
 	if (direct !== null) {
-		throw invalidPath(direct.reason, direct.encoded, operation);
+		throw invalidPath(direct.reason, direct.encoded, field);
 	}
 
 	// Defence in depth for a decoded-later boundary. A segment that is only a
@@ -542,7 +523,7 @@ export function normalizeVaultPath(
 		decoded = next;
 		const hidden = violation(analyse(decoded, normalise), true);
 		if (hidden !== null) {
-			throw invalidPath(hidden.reason, hidden.encoded, operation);
+			throw invalidPath(hidden.reason, hidden.encoded, field);
 		}
 	}
 

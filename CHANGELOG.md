@@ -8,6 +8,16 @@ is removed or renamed without a `v2`.
 - **After a write conflict, agents get one next step that works.** The refusal told them to call `read_note` with fields that it refuses. Now it says
   either to send the same change again with `expected_revision` `"any"` (new action `send_again_with`), or to read the note.
   **For programs that read `recovery` themselves:** `current_revision` is no longer in it. `read_note` returns the revision together with the text.
+- **Every other refusal leads somewhere too.**
+  - An agent that may only read, or only change one folder, could be sent in a circle: it opened a new session with its old one, or with the same
+    folder, and was refused again. Now it is told to leave the old session out.
+  - When a feature, the server, or a right is missing, the answer says that only you can change that, and where.
+  - After a plan that was already applied and undone, the agent reads the note first.
+  - **For programs that read `recovery` themselves:** `tool` is only there when that tool takes `parameters` as they are. So it is gone when the
+    caller has to correct its own request, and after `FEATURE_DISABLED` and `TRANSPORT_DISABLED`. `INVALID_PATH` names the field and no example
+    path. No action was renamed.
+- **One refusal names every mistake in a call**, such as a bad path together with a limit that is too high. Several at once are
+  `INVALID_ARGUMENT`. A single one is answered as before.
 - Moving or creating a note onto a name that is taken now says so, and not that the note has another revision.
 
 ## 0.5.0

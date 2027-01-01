@@ -37,7 +37,7 @@ interface Environment {
 function notReady(message: string, cause?: unknown): ApiError {
 	return new ApiError('INTEGRATION_UNAVAILABLE', message, {
 		retryable: true,
-		recovery: { action: 'retry_later_or_search_text', tool: 'search_text' },
+		recovery: { action: 'retry_later_or_search_text' },
 		details: { feature: 'search', reason: 'not_ready' },
 		cause,
 	});
