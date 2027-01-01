@@ -3,7 +3,7 @@
 # Needs Node 24 or newer and the network, so it runs in CI and not in `task verify`.
 set -eu
 
-RENOVATE_VERSION=45.56.2
+RENOVATE_VERSION=45.61.0
 
 log=$(mktemp "${TMPDIR:-/tmp}/renovate-check.XXXXXXXX")
 trap 'rm -f "$log"' EXIT INT TERM

@@ -29,9 +29,9 @@
       "enabled": false
     },
     {
-      "description": "typescript-eslint allows only TypeScript below 6.1. See docs/internal/plans/2026-12-27-2100-renovate-updates.md, R-7",
+      "description": "This is TypeScript 7, installed as @typescript/native. typescript-eslint allows it only below 7.2, and npm refuses to install anything newer",
       "matchPackageNames": ["typescript"],
-      "allowedVersions": "<6.1.0"
+      "allowedVersions": "<7.2.0"
     },
     {
       "description": "BETTERLEAKS_SHA256 beside the version pin is not managed by Renovate",
