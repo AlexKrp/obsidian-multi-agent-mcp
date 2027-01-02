@@ -548,6 +548,15 @@ export function propertyBoolean(
 	return typeof value === 'boolean' ? value : undefined;
 }
 
+/** A property's name as the note spells it, or null. An accent may be stored in another way than it was asked for; the exact spelling comes first. */
+export function heldName(properties: Readonly<Record<string, unknown>>, name: string): string | null {
+	if (Object.hasOwn(properties, name)) {
+		return name;
+	}
+	const wanted = name.normalize('NFC');
+	return Object.keys(properties).find((held) => held.normalize('NFC') === wanted) ?? null;
+}
+
 /**
  * A list-of-strings property, or an empty list.
  *

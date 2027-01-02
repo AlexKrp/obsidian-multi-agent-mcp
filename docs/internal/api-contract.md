@@ -421,7 +421,7 @@ retention
 to stay inside its published retention bound, so this history is incomplete however the
 request was written. Every other reason names something the caller can change.
 
-Note `returned_items` on the two walk-bearing note routes is `0` even when a page is returned.
+Note `returned_items` on the four note routes is always `0`, also when the note is returned: it counts the entries of a list, and a note is not one.
 An inbound row is a *line* in a graph, charged bytes like `outbound` and `unresolved`, not an
 item — so `returned_items` reports what the caller received, and the walk's own cost is spent
 against `max_inbound_rows` and does not appear there.

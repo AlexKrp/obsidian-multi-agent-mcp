@@ -67,13 +67,13 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 	const tools = new Map(buildTools(document).map((tool) => [tool.listed.name, tool]));
 
 	const optional = FEATURE_TOGGLES.filter(({ optionalInMcp }) => optionalInMcp).map(({ id }) => id);
-	/** One list for each set of optional features that were on. */
+	/** One list for each set of optional features that were on, with and without the right to change notes. */
 	const lists = new Map<string, readonly McpTool[]>();
-	const listedNow = (): readonly McpTool[] => {
+	const listedNow = (mayChange: boolean): readonly McpTool[] => {
 		const enabled = resolved.features.enabled();
 		const off = new Set<FeatureId>(optional.filter((id) => !enabled.includes(id)));
-		const key = [...off].join();
-		const list = lists.get(key) ?? buildTools(document, (id) => !off.has(id));
+		const key = [mayChange, ...off].join();
+		const list = lists.get(key) ?? buildTools(document, (id) => !off.has(id), mayChange);
 		lists.set(key, list);
 		return list;
 	};
@@ -151,7 +151,7 @@ export function createMcpEndpoint(services: AppServices, credentials: Credential
 			// gets FEATURE_DISABLED from the call.
 			const mayChange = authInfo?.scopes.includes('vault:update') === true;
 			server.setRequestHandler('tools/list', () => ({
-				tools: listedNow().filter(({ forWriters }) => mayChange || !forWriters).map(({ listed }) => listed),
+				tools: listedNow(mayChange).map(({ listed }) => listed),
 			}));
 			server.setRequestHandler('tools/call', async ({ params }) => {
 				const tool = tools.get(params.name);

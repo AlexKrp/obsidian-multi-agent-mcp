@@ -100,7 +100,7 @@ One operation in each plan:
 | `insert_before` | Adds lines above a heading. A blank line above the heading stays there, below the new text | `vault:update` |
 | `insert_after` | Adds lines after a whole section | `vault:update` |
 | `replace_text` | Replaces exact text, in every place it occurs | `vault:update` |
-| `set_properties`, `remove_properties` | Changes the named properties and no other byte. Properties too unusual for that are refused | `metadata:write` |
+| `set_properties`, `remove_properties` | Changes the named properties and no other byte. A name whose accent is stored in another way means the property that is there. Properties too unusual for that are refused | `metadata:write` |
 | `move_file` | Moves or renames. Links in other notes are not rewritten, and the plan says how many there are | `vault:update` |
 | `delete_file` | Moves the note to the trash the user chose. Behind the "Delete notes" switch as well | `vault:delete` |
 | `edit_note` | Makes several of the edits above, all or none | What its edits need |

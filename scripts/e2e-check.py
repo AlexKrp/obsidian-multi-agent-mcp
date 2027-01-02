@@ -314,6 +314,22 @@ def change(port: int) -> list[str]:
             "hash": "12e7", "day": "true", "odd": "a: b", "many": None}},
             {"Typed.md": typed.replace("85310e5", '"12e7"').replace("2026-12-27", '"true"').replace("010", '"a: b"').replace("many: [1e3, 1.5]", "many:")})
         load.evaluate("app.vault.delete(app.vault.getFileByPath('Typed.md')).then(()=>true)")
+
+        # One property in two notes, its accent stored as one character and as two.
+        one, two = "Caf\u00e9", "Cafe\u0301"
+        for name, key in (("One.md", one), ("Two.md", two)):
+            load.evaluate(f"app.vault.create({json.dumps(name)},{json.dumps(f'---{chr(10)}{key}: same{chr(10)}---{chr(10)}text{chr(10)}')}).then(()=>true)")
+        expect("both are in Obsidian's index", load.evaluate(
+            "(async()=>{for(let n=0;n<40;n++){if(['One.md','Two.md'].every((p)=>app.metadataCache.getCache(p)?.frontmatter))return true;"
+            "await new Promise((r)=>window.setTimeout(r,250))}return false})()"), True)
+        listed = {ascii(each["name"]): each["notes"] for each in agent.call("list_properties", {})[1]["data"]["results"]}
+        expect("an accented property name is listed once, for both notes", (listed.get(ascii(one)), listed.get(ascii(two))), (2, None))
+        for form, key in (("one character", one), ("two characters", two)):
+            found = agent.call("search_metadata", {"property": {"name": key, "equals": "same"}})[1]["data"]["results"]
+            expect(f"both notes are found by it, its accent as {form}", sorted(each["path"] for each in found), ["One.md", "Two.md"])
+        there_and_back("a property under its other spelling", "Two.md", {"type": "set_properties", "properties": {one: "new"}},
+                       {"Two.md": f"---\n{two}: new\n---\ntext\n"})
+        load.evaluate("(async()=>{for(const p of ['One.md','Two.md'])await app.vault.delete(app.vault.getFileByPath(p));return true})()")
         section = agent.call("read_note", {"path": marked, "section": "Marked"})[1]
         expect("one section of a note", section["data"]["content"], "# Marked\r\none\r\n")
         step = {"path": marked, "expected_revision": section["data"]["revision"],
@@ -401,7 +417,7 @@ def change(port: int) -> list[str]:
     finally:
         load.evaluate(f"app.vault.process(app.vault.getFileByPath('Alpha Note.md'),()=>{json.dumps(alpha)}).then(()=>true)")
         load.evaluate(
-            f"(async()=>{{for(const p of [{json.dumps(marked)},'New']){{const f=app.vault.getAbstractFileByPath(p);"
+            f"(async()=>{{for(const p of [{json.dumps(marked)},'New','One.md','Two.md']){{const f=app.vault.getAbstractFileByPath(p);"
             "if(f)await app.vault.delete(f,true)}return true})()"
         )
         for feature in ("changes", "delete"):
@@ -614,6 +630,10 @@ def borrow(port: int) -> list[str]:
         part = data("read_note", path=best["path"], content_from=best["offset"])
         expect("the section it points at", part.get("content", "").startswith(best["snippet"].rstrip("…")), True)
         expect("and its heading", (best["heading"], best["stale"]), ("Nested", False))
+        write("Oops.md", "x")
+        unknown = data("search_semantic", related_to="Oops.md")
+        expect("a note the index does not know: no waiting for it", (unknown.get("code"), unknown.get("retryable"), unknown.get("recovery", {}).get("action")),
+               ("INTEGRATION_UNAVAILABLE", False, "search_with_query"))
     finally:
         load.evaluate(f"(()=>{{app.saveLocalStorage({local},{json.dumps(was)});return true}})()")
         load.evaluate("(async()=>{for(const p of ['Ran.md','Kim.md','Oops.md','People','Templates']){const f=app.vault.getAbstractFileByPath(p);"

@@ -96,7 +96,7 @@ import { MAX_FILES_PER_REQUEST } from '../limits.js';
 import type { AbortReason } from '../ratelimit.js';
 import { parseNote } from '../vault/markdown.js';
 import type { PathNormaliser } from '../vault/paths.js';
-import type { FileSnapshot, VaultFile, VaultPorts } from '../vault/ports.js';
+import { heldName, type FileSnapshot, type VaultFile, type VaultPorts } from '../vault/ports.js';
 import { revisionOf } from '../vault/revision.js';
 import { canonicalKey, type ResultCache } from './cache.js';
 import type { Match, TextMatcher } from './matcher.js';
@@ -695,8 +695,9 @@ function requestedProperties(
 	for (const property of filters.properties) {
 		// A property the note does not have is absent rather than `null`: `properties` is a bag
 		// of what the note holds, and inventing a `null` would assert a value it does not.
-		if (Object.hasOwn(properties, property.name)) {
-			wanted[property.name] = properties[property.name];
+		const held = heldName(properties, property.name);
+		if (held !== null) {
+			wanted[property.name] = properties[held];
 		}
 	}
 	return Object.freeze(wanted);

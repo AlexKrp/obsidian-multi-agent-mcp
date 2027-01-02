@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 13
     },
-    "internal_edges": 450,
+    "internal_edges": 451,
     "known_cycles": 2,
     "over_size_threshold": 19
   },
@@ -840,8 +840,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 394,
-      "total_lines": 456,
+      "code_lines": 397,
+      "total_lines": 459,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],
@@ -1077,14 +1077,15 @@
     {
       "path": "src/core/changes/operations.ts",
       "layer": "core",
-      "code_lines": 302,
-      "total_lines": 371,
+      "code_lines": 307,
+      "total_lines": 377,
       "external_imports": [
         "node:util"
       ],
       "internal_imports": [
         "src/core/auth/scopes.ts",
         "src/core/vault/markdown.ts",
+        "src/core/vault/ports.ts",
         "src/core/vault/yaml.ts",
         "src/errors.ts"
       ],
@@ -1417,8 +1418,8 @@
     {
       "path": "src/core/search/metadata.ts",
       "layer": "core",
-      "code_lines": 282,
-      "total_lines": 529,
+      "code_lines": 283,
+      "total_lines": 530,
       "external_imports": [
         "no such note *in the index*"
       ],
@@ -1442,8 +1443,8 @@
     {
       "path": "src/core/search/prefilter.ts",
       "layer": "core",
-      "code_lines": 246,
-      "total_lines": 589,
+      "code_lines": 248,
+      "total_lines": 591,
       "external_imports": [],
       "internal_imports": [
         "src/core/search/scan.ts",
@@ -1508,8 +1509,8 @@
     {
       "path": "src/core/search/text.ts",
       "layer": "core",
-      "code_lines": 392,
-      "total_lines": 783,
+      "code_lines": 393,
+      "total_lines": 784,
       "external_imports": [
         " +\n\t\t\t\t`${outcome.stoppedAt} onward were never narrowed and could match.`,\n\t\t);\n\t}\n\n\tif (outcome.unindexed > 0) {\n\t\twarnings.push(\n\t\t\t`${String(outcome.unindexed)} file(s) had no metadata-cache entry, so a tag or property ` +\n\t\t\t\t"
       ],
@@ -1600,8 +1601,8 @@
     {
       "path": "src/core/vault/ports.ts",
       "layer": "core",
-      "code_lines": 186,
-      "total_lines": 610,
+      "code_lines": 193,
+      "total_lines": 619,
       "external_imports": [
         "count zero"
       ],
@@ -1611,6 +1612,7 @@
         "src/adapters/http/routes/browse.ts",
         "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/note-read.ts",
+        "src/core/changes/operations.ts",
         "src/core/changes/service.ts",
         "src/core/context/service.ts",
         "src/core/search/dataview.ts",
@@ -1841,8 +1843,8 @@
     {
       "path": "src/integrations/obsidian-smart-connections.ts",
       "layer": "integrations",
-      "code_lines": 113,
-      "total_lines": 127,
+      "code_lines": 122,
+      "total_lines": 136,
       "external_imports": [
         "obsidian"
       ],

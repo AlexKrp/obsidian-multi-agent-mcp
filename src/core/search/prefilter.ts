@@ -73,6 +73,7 @@
 import { isWithinPrefix, type PathNormaliser } from '../vault/paths.js';
 import type { ScanReadBudget } from './scan.js';
 import {
+	heldName,
 	propertyStringList,
 	type CachedStructure,
 	type StructureReader,
@@ -368,7 +369,8 @@ export function propertyMatches(
 		return false;
 	}
 
-	const held = comparable(properties[filter.name]);
+	const name = heldName(properties, filter.name);
+	const held = name === null ? null : comparable(properties[name]);
 	if (held === null) {
 		return false;
 	}

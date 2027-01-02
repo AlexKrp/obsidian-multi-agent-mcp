@@ -246,6 +246,17 @@ describe('the tools a role sees', () => {
 		expect(error.code).toBe('PERMISSION_DENIED');
 	});
 
+	it.each(['reader', 'writer'] as const)('never sends a %s to a tool that is not in its list', async (as) => {
+		const every = (JSON.parse(renderMcpTools()) as { name: string }[]).map(({ name }) => name);
+		// The operations of change_note, which an agent without that tool cannot use either.
+		const operations = ['create_file', 'create_from_template', 'replace_text', 'edit_note', 'move_file', 'delete_file'];
+		const { tools } = await (await setUp(undefined, ['changes', 'templates', 'dataview'], as)).connect();
+		const listed = JSON.stringify(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })));
+		const missing = [...every.filter((name) => !tools.some((tool) => tool.name === name)), ...(as === 'reader' ? operations : [])];
+		expect(missing.filter((name) => listed.includes(name))).toEqual([]);
+		expect(listed.includes('create it at that path with create_file')).toBe(as === 'writer');
+	});
+
 	it('says the most bytes one call can ask for, and that is the real limit', async () => {
 		const { tools, call } = await (await setUp()).connect();
 		const limited = tools.flatMap(({ inputSchema }) => (inputSchema.properties?.['max_response_bytes'] as { description: string } | undefined) ?? []);

@@ -57,7 +57,8 @@ and the list would change while Obsidian starts. A call to something that is not
 disabled feature does. A connected client sees the change after it connects again.
 
 The list does depend on the role: a `reader` is not shown the four tools that change notes, because their descriptions are
-a third of the list.
+a third of the list. Nor do the other descriptions send it to them: what only helps a role that changes notes stands apart (`whenWriting` in
+`src/adapters/mcp/tools.ts`), and a test checks it.
 
 **The list is under 20 KB with both off and under 22 KB with both on, and a test checks both.** An agent pays for it at every step. A description says when to
 use a tool and what goes wrong, once. Inputs that mean the same everywhere share one wording.

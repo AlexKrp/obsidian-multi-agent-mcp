@@ -60,7 +60,7 @@
 import { ApiError } from '../../errors.js';
 import { budgetReport, requireAcceptableByteBudget, type BudgetReport, type OmittedItem } from '../budget.js';
 import { checkAll } from '../checks.js';
-import type { CachedStructure, VaultFile, VaultPorts } from '../vault/ports.js';
+import { heldName, type CachedStructure, type VaultFile, type VaultPorts } from '../vault/ports.js';
 import { canonicalKey, type ResultCache } from './cache.js';
 import { folded } from './matcher.js';
 import {
@@ -490,11 +490,12 @@ function itemFor(
 	conditions: MetadataConditions,
 ): MetadataSearchItem {
 	const wanted = conditions.property;
+	const held = wanted === null || cached === null ? null : heldName(cached.properties, wanted.name);
 	const properties =
 		wanted === null
 			? undefined
-			: cached !== null && Object.hasOwn(cached.properties, wanted.name)
-				? Object.freeze({ [wanted.name]: cached.properties[wanted.name] })
+			: cached !== null && held !== null
+				? Object.freeze({ [wanted.name]: cached.properties[held] })
 				: Object.freeze({});
 
 	return Object.freeze({
