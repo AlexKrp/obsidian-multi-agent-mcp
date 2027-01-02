@@ -820,8 +820,8 @@
     {
       "path": "src/contract/audit.ts",
       "layer": "contract",
-      "code_lines": 716,
-      "total_lines": 1240,
+      "code_lines": 713,
+      "total_lines": 1231,
       "external_imports": [
         "${baselineVersion}"
       ],
@@ -891,7 +891,7 @@
       "path": "src/contract/mcp-tools.ts",
       "layer": "contract",
       "code_lines": 33,
-      "total_lines": 46,
+      "total_lines": 45,
       "external_imports": [],
       "internal_imports": [
         "src/adapters/mcp/tools.ts",

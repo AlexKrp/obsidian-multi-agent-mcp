@@ -456,9 +456,7 @@ export function compareBaseline(
 		...removedOperations(baseline, document),
 		...removedResponseFields(baseline, document),
 		...addedRequiredRequestFields(baseline, document),
-	]
-		.filter(({ detail }) => !DROPPED.test(detail))
-		.sort(compareFindings);
+	].sort(compareFindings);
 
 	return {
 		status: findings.length === 0 ? 'compatible' : 'breaking',
@@ -467,13 +465,6 @@ export function compareBaseline(
 		findings,
 	};
 }
-
-/**
- * One approved exception, removed in the commit after this one.
- *
- * The user dropped Dataview from v1 on 2027-01-02: docs/internal/open-decisions.md, "Dataview queries".
- */
-const DROPPED = /^(?:POST \/v1\/search\/dataview |#\/components\/schemas\/(?:QueryDataviewResponse|DataviewProvenance|DataviewIndex)[ /])/;
 
 /** The escape-hatch line, verbatim. Named by function so the wording has one home. */
 export function versionChangeNote(baselineVersion: string, documentVersionValue: string): AuditNote {
