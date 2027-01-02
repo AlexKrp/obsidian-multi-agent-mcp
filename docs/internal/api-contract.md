@@ -488,7 +488,8 @@ agent what exists, what it may do, and what things cost:
 ```
 
 `caller` is **absent** when the request carries no usable token, not null: a `null` block
-would suggest a caller that exists but declined to identify itself. `last_used_at` is left
+would suggest a caller that exists but declined to identify itself. Over MCP it is also absent, with a warning, when the
+`session` named is not live. `last_used_at` is left
 out because, for a session, it is always the time of this very request.
 
 The transport ids are `rest` and `mcp`. `rest` rather than `http` so that one

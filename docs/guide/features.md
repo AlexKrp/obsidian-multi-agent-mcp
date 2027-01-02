@@ -6,7 +6,7 @@ An agent with any credential can:
 
 - **Read** a note, or only one section of it
 - **Search** by words, and by file name, folder, tag, or property
-- **Follow links** from a note and to it
+- **Follow links** from a note and to it, also links in properties, and find broken ones
 - **Look around:** folders, tags, and property names
 - **Find the daily note**, if Obsidian's own Daily notes plugin is on
 
@@ -25,6 +25,9 @@ Everything else is off until you switch it on in the plugin's settings, under **
 | Dataview queries | Find tasks, and sort, compare, and add up the fields of your notes | The Dataview plugin |
 
 **Command execution**, **Change events**, and **Legacy API adapter** are not built yet.
+
+One more switch is not about what agents can do, but how fast: **Full speed in the background**, under **Server**. [When it helps, and what it
+costs](troubleshooting.md#searching-is-slow)
 
 ### Context assembly
 
@@ -60,7 +63,8 @@ Moving a note does not update the links to it. The agent is told how many notes 
 
 ### Delete notes
 
-A deleted note goes to the trash that you chose in Obsidian, and you can undo it. Switch this on only when you need it.
+A deleted note goes to the trash that you chose in Obsidian, and you can undo it. Switch this on only when you need it. An agent also needs it to
+undo a note that it created, because that deletes the note.
 
 ### Templates
 

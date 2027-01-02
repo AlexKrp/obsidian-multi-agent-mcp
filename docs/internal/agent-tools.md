@@ -109,7 +109,7 @@ The main session gives each subagent a session with its own rights and puts the 
 - Search backend and index state
 - **Limits and quotas** — budgets, file-read burst and refill, concurrency, and
   deadline — so a tool-using agent can pace itself rather than being cut off
-- The caller's own identity, scopes, and expiry
+- The caller's own identity, scopes, and expiry. With a `session` that is not live there is none, and a warning says how to open a new one
 
 An agent learns what it may do and what things cost in one call. `limits` is not
 an afterthought here: an MCP client cannot discover a rate limit by reading the
