@@ -123,6 +123,28 @@ describe('POST /v1/search/semantic', () => {
 		expect(loading.error).toMatchObject({ retryable: true, recovery: { action: 'retry_later_or_search_text' } });
 	});
 
+	it('has the index loaded when Smart Connections holds that back, and only then', async () => {
+		const { smart, search } = setUp();
+		let loads = 0;
+		smart.env.load = async () => {
+			loads += 1;
+			smart.env.state = 'loaded';
+		};
+		smart.env.state = 'init';
+		await readFailure(await search({ query: 'vegetables' }), 503, 'INTEGRATION_UNAVAILABLE');
+		expect(loads).toBe(0);
+
+		smart.env.defer_loading = true;
+		await readSuccess(await search({ query: 'vegetables' }));
+		await readSuccess(await search({ query: 'vegetables' }));
+		expect(loads).toBe(1);
+
+		smart.env.state = 'load_error';
+		smart.env.load = async () => Promise.reject(new Error('the index is broken'));
+		const { error } = await readFailure(await search({ query: 'vegetables' }), 503, 'INTEGRATION_UNAVAILABLE');
+		expect(JSON.stringify(error)).not.toContain('broken');
+	});
+
 	it('does not let an agent wait for a note that may never be in the index', async () => {
 		const { error } = await readFailure(await setUp().search({ related_to: 'New.md' }), 503, 'INTEGRATION_UNAVAILABLE');
 		expect(error).toMatchObject({

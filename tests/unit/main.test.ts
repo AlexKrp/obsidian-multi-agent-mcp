@@ -169,7 +169,7 @@ const MANIFEST = {
 	id: 'multi-agent-mcp',
 	name: 'Multi-Agent MCP',
 	version: '0.0.0',
-	minAppVersion: '1.13.0',
+	minAppVersion: '1.15.1',
 	author: 'AlexKrp',
 	description: '',
 	isDesktopOnly: true,

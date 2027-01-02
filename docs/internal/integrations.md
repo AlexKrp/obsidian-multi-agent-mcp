@@ -91,7 +91,11 @@ The two states that are genuinely different stay distinct:
 
 - `FEATURE_DISABLED` — nobody enabled the toggle. Fix: the user enables it.
 - `INTEGRATION_UNAVAILABLE` — the toggle is on, the plugin is not usable. Fix:
-  install, enable, or wait for indexing to finish.
+  install, update, enable, or wait for indexing to finish. The message names the
+  oldest version that works and the page to install it from.
+
+`REQUIRED_PLUGINS` in `src/core/dependencies.ts` holds the name, the oldest version, and the page of each plugin. An older version counts as
+missing. Raise a version only when `task e2e:check` no longer passes with it, or when an adapter starts to need something newer.
 
 ## Load behavior
 

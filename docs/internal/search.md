@@ -23,6 +23,8 @@ Send `query`, or `related_to` with the path of a note to find the notes closest 
 
 - **The index is the Smart Connections plugin's.** This plugin only asks it. Its default model runs on the
   computer. If the user set an online model there, the query goes to that service.
+- **The first search can take some seconds.** Since 4.7.3, Smart Connections loads its index only when somebody asks for it. The first search does,
+  and waits up to 15 seconds.
 - **One result for each note**, with its closest section: `heading`, `snippet`, and `offset`, which `read_note`
   takes as `content_from`.
 - **There is always a closest note**, even when none fits. `score` gives an order, not a yes or no.

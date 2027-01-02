@@ -12,7 +12,7 @@
 
 import { ApiError } from '../../errors.js';
 import { requireToggle, type FeatureId } from '../../toggles.js';
-import { missingDependencies, type DependencyStatus } from '../dependencies.js';
+import { missingDependencies, REQUIRED_PLUGINS, type DependencyStatus } from '../dependencies.js';
 
 export interface GateContext {
 	/** Feature ids the user has enabled. */
@@ -48,9 +48,10 @@ export function assertDependenciesAvailable(id: FeatureId, context: GateContext)
 	if (missing.length === 0) {
 		return;
 	}
+	const needed = missing.map((id) => `${REQUIRED_PLUGINS[id].name} ${REQUIRED_PLUGINS[id].minVersion} or newer (${REQUIRED_PLUGINS[id].url})`);
 	throw new ApiError(
 		'INTEGRATION_UNAVAILABLE',
-		`The "${toggle.label}" feature requires ${missing.join(', ')}. Only the user can install it or switch it on, in Obsidian. ` +
+		`The "${toggle.label}" feature requires ${needed.join(', ')}. Only the user can install, update, or enable it, in Obsidian. ` +
 			'Tell them if the task needs it. Otherwise go on without it.',
 		{
 			retryable: false,

@@ -42,9 +42,9 @@ general Obsidian development patterns.
   `@hono/zod-openapi`. All recorded in `docs/internal/open-decisions.md`;
   `contract:lint` fails on an unrecorded one. Inlining them is the cost of a
   generated contract; see `docs/internal/tooling.md`.
-- **Minimum Obsidian version**: `1.13.0`, because the settings tab uses the
-  declarative settings API. Enforced by the `obsidianmd/no-unsupported-api` and
-  `require-display` lint rules, not by convention.
+- **Minimum Obsidian version**: `1.15.1`, because older versions slow the timers of
+  a window nobody sees. The API calls alone need `1.13.0`, which the
+  `obsidianmd/no-unsupported-api` and `require-display` lint rules enforce.
 - **Key directories**: `src/` (plugin source), `tests/` (test suite), `docs/internal/`
   (the spec), `scripts/` (contract checkers), `.agent/skills/` (this skill set).
 

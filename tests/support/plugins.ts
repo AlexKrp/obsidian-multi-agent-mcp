@@ -20,6 +20,8 @@ class Module {
 }
 
 export function withPlugins(mock: MockApp, plugins: Readonly<Record<string, object>>): MockApp {
+	// Obsidian gives every loaded plugin its manifest.
+	Object.values(plugins).forEach((plugin) => Object.assign(plugin, { manifest: { version: '99.0.0' } }));
 	return Object.assign(mock, { plugins: { enabledPlugins: new Set(Object.keys(plugins)), plugins } });
 }
 
@@ -112,6 +114,9 @@ export function fakeSmartConnections(notes: readonly IndexedNote[], vectors: Rea
 	return {
 		env: {
 			state: 'loaded',
+			/** Since 4.7.3 true, and the state then stays 'init' until somebody calls `load`. */
+			defer_loading: undefined as boolean | undefined,
+			load: async (): Promise<unknown> => undefined,
 			smart_sources: { ...collection(sources), embed_model: { embed: async ({ embed_input }: { embed_input: string }) => ({ vec: vectors[embed_input] }) } },
 			smart_blocks: collection(blocks),
 		},

@@ -7,8 +7,8 @@ You ask in plain words. The agent writes the query, so you do not have to know D
 
 ## Set it up
 
-1. In Obsidian, open **Settings**, **Community plugins**, **Browse**. Find **Dataview**, install it, and enable it. Leave its
-   JavaScript queries off. Agents do not use them.
+1. In Obsidian, open **Settings**, **Community plugins**, **Browse**. Find **Dataview**, install it, and enable it. You need
+   version 0.5.68 or newer. Leave its JavaScript queries off. Agents do not use them.
 2. Open the settings of **Multi-Agent MCP**. Under **Features**, switch on **Dataview queries**.
 3. Connect your agent again, or start a new chat. Until then it does not know the new tool.
 
@@ -82,7 +82,6 @@ Delete the folder when you are done.
 - **Several agents take turns.** One query runs at a time, and Obsidian gets a break after each, as long as the query took, but at most five seconds. With many
   tasks and several agents, an answer can take some seconds.
 - **What you just typed** is found about two seconds later, when Obsidian has saved the note.
-- **In an older Obsidian,** seen in 1.13.4, a query can miss a line that an agent wrote just before. It was not seen in 1.16.2.
 - **Tested with Dataview 0.5.68.** After an update of Dataview, something may stop working. The agent then says so.
 
 ## If something is missing
@@ -90,7 +89,7 @@ Delete the folder when you are done.
 | What you see | Why, and what helps |
 | --- | --- |
 | The agent does not use Dataview | Is the switch on, and did you connect the agent again? It may also read the notes itself, which is right for a few notes |
-| `INTEGRATION_UNAVAILABLE` | Dataview is missing, off, or still reading your vault. Wait a moment after starting Obsidian |
+| `INTEGRATION_UNAVAILABLE` | Dataview is missing, older than 0.5.68, off, or still reading your vault. Wait a moment after starting Obsidian |
 | A task is not found | Look at the spelling of the field and of the date. A name such as `Due date` is written `due-date` in a query |
 | A note is missing from a table | Dataview leaves out a row when a calculation fails for it, such as adding a word to a number, and does not say so |
 | `RATE_LIMITED` | Other queries were in front for more than ten seconds. Ask for a smaller folder |

@@ -88,9 +88,9 @@ to [CHANGELOG.md](CHANGELOG.md) under `## Unreleased`, at the top, when users or
 
 ## Obsidian compatibility
 
-`minAppVersion` is `1.13.0`, required by the declarative settings API. It is
-enforced, not documented: the `obsidianmd/no-unsupported-api` lint rule compares
-every Obsidian API call against it. If you introduce a newer API, raise
+`minAppVersion` is `1.15.1`, because older versions slow the timers of a window
+nobody sees. The `obsidianmd/no-unsupported-api` lint rule compares every Obsidian
+API call against it. If you introduce a newer API, raise
 `minAppVersion` and `versions.json` in the same change. See
 [docs/internal/tooling.md](docs/internal/tooling.md).
 

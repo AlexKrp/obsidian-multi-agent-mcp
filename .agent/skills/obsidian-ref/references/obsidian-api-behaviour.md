@@ -442,7 +442,7 @@ efficiency: "inefficient for large vaults".
   `[JUDGEMENT]`
 
 **Version-gate note.** `[d.ts]` `@since 1.5.7`. Comfortably under this project's
-`minAppVersion` of 1.13.0, and listed in `[repo: docs/internal/tooling.md]`'s floors
+`minAppVersion` of 1.15.1, and listed in `[repo: docs/internal/tooling.md]`'s floors
 table.
 
 ---

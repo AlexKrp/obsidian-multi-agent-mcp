@@ -21,7 +21,7 @@
 | `PERMISSION_DENIED` | Its role or session does not allow this | Give it another [role](agents-and-rights.md), or press **Allow** if it is a lead |
 | `AUTH_REQUIRED` | Its session ended, or its credential is gone | Usually it opens a new session by itself. If not, create a new credential |
 | `REVISION_CONFLICT` | The note changed since the agent read it | Nothing was lost. The answer tells the agent what to do: send the change again, or read the note first |
-| `INTEGRATION_UNAVAILABLE` | Smart Connections, Templater, or Dataview is missing, off, or still loading, or does not know a note | Install it or switch it on, wait a moment, then restart Obsidian. If the answer says that one note is not in the index, nothing is broken: that note is new, very short, or excluded in Smart Connections. The agent can search with words instead |
+| `INTEGRATION_UNAVAILABLE` | Smart Connections, Templater, or Dataview is missing, too old, off, or still loading, or does not know a note | Install it, update it, or switch it on ([which version](features.md)), wait a moment, then restart Obsidian. If the answer says that one note is not in the index, nothing is broken: that note is new, very short, or excluded in Smart Connections. The agent can search with words instead |
 | `RATE_LIMITED` | It asked for too much in a short time | It should wait and go on. Smaller questions help |
 
 ## The agent does not see the tool
@@ -41,6 +41,7 @@ agent was connected, connect the agent again. In most apps, starting a new chat 
 ## Searching is slow
 
 - The first search after Obsidian starts reads notes from the disk. Later ones are faster.
+- The first search by meaning can wait up to 15 seconds for Smart Connections to load its index. If that is not enough, ask again a little later.
 - Obsidian becomes much slower while its window is covered by another app, hidden, or minimized. **Full speed in the background**, under
   **Server** in the plugin's settings, prevents that. It is off at first, because it can use more battery and processor time. If Obsidian was already out of sight when it started, show
   its window once.

@@ -12,6 +12,20 @@ import type { PluginDependency } from '../toggles.js';
 
 export type DependencyStatus = Readonly<Record<PluginDependency, boolean>>;
 
+export interface RequiredPlugin {
+	readonly name: string;
+	/** The oldest version that `task e2e:check` passed with. */
+	readonly minVersion: string;
+	/** Its page in Obsidian's plugin directory, where the user can install it. */
+	readonly url: string;
+}
+
+export const REQUIRED_PLUGINS: Readonly<Record<PluginDependency, RequiredPlugin>> = Object.freeze({
+	'smart-connections': { name: 'Smart Connections', minVersion: '4.7.2', url: 'https://community.obsidian.md/plugins/smart-connections' },
+	templater: { name: 'Templater', minVersion: '2.25.0', url: 'https://community.obsidian.md/plugins/templater-obsidian' },
+	dataview: { name: 'Dataview', minVersion: '0.5.68', url: 'https://community.obsidian.md/plugins/dataview' },
+});
+
 /** Every dependency reported as absent. The safe default before integrations land. */
 export const NO_DEPENDENCIES: DependencyStatus = Object.freeze({
 	'smart-connections': false,

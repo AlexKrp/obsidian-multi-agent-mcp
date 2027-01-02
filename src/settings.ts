@@ -4,7 +4,7 @@
  * Uses Obsidian's declarative settings API (1.13.0+), which is what makes these
  * settings appear in the settings search. Two consequences worth knowing:
  *
- * 1. `minAppVersion` is therefore 1.13.0. The imperative `display()` style and the
+ * 1. `minAppVersion` can therefore not go below 1.13.0. The imperative `display()` style and the
  *    declarative definitions are mutually exclusive — rendering both would
  *    duplicate every row.
  * 2. Control values are read and written through `getControlValue` and
@@ -22,6 +22,7 @@ import {
 } from 'obsidian';
 
 import type { LiveSession, Role } from './core/auth/credentials.js';
+import { REQUIRED_PLUGINS } from './core/dependencies.js';
 import { questionOf } from './integrations/ask-user.js';
 import type { ChangeRecord } from './core/changes/history.js';
 import type MultiAgentMcpPlugin from './main.js';
@@ -601,7 +602,7 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 					'Plugins some features need',
 					FEATURE_TOGGLES.filter(({ planned }) => planned !== true)
 						.flatMap(({ label, dependencies }) =>
-							dependencies.map((id) => `${id}, for “${label}”: ${status[id] ? 'found' : 'not installed or switched off'}`),
+							dependencies.map((id) => `${REQUIRED_PLUGINS[id].name} ${REQUIRED_PLUGINS[id].minVersion} or newer, for “${label}”: ${status[id] ? 'found' : 'not found, too old, or switched off'}`),
 						)
 						.join(' · '),
 				),
@@ -622,7 +623,7 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 		return {
 			type: 'group',
 			heading: 'Features',
-			items: FEATURE_TOGGLES.filter(({ planned }) => planned !== true).map((toggle) => {
+			items: FEATURE_TOGGLES.filter(({ planned }) => planned !== true).flatMap((toggle): SettingDefinition[] => {
 				const capability = report.features.find((entry) => entry.id === toggle.id);
 				const missing = capability?.missing_dependencies ?? [];
 				const notes = [`Requires ${toggle.scopes.join(', ')}.`];
@@ -630,23 +631,34 @@ export class AgenticObsidianSettingTab extends PluginSettingTab {
 				if (!toggle.hotReloadable) {
 					notes.push('Changing this takes effect after a plugin reload.');
 				}
-				if (missing.length > 0) {
-					notes.push(`Unavailable until ${missing.join(', ')} is installed.`);
-				}
 				if (toggle.optionalInMcp) {
 					notes.push('Agents that are connected see the change after they connect again.');
 				}
 
-				return {
-					name: toggle.label,
-					desc: `${toggle.description} ${notes.join(' ')}`,
-					aliases: [toggle.id],
-					control: {
-						type: 'toggle' as const,
-						key: featureKey(toggle.id),
-						defaultValue: false,
+				return [
+					{
+						name: toggle.label,
+						desc: `${toggle.description} ${notes.join(' ')}`,
+						aliases: [toggle.id],
+						control: {
+							type: 'toggle' as const,
+							key: featureKey(toggle.id),
+							defaultValue: false,
+						},
 					},
-				};
+					...missing.map((id) => {
+						const { name, minVersion, url } = REQUIRED_PLUGINS[id];
+						return {
+							name: `Get ${name}`,
+							desc:
+								`“${toggle.label}” needs ${name} ${minVersion} or newer. It is not installed, too old, or switched off. ` +
+								'Click to open its page and install it. If you have it, update it or switch it on under Community plugins.',
+							action: () => {
+								window.open(url);
+							},
+						};
+					}),
+				];
 			}),
 		};
 	}
