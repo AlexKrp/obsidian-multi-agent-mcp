@@ -4,7 +4,7 @@
  * Uses Obsidian's declarative settings API (1.13.0+), which is what makes these
  * settings appear in the settings search. Two consequences worth knowing:
  *
- * 1. `minAppVersion` is therefore 1.13.0. The imperative `display()` style and the
+ * 1. `minAppVersion` can therefore not go below 1.13.0. The imperative `display()` style and the
  *    declarative definitions are mutually exclusive — rendering both would
  *    duplicate every row.
  * 2. Control values are read and written through `getControlValue` and

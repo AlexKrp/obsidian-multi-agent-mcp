@@ -60,7 +60,7 @@ end a session. [More about undo and history](docs/guide/undo-and-history.md)
 
 ## Quick start
 
-You need Obsidian 1.13 or newer on a computer. The plugin is still young, so try it on a copy of your vault first.
+You need Obsidian 1.15.1 or newer on a computer. The plugin is still young, so try it on a copy of your vault first.
 
 1. Open the [plugin's page](https://community.obsidian.md/plugins/multi-agent-mcp), press **Add to Obsidian**, then install and
    enable it. You can also [install it by hand](docs/guide/getting-started.md#1-install-the-plugin).
@@ -109,10 +109,9 @@ To let an agent write, [switch on changes and create a `writer`](docs/guide/gett
 ## How it is tested
 
 Before a release that changes how the plugin works, it runs in a real Obsidian 1.16.2 with the real Templater, Smart Connections, and
-Dataview. Version 0.5.3 also ran in Obsidian 1.13.4, one of the oldest versions it supports. One check does not always pass there: a Dataview
-query can miss a line that was written just before. Teams of up to five agents are
-tested from time to time, not before every release. So far all of that is on macOS with Claude Code. Other MCP clients that connect over HTTP
-should work, but are not tested, and neither are Windows and Linux.
+Dataview. Version 0.6.0 also ran in Obsidian 1.15.1, the oldest one it supports. Teams of up to
+five agents are tested from time to time, not before every release. So far all of that is on macOS with Claude Code. Other MCP clients that
+connect over HTTP should work, but are not tested, and neither are Windows and Linux.
 [Tell us](https://github.com/AlexKrp/obsidian-multi-agent-mcp/issues/new/choose) how it goes there.
 
 ## Network and files outside the vault

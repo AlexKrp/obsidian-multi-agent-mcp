@@ -1,6 +1,6 @@
 # Get started
 
-You need Obsidian 1.13 or newer on a computer, and an AI agent that can use MCP servers over HTTP. The plugin is tested with
+You need Obsidian 1.15.1 or newer on a computer, and an AI agent that can use MCP servers over HTTP. The plugin is tested with
 Claude Code on macOS.
 
 Try it on a copy of your vault first.

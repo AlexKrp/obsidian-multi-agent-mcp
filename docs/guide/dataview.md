@@ -82,7 +82,6 @@ Delete the folder when you are done.
 - **Several agents take turns.** One query runs at a time, and Obsidian gets a break after each, as long as the query took, but at most five seconds. With many
   tasks and several agents, an answer can take some seconds.
 - **What you just typed** is found about two seconds later, when Obsidian has saved the note.
-- **In an older Obsidian,** seen in 1.13.4, a query can miss a line that an agent wrote just before. It was not seen in 1.16.2.
 - **Tested with Dataview 0.5.68.** After an update of Dataview, something may stop working. The agent then says so.
 
 ## If something is missing

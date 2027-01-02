@@ -3,6 +3,13 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## 0.6.0
+
+Released on 2027-01-02. No route, tool, field, or error code of `v1` was added, removed, or renamed.
+
+- **Obsidian 1.15.1 or newer is needed.** Before that, Obsidian works only once a second while its window is covered or hidden, and a Dataview query could
+  miss what an agent had written just before. In an older Obsidian, 0.5.3 goes on working, but gets no updates.
+
 ## 0.5.3
 
 Released on 2027-01-02. No route, tool, field, or error code of `v1` was added, removed, or renamed.

@@ -22,7 +22,7 @@ None known.
 | Ten agents failed the load test in Phase 2, not repeated since. Five is the supported size | Not planned |
 | Files that are not notes are listed, but cannot be read, created, or changed | Open |
 | Daily notes follow Obsidian's own plugin. Settings of the community plugin Periodic Notes are not read | Open |
-| Smart Connections 4.7.2 stops working when it is switched off and on again in one session, and semantic search then says it is not ready. Restarting Obsidian helps | Not ours |
+| Smart Connections 4.7.2 stops working when it is switched off and on again in one session, and semantic search then says it is not ready. Restarting Obsidian helps. | Not ours |
 | Once, the first search by meaning found nothing and gave no warning, right after a run that had added and removed 1,000 notes. It did not happen again in three runs, two of them after a restart | Open, cause not found |
 | After an update, Templater, Smart Connections, or Dataview may work differently inside, and the feature then answers `INTEGRATION_UNAVAILABLE`. `task e2e:check` shows it | By design |
 | A plugin that another plugin starts later, without enabling it in Obsidian, counts as missing for semantic search, templates, and Dataview queries | Open, unlikely |
@@ -31,7 +31,6 @@ None known.
 | A Dataview query over many tasks holds Obsidian still while it runs: about 0.3 to 0.7 seconds for 10,000 tasks. Several queries take turns. A pattern written to be slow can freeze it | Accepted, see [security.md](security.md#dataview-queries) |
 | Dataview gets several times slower when it is switched off and on again in one session. Restarting Obsidian helps | Not ours |
 | `task e2e:check` stopped once in four runs because Obsidian's command line did not answer while the script created a template. Again on 2027-01-01, in one run of three | Open, cause unknown |
-| In Obsidian 1.13.4, a Dataview query sent right after a change can miss the line just written. `task e2e:check` showed it on 2027-01-02 in two runs of three, and in one of three with 0.5.2. Not seen in 1.16.2. Whether the answer then says that a note is behind was not checked | Open, cause unknown |
 | Dataview leaves out a row whose calculation fails, and neither it nor the answer says so. The tool text does | Not ours |
 | `create_from_template` cannot use a template whose script writes files, such as one that takes the next number from a list | By design |
 | `meta.budget.returned_items` is 0 on a note read that returned the note, because it counts list entries | By design: the contract says so |
@@ -56,5 +55,8 @@ None known.
 
 ## Obsidian versions
 
-Nothing found from 1.13.0, our oldest supported version, to 1.16.2 breaks this plugin. Details and
-gaps: [Obsidian changelog research](research/2026-12-24-2148-obsidian-changelog-1.11-to-1.16.md).
+The oldest supported version is 1.15.1. Before it, timers run once a second while the window is out of sight, and a Dataview query, which waits at
+most 0.22 seconds, can miss a change made just before. The answer then says so in `meta.index.behind` and a warning. Measured on 2027-01-02: it
+happens in 1.13.4, 1.13.7, 1.14.5, and 1.15.0, not in 1.15.1 and 1.16.2. "Full speed in the background" does not help.
+
+Nothing found from 1.15.1 to 1.16.2 breaks this plugin. Details and gaps: [Obsidian changelog research](research/2026-12-24-2148-obsidian-changelog-1.11-to-1.16.md).
