@@ -22,7 +22,6 @@ Everything else is off until you switch it on in the plugin's settings, under **
 | Change notes | Create, edit, and move notes | A `writer` or `lead` credential |
 | Delete notes | Delete notes | Change notes |
 | Templates | Create notes from your templates | Change notes, and [Templater](https://community.obsidian.md/plugins/templater-obsidian) 2.25.0 or newer |
-| Dataview queries | Find tasks, and sort, compare, and add up the fields of your notes | [Dataview](https://community.obsidian.md/plugins/dataview) 0.5.68 or newer |
 
 When one of these plugins is missing, too old, or switched off, the settings show a row such as **Get Templater** below the switch. Click it to
 open the page where you can install it.
@@ -97,19 +96,3 @@ switch is on. Look through your templates before you switch it on. A template wh
 
 > Create a meeting note from my "Meeting" template for tomorrow's call with the printer. Ask me if you do not know
 > an answer.
-
-### Dataview queries
-
-The agent asks your [Dataview](https://community.obsidian.md/plugins/dataview) plugin. That way it finds tasks and fields such as
-`Due:: 2026-01-05`, compares and sorts them, and adds them up, without reading every note. Install Dataview, then switch this on.
-[Set it up and try it](dataview.md)
-
-A query never changes a note. To tick a task that it found, the agent also needs **Change notes**.
-
-**A slow query can freeze Obsidian** until you restart it. The agent has to name a folder or tag, which makes that rare, but
-cannot rule it out. Your notes are not harmed by it.
-
-While this switch is off, agents are not told about Dataview. An agent that is already connected sees the change after it
-connects again.
-
-> Which tasks in "Projects" are overdue? Sort them by date.

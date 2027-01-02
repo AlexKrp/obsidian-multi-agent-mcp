@@ -9,7 +9,6 @@ import { FEATURE_TOGGLES, type FeatureId } from '../../src/toggles.js';
 const ALL_AVAILABLE: DependencyStatus = {
 	'smart-connections': true,
 	templater: true,
-	dataview: true,
 };
 
 const gate = (enabled: FeatureId[], dependencies = NO_DEPENDENCIES): GateContext => ({

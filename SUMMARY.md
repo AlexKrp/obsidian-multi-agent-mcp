@@ -51,7 +51,7 @@ and a disabled feature returns a typed `FEATURE_DISABLED` naming the toggle
 rather than a 404 or an empty success.
 
 Everything in the first release works with **zero third-party plugins** installed.
-Smart Connections, Templater, and Dataview gate later features behind typed
+Smart Connections and Templater gate later features behind typed
 adapters in `src/integrations/`, which are the only code permitted to reach into
 another plugin's internals.
 

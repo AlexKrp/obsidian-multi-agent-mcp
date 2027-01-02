@@ -80,7 +80,8 @@ not type-check.
 
 ## Minimum Obsidian version
 
-`minAppVersion` is `1.15.1`, because older versions slow the timers of a window nobody sees to once a second, and a Dataview query then misses what was just written.
+`minAppVersion` is `1.15.1`, because older versions slow the timers of a window nobody sees to once a second. A Dataview query then
+missed what was just written. Those queries were dropped the same day, and the floor was left where it is.
 Measured on 2027-01-02: 1.15.0 still does it, 1.15.1 does not. The API calls alone need `1.13.0`, for the declarative settings. That part is
 enforced rather than documented:
 

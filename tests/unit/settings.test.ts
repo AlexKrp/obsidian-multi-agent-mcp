@@ -262,13 +262,12 @@ describe('the tab it renders', () => {
 		expect(groups[1]?.items?.map((item) => item.name)).toContain('Server status');
 	});
 
-	it('says that connected agents see Templates and Dataview queries change only after they connect again', () => {
+	it('says that connected agents see Templates change only after they connect again', () => {
 		const rows = tabOver(pluginOver()).getSettingDefinitions().find((group) => group.heading === 'Features')?.items;
 		const desc = (name: string) => rows?.find((item) => item.name === name)?.desc;
 		const sentence = 'Agents that are connected see the change after they connect again.';
 
 		expect(desc('Templates')).toContain(sentence);
-		expect(desc('Dataview queries')).toContain(sentence);
 		expect(desc('Semantic search')).toBeDefined();
 		expect(desc('Semantic search')).not.toContain(sentence);
 	});
@@ -501,7 +500,6 @@ describe('a plugin that is missing', () => {
 		for (const [feature, plugin, version, id] of [
 			['Semantic search', 'Smart Connections', '4.7.2', 'smart-connections'],
 			['Templates', 'Templater', '2.25.0', 'templater-obsidian'],
-			['Dataview queries', 'Dataview', '0.5.68', 'dataview'],
 		] as const) {
 			const row = rows[names.indexOf(feature) + 1];
 			expect(row?.name).toBe(`Get ${plugin}`);
@@ -509,7 +507,7 @@ describe('a plugin that is missing', () => {
 			row?.action?.();
 			expect(open).toHaveBeenLastCalledWith(`https://community.obsidian.md/plugins/${id}`);
 		}
-		expect(names.filter((name) => name?.startsWith('Get '))).toHaveLength(3);
+		expect(names.filter((name) => name?.startsWith('Get '))).toHaveLength(2);
 		vi.unstubAllGlobals();
 	});
 });
@@ -519,8 +517,7 @@ describe('the plugins row', () => {
 		const status = tabOver(pluginOver()).getSettingDefinitions().find(({ heading }) => heading === 'Status');
 		expect(status?.items?.find(({ name }) => name === 'Plugins some features need')?.desc).toBe(
 			'Smart Connections 4.7.2 or newer, for “Semantic search”: not found, too old, or switched off · ' +
-				'Templater 2.25.0 or newer, for “Templates”: not found, too old, or switched off · ' +
-				'Dataview 0.5.68 or newer, for “Dataview queries”: not found, too old, or switched off',
+				'Templater 2.25.0 or newer, for “Templates”: not found, too old, or switched off',
 		);
 	});
 });

@@ -88,7 +88,6 @@ To let an agent write, [switch on changes and create a `writer`](docs/guide/gett
 | Change notes | Create, edit, and move notes, with a `writer` or `lead` credential | "Add 'Call the printer' to the tasks in Projects/Relaunch" |
 | Templates | Create notes from your Templater templates, together with "Change notes". Needs [Templater](https://community.obsidian.md/plugins/templater-obsidian) 2.25.0 or newer | "Create a meeting note from my Meeting template" |
 | Semantic search | Search by meaning and find related notes. Needs [Smart Connections](https://community.obsidian.md/plugins/smart-connections) 4.7.2 or newer | "Find notes about being tired of meetings, whatever words I used" |
-| Dataview queries | Find tasks, and sort, compare, and add up the fields of your notes. Needs [Dataview](https://community.obsidian.md/plugins/dataview) 0.5.68 or newer | "Which tasks in Projects are overdue?" [Set it up](docs/guide/dataview.md) |
 | Context assembly | Get a note and its links in one answer | "Read Projects/Relaunch with everything around it" |
 | Open notes | See which notes you have open, and open one for you | "Summarize the note that I have open" |
 | Delete notes | Move notes to the trash, together with "Change notes" | "Delete the note Inbox/Old draft" |
@@ -101,15 +100,14 @@ To let an agent write, [switch on changes and create a `writer`](docs/guide/gett
 - [Get started](docs/guide/getting-started.md), step by step, up to the first change
 - [Agents and their rights](docs/guide/agents-and-rights.md): the roles, what no agent can do, and how to stop one
 - [Features](docs/guide/features.md): what each switch does
-- [Tasks and tables with Dataview](docs/guide/dataview.md): set it up, try it, and what to know
 - [A team of agents](docs/guide/teams.md): one agent that leads helpers with fewer rights
 - [Undo, history, and logs](docs/guide/undo-and-history.md)
 - [Problems and answers](docs/guide/troubleshooting.md)
 
 ## How it is tested
 
-Before a release that changes how the plugin works, it runs in a real Obsidian 1.16.2 with the real Templater, Smart Connections, and
-Dataview. Version 0.6.0 also ran with the oldest versions it supports: Obsidian 1.15.1 and the plugin versions named above. Teams of up to
+Before a release that changes how the plugin works, it runs in a real Obsidian 1.16.2 with the real Templater and Smart
+Connections. Version 0.6.0 also ran with the oldest versions it supports: Obsidian 1.15.1 and the plugin versions named above. Teams of up to
 five agents are tested from time to time, not before every release. So far all of that is on macOS with Claude Code. Other MCP clients that
 connect over HTTP should work, but are not tested, and neither are Windows and Linux.
 [Tell us](https://github.com/AlexKrp/obsidian-multi-agent-mcp/issues/new/choose) how it goes there.
@@ -127,7 +125,7 @@ connect over HTTP should work, but are not tested, and neither are Windows and L
 
 ## What it does not do
 
-- Run Obsidian commands, or JavaScript through Dataview.
+- Run Obsidian commands.
 - Read or change files that are not notes. They are only listed.
 - Work on mobile, or for other computers on your network.
 

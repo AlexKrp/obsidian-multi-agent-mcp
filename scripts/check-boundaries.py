@@ -126,7 +126,6 @@ KNOWN_CYCLES: tuple[tuple[str, ...], ...] = (
         "src/adapters/http/routes/capabilities.ts",
         "src/adapters/http/routes/changes.ts",
         "src/adapters/http/routes/context.ts",
-        "src/adapters/http/routes/dataview.ts",
         "src/adapters/http/routes/health.ts",
         "src/adapters/http/routes/links.ts",
         "src/adapters/http/routes/note.ts",

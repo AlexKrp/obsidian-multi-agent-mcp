@@ -23,14 +23,12 @@ export interface RequiredPlugin {
 export const REQUIRED_PLUGINS: Readonly<Record<PluginDependency, RequiredPlugin>> = Object.freeze({
 	'smart-connections': { name: 'Smart Connections', minVersion: '4.7.2', url: 'https://community.obsidian.md/plugins/smart-connections' },
 	templater: { name: 'Templater', minVersion: '2.25.0', url: 'https://community.obsidian.md/plugins/templater-obsidian' },
-	dataview: { name: 'Dataview', minVersion: '0.5.68', url: 'https://community.obsidian.md/plugins/dataview' },
 });
 
 /** Every dependency reported as absent. The safe default before integrations land. */
 export const NO_DEPENDENCIES: DependencyStatus = Object.freeze({
 	'smart-connections': false,
 	templater: false,
-	dataview: false,
 });
 
 export interface DependencyProbe {

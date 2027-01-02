@@ -478,30 +478,6 @@ export interface SemanticPort {
 	): Promise<{ readonly hits: readonly SemanticHit[]; readonly indexed: (path: string) => boolean }>;
 }
 
-/** What Dataview found, as plain JSON values. The first column is the note, or the group. */
-export interface DataviewTable {
-	readonly columns: readonly string[];
-	readonly rows: readonly (readonly unknown[])[];
-}
-
-/** Why there is no table. Never Dataview's own text, except as `cause`, which is for the user's log. */
-export type DataviewFailure =
-	| { readonly kind: 'unreadable'; readonly line: number | null; readonly column: number | null }
-	| { readonly kind: 'every_row_failed'; readonly step: string }
-	| { readonly kind: 'refused'; readonly cause: string };
-
-/** The user's Dataview plugin. Every call throws `INTEGRATION_UNAVAILABLE` while it cannot answer. */
-export interface DataviewPort {
-	/** False during its first pass over the vault, and for good when one read failed in that pass. So it does not mean that an answer is wrong. */
-	finishedFirstPass(): boolean;
-	/** Which of these files Dataview has not read since they last changed. */
-	behind(files: readonly VaultFile[]): readonly VaultFile[];
-	/** Goes up with every note Dataview reads. */
-	revision(): string;
-	/** Run a query and convert at most `limit` rows. */
-	run(query: string, limit: number): Promise<DataviewTable | DataviewFailure>;
-}
-
 export interface VaultPorts {
 	readonly files: VaultReader;
 	readonly structure: StructureReader;

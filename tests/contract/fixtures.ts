@@ -215,7 +215,6 @@ export function defaultSearchRuntime(): SearchRuntime {
 		matcher: createFallbackMatcher(),
 		textCache: noResultCache<ScannedResult<TextSearchItem>>(),
 		metadataCache: noResultCache<ScannedResult<MetadataSearchItem>>(),
-		pause: async () => undefined,
 		admit: async () => ({
 			charge: () => true,
 			stopReason: () => null,

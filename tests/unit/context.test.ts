@@ -152,7 +152,6 @@ function gateWith(features: readonly FeatureId[] = ['context']): GateContext {
 	const dependencies: DependencyStatus = {
 		'smart-connections': false,
 		templater: false,
-		dataview: false,
 	};
 	return { enabled: features, dependencies };
 }

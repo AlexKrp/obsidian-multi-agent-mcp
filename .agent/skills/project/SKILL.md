@@ -150,7 +150,7 @@ check exists and why it is cheap enough to run on every commit.
 The capability model, in one paragraph: a small always-on **core** (envelope and
 error codes, `GET /v1/capabilities`, health/status, note read, revision read,
 audit query) plus **N toggleable features** (search, context, note write,
-changes, templates, commands, Dataview, delete, events, legacy adapter). Every
+changes, templates, commands, delete, events, legacy adapter). Every
 feature defaults to off. Full rules are in `AGENTS.md`; the practical
 consequences for you as an implementer:
 

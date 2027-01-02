@@ -21,7 +21,6 @@ There are nineteen. Four change notes, `open_note` changes what the user sees, a
 | `search_text` | opened when missing | `search:read` | Core |
 | `search_metadata` | opened when missing | `search:read` | Core |
 | `search_semantic` | opened when missing | `search:read` | `search` feature, and the Smart Connections plugin |
-| `query_dataview` | opened when missing | `search:read` | `dataview` feature, and the Dataview plugin. Not listed while the feature is off |
 | `read_context` | opened when missing | `vault:read`, `search:read` | `context` feature |
 | `list_folder` | opened when missing | `vault:read` | Core |
 | `list_tags`, `list_properties` | opened when missing | `metadata:read` | Core |
@@ -50,9 +49,9 @@ limits, budgets, the journal, and read counts are the same code rather than a co
 and output schemas are generated from the app's own OpenAPI document. Only the
 descriptions are written by hand.
 
-The tool list does not depend on toggles, with one exception: what only helps with Templater or Dataview is
-listed only while its switch is on (`optionalInMcp` in `src/toggles.ts`). That is the operation `create_from_template` and the
-tool `query_dataview`. The switch decides, not whether the plugin is installed, because plugins load one after another
+The tool list does not depend on toggles, with one exception: what only helps with Templater is
+listed only while its switch is on (`optionalInMcp` in `src/toggles.ts`). That is the operation `create_from_template`.
+The switch decides, not whether the plugin is installed, because plugins load one after another
 and the list would change while Obsidian starts. A call to something that is not listed answers `FEATURE_DISABLED`, as any
 disabled feature does. A connected client sees the change after it connects again.
 
