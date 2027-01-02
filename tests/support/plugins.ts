@@ -112,6 +112,9 @@ export function fakeSmartConnections(notes: readonly IndexedNote[], vectors: Rea
 	return {
 		env: {
 			state: 'loaded',
+			/** Since 4.7.3 true, and the state then stays 'init' until somebody calls `load`. */
+			defer_loading: undefined as boolean | undefined,
+			load: async (): Promise<unknown> => undefined,
 			smart_sources: { ...collection(sources), embed_model: { embed: async ({ embed_input }: { embed_input: string }) => ({ vec: vectors[embed_input] }) } },
 			smart_blocks: collection(blocks),
 		},

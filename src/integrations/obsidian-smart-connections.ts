@@ -6,7 +6,8 @@ import type { SemanticHit, SemanticPort } from '../core/vault/ports.js';
 import { ApiError } from '../errors.js';
 import { pluginOf } from './dependencies-obsidian.js';
 
-const EMBED_LIMIT_MS = 15_000;
+/** For one answer of the model, and for the first load of the index. */
+const WAIT_LIMIT_MS = 15_000;
 /** Many sections of one note can come first, so more are asked for than are shown. */
 const SECTIONS_PER_NOTE = 5;
 /** Smart Connections takes about 0.03 ms to look up a section, so a vault with 20,000 of them would freeze Obsidian. */
@@ -30,6 +31,10 @@ interface Collection {
 }
 interface Environment {
 	readonly state?: string;
+	/** True since 4.7.3: the index is loaded when somebody asks for it, not when Obsidian starts. */
+	readonly defer_loading?: boolean;
+	/** All callers share one load. */
+	load?(): Promise<unknown>;
 	readonly smart_sources?: Collection;
 	readonly smart_blocks?: Collection;
 }
@@ -54,6 +59,18 @@ function similarity(a: Vector, b: Vector): number {
 	return dot === 0 ? 0 : dot / Math.sqrt(ofA * ofB);
 }
 
+/** What `work` gives in time, or why it failed. Neither when it is late. */
+async function inTime<T>(work: Promise<T> | undefined): Promise<{ readonly value?: T | undefined; readonly failure?: unknown }> {
+	let timer: number | undefined;
+	const late = new Promise<object>((resolve) => {
+		timer = window.setTimeout(() => resolve({}), WAIT_LIMIT_MS);
+	});
+	const done = Promise.resolve(work).then((value) => ({ value }), (failure: unknown) => ({ failure }));
+	const result = await Promise.race([done, late]);
+	window.clearTimeout(timer);
+	return result;
+}
+
 export function createSmartConnectionsPort(app: App): SemanticPort {
 	/** What the plugin's own `nearest` does, but in slices. */
 	async function nearestIn(items: readonly Item[], vector: Vector, filter: { readonly limit: number }, yieldToEventLoop: () => Promise<void>) {
@@ -75,9 +92,10 @@ export function createSmartConnectionsPort(app: App): SemanticPort {
 	return {
 		async nearest(to, { prefix, limit, yieldToEventLoop }) {
 			const environment = (pluginOf(app, 'smart-connections') as { readonly env?: Environment } | null)?.env;
+			const { failure } = environment?.defer_loading === true && environment.state !== 'loaded' ? await inTime(environment.load?.()) : {};
 			const notes = environment?.smart_sources;
 			if (environment?.state !== 'loaded' || notes?.embed_model === undefined || notes.items === undefined) {
-				throw notReady('Smart Connections is still loading its index.');
+				throw notReady('Smart Connections is still loading its index.', failure);
 			}
 
 			let vector: Vector | undefined;
@@ -96,19 +114,10 @@ export function createSmartConnectionsPort(app: App): SemanticPort {
 					);
 				}
 			} else {
-				let timer: number | undefined;
-				let failure: unknown;
-				const late = new Promise<undefined>((resolve) => {
-					timer = window.setTimeout(() => resolve(undefined), EMBED_LIMIT_MS);
-				});
-				const embedded = notes.embed_model.embed({ embed_input: to.query, purpose: 'query' }).catch((error: unknown) => {
-					failure = error;
-					return undefined;
-				});
-				vector = (await Promise.race([embedded, late]))?.vec;
-				window.clearTimeout(timer);
+				const answer = await inTime(notes.embed_model.embed({ embed_input: to.query, purpose: 'query' }));
+				vector = answer.value?.vec;
 				if (vector === undefined) {
-					throw notReady('The model in Smart Connections did not answer.', failure);
+					throw notReady('The model in Smart Connections did not answer.', answer.failure);
 				}
 			}
 

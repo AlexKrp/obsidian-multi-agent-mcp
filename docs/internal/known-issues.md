@@ -22,7 +22,7 @@ None known.
 | Ten agents failed the load test in Phase 2, not repeated since. Five is the supported size | Not planned |
 | Files that are not notes are listed, but cannot be read, created, or changed | Open |
 | Daily notes follow Obsidian's own plugin. Settings of the community plugin Periodic Notes are not read | Open |
-| Smart Connections 4.7.2 stops working when it is switched off and on again in one session, and semantic search then says it is not ready. Restarting Obsidian helps. | Not ours |
+| Smart Connections 4.7.2 stops working when it is switched off and on again in one session, and semantic search then says it is not ready. Restarting Obsidian helps. 4.7.4 went on working in the one try made | Not ours |
 | Once, the first search by meaning found nothing and gave no warning, right after a run that had added and removed 1,000 notes. It did not happen again in three runs, two of them after a restart | Open, cause not found |
 | After an update, Templater, Smart Connections, or Dataview may work differently inside, and the feature then answers `INTEGRATION_UNAVAILABLE`. `task e2e:check` shows it | By design |
 | A plugin that another plugin starts later, without enabling it in Obsidian, counts as missing for semantic search, templates, and Dataview queries | Open, unlikely |

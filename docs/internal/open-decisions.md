@@ -258,7 +258,8 @@ Each with the trigger that closes it.
 1. **GitHub organization and repository location.** Closes before the first
    release, not the first commit.
 2. **Supported versions of Smart Connections, Templater, and Dataview.** Closed on 2026-12-25: tested with Smart Connections
-   4.7.2, and Templater 2.25.0 and 2.27.0, and on 2026-12-28 with Dataview 0.5.68. None promises to keep what we use, so no range is promised. A version that looks
+   4.7.2, and Templater 2.25.0 and 2.27.0, on 2026-12-28 with Dataview 0.5.68, and on 2027-01-02 with Smart Connections
+   4.7.4 and Dataview 0.5.70. None promises to keep what we use, so no range is promised. A version that looks
    different inside is refused with `INTEGRATION_UNAVAILABLE`.
 3. **First MCP client compatibility targets.** Closed: Claude Code. See "Adapters" above.
 4. **Embedding strategy for semantic search.** Closed on 2026-12-25: the index and the model of the user's own

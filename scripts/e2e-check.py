@@ -669,6 +669,8 @@ def borrow(port: int) -> list[str]:
         expect("the user's own Templater is untouched", load.evaluate(
             f"{templater}.templater.functions_generator.internal_functions.modules_array.some((m)=>Object.keys(m).some((k)=>k.startsWith('generate_')))"), False)
 
+        # Since 4.7.3 it loads its index only when asked to, so without this nothing below would work.
+        data("search_semantic", query="load the index")
         ready = ("(async()=>{for(let n=0;n<240;n++){const e=app.plugins.plugins['smart-connections'].env;"
                  f"if(e?.state==='loaded'&&{json.dumps(NOTES)}.every((p)=>e.smart_sources.items[p]?.vec))return true;"
                  "await new Promise((r)=>window.setTimeout(r,250))}return false})()")

@@ -1843,8 +1843,8 @@
     {
       "path": "src/integrations/obsidian-smart-connections.ts",
       "layer": "integrations",
-      "code_lines": 122,
-      "total_lines": 136,
+      "code_lines": 126,
+      "total_lines": 145,
       "external_imports": [
         "obsidian"
       ],

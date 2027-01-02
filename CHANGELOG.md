@@ -9,6 +9,8 @@ Released on 2027-01-02. No route, tool, field, or error code of `v1` was added, 
 
 - **Obsidian 1.15.1 or newer is needed.** Before that, Obsidian works only once a second while its window is covered or hidden, and a Dataview query could
   miss what an agent had written just before. In an older Obsidian, 0.5.3 goes on working, but gets no updates.
+- **Search by meaning works with Smart Connections 4.7.3 and newer.** These load their index only when somebody asks for it, so agents were told that it
+  was still loading until you opened the Connections view. Now the first search has it loaded, which can take some seconds.
 
 ## 0.5.3
 

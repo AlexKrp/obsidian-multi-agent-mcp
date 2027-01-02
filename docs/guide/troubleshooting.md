@@ -41,6 +41,7 @@ agent was connected, connect the agent again. In most apps, starting a new chat 
 ## Searching is slow
 
 - The first search after Obsidian starts reads notes from the disk. Later ones are faster.
+- The first search by meaning can wait up to 15 seconds for Smart Connections to load its index. If that is not enough, ask again a little later.
 - Obsidian becomes much slower while its window is covered by another app, hidden, or minimized. **Full speed in the background**, under
   **Server** in the plugin's settings, prevents that. It is off at first, because it can use more battery and processor time. If Obsidian was already out of sight when it started, show
   its window once.

@@ -45,10 +45,11 @@ Lets you say "this note". Opening a note changes what is on your screen and wher
 ### Semantic search
 
 Finds notes that say the same in other words. Install [Smart Connections](https://community.obsidian.md/plugins/smart-connections),
-wait until it has read your vault, then switch this on.
+open its **Connections** view once, wait until it has read your vault, then switch this on.
 
 If you set Smart Connections to an online model, the text that agents search for is sent there. New and very short notes may be
-missing from its index.
+missing from its index. Since version 4.7.3, Smart Connections loads its index only when it is
+needed, so the first search after Obsidian starts can take some seconds.
 
 > Find notes about being tired of meetings, whatever words I used.
 
