@@ -11,6 +11,8 @@ No route, tool, field, or error code of `v1` was added, removed, or renamed.
   had them. Now it lists them too, and broken ones are in `unresolved`. Lists get longer, so a note with many links can need one more page.
 - **Working links are no longer called broken:** `[text](My%20Note.md)`, `[text](<My Note.md#Part>)`, a link with a `|` inside a table, and one with a
   no-break space in the name. An agent could have "repaired" a good link.
+- **A session that has ended** is named as such by `read_capabilities` over MCP, with how to open a new one. It described the rights of the role
+  instead. Nothing could be changed that way: every other tool refused the session.
 
 ## 0.5.2
 

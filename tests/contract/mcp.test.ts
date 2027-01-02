@@ -59,6 +59,30 @@ describe('sessions over one connection', () => {
 		expect(entry).toMatchObject({ actor: { actorId: role.credential.id }, detail: { transport: 'mcp', operation_id: 'read_note' } });
 	});
 
+	it('are said to be over by read_capabilities, which then describes nobody', async () => {
+		const { store, connect } = await setUp({ rest: true, mcp: true }, ['changes'], 'lead');
+		const { call, open } = await connect();
+		const ended = await open();
+		store.end(ended);
+		const other = await store.createRole({ label: 'other', role: 'reader', neverExpires: false });
+		const foreign = store.open(other.credential.id, null).session.id;
+
+		for (const session of ['x\ny', 'sess_00', ended, foreign, 7]) {
+			const answer = await call('read_capabilities', { session });
+			expect(answer.ok).toBe(true);
+			expect(answer.data).not.toHaveProperty('caller');
+			expect(answer.meta['warnings']).toEqual([expect.stringMatching(/not live.*open_session/)]);
+		}
+
+		const live = await open();
+		const answer = await call('read_capabilities', { session: live });
+		expect(answer.data['caller']).toMatchObject({ credential_id: live, tier: 'session' });
+		expect(answer.meta['warnings']).toEqual([]);
+		const without = await call('read_capabilities');
+		expect(without.data['caller']).toMatchObject({ tier: 'scoped' });
+		expect(without.meta['warnings']).toEqual([]);
+	});
+
 	it('are opened by the first call, which names them', async () => {
 		const { store, journal, connect } = await setUp();
 		const { call } = await connect();

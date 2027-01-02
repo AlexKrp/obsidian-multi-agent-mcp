@@ -554,9 +554,13 @@ function sessionRequired(transport: TransportId): ApiError {
 	);
 }
 
+/** Also the warning of `read_capabilities`, which answers instead of refusing. */
+export const SESSION_NOT_LIVE =
+	'The session you passed is not live. Call open_session without "session" to get a new one of your own.';
+
 /** Never a new session in its place: one without its opener would not be limited by it, or end with it. */
 function sessionEnded(): ApiError {
-	return new ApiError('AUTH_REQUIRED', 'The session you passed is not live. Call open_session without "session" to get a new one of your own.', {
+	return new ApiError('AUTH_REQUIRED', SESSION_NOT_LIVE, {
 		retryable: false,
 		recovery: { action: 'open_session', tool: 'open_session' },
 	});

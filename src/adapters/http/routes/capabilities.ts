@@ -61,7 +61,7 @@ import { success } from '../../../core/envelope.js';
 import { LIMITS } from '../../../core/limits.js';
 import type { CallerState } from '../middleware.js';
 import type { ResolvedAppServices } from '../app.js';
-import { anonymousAuthenticator } from '../middleware.js';
+import { anonymousAuthenticator, SESSION_NOT_LIVE } from '../middleware.js';
 import { errorRefusal, jsonBody, readonlyArray, successEnvelope } from '../schema.js';
 import { coreRouteRequirement, guardFor, type RouteMount } from './mount.js';
 
@@ -194,7 +194,8 @@ const featureCapabilitySchema = z
  * Optional, and absent rather than null when the request carried no credential:
  * `CallerIdentity.tier === null` **is** the unauthenticated marker, and a
  * `"caller": null` would be a third answer to a question with two. An unusable token gets no
- * block either: discovery must answer, and `authentication_required` says whether it matters.
+ * block either: discovery must answer, and `authentication_required` says whether it matters. Nor does a
+ * session that is not live, which over MCP would otherwise be described with the rights of its role credential.
  */
 const callerSchema = z
 	.object({
@@ -304,7 +305,7 @@ function transportBlock(services: ResolvedAppServices) {
 /**
  * Assemble the report.
  *
- * `caller` is added only when the chain established a tier. With
+ * `caller` is added only when the chain established a tier, and the session named is live. With
  * `exactOptionalPropertyTypes` on, a key present with an `undefined` value is not
  * the same thing to a consumer as an absent key: it serialises, and it shows up in
  * `Object.keys`. So the block is either there or it is not.
@@ -327,7 +328,7 @@ function capabilityData(services: ResolvedAppServices, caller: CallerState) {
 		authentication_required: services.auth !== anonymousAuthenticator,
 	};
 
-	if (caller.identity.tier === null) {
+	if (caller.identity.tier === null || caller.identity.sessionEnded === true) {
 		return base;
 	}
 	return {
@@ -368,7 +369,8 @@ export function registerCapabilities(mount: RouteMount, services: ResolvedAppSer
 		},
 		(c) => {
 			const caller = c.get('caller');
-			return c.json(success(capabilityData(services, caller), caller.envelope), 200);
+			const warnings = caller.identity.sessionEnded === true ? [SESSION_NOT_LIVE] : [];
+			return c.json(success(capabilityData(services, caller), { ...caller.envelope, warnings }), 200);
 		},
 	);
 }
