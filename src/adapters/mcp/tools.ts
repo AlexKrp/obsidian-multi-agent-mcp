@@ -31,7 +31,9 @@ interface ToolText {
 	readonly schemas?: Readonly<Record<string, Json>>;
 	/** Listed only while this feature is on. */
 	readonly feature?: FeatureId;
-	/** A sentence added to the description while its feature is on. */
+	/** Added to the description for a role that may change notes. */
+	readonly whenWriting?: string;
+	/** Added after that, for the same roles, while its feature is on. */
 	readonly whenOn?: { readonly feature: FeatureId; readonly text: string };
 }
 
@@ -165,7 +167,9 @@ const TOOL_TEXTS: readonly ToolText[] = [
 		name: 'find_daily_note',
 		description:
 			'Where the daily note is, for today or another day, and whether it exists. Never guess its path. It ' +
-			'creates nothing. If exists is false and you should write to it, create it at that path with create_file. ' +
+			'creates nothing.',
+		whenWriting:
+			'If exists is false and you should write to it, create it at that path with create_file. ' +
 			'If there is a template_path, read that template and write its text filled in.',
 		whenOn: { feature: 'templates', text: 'Try create_from_template with template_path first.' },
 		session: 'opened',
@@ -278,8 +282,6 @@ export interface McpTool {
 	readonly path: string;
 	/** Whether a call without a session gets one. */
 	readonly opensSession: boolean;
-	/** Listed only for a role that may change notes. */
-	readonly forWriters: boolean;
 }
 
 interface Operation {
@@ -302,14 +304,14 @@ export interface ToolSource {
 
 const COMPONENT = '#/components/schemas/';
 
-/** Build the tools, in the order an agent meets them. Without `isOn`, every one of them in full. */
-export function buildTools(document: ToolSource, isOn: (id: FeatureId) => boolean = () => true): readonly McpTool[] {
+/** Build the tools, in the order an agent meets them. Without `isOn` and `mayChange`, every one of them in full. */
+export function buildTools(document: ToolSource, isOn: (id: FeatureId) => boolean = () => true, mayChange = true): readonly McpTool[] {
 	const components: Readonly<Record<string, Json>> = { ...document.components?.schemas };
 	const operations = Object.entries((document.paths ?? {}) as Record<string, Record<string, Operation>>).flatMap(
 		([path, methods]) => Object.entries(methods).map(([method, operation]) => ({ path, method, operation })),
 	);
 
-	return TOOL_TEXTS.filter(({ feature }) => feature === undefined || isOn(feature)).map((text) => {
+	return TOOL_TEXTS.filter(({ feature, forWriters }) => (feature === undefined || isOn(feature)) && (mayChange || forWriters !== true)).map((text) => {
 		const found = operations.find(({ operation }) => operation.operationId === text.name);
 		if (found === undefined) {
 			throw new Error(`no route has the operationId ${text.name}, so the MCP tool cannot be built`);
@@ -320,11 +322,12 @@ export function buildTools(document: ToolSource, isOn: (id: FeatureId) => boolea
 			method: method.toUpperCase(),
 			path,
 			opensSession: text.session === 'opened',
-			forWriters: text.forWriters === true,
 			listed: {
 				name: text.name,
-				description:
-					text.whenOn !== undefined && isOn(text.whenOn.feature) ? `${text.description} ${text.whenOn.text}` : text.description,
+				description: [
+					text.description,
+					...(mayChange ? [text.whenWriting, text.whenOn !== undefined && isOn(text.whenOn.feature) ? text.whenOn.text : undefined] : []),
+				].filter((part) => part !== undefined).join(' '),
 				inputSchema: { ...concise(selfContained(inputOf(operation, text, components), components, isOn)), type: 'object' },
 				outputSchema: selfContained(success?.content?.['application/json']?.schema ?? {}, components, isOn),
 				annotations:

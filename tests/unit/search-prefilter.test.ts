@@ -466,6 +466,14 @@ describe('an accent stored as a separate character', () => {
 		expect(propertyMatches({ place: ['Caf\u00e9'] }, { name: 'place', equals: 'Cafe\u0301' })).toBe(true);
 	});
 
+	it('does not hide a property by its name, and prefers the one spelled as asked', () => {
+		const [one, two] = ['Caf\u00e9', 'Cafe\u0301'];
+		expect(propertyMatches({ [two]: 'x' }, { name: one, equals: 'x' })).toBe(true);
+		expect(propertyMatches({ [one]: 'x' }, { name: two, equals: 'x' })).toBe(true);
+		expect(propertyMatches({ [two]: 'x', [one]: 'y' }, { name: one, equals: 'x' })).toBe(false);
+		expect(propertyMatches({ Cafe: 'x' }, { name: one, equals: 'x' })).toBe(false);
+	});
+
 	it('still tells an accented tag from a plain one', () => {
 		expect(tagSatisfies(normaliseTag('cafe'), '#caf\u00e9')).toBe(false);
 	});

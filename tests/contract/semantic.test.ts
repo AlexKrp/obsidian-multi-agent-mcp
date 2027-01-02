@@ -118,9 +118,18 @@ describe('POST /v1/search/semantic', () => {
 		await readFailure(await setUp({ installed: false }).search({ query: 'vegetables' }), 503, 'INTEGRATION_UNAVAILABLE');
 		const { smart, search } = setUp();
 		await readFailure(await search({ query: 'the model has no answer' }), 503, 'INTEGRATION_UNAVAILABLE');
-		await readFailure(await search({ related_to: 'New.md' }), 503, 'INTEGRATION_UNAVAILABLE');
 		smart.env.state = 'loading';
 		const loading = await readFailure(await search({ query: 'vegetables' }), 503, 'INTEGRATION_UNAVAILABLE');
 		expect(loading.error).toMatchObject({ retryable: true, recovery: { action: 'retry_later_or_search_text' } });
+	});
+
+	it('does not let an agent wait for a note that may never be in the index', async () => {
+		const { error } = await readFailure(await setUp().search({ related_to: 'New.md' }), 503, 'INTEGRATION_UNAVAILABLE');
+		expect(error).toMatchObject({
+			retryable: false,
+			recovery: { action: 'search_with_query', parameters: { field: 'related_to' } },
+		});
+		expect(error.recovery).not.toHaveProperty('tool');
+		expect(error.message).toMatch(/Do not wait/);
 	});
 });

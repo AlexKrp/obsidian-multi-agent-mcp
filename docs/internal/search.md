@@ -31,7 +31,9 @@ Send `query`, or `related_to` with the path of a note to find the notes closest 
 - **`meta.scan.unindexed`** counts the notes the index does not have: new, very short (under 200
   characters by default), or excluded in Smart Connections. A warning says so too.
 - **It never falls back to words.** Without the plugin, or while its index loads, it answers
-  `INTEGRATION_UNAVAILABLE`.
+  `INTEGRATION_UNAVAILABLE`, marked retryable.
+- **A `related_to` note that the index does not have** gets the same code, but not retryable, with the action `search_with_query`: it may
+  never be indexed, so the agent sends `query` with what the note is about.
 - There are no pages. `max_results` is at most 50.
 
 ## Dataview queries
@@ -172,6 +174,9 @@ no file reads and is cheap for a whole team. A property changed a moment ago can
 from the list of files, so a note that is not indexed yet is found too, unless tags or a property are asked for as well. An empty
 name is refused; leaving it out lists every note. `NOTE_NOT_FOUND` points here with the name of the missing note, so a note that
 was moved is found in one call.
+
+An accent in the name of a property can be stored in two ways that look the same. Both are found, here and in the filter of text search, and the value
+comes back under the name that was sent. If a note has both, the exact one counts. Letter case does count.
 
 A property is compared as Obsidian indexed it. A hash without quotes such as `85310e5` is a number there, 8531000000, so it is
 not found as text, while reading the note gives the text.

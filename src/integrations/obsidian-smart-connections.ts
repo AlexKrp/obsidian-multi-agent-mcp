@@ -84,7 +84,16 @@ export function createSmartConnectionsPort(app: App): SemanticPort {
 			if ('path' in to) {
 				vector = notes.items[to.path]?.vec;
 				if (vector === undefined) {
-					throw notReady('That note is not in the Smart Connections index. It may be new, very short, or excluded there.');
+					throw new ApiError(
+						'INTEGRATION_UNAVAILABLE',
+						'That note is not in the Smart Connections index. It is new, very short, or excluded there, so it may never be. ' +
+							'Do not wait for it: leave related_to out and send query with what the note is about, or use search_text.',
+						{
+							retryable: false,
+							recovery: { action: 'search_with_query', parameters: { field: 'related_to' } },
+							details: { feature: 'search', reason: 'not_indexed' },
+						},
+					);
 				}
 			} else {
 				let timer: number | undefined;

@@ -3,6 +3,14 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## Unreleased
+
+- **Properties with an accent in their name:** an accent can be stored in two ways that look the same. Agents found only the notes that store it the
+  way they asked, without a warning, and changing such a property could add a second one beside it. Now both ways mean the same property.
+- **Related notes:** for a note that Smart Connections does not know, agents were told to try again later, though it may never appear there. Now they are
+  told to search with their own words. **For programs that read the answer themselves:** it is no longer `retryable`, and its action is `search_with_query`.
+- **Agents that may only read** are no longer told how to create a daily note, which they cannot.
+
 ## 0.5.1
 
 Released on 2027-01-02. No route, tool, action, or error code of `v1` was removed or renamed.

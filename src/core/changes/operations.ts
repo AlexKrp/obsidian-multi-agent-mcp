@@ -9,6 +9,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { ApiError } from '../../errors.js';
 import type { Scope } from '../auth/scopes.js';
 import { readHeadings, readProperties, sectionIsCertain, splitFrontMatter } from '../vault/markdown.js';
+import { heldName } from '../vault/ports.js';
 import { yamlFunctions } from '../vault/yaml.js';
 
 export type Operation =
@@ -241,9 +242,14 @@ const TOP_LEVEL_KEY = /^(?:"([^"]*)"|'([^']*)'|([^\s#'"\-[\]{}&*!|>%@`][^:]*?))[
  * Works on lines rather than rewriting the YAML, which would drop comments and formatting. The result is
  * parsed again and compared, so YAML this simple reading gets wrong is refused instead of damaged.
  */
-function editProperties(content: string, changes: ReadonlyMap<string, unknown>, eol: string): string {
+function editProperties(content: string, sent: ReadonlyMap<string, unknown>, eol: string): string {
 	const split = splitFrontMatter(content);
 	const { properties, warnings } = readProperties(content);
+	// Under the names the note has, so an accent stored in another way does not add a second property.
+	const changes = new Map([...sent].map(([name, value]) => [heldName(properties, name) ?? name, value]));
+	if (changes.size < sent.size) {
+		throw invalidOperation('Two of these names are the same property of this note. Send it once.', { field: 'operation' });
+	}
 
 	const blocks: { readonly key: string | null; text: string }[] = [];
 	for (const line of split.raw.split(/(?<=\n)/)) {

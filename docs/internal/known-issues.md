@@ -11,10 +11,7 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 
 ## Misleading
 
-| What happens | State |
-| --- | --- |
-| A property whose **name** has an accent stored as a separate character is not found by the other spelling. Values and tags are | Open, unlikely |
-| `meta.budget.returned_items` is 0 on a note read that returned the note, because it counts list entries | Open |
+None known.
 
 ## Limits
 
@@ -36,7 +33,7 @@ code, and add a question to `task e2e:check` when the stand-in could not have sh
 | `task e2e:check` stopped once in four runs because Obsidian's command line did not answer while the script created a template. Again on 2027-01-01, in one run of three | Open, cause unknown |
 | Dataview leaves out a row whose calculation fails, and neither it nor the answer says so. The tool text does | Not ours |
 | `create_from_template` cannot use a template whose script writes files, such as one that takes the next number from a list | By design |
-| `find_daily_note` tells a reader too how to create the note, though a reader cannot. A try answers `PERMISSION_DENIED` | Open, harmless |
+| `meta.budget.returned_items` is 0 on a note read that returned the note, because it counts list entries | By design: the contract says so |
 | An agent cannot end its own session. It times out, or the user ends it | Open |
 | Moving a note does not rewrite links to it. The plan warns, with the number of notes | By design: undo could not take the rewrites back |
 | An edit made outside this API in the instant before a move or a delete can be missed. Obsidian has no single step for either | Open, unlikely |
