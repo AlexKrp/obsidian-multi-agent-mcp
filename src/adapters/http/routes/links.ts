@@ -13,10 +13,10 @@
  * This route is that statement made into an endpoint, and it has to say the same thing about a
  * *list* rather than a count, so the separation is structural rather than a field:
  *
- * - **`outbound` and `unresolved` come from the bytes this request read.** They are parsed by
- *   `readOutboundLinks` in `src/core/vault/markdown.ts`, which takes one string and returns what
- *   the note writes, and each target is then resolved through `resolveLink` against the vault. The
- *   response describes a note that exists exactly as it was read, whatever the cache currently
+ * - **`outbound` and `unresolved` come from the bytes this request read**, its text and its
+ *   properties. They are parsed by `readOutboundLinks` and `readPropertyLinks` in
+ *   `src/core/vault/markdown.ts`, which return what the note writes, and each target is then
+ *   resolved through `resolveLink` against the vault. The response describes a note that exists exactly as it was read, whatever the cache currently
  *   believes — and `tests/contract/links.test.ts` proves it with a fixture whose cached links
  *   disagree with its own body.
  * - **`inbound` comes from the whole forward-link table**, because there is no other way to get
@@ -37,8 +37,9 @@
  * argument would silently assume the root, so it is passed from the snapshot path rather than
  * from a literal.
  *
- * Nothing about the target is normalised before the resolver sees it. The extractor preserves the
- * source spelling, and resolution happens once per **distinct** target, in first-appearance order.
+ * The resolver gets the extractor's `linkpath`, which is the written target with the percent-encoding of a
+ * markdown link decoded, as Obsidian does. Resolution happens once per **distinct** linkpath, in
+ * first-appearance order.
  *
  * ## `direction` exists because a link graph has a direction, not two kinds of link
  *
@@ -100,7 +101,7 @@ import { scopeExtension } from '../../../core/auth/scopes.js';
 import { checkAll } from '../../../core/checks.js';
 import { successContent } from '../../../core/envelope.js';
 import { ApiError } from '../../../errors.js';
-import { readOutboundLinks } from '../../../core/vault/markdown.js';
+import { readOutboundLinks, readPropertyLinks } from '../../../core/vault/markdown.js';
 import type { VaultPorts } from '../../../core/vault/ports.js';
 import { requireVault, type ResolvedAppServices } from '../app.js';
 import { isWithinPrefix } from '../../../core/vault/paths.js';
@@ -117,6 +118,7 @@ import {
 	snapshotOf,
 	walkInboundRows,
 	type InboundLinkRow,
+	type NoteSnapshot,
 } from './note-read.js';
 
 /* ------------------------------------------------------------------------- *
@@ -298,7 +300,7 @@ const noteLinksSchema = z
 		}),
 		outbound: readonlyArray(outboundLinkSchema).optional().openapi({
 			description:
-				'What this note links to, parsed from the bytes this request read and resolved ' +
+				'What this note links to, in its text and its properties, parsed from the bytes this request read and resolved ' +
 				'relative to this note, so each entry names a file in the vault. Empty when it links to ' +
 				'nothing. Absent for direction=in, and when this page holds none of them.',
 		}),
@@ -311,7 +313,7 @@ const noteLinksSchema = z
 		}),
 		unresolved: readonlyArray(unresolvedLinkSchema).optional().openapi({
 			description:
-				'One entry per distinct target this note writes that resolves to no note, in ' +
+				'One entry per distinct target this note writes, in its text or its properties, that resolves to no note, in ' +
 				'first-appearance order. Absent for direction=in, with path_prefix, and when this page holds none of them.',
 		}),
 	})
@@ -392,14 +394,13 @@ type UnresolvedLinkValue = {
 };
 
 /**
- * The two content-derived halves of the response, from one string.
+ * The two content-derived halves of the response, from one read. Properties come first, as in the note.
  *
  * ## Aggregation happens twice, on purpose
  *
- * Occurrences are grouped by the **written** target first, so a note that links `[[Beta]]` three
- * times costs one resolver call rather than three. Resolution then maps those onto **paths**, and
- * the counts are grouped again on the path — so two spellings that resolve to the same note, or two
- * spellings from different folders that happen to land on the same file, are one row with one
+ * Each **linkpath** is resolved once, so a note that links `[[Beta]]` three times costs one resolver
+ * call rather than three. Resolution then maps those onto **paths**, and the counts are grouped on
+ * the path — so two spellings that resolve to the same note, or two spellings from different folders that happen to land on the same file, are one row with one
  * count. A link graph counts edges to notes; it does not count strings.
  *
  * Resolution is sequential and in first-appearance order, and both lists keep that order. The
@@ -412,24 +413,24 @@ interface OutboundGraph {
 	readonly unresolved: readonly UnresolvedLinkValue[];
 }
 
-async function outboundFor(ports: VaultPorts, path: string, content: string): Promise<OutboundGraph> {
-	const written = new Map<string, number>();
-	for (const link of readOutboundLinks(content)) {
-		written.set(link.target, (written.get(link.target) ?? 0) + 1);
-	}
-
+async function outboundFor(ports: VaultPorts, { path, content, parsed }: NoteSnapshot): Promise<OutboundGraph> {
+	const resolved = new Map<string, string | null>();
 	const counts = new Map<string, number>();
-	const unresolved: UnresolvedLinkValue[] = [];
+	const broken = new Set<string>();
 
-	for (const [linktext, count] of written) {
-		// `path` is the source path, and it is required rather than defaulted: Obsidian
-		// resolves a link relative to the file it appears in.
-		const file = await ports.structure.resolveLink(linktext, path);
-		if (file === null) {
-			unresolved.push({ linktext, from: path });
-			continue;
+	for (const { target, linkpath } of [...readPropertyLinks(parsed), ...readOutboundLinks(content)]) {
+		let found = resolved.get(linkpath);
+		if (found === undefined) {
+			// `path` is the source path, and it is required rather than defaulted: Obsidian
+			// resolves a link relative to the file it appears in.
+			found = (await ports.structure.resolveLink(linkpath, path))?.path ?? null;
+			resolved.set(linkpath, found);
 		}
-		counts.set(file.path, (counts.get(file.path) ?? 0) + count);
+		if (found === null) {
+			broken.add(target);
+		} else {
+			counts.set(found, (counts.get(found) ?? 0) + 1);
+		}
 	}
 
 	const outbound: OutboundLinkValue[] = [];
@@ -437,6 +438,7 @@ async function outboundFor(ports: VaultPorts, path: string, content: string): Pr
 		outbound.push({ target, link_count: count, resolved: true });
 	}
 
+	const unresolved = [...broken].map((linktext) => ({ linktext, from: path }));
 	return { outbound: Object.freeze(outbound), unresolved: Object.freeze(unresolved) };
 }
 
@@ -496,7 +498,7 @@ export function registerNoteLinks(mount: RouteMount, services: ResolvedAppServic
 				let inbound: readonly InboundLinkRow[] | null | undefined;
 
 				if (direction !== 'in') {
-					const graph = await outboundFor(vault, snapshot.path, snapshot.content);
+					const graph = await outboundFor(vault, snapshot);
 					outbound = graph.outbound.filter(({ target }) => inFolder(target));
 					// A target that resolves to nothing is in no folder.
 					unresolved = path_prefix === undefined ? graph.unresolved : undefined;

@@ -465,7 +465,11 @@ describe('GET /v1/note/links', () => {
 		const names = Array.from({ length: 900 }, (_, index) => `Folder ${String(index % 3)}/Note ${String(index)}`);
 		const { app } = appWithMockVault({
 			files: [
-				{ path: 'Star.md', content: names.slice(0, 250).map((name) => `[[${name}]]`).join(' '), links: [] },
+				{
+					path: 'Star.md',
+					content: `---\nrelated: ${JSON.stringify(names.slice(0, 120).map((name) => `[[${name}]]`))}\n---\n${names.slice(100, 250).map((name) => `[[${name}]]`).join(' ')}`,
+					links: [],
+				},
 				...names.map((name) => ({ path: `${name}.md`, content: '[[Star]]', links: ['Star'] })),
 			],
 		});
@@ -561,6 +565,48 @@ describe('GET /v1/note/links', () => {
 
 		expect(body.data.outbound).toEqual([{ target: RESEARCH, link_count: 1, resolved: true }]);
 		expect(body.data.unresolved).toEqual([]);
+	});
+
+	it('counts links in properties with those in the text, without touching the link index', async () => {
+		const { app, mock, ledger } = appWithSpyingPorts({
+			files: [
+				{ path: RESEARCH, content: '# Research\n' },
+				{ path: 'Other.md', content: '# Other\n' },
+				{
+					path: ROADMAP,
+					content: [
+						'---', 'up: "[[Projects/Research]]"', 'related: ["[[Gone]]", "[[Projects/Research|r]]"]', '---',
+						'[[Other]] [[Projects/Research]] [t](No%20Such.md)', '',
+					].join('\n'),
+				},
+			],
+		});
+
+		const body = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=out')));
+		expect(body.data.outbound).toEqual([
+			{ target: RESEARCH, link_count: 3, resolved: true },
+			{ target: 'Other.md', link_count: 1, resolved: true },
+		]);
+		expect(body.data.unresolved).toEqual([
+			{ linktext: 'Gone', from: ROADMAP },
+			{ linktext: 'No%20Such.md', from: ROADMAP },
+		]);
+		expect(ledger.linkSnapshots).toBe(0);
+		expect(mock.reads.total).toBe(1);
+
+		const inFolder = await readSuccess<LinksBody>(await app.request(ask(ROADMAP, '&direction=out&path_prefix=Projects')));
+		expect(inFolder.data.outbound).toEqual([{ target: RESEARCH, link_count: 3, resolved: true }]);
+		expect('unresolved' in inFolder.data).toBe(false);
+	});
+
+	it('keeps a wikilink and a markdown link apart when they are written alike', async () => {
+		const { app } = appWithSpyingPorts({
+			files: [{ path: 'A B.md', content: '' }, { path: ROADMAP, content: '[[A%20B]] [t](A%20B)' }],
+		});
+
+		const body = await readSuccess<LinksBody>(await app.request(ask(ROADMAP)));
+		expect(body.data.outbound).toEqual([{ target: 'A B.md', link_count: 1, resolved: true }]);
+		expect(body.data.unresolved).toEqual([{ linktext: 'A%20B', from: ROADMAP }]);
 	});
 
 	it('normalises the path it was given and answers with the canonical one', async () => {

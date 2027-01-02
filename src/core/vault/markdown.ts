@@ -46,7 +46,7 @@
  * 2. **Inline tags only.** A `tags:` property is a *property*, not an inline tag,
  *    and is reported through `properties`. The two are different surfaces, and a
  *    caller being able to tell them apart is the point.
- * 3. **Links are read separately, by `readOutboundLinks`.** They are not part of
+ * 3. **Links are read separately, by `readOutboundLinks` and `readPropertyLinks`.** They are not part of
  *    `parseNote`, and the reason is about who pays for them: `parseNote` runs on
  *    every note read on this API, including the two that publish no structure, and
  *    a link list is a field none of them return. See the note beside
@@ -893,6 +893,8 @@ export type OutboundLinkSyntax = 'wikilink' | 'markdown';
 export interface OutboundLink {
 	/** The destination as written: no brackets, no alias, no fragment. */
 	readonly target: string;
+	/** What Obsidian looks up: `target` with plain spaces, and with the percent-encoding of a markdown link decoded. */
+	readonly linkpath: string;
 	/**
 	 * The text after `#`, or `null` when the link carried none.
 	 *
@@ -965,9 +967,8 @@ const ANGLE_BRACKETED = /^<([^<>]*)>$/;
  *   already uses are reused here rather than reimplemented. A note that documents
  *   `[[wikilink]]` syntax in a code block is not linked to a note called
  *   "wikilink", and an agent that believed it would go looking for one.
- * - **A link in the properties block.** Free, because this runs over the body: a
- *   `related: "[[Beta]]"` property is a property, and reporting it as a link would
- *   double-count the same reference in two different vocabularies.
+ * - **A link in the properties block.** `readPropertyLinks` reads those, because there
+ *   only a value that is a link as a whole counts.
  * - **An unclosed `[[`.** Half a link is a typo, and the same-line rule above is
  *   what stops one from swallowing a later line's `]]`.
  * - **A destination outside the vault.** `[docs](https://example.com)` is a link the
@@ -1028,13 +1029,15 @@ export function readOutboundLinks(content: string): readonly OutboundLink[] {
 				continue;
 			}
 			const target = markdownTargetOf(destination);
-			if (target === null) {
+			// Obsidian counts no link in the text when the destination cannot be decoded.
+			if (target === null || target.linkpath === null) {
 				continue;
 			}
 			found.push(
 				Object.freeze({
-					target,
-					fragment: null,
+					target: target.target,
+					linkpath: target.linkpath,
+					fragment: target.fragment,
 					text: label.trim(),
 					aliased: false,
 					embed: match[1] === '!',
@@ -1052,6 +1055,44 @@ export function readOutboundLinks(content: string): readonly OutboundLink[] {
 	return Object.freeze(found.sort((left, right) => left.offset - right.offset));
 }
 
+/** Obsidian looks a no-break space up as a plain one. */
+const NO_BREAK_SPACES = /\u00a0/g;
+
+/** A property value that is one wikilink as a whole. An embed is none. */
+const WHOLE_WIKILINK = /^\[\[([^\]\n]+)\]\]$/;
+
+/** A property value that is one markdown link as a whole. */
+const WHOLE_MARKDOWN_LINK = /^\[[^\]\n]*\]\(([^\n)]*)\)$/;
+
+/**
+ * The links in a note's properties, in the order of the note.
+ *
+ * As Obsidian counts them: a value, however deeply nested, that is a link as a whole. Broken YAML has none,
+ * although `properties` then still holds what could be salvaged. `task e2e:check` compares this with Obsidian's index.
+ */
+export function readPropertyLinks(
+	parsed: Pick<ParsedNote, 'properties' | 'warnings'>,
+): readonly Pick<OutboundLink, 'target' | 'linkpath'>[] {
+	return parsed.warnings.includes('unparseable') ? [] : linksInValue(parsed.properties);
+}
+
+function linksInValue(value: unknown): readonly Pick<OutboundLink, 'target' | 'linkpath'>[] {
+	if (value !== null && typeof value === 'object') {
+		return Object.values(value).flatMap(linksInValue);
+	}
+	if (typeof value !== 'string') {
+		return [];
+	}
+	const inner = WHOLE_WIKILINK.exec(value)?.[1];
+	if (inner !== undefined) {
+		const link = wikilinkAt(inner, false, 0, 0);
+		return link === null ? [] : [link];
+	}
+	const link = markdownTargetOf(WHOLE_MARKDOWN_LINK.exec(value)?.[1] ?? '');
+	// Unlike in the text, Obsidian takes a destination that cannot be decoded as it is written.
+	return link === null ? [] : [{ target: link.target, linkpath: link.linkpath ?? link.target }];
+}
+
 /**
  * One `[[…]]`, split into target, fragment, and alias.
  *
@@ -1064,7 +1105,8 @@ function wikilinkAt(
 	line: number,
 ): OutboundLink | null {
 	const pipe = inner.indexOf('|');
-	const head = (pipe < 0 ? inner : inner.slice(0, pipe)).trim();
+	// In a table the pipe is written `\|`, and that backslash is not part of the name.
+	const head = (pipe < 0 ? inner : inner.slice(0, pipe).replace(/\\$/, '')).trim();
 	const alias = pipe < 0 ? null : inner.slice(pipe + 1).trim();
 
 	const hash = head.indexOf('#');
@@ -1079,6 +1121,7 @@ function wikilinkAt(
 
 	return Object.freeze({
 		target,
+		linkpath: target.replace(NO_BREAK_SPACES, ' '),
 		fragment: hash < 0 ? null : head.slice(hash + 1).trim(),
 		text: shown ? alias : target,
 		aliased: shown,
@@ -1094,33 +1137,35 @@ function wikilinkAt(
  * something that is not a vault reference.
  *
  * The syntax around the destination is removed — a quoted title, angle brackets, a
- * fully quoted destination — and nothing *inside* it is touched. Percent-encoding is
- * **not** decoded: `Notes/My%20Note.md` is reported exactly as written, because
- * decoding it here would make this module the second place that decides what a
- * markdown destination means, and the first (`resolveLink`) has not been asked yet.
- * A destination this API reports as unresolved may still resolve in the editor; the
- * opposite mistake would be a target the note never wrote.
+ * fully quoted destination — and the fragment is split off. `target` is otherwise as
+ * written, so an agent can find it in the note. `linkpath` is the decoded form, which is
+ * what Obsidian looks up, or `null` when a `%` in it cannot be decoded.
  */
-function markdownTargetOf(destination: string): string | null {
-	let text = destination.trim();
-	if (text.length === 0) {
-		return null;
-	}
-
+function markdownTargetOf(
+	destination: string,
+): { readonly target: string; readonly fragment: string | null; readonly linkpath: string | null } | null {
+	let text = destination.trim().replace(LINK_TITLE, '').trim();
 	const angled = ANGLE_BRACKETED.exec(text);
 	if (angled?.[1] !== undefined) {
 		text = angled[1].trim();
-	} else {
-		text = text.replace(LINK_TITLE, '').trim();
-		if (text.length >= 2 && text.startsWith('"') && text.endsWith('"')) {
-			text = text.slice(1, -1).trim();
-		}
+	} else if (text.length >= 2 && text.startsWith('"') && text.endsWith('"')) {
+		text = text.slice(1, -1).trim();
 	}
 
 	if (text.length === 0 || text.startsWith('#') || text.startsWith('//') || URI_SCHEME.test(text)) {
 		return null;
 	}
-	return text;
+
+	const hash = text.indexOf('#');
+	const target = hash < 0 ? text : text.slice(0, hash).trim();
+	let linkpath: string | null = null;
+	try {
+		// Not `decodeURIComponent`: Obsidian leaves `%2F`, `%23`, `%26`, and the like as they are.
+		linkpath = decodeURI(target).replace(NO_BREAK_SPACES, ' ');
+	} catch {
+		// A `%` that encodes nothing.
+	}
+	return { target, fragment: hash < 0 ? null : text.slice(hash + 1), linkpath };
 }
 
 /* ------------------------------------------------------------------------- *
@@ -1137,7 +1182,7 @@ function markdownTargetOf(destination: string): string | null {
  *
  * ## `links` is deliberately absent — REPORTED rather than added
  *
- * `readOutboundLinks` parses from the same bytes and carries the same guarantee, so
+ * `readOutboundLinks` and `readPropertyLinks` read the same bytes and carry the same guarantee, so
  * including it here would be consistent. It is not, for one reason: `parseNote` runs
  * on **every** note read in this API, including the ones that publish no structure
  * and the ones that publish only link *counts* from the cache. A caller would then

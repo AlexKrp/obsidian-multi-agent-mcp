@@ -98,8 +98,9 @@ const TOOL_TEXTS: readonly ToolText[] = [
 	{
 		name: 'read_note_links',
 		description:
-			'List what one note links to (direction "out", the default), what links to it ("in"), or "both". When only ' +
-			'one folder matters, set path_prefix. Paths, not text. If meta.next_cursor is present there are more.',
+			'List what one note links to (direction "out", the default), what links to it ("in"), or "both". Links in ' +
+			'properties are included. When only one folder matters, set path_prefix. Paths, not text. If ' +
+			'meta.next_cursor is present there are more.',
 		session: 'opened',
 		wording: {
 			direction: '"out", "in", or "both".',

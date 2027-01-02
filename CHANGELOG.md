@@ -3,6 +3,15 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
+## Unreleased
+
+No route, tool, field, or error code of `v1` was added, removed, or renamed.
+
+- **The links of a note are complete.** `read_note_links` left out links written in properties, without saying so, although links to a note, and the counts,
+  had them. Now it lists them too, and broken ones are in `unresolved`. Lists get longer, so a note with many links can need one more page.
+- **Working links are no longer called broken:** `[text](My%20Note.md)`, `[text](<My Note.md#Part>)`, a link with a `|` inside a table, and one with a
+  no-break space in the name. An agent could have "repaired" a good link.
+
 ## 0.5.2
 
 Released on 2027-01-02. No route, tool, or error code of `v1` was removed or renamed.
