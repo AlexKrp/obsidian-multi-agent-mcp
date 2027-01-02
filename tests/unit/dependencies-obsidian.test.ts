@@ -35,24 +35,24 @@ function probeFor(app: FakeApp) {
 
 describe('availability', () => {
 	it('reports a plugin that is installed, enabled, and has loaded', () => {
-		const probe = probeFor(appWith(['dataview'], { dataview: loadedPlugin() }));
+		const probe = probeFor(appWith(['templater-obsidian'], { 'templater-obsidian': loadedPlugin() }));
 
-		expect(probe.status()['dataview']).toBe(true);
+		expect(probe.status()['templater']).toBe(true);
 	});
 
 	it('reports absent when it is installed but not enabled', () => {
 		// Enabled-ness is the user's choice and is checked separately from installation: a
 		// feature gated on an installed-but-disabled plugin would be gated on something that
 		// cannot work.
-		const probe = probeFor(appWith([], { dataview: loadedPlugin() }));
+		const probe = probeFor(appWith([], { 'templater-obsidian': loadedPlugin() }));
 
-		expect(probe.status()['dataview']).toBe(false);
+		expect(probe.status()['templater']).toBe(false);
 	});
 
 	it('reports absent when the plugin object is missing despite being enabled', () => {
-		const probe = probeFor(appWith(['dataview'], {}));
+		const probe = probeFor(appWith(['templater-obsidian'], {}));
 
-		expect(probe.status()['dataview']).toBe(false);
+		expect(probe.status()['templater']).toBe(false);
 	});
 
 	it('reports absent for a plugin object that loaded empty', () => {
@@ -105,21 +105,21 @@ describe('degrading rather than throwing', () => {
 	it('reports everything absent when enabledPlugins is not a Set', () => {
 		// An array would answer `has` differently and silently report nothing enabled, so the
 		// type is checked rather than duck-typed.
-		const probe = probeFor({ plugins: { enabledPlugins: ['dataview'], plugins: { dataview: loadedPlugin() } } });
+		const probe = probeFor({ plugins: { enabledPlugins: ['templater-obsidian'], plugins: { 'templater-obsidian': loadedPlugin() } } });
 
 		expect(probe.status()).toEqual(NO_DEPENDENCIES);
 	});
 
 	it('reports everything absent when the loaded map is missing', () => {
-		const probe = probeFor({ plugins: { enabledPlugins: new Set(['dataview']) } });
+		const probe = probeFor({ plugins: { enabledPlugins: new Set(['templater-obsidian']) } });
 
 		expect(probe.status()).toEqual(NO_DEPENDENCIES);
 	});
 
 	it('reports everything absent when a plugin entry is null rather than an object', () => {
-		const probe = probeFor(appWith(['dataview'], { dataview: null }));
+		const probe = probeFor(appWith(['templater-obsidian'], { 'templater-obsidian': null }));
 
-		expect(probe.status()['dataview']).toBe(false);
+		expect(probe.status()['templater']).toBe(false);
 	});
 
 	it('never throws, whatever it is handed', () => {
@@ -128,7 +128,7 @@ describe('degrading rather than throwing', () => {
 			{ plugins: 0 },
 			{ plugins: [] },
 			{ plugins: { enabledPlugins: new Set(), plugins: 'nope' } },
-			{ plugins: { enabledPlugins: new Set(['dataview']), plugins: 7 } },
+			{ plugins: { enabledPlugins: new Set(['templater-obsidian']), plugins: 7 } },
 		];
 
 		for (const app of hostile) {
@@ -149,27 +149,27 @@ describe('shape and freshness', () => {
 	it('is not cached, so enabling a plugin mid-session is reflected', () => {
 		// docs/internal/transport.md's hot-application rule applies to dependencies as much as to
 		// toggles. A cached probe is a lie with a timestamp on it.
-		const probe = probeFor(appWith([], { dataview: loadedPlugin() }));
-		expect(probe.status()['dataview']).toBe(false);
+		const probe = probeFor(appWith([], { 'templater-obsidian': loadedPlugin() }));
+		expect(probe.status()['templater']).toBe(false);
 
-		const after = probeFor(appWith(['dataview'], { dataview: loadedPlugin() }));
-		expect(after.status()['dataview']).toBe(true);
+		const after = probeFor(appWith(['templater-obsidian'], { 'templater-obsidian': loadedPlugin() }));
+		expect(after.status()['templater']).toBe(true);
 	});
 
 	it('does not hand out a record a caller could corrupt for later requests', () => {
-		const probe = probeFor(appWith(['dataview'], { dataview: loadedPlugin() }));
+		const probe = probeFor(appWith(['templater-obsidian'], { 'templater-obsidian': loadedPlugin() }));
 		const first = probe.status();
 
 		// Frozen, so one caller cannot turn a live status into a lie for the next request.
 		expect(Object.isFrozen(first)).toBe(true);
 		expect(() => {
-			(first as Record<string, boolean>)['dataview'] = false;
+			(first as Record<string, boolean>)['templater'] = false;
 		}).toThrow();
-		expect(probe.status()['dataview']).toBe(true);
+		expect(probe.status()['templater']).toBe(true);
 	});
 
 	it('returns a fresh record each call rather than a shared one', () => {
-		const probe = probeFor(appWith(['dataview'], { dataview: loadedPlugin() }));
+		const probe = probeFor(appWith(['templater-obsidian'], { 'templater-obsidian': loadedPlugin() }));
 
 		expect(probe.status()).not.toBe(probe.status());
 	});

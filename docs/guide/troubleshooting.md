@@ -21,12 +21,12 @@
 | `PERMISSION_DENIED` | Its role or session does not allow this | Give it another [role](agents-and-rights.md), or press **Allow** if it is a lead |
 | `AUTH_REQUIRED` | Its session ended, or its credential is gone | Usually it opens a new session by itself. If not, create a new credential |
 | `REVISION_CONFLICT` | The note changed since the agent read it | Nothing was lost. The answer tells the agent what to do: send the change again, or read the note first |
-| `INTEGRATION_UNAVAILABLE` | Smart Connections, Templater, or Dataview is missing, too old, off, or still loading, or does not know a note | Install it, update it, or switch it on ([which version](features.md)), wait a moment, then restart Obsidian. If the answer says that one note is not in the index, nothing is broken: that note is new, very short, or excluded in Smart Connections. The agent can search with words instead |
+| `INTEGRATION_UNAVAILABLE` | Smart Connections or Templater is missing, too old, off, or still loading, or does not know a note | Install it, update it, or switch it on ([which version](features.md)), wait a moment, then restart Obsidian. If the answer says that one note is not in the index, nothing is broken: that note is new, very short, or excluded in Smart Connections. The agent can search with words instead |
 | `RATE_LIMITED` | It asked for too much in a short time | It should wait and go on. Smaller questions help |
 
 ## The agent does not see the tool
 
-Agents are told about templates and Dataview only while **Templates** or **Dataview queries** is on under
+Agents are told about templates only while **Templates** is on under
 [Features](features.md). If you switched it on while the
 agent was connected, connect the agent again. In most apps, starting a new chat or restarting the app does that.
 
@@ -34,8 +34,6 @@ agent was connected, connect the agent again. In most apps, starting a new chat 
 
 - By words, every word must be in the note. Ask with fewer words.
 - By meaning, new and very short notes may be missing until Smart Connections has read them.
-- With Dataview, a task or field is missing when the calculation in the query fails for it. Ask again with a simpler question.
-  [More about Dataview](dataview.md#if-something-is-missing)
 - Only notes are searched, not PDFs or images.
 
 ## Searching is slow

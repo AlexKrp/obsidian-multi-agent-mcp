@@ -3,6 +3,8 @@
 Goal: a vault that does not use Templater or Dataview pays nothing for them in the MCP tool list, and a vault that uses Dataview can let
 agents query its fields and tasks.
 
+**Part 2 was dropped on 2027-01-02**, see [open-decisions.md](../open-decisions.md), "Dataview queries". What follows is how it was.
+
 **Status: both parts are built.** Part 1 is merged, as pull request 37. Part 2 is on `feat/dataview-queries`, not merged. The user chose
 shape A on 2026-12-28, see [question 1](#open-questions). What Dataview is and does: [research](../research/2026-12-28-0951-dataview.md).
 

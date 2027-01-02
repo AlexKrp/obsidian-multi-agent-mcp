@@ -65,7 +65,6 @@ POST /v1/workspace/open
 POST /v1/search/text
 POST /v1/search/metadata
 POST /v1/search/semantic
-POST /v1/search/dataview
 GET  /v1/search/status
 
 POST /v1/context
@@ -81,7 +80,7 @@ guarantees what the caller receives, and a mode this version cannot serve is not
 offered at all.
 
 Word and property search are core: no plugin, no toggle, no index. `POST /v1/search/semantic` needs the `search`
-feature and the Smart Connections plugin, `POST /v1/search/dataview` the `dataview` feature and the Dataview plugin. See [search.md](search.md).
+feature and the Smart Connections plugin. See [search.md](search.md).
 
 `properties` is Obsidian's own term for YAML frontmatter. The API uses
 Obsidian's vocabulary rather than the internal method name.
@@ -658,7 +657,6 @@ Separate endpoints rather than one endpoint with a mode parameter:
 | `POST /v1/search/text` | Core | Lexical. No third-party plugin. |
 | `POST /v1/search/metadata` | Core | File name, property, and tag matching |
 | `POST /v1/search/semantic` | `search` feature | By meaning, or related to a note. Needs Smart Connections |
-| `POST /v1/search/dataview` | `dataview` feature | A Dataview query, for tasks and tables of fields. Needs Dataview |
 | `GET /v1/search/status` | Core | Reports the first two |
 
 Search parameters, filters, response shape, and the

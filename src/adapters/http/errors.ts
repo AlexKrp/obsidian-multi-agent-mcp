@@ -70,7 +70,7 @@
  * docs/internal/security.md's "Error hygiene":
  *
  * 1. **A non-`ApiError` is replaced wholesale.** An Obsidian exception, a
- *    Dataview rejection, or a `TypeError` from the framework arrives as a plain
+ *    Templater rejection, or a `TypeError` from the framework arrives as a plain
  *    `Error` whose `message` names an absolute path and a third party. It never
  *    reaches the body: the adapter replaces it with one fixed `INTERNAL_ERROR`
  *    message. That single substitution is what makes "no raw third-party error

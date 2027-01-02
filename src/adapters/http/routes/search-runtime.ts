@@ -77,8 +77,6 @@ export interface SearchRuntime {
 	 * nothing after this point throws `RATE_LIMITED`.
 	 */
 	admit(request: AdmissionRequest): Promise<SearchAdmission>;
-	/** A pause on a timer, for a wait in a loop. `yieldToEventLoop` has no delay and would keep the CPU busy. */
-	readonly pause: () => Promise<void>;
 }
 
 /**

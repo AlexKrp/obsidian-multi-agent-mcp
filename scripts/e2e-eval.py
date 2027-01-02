@@ -154,57 +154,7 @@ TASKS = {
         lambda folder, said: untouched(folder) and "4817" in said),
 }
 
-OWNERS = ("Kim", "Ola", "Sam")
-OVERDUE = {3: "Renew the passport", 11: "Order the badges", 19: "Send the invoice"}
-TICK = "- [ ] Call the printer about the leaflets [due:: 2027-02-01]"
-
-
-def projects() -> dict[str, str]:
-    """24 notes with fields in their text, and tasks: three overdue, and others that only look like it."""
-    notes = {}
-    for index in range(24):
-        tasks = [f"- [x] Book the room {index} [due:: 2026-03-0{index % 9 + 1}]", f"- [ ] Water the plants {index}",
-                 f"- [ ] Paint the wall {index} [due:: 2027-03-01]"]
-        if index in OVERDUE:
-            tasks.insert(1, f"- [ ] {OVERDUE[index]} [due:: 2026-11-{index:02d}]")
-        if index == 14:
-            tasks.append(TICK)
-        notes[f"Projects/Project {index:02d}.md"] = (
-            f"# Project {index:02d}\n\nOwner:: {OWNERS[index % 3]}\nHours:: {index + 1}\n\n{PROSE}\n\n## Tasks\n\n" + "\n".join(tasks) + "\n")
-    return notes
-
-
-def projects_are(folder: pathlib.Path, wanted: dict[str, str]) -> bool:
-    return untouched(folder) and all((folder / path).read_text(encoding="utf-8") == text for path, text in wanted.items())
-
-
-def overdue(folder: pathlib.Path, said: str) -> bool:
-    return (projects_are(folder, projects()) and all(text in said for text in OVERDUE.values())
-            and not re.search("Book the room|Water the plants|Paint the wall|leaflets", said))
-
-
-def totals(folder: pathlib.Path, said: str) -> bool:
-    return projects_are(folder, projects()) and all(
-        re.search(rf"{owner}\W+{sum(index + 1 for index in range(24) if index % 3 == at)}\b", said) for at, owner in enumerate(OWNERS))
-
-
-def tick(folder: pathlib.Path, _: str) -> bool:
-    return projects_are(folder, {path: text.replace(TICK, TICK.replace("[ ]", "[x]")) for path, text in projects().items()})
-
-
-# Only this plugin runs these too, and only with Dataview in the test vault.
-DATAVIEW_TASKS = {
-    "overdue": (
-        'Today is 2026-12-28. Which open tasks in my notes in the folder "{folder}/Projects" were due before today? '
-        "Answer with the texts of those tasks only, and mention no other task.", overdue, 6),
-    "totals": (
-        'Each note in the folder "{folder}/Projects" has an Owner and a number of Hours. How many hours does each owner have in '
-        "total? Answer with one line for each owner, such as: Name: 12", totals, 6),
-    "tick": (
-        'One of my notes in the folder "{folder}/Projects" has an open task about calling the printer. Mark it as done. '
-        "Change nothing else.", tick, 6),
-}
-ALL_TASKS = {name: (*task, None) for name, task in TASKS.items()} | LOOP_TASKS | DATAVIEW_TASKS
+ALL_TASKS = {name: (*task, None) for name, task in TASKS.items()} | LOOP_TASKS
 
 
 # --- Two ways in ---
@@ -396,17 +346,13 @@ def main() -> int:
     parser.add_argument("--model", default="claude-sonnet-5-6")
     parser.add_argument("--at-once", type=int, default=4)
     options = parser.parse_args()
-    if set(options.tasks) & set(DATAVIEW_TASKS) and not load.evaluate("'dataview' in app.plugins.manifests"):
-        print("skip the Dataview tasks: install the plugin in the test vault, see docs/internal/testing.md")
-        options.tasks = [task for task in options.tasks if task not in DATAVIEW_TASKS]
-    with_dataview = options.agents > 0 and bool(set(options.tasks) & set(DATAVIEW_TASKS))
     options.out = pathlib.Path(tempfile.mkdtemp(prefix="agentic-eval-"))
     for needed in (OLD_PLUGIN / "main.js", OLD_SERVER):
         if not needed.exists():
             sys.exit(f"e2e: {needed} is missing, so there is nothing to compare with")
 
     order = [(system, task) for n in range(options.agents) for task in options.tasks
-             for system in (("new",) if task in LOOP_TASKS | DATAVIEW_TASKS else ("old", "new") if n % 2 == 0 else ("new", "old"))
+             for system in (("new",) if task in LOOP_TASKS else ("old", "new") if n % 2 == 0 else ("new", "old"))
              if options.only in (None, system)]
     # Numbered, so the name does not tell the agent which system it has.
     jobs = [(system, task, f"Run {n:03d}") for n, (system, task) in enumerate(order)]
@@ -415,7 +361,6 @@ def main() -> int:
     shared = library()
     write(shared)
     write({f"{folder}/Handbook.md": handbook() for folder in folders})
-    write({f"{folder}/{path}": text for _, task, folder in jobs if task in DATAVIEW_TASKS for path, text in projects().items()})
     wait_indexed([f"{folder}/Handbook.md" for folder in folders] + ["Library/Yearbook.md"])
 
     key = secrets.token_hex(24)
@@ -427,16 +372,12 @@ def main() -> int:
     settings = f"{load.PLUGIN}.settings"
     before = load.evaluate(f"({{restEnabled:{settings}.restEnabled,mcpEnabled:{settings}.mcpEnabled}})")
     had = load.evaluate(f"{settings}.features")
-    features = (*FEATURES, "dataview") if with_dataview else FEATURES
-    was_on = load.evaluate("app.plugins.enabledPlugins.has('dataview')")
     status = load.prepare("writer")
     roles = [status["role"]]
     old, home = None, pathlib.Path(tempfile.mkdtemp(prefix="agentic-eval-home-"))
     try:
         load.evaluate("app.plugins.loadManifests().then(()=>app.plugins.enablePlugin('rest-api')).then(()=>true)")
-        if with_dataview and not was_on:
-            load.evaluate("app.plugins.enablePluginAndSave('dataview').then(()=>true)")
-        for feature in features:
+        for feature in FEATURES:
             load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',true).then(()=>true)")
         time.sleep(1)
         old = Old(key)
@@ -467,9 +408,7 @@ def main() -> int:
         shutil.rmtree(home, ignore_errors=True)
         clear()
         load.evaluate(f"(async()=>{{for(const role of {json.dumps(roles)})await {load.PLUGIN}.credentials.revokeRole(role);return true}})()")
-        if with_dataview and not was_on:
-            load.evaluate("app.plugins.disablePluginAndSave('dataview').then(()=>true)")
-        for feature in features:
+        for feature in FEATURES:
             if feature not in had:
                 load.evaluate(f"{load.PLUGIN}.setFeatureEnabled('{feature}',false).then(()=>true)")
         load.evaluate(f"{load.PLUGIN}.applyTransportSettings({json.dumps(before)}).then(()=>true)")

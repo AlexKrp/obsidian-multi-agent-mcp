@@ -24,14 +24,11 @@ None known.
 | Daily notes follow Obsidian's own plugin. Settings of the community plugin Periodic Notes are not read | Open |
 | Smart Connections 4.7.2 stops working when it is switched off and on again in one session, and semantic search then says it is not ready. Restarting Obsidian helps. 4.7.4 went on working in the one try made | Not ours |
 | Once, the first search by meaning found nothing and gave no warning, right after a run that had added and removed 1,000 notes. It did not happen again in three runs, two of them after a restart | Open, cause not found |
-| After an update, Templater, Smart Connections, or Dataview may work differently inside, and the feature then answers `INTEGRATION_UNAVAILABLE`. `task e2e:check` shows it | By design |
-| A plugin that another plugin starts later, without enabling it in Obsidian, counts as missing for semantic search, templates, and Dataview queries | Open, unlikely |
+| After an update, Templater or Smart Connections may work differently inside, and the feature then answers `INTEGRATION_UNAVAILABLE`. `task e2e:check` shows it | By design |
+| A plugin that another plugin starts later, without enabling it in Obsidian, counts as missing for semantic search and templates | Open, unlikely |
 | Semantic search takes about 0.7 seconds with 580 notes and 21,000 sections, because Smart Connections looks up each section slowly. It works in short slices, so Obsidian stays usable | Open, grows with the vault |
 | Finding a template's questions runs its script once with made-up answers. A script that calls the web or writes by its own means, not through `tp`, does that with them | By design |
-| A Dataview query over many tasks holds Obsidian still while it runs: about 0.3 to 0.7 seconds for 10,000 tasks. Several queries take turns. A pattern written to be slow can freeze it | Accepted, see [security.md](security.md#dataview-queries) |
-| Dataview gets several times slower when it is switched off and on again in one session. Restarting Obsidian helps | Not ours |
 | `task e2e:check` stopped once in four runs because Obsidian's command line did not answer while the script created a template. Again on 2027-01-01, in one run of three | Open, cause unknown |
-| Dataview leaves out a row whose calculation fails, and neither it nor the answer says so. The tool text does | Not ours |
 | `create_from_template` cannot use a template whose script writes files, such as one that takes the next number from a list | By design |
 | `meta.budget.returned_items` is 0 on a note read that returned the note, because it counts list entries | By design: the contract says so |
 | An agent cannot end its own session. It times out, or the user ends it | Open |
@@ -55,8 +52,7 @@ None known.
 
 ## Obsidian versions
 
-The oldest supported version is 1.15.1. Before it, timers run once a second while the window is out of sight, and a Dataview query, which waits at
-most 0.22 seconds, can miss a change made just before. The answer then says so in `meta.index.behind` and a warning. Measured on 2027-01-02: it
-happens in 1.13.4, 1.13.7, 1.14.5, and 1.15.0, not in 1.15.1 and 1.16.2. "Full speed in the background" does not help.
+The oldest supported version is 1.15.1. Before it, timers run once a second while the window is out of sight, which
+slows down what waits on one. Measured on 2027-01-02: it happens in 1.13.4, 1.13.7, 1.14.5, and 1.15.0, not in 1.15.1 and 1.16.2. "Full speed in the background" does not help.
 
 Nothing found from 1.15.1 to 1.16.2 breaks this plugin. Details and gaps: [Obsidian changelog research](research/2026-12-24-2148-obsidian-changelog-1.11-to-1.16.md).

@@ -46,7 +46,6 @@ import type { PluginDependency } from '../toggles.js';
 const PLUGIN_IDS: Readonly<Record<PluginDependency, string>> = Object.freeze({
 	'smart-connections': 'smart-connections',
 	templater: 'templater-obsidian',
-	dataview: 'dataview',
 });
 
 /** Loaded, and not older than the version this plugin was tested with. A plugin that failed to load can leave an empty object behind. */
@@ -59,7 +58,6 @@ function isUsable(plugin: unknown, minVersion: string): boolean {
 const ALL_DEPENDENCIES: readonly PluginDependency[] = Object.freeze([
 	'smart-connections',
 	'templater',
-	'dataview',
 ]);
 
 /**

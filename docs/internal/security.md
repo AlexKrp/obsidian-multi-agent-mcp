@@ -116,21 +116,6 @@ every new note, so an agent could run code by creating one. Before this plugin c
 Templater's own list of files to leave alone. That holds with the "Templates" switch off too. `task e2e:check`
 tests it with the real Templater.
 
-## Dataview queries
-
-An agent writes the query, and Dataview runs it inside Obsidian. A query cannot change a note, and this plugin never calls the part
-of Dataview that runs JavaScript. The rules:
-
-- **`csv(` is refused anywhere in a query.** With an address that ends in `.csv` it sends a web request, so a read-only
-  agent could send out text of a note. With a path it reads any `.csv` file of the vault, hidden ones too. Dataview takes no other
-  spelling, so this closes it.
-- **Functions that take a pattern are refused by name**, and `FROM` is required. Both only prevent mistakes. A name can be put
-  together in the query, and `FROM` can name the whole vault.
-- **What stays open: a query can freeze Obsidian** until the user restarts it, if an agent wants that or a note tricked it into it.
-  Dataview cannot be stopped while it runs, so the deadline does not help. Many queries cannot do it: they take turns with rests between
-  them, see [search.md](search.md#dataview-queries). No note is lost by it. The switch is
-  off by default, and its text says so. Accepted by the user on 2026-12-28.
-
 ## Path policy
 
 Every caller-supplied path passes one validator before touching a vault API:
@@ -163,7 +148,7 @@ any future body-supplied path.
 
 - No stack traces in client errors.
 - **No raw third-party error messages.** Messages from Smart Connections,
-  Templater, Dataview, or any other plugin are mapped to our own stable codes.
+  Templater, or any other plugin are mapped to our own stable codes.
   The reference project forwarded raw `e.message` from four different plugins
   while its own README claimed it never exposed internal detail.
   One exception, decided on 2026-12-25: when a **template's script** fails, the agent gets its message, cut to 200

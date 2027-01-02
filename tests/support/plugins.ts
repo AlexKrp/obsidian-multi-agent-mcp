@@ -1,4 +1,4 @@
-/** Stand-ins with the shape Templater 2.27, Smart Connections 4.7, and Dataview 0.5.68 really have, read from the running plugins. */
+/** Stand-ins with the shape Templater 2.27 and Smart Connections 4.7 really have, read from the running plugins. */
 
 import { runInNewContext } from 'node:vm';
 
@@ -121,51 +121,4 @@ export function fakeSmartConnections(notes: readonly IndexedNote[], vectors: Rea
 			smart_blocks: collection(blocks),
 		},
 	};
-}
-
-/** Values as Dataview 0.5.68 holds them. */
-export const dv = {
-	link: (path: string, subpath?: string, type = subpath === undefined ? 'file' : 'header') => ({ path, display: undefined, subpath, embed: false, type }),
-	date: (day: string, time?: string) => {
-		const [hour = 0, minute = 0] = (time ?? '').split(':').map(Number);
-		return { isLuxonDateTime: true, hour, minute, second: 0, millisecond: 0, toISODate: () => day, toISO: () => `${day}T${time ?? '00:00'}:00.000+01:00` };
-	},
-	duration: (iso: string) => ({ isLuxonDuration: true, toISO: () => iso }),
-	/** With every field of its note and the tasks beside it, as the real one. */
-	task: (path: string, text: string, more: object = {}) => {
-		const task = {
-			symbol: '-', status: ' ', text, path, task: true, completed: false, line: 3, section: dv.link(path), children: [] as unknown[],
-			secret: 'a field of the note', ...more,
-		};
-		task.children.push(task);
-		return task;
-	},
-};
-
-type DataviewAnswer = { readonly value: { readonly type: string; readonly values: readonly unknown[]; readonly [key: string]: unknown } } | { readonly error: string };
-
-/** Dataview with one answer to every query, cut by the last LIMIT as the real one does. `asked` holds the queries. */
-export function fakeDataview(files: readonly { readonly path: string; readonly mtime: number }[], answer: DataviewAnswer) {
-	const asked: string[] = [];
-	const pages = new Map(files.map(({ path, mtime }) => [path, { mtime: { toMillis: () => mtime } }]));
-	const index = { initialized: true, revision: 7, pages };
-	const plugin = {
-		api: {
-			index,
-			answer,
-			async query(source: string, _origin: undefined, settings: { forceId?: boolean }) {
-				asked.push(source);
-				if (settings.forceId !== true) {
-					throw new Error('Without forceId the first column can be missing.');
-				}
-				const given = plugin.api.answer;
-				const limit = Number(/\nLIMIT (\d+)$/.exec(source)?.[1] ?? Infinity);
-				return 'error' in given
-					? { successful: false, error: given.error }
-					: { successful: true, value: { ...given.value, values: given.value.values.slice(0, limit) } };
-			},
-		},
-	};
-	const read = (path: string, mtime: number): void => void pages.set(path, { mtime: { toMillis: () => mtime } });
-	return { plugin, index, asked, read };
 }

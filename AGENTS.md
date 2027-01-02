@@ -269,7 +269,7 @@ you find yourself trusting a fact that only prose attests, that is the gap.
 | `docs/internal/security.md` | Threat model, path policy, secrets, trust boundary |
 | `docs/internal/concurrency.md` | Anything contending: budgets, caps, caching, writes |
 | `docs/internal/transport.md` | Listeners, CORS, TLS, desktop-only constraint |
-| `docs/internal/integrations.md` | Calling Smart Connections, Templater, or Dataview |
+| `docs/internal/integrations.md` | Calling Smart Connections or Templater |
 | `docs/internal/testing.md` | Writing or running tests |
 | `docs/internal/tooling.md` | Build, lint, dependency, or contract tooling decisions |
 | `docs/internal/roadmap.md` | Deciding what to build next |
@@ -350,7 +350,6 @@ always-on core and a set of independently toggleable features.
 - Changes: plan / apply / undo
 - Templates
 - Commands
-- Dataview
 - Delete
 - Open notes (`workspace`): what the user has open, and opening a note
 - Change events (SSE or WebSocket)
@@ -382,7 +381,7 @@ always-on core and a set of independently toggleable features.
 
 - One core behind two adapters. HTTP and MCP must not contain separate search or
   vault logic — both call the same services (`docs/internal/architecture.md`).
-- Third-party plugin access (Smart Connections, Templater, Dataview,
+- Third-party plugin access (Smart Connections, Templater,
   periodic-notes) is quarantined behind typed adapter modules. Handlers never
   reach into `app.plugins.*` or `app.internalPlugins.*` directly.
 - Unstable Obsidian internals get an explicit local interface rather than

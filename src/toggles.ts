@@ -25,7 +25,6 @@ import type { Scope } from './core/auth/scopes.js';
 export const PLUGIN_DEPENDENCIES = [
 	'smart-connections',
 	'templater',
-	'dataview',
 ] as const;
 
 export type PluginDependency = (typeof PLUGIN_DEPENDENCIES)[number];
@@ -43,7 +42,6 @@ export const FEATURE_IDS = [
 	'changes',
 	'templates',
 	'commands',
-	'dataview',
 	'delete',
 	'events',
 	'legacy-adapter',
@@ -161,18 +159,6 @@ export const FEATURE_TOGGLES: readonly FeatureToggle[] = [
 		dependencies: [],
 		hotReloadable: true,
 		planned: true,
-	},
-	{
-		id: 'dataview',
-		label: 'Dataview queries',
-		description:
-			'Let agents ask the Dataview plugin for tasks, and for tables of notes by their fields. A query changes nothing, but ' +
-			'a slow one can freeze Obsidian until you restart it.',
-		defaultEnabled: false,
-		scopes: ['search:read'],
-		dependencies: ['dataview'],
-		hotReloadable: true,
-		optionalInMcp: true,
 	},
 	{
 		id: 'delete',

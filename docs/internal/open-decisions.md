@@ -17,7 +17,7 @@ Status values:
 | Decision | Choice | Why |
 | --- | --- | --- |
 | Product name and plugin ID | Multi-Agent MCP / `multi-agent-mcp`, in the repository `AlexKrp/obsidian-multi-agent-mcp` | Obsidian refuses "obsidian" in a plugin's name and ID, so "Agentic Obsidian" could not be published. Renamed on 2026-12-26, before the first release |
-| First release | 0.1.0, on 2026-12-26 | From here on `v1` is published, so removing or renaming anything in it needs `v2`. The two rows below that changed `v1` in place were allowed only because nothing had been released |
+| First release | 0.1.0, on 2026-12-26 | From here on `v1` is published, so removing or renaming anything in it needs `v2`. One exception since: Dataview queries, see below. The two rows below that changed `v1` in place were allowed only because nothing had been released |
 | License | MIT, chosen on 2026-12-26 | The repository is private for now and becomes open source later |
 | `isDesktopOnly` | `true` | Mobile Obsidian runs on Capacitor with no Node runtime, so a listener cannot exist there. A desktop-only manifest is honest; the alternative is a plugin that loads on mobile and silently does nothing |
 
@@ -144,8 +144,7 @@ Status values:
 | Reading a long note | By character offset, `content_from`, or one section by its heading, `section` | An offset needs a first read to know it. A heading is often known, and a wrong one is answered with the list |
 | Seeing and opening notes on screen | Behind the `workspace` switch, off by default | What a person is looking at is private in a way shared notes are not, and opening one moves their typing |
 | Semantic search and related notes | One tool, `search_semantic` | Both answer "what is close to this", with the same result |
-| Dataview queries | The agent writes the query, in one tool, `query_dataview`. Decided on 2026-12-28 | Everything Dataview can do, models know the language, and the least code. The price is that a query can freeze Obsidian; see [security.md](security.md#dataview-queries). Filling in fields instead would have closed that, but without totals and calculations |
-| Too many Dataview queries | They wait on our side, in turn, up to 10 seconds, instead of being refused | Refused agents asked again at once: 34 to 45 calls for a question that takes 8 to 13. See the [audit](research/2026-12-28-1503-dataview-agent-safety-audit.md) |
+| Dataview queries | Dropped on 2027-01-02. Versions 0.4.0 to 0.6.0 had them, as the tool `query_dataview` | The user does not need them. Dataview has had no release since April 2025, and one query could freeze Obsidian. Removed from `v1` without a `v2`: that would have moved every path for one tool that was off by default. The contract check had one exception, for one commit. How it was built: [plan](plans/2026-12-28-1129-optional-tools-and-dataview.md) |
 | Templates | An operation of `change_note` and `plan_changes`, not a tool | `plan_changes` shows the result before anything is written, and undo works |
 | Scopes for the new routes | Existing ones | A credential keeps the scopes it was made with, so a new scope would lock out every existing one |
 | `read_revision` and `query_audit` as MCP tools | No | `read_note` and `apply_changes` return the revision, and an agent has the `change_id` from its own apply. Reopen the second if agents lose ids |
@@ -257,10 +256,10 @@ Each with the trigger that closes it.
 
 1. **GitHub organization and repository location.** Closes before the first
    release, not the first commit.
-2. **Supported versions of Smart Connections, Templater, and Dataview.** Closed on 2026-12-25: tested with Smart Connections
-   4.7.2, and Templater 2.25.0 and 2.27.0, on 2026-12-28 with Dataview 0.5.68, and on 2027-01-02 with Smart Connections
-   4.7.4 and Dataview 0.5.70. None promises to keep what we use, so no newest version is promised. Since 2027-01-02 there is an oldest one,
-   the oldest that was tested: Smart Connections 4.7.2, Templater 2.25.0, and Dataview 0.5.68. The user asked for it. A version that looks
+2. **Supported versions of Smart Connections and Templater.** Closed on 2026-12-25: tested with Smart Connections
+   4.7.2, and Templater 2.25.0 and 2.27.0, and on 2027-01-02 with Smart Connections
+   4.7.4. Neither promises to keep what we use, so no newest version is promised. Since 2027-01-02 there is an oldest one,
+   the oldest that was tested: Smart Connections 4.7.2 and Templater 2.25.0. The user asked for it. A version that looks
    different inside is refused with `INTEGRATION_UNAVAILABLE`.
 3. **First MCP client compatibility targets.** Closed: Claude Code. See "Adapters" above.
 4. **Embedding strategy for semantic search.** Closed on 2026-12-25: the index and the model of the user's own

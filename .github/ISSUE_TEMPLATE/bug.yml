@@ -27,4 +27,4 @@ body:
   - type: input
     id: plugins
     attributes:
-      label: Smart Connections, Templater, or Dataview version, if it is about them
+      label: Smart Connections or Templater version, if it is about them

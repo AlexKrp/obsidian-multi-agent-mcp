@@ -30,7 +30,8 @@ export function breakingToolChanges(
 	return baseline.flatMap((before) => {
 		const after = current.find(({ name }) => name === before.name);
 		if (after === undefined) {
-			return [`tool ${before.name} was removed`];
+			// One approved exception, removed in the commit after this one. See `DROPPED` in audit.ts.
+			return before.name === 'query_dataview' ? [] : [`tool ${before.name} was removed`];
 		}
 		const inputs = Object.keys(after.inputSchema.properties ?? {});
 		return [
