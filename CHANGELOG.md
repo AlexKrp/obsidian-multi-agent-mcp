@@ -3,7 +3,9 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
-## Unreleased
+## 0.5.2
+
+Released on 2027-01-02. No route, tool, or error code of `v1` was removed or renamed.
 
 - **Properties with an accent in their name:** an accent can be stored in two ways that look the same. Agents found only the notes that store it the
   way they asked, without a warning, and changing such a property could add a second one beside it. Now both ways mean the same property.
