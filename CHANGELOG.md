@@ -3,9 +3,9 @@
 Versions follow [Semantic Versioning](https://semver.org). The API has its own version, `v1`: from 0.1.0 on, nothing in it
 is removed or renamed without a `v2`.
 
-## Unreleased
+## 0.5.3
 
-No route, tool, field, or error code of `v1` was added, removed, or renamed.
+Released on 2027-01-02. No route, tool, field, or error code of `v1` was added, removed, or renamed.
 
 - **The links of a note are complete.** `read_note_links` left out links written in properties, without saying so, although links to a note, and the counts,
   had them. Now it lists them too, and broken ones are in `unresolved`. Lists get longer, so a note with many links can need one more page.
