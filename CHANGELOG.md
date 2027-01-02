@@ -11,6 +11,8 @@ Released on 2027-01-02. No route, tool, field, or error code of `v1` was added, 
   miss what an agent had written just before. In an older Obsidian, 0.5.3 goes on working, but gets no updates.
 - **Search by meaning works with Smart Connections 4.7.3 and newer.** These load their index only when somebody asks for it, so agents were told that it
   was still loading until you opened the Connections view. Now the first search has it loaded, which can take some seconds.
+- **The plugins that some features use have an oldest version:** Smart Connections 4.7.2, Templater 2.25.0, and Dataview 0.5.68. An older one counts as
+  missing. The settings then show a row that opens the page to install it, and agents get the same link to pass on to you.
 
 ## 0.5.3
 

@@ -140,7 +140,7 @@ describe('a refusal that only a person can end', () => {
 		const missing = await start('writer', ['search']);
 		const { error } = await missing.call('search_semantic', { session: await missing.open({}), query: 'plan' });
 		expect(error.code).toBe('INTEGRATION_UNAVAILABLE');
-		expect(error.message).toMatch(/Only the user can/);
+		expect(error.message).toMatch(/Smart Connections 4\.7\.2 or newer \(https:\/\/community\.obsidian\.md\/plugins\/smart-connections\)\. Only the user can/);
 
 		const reader = await start('reader');
 		const held = await reader.call('change_note', { session: await reader.open({}), ...CREATE });

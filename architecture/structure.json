@@ -19,7 +19,7 @@
       "features": 0,
       "integrations": 13
     },
-    "internal_edges": 451,
+    "internal_edges": 452,
     "known_cycles": 2,
     "over_size_threshold": 19
   },
@@ -1204,8 +1204,8 @@
     {
       "path": "src/core/dependencies.ts",
       "layer": "core",
-      "code_lines": 19,
-      "total_lines": 42,
+      "code_lines": 29,
+      "total_lines": 56,
       "external_imports": [],
       "internal_imports": [
         "src/toggles.ts"
@@ -1215,7 +1215,8 @@
         "src/core/capabilities/service.ts",
         "src/core/features/gate.ts",
         "src/integrations/dependencies-obsidian.ts",
-        "src/main.ts"
+        "src/main.ts",
+        "src/settings.ts"
       ]
     },
     {
@@ -1254,8 +1255,8 @@
     {
       "path": "src/core/features/gate.ts",
       "layer": "core",
-      "code_lines": 47,
-      "total_lines": 71,
+      "code_lines": 48,
+      "total_lines": 72,
       "external_imports": [],
       "internal_imports": [
         "src/core/dependencies.ts",
@@ -1777,8 +1778,8 @@
     {
       "path": "src/integrations/dependencies-obsidian.ts",
       "layer": "integrations",
-      "code_lines": 62,
-      "total_lines": 165,
+      "code_lines": 54,
+      "total_lines": 141,
       "external_imports": [
         "obsidian"
       ],
@@ -1980,14 +1981,15 @@
     {
       "path": "src/settings.ts",
       "layer": "entry",
-      "code_lines": 612,
-      "total_lines": 704,
+      "code_lines": 624,
+      "total_lines": 716,
       "external_imports": [
         "obsidian"
       ],
       "internal_imports": [
         "src/core/auth/credentials.ts",
         "src/core/changes/history.ts",
+        "src/core/dependencies.ts",
         "src/errors.ts",
         "src/integrations/ask-user.ts",
         "src/main.ts",

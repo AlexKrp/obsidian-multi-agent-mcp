@@ -86,9 +86,9 @@ To let an agent write, [switch on changes and create a `writer`](docs/guide/gett
 | Switch | Lets agents | Try |
 | --- | --- | --- |
 | Change notes | Create, edit, and move notes, with a `writer` or `lead` credential | "Add 'Call the printer' to the tasks in Projects/Relaunch" |
-| Templates | Create notes from your Templater templates, together with "Change notes" | "Create a meeting note from my Meeting template" |
-| Semantic search | Search by meaning and find related notes. Needs the Smart Connections plugin | "Find notes about being tired of meetings, whatever words I used" |
-| Dataview queries | Find tasks, and sort, compare, and add up the fields of your notes. Needs the Dataview plugin | "Which tasks in Projects are overdue?" [Set it up](docs/guide/dataview.md) |
+| Templates | Create notes from your Templater templates, together with "Change notes". Needs [Templater](https://community.obsidian.md/plugins/templater-obsidian) 2.25.0 or newer | "Create a meeting note from my Meeting template" |
+| Semantic search | Search by meaning and find related notes. Needs [Smart Connections](https://community.obsidian.md/plugins/smart-connections) 4.7.2 or newer | "Find notes about being tired of meetings, whatever words I used" |
+| Dataview queries | Find tasks, and sort, compare, and add up the fields of your notes. Needs [Dataview](https://community.obsidian.md/plugins/dataview) 0.5.68 or newer | "Which tasks in Projects are overdue?" [Set it up](docs/guide/dataview.md) |
 | Context assembly | Get a note and its links in one answer | "Read Projects/Relaunch with everything around it" |
 | Open notes | See which notes you have open, and open one for you | "Summarize the note that I have open" |
 | Delete notes | Move notes to the trash, together with "Change notes" | "Delete the note Inbox/Old draft" |
@@ -109,7 +109,7 @@ To let an agent write, [switch on changes and create a `writer`](docs/guide/gett
 ## How it is tested
 
 Before a release that changes how the plugin works, it runs in a real Obsidian 1.16.2 with the real Templater, Smart Connections, and
-Dataview. Version 0.6.0 also ran in Obsidian 1.15.1, the oldest one it supports. Teams of up to
+Dataview. Version 0.6.0 also ran with the oldest versions it supports: Obsidian 1.15.1 and the plugin versions named above. Teams of up to
 five agents are tested from time to time, not before every release. So far all of that is on macOS with Claude Code. Other MCP clients that
 connect over HTTP should work, but are not tested, and neither are Windows and Linux.
 [Tell us](https://github.com/AlexKrp/obsidian-multi-agent-mcp/issues/new/choose) how it goes there.

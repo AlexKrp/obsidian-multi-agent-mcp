@@ -19,9 +19,9 @@ import type { App } from 'obsidian';
 
 type FakeApp = Record<string, unknown>;
 
-/** A loaded plugin: an object with at least one member, which is what "usable" means. */
-function loadedPlugin(name = 'index.js'): Record<string, unknown> {
-	return { [name]: () => undefined };
+/** A loaded plugin, which Obsidian gives the manifest it was loaded with. */
+function loadedPlugin(version = '99.0.0'): Record<string, unknown> {
+	return { manifest: { version } };
 }
 
 function appWith(enabled: readonly string[], loaded: Readonly<Record<string, unknown>>): FakeApp {
@@ -62,6 +62,15 @@ describe('availability', () => {
 		const probe = probeFor(appWith(['smart-connections'], { 'smart-connections': {} }));
 
 		expect(probe.status()['smart-connections']).toBe(false);
+	});
+
+	it.each([
+		['4.7.2', true], ['4.7.10', true], ['4.10.0', true], ['10.0.0', true],
+		['4.7.1', false], ['4.6.9', false], ['3.9.9', false], [undefined, false], [5, false],
+	])('takes Smart Connections from 4.7.2 on: %s', (version, usable) => {
+		const probe = probeFor(appWith(['smart-connections'], { 'smart-connections': { manifest: { version } } }));
+
+		expect(probe.status()['smart-connections']).toBe(usable);
 	});
 
 	it('uses each dependency own published plugin id, not a derived one', () => {

@@ -20,6 +20,8 @@ class Module {
 }
 
 export function withPlugins(mock: MockApp, plugins: Readonly<Record<string, object>>): MockApp {
+	// Obsidian gives every loaded plugin its manifest.
+	Object.values(plugins).forEach((plugin) => Object.assign(plugin, { manifest: { version: '99.0.0' } }));
 	return Object.assign(mock, { plugins: { enabledPlugins: new Set(Object.keys(plugins)), plugins } });
 }
 

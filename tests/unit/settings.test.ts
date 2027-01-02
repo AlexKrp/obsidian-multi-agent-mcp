@@ -18,6 +18,7 @@ import type { App } from 'obsidian';
 
 import { DEFAULT_SETTINGS, type PluginSettings } from '../../src/types.js';
 import { FEATURE_TOGGLES, type FeatureId } from '../../src/toggles.js';
+import { buildCapabilityReport } from '../../src/core/capabilities/service.js';
 import { NO_DEPENDENCIES } from '../../src/core/dependencies.js';
 import { CredentialStore } from '../../src/core/auth/credentials.js';
 import type { ChangeService } from '../../src/core/changes/service.js';
@@ -123,16 +124,7 @@ function pluginOver(initial: Partial<PluginSettings> = {}) {
 			serverEnabled: () => settings.restEnabled || settings.mcpEnabled,
 			applyBackgroundSpeed: vi.fn(),
 			dependencyStatus: () => NO_DEPENDENCIES,
-			capabilities: () => ({
-				api_version: 'v1',
-				plugin_version: '0.0.0',
-				core: [],
-				features: FEATURE_TOGGLES.map((toggle) => ({
-					id: toggle.id,
-					label: toggle.label,
-					enabled: false,
-				})),
-			}),
+			capabilities: () => buildCapabilityReport({ enabled: [], dependencies: NO_DEPENDENCIES, pluginVersion: '0.0.0' }),
 		},
 	};
 }
@@ -500,13 +492,35 @@ describe('the request log', () => {
 	});
 });
 
+describe('a plugin that is missing', () => {
+	it('has a row below its feature that opens the page to install it', () => {
+		const open = vi.fn();
+		vi.stubGlobal('window', { open });
+		const rows = tabOver(pluginOver()).getSettingDefinitions().find(({ heading }) => heading === 'Features')?.items ?? [];
+		const names = rows.map(({ name }) => name);
+		for (const [feature, plugin, version, id] of [
+			['Semantic search', 'Smart Connections', '4.7.2', 'smart-connections'],
+			['Templates', 'Templater', '2.25.0', 'templater-obsidian'],
+			['Dataview queries', 'Dataview', '0.5.68', 'dataview'],
+		] as const) {
+			const row = rows[names.indexOf(feature) + 1];
+			expect(row?.name).toBe(`Get ${plugin}`);
+			expect(row?.desc).toContain(`${plugin} ${version} or newer`);
+			row?.action?.();
+			expect(open).toHaveBeenLastCalledWith(`https://community.obsidian.md/plugins/${id}`);
+		}
+		expect(names.filter((name) => name?.startsWith('Get '))).toHaveLength(3);
+		vi.unstubAllGlobals();
+	});
+});
+
 describe('the plugins row', () => {
 	it('names only plugins that a feature on offer needs, and the feature', () => {
 		const status = tabOver(pluginOver()).getSettingDefinitions().find(({ heading }) => heading === 'Status');
 		expect(status?.items?.find(({ name }) => name === 'Plugins some features need')?.desc).toBe(
-			'smart-connections, for “Semantic search”: not installed or switched off · ' +
-				'templater, for “Templates”: not installed or switched off · ' +
-				'dataview, for “Dataview queries”: not installed or switched off',
+			'Smart Connections 4.7.2 or newer, for “Semantic search”: not found, too old, or switched off · ' +
+				'Templater 2.25.0 or newer, for “Templates”: not found, too old, or switched off · ' +
+				'Dataview 0.5.68 or newer, for “Dataview queries”: not found, too old, or switched off',
 		);
 	});
 });

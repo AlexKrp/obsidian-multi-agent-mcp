@@ -21,7 +21,7 @@
 | `PERMISSION_DENIED` | Its role or session does not allow this | Give it another [role](agents-and-rights.md), or press **Allow** if it is a lead |
 | `AUTH_REQUIRED` | Its session ended, or its credential is gone | Usually it opens a new session by itself. If not, create a new credential |
 | `REVISION_CONFLICT` | The note changed since the agent read it | Nothing was lost. The answer tells the agent what to do: send the change again, or read the note first |
-| `INTEGRATION_UNAVAILABLE` | Smart Connections, Templater, or Dataview is missing, off, or still loading, or does not know a note | Install it or switch it on, wait a moment, then restart Obsidian. If the answer says that one note is not in the index, nothing is broken: that note is new, very short, or excluded in Smart Connections. The agent can search with words instead |
+| `INTEGRATION_UNAVAILABLE` | Smart Connections, Templater, or Dataview is missing, too old, off, or still loading, or does not know a note | Install it, update it, or switch it on ([which version](features.md)), wait a moment, then restart Obsidian. If the answer says that one note is not in the index, nothing is broken: that note is new, very short, or excluded in Smart Connections. The agent can search with words instead |
 | `RATE_LIMITED` | It asked for too much in a short time | It should wait and go on. Smaller questions help |
 
 ## The agent does not see the tool

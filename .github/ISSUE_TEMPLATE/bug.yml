@@ -16,7 +16,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      placeholder: Plugin 0.3.0, Obsidian 1.16.2, macOS 14
+      placeholder: Plugin 0.6.0, Obsidian 1.16.2, macOS 14
     validations:
       required: true
   - type: input
@@ -27,4 +27,4 @@ body:
   - type: input
     id: plugins
     attributes:
-      label: Smart Connections or Templater version, if it is about them
+      label: Smart Connections, Templater, or Dataview version, if it is about them

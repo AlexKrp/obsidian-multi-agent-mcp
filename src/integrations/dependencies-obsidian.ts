@@ -15,9 +15,8 @@
  * - The plugin object itself must exist. Being in `enabledPlugins` does not guarantee the
  *   plugin finished loading, and a plugin that threw during `onload` can leave an entry
  *   that never becomes a usable object.
- * - The plugin must actually expose something. For Smart Connections the adapter is
- *   looked up rather than assumed, because "installed" and "exposes the API this feature
- *   calls" are different facts and only the second one makes a feature work.
+ * - It must be new enough: older versions than those in `REQUIRED_PLUGINS` were never tested,
+ *   and may hold what the adapters read in another place.
  *
  * ## What is deliberately absent
  *
@@ -34,7 +33,7 @@
 
 import type { App } from 'obsidian';
 
-import type { DependencyStatus, DependencyProbe } from '../core/dependencies.js';
+import { REQUIRED_PLUGINS, type DependencyStatus, type DependencyProbe } from '../core/dependencies.js';
 import type { PluginDependency } from '../toggles.js';
 
 /**
@@ -50,34 +49,11 @@ const PLUGIN_IDS: Readonly<Record<PluginDependency, string>> = Object.freeze({
 	dataview: 'dataview',
 });
 
-/**
- * What counts as "this dependency is usable", per dependency.
- *
- * Presence alone is not availability. The case that matters is the `search` feature, which is
- * registered but **not served in v1**: the plugin can be installed, enabled, and loaded while
- * nothing in this build calls it, so treating "installed" as "a feature works" would be a probe
- * answering a question nobody asked. The check is therefore structural — "does the object expose
- * something" — and it is deliberately *not* a version comparison: version support is open decision
- * 2 in `docs/internal/open-decisions.md` and is not asserted yet, so asserting it here would be inventing a
- * compatibility claim the project has not made.
- */
-type AvailabilityProbe = (plugin: unknown) => boolean;
-
-/** A plugin object is usable when it is an object with at least one own member. */
-function exposesSomething(plugin: unknown): boolean {
-	if (typeof plugin !== 'object' || plugin === null) {
-		return false;
-	}
-	// An empty object is what a plugin that threw during onload tends to leave behind, and
-	// it is the one shape that looks present and cannot work.
-	return Object.keys(plugin).length > 0;
+/** Loaded, and not older than the version this plugin was tested with. A plugin that failed to load can leave an empty object behind. */
+function isUsable(plugin: unknown, minVersion: string): boolean {
+	const version = (plugin as { readonly manifest?: { readonly version?: unknown } } | null | undefined)?.manifest?.version;
+	return typeof version === 'string' && version.localeCompare(minVersion, 'en', { numeric: true }) >= 0;
 }
-
-const AVAILABILITY: Readonly<Record<PluginDependency, AvailabilityProbe>> = Object.freeze({
-	'smart-connections': exposesSomething,
-	templater: exposesSomething,
-	dataview: exposesSomething,
-});
 
 /** Every dependency this project knows about, so a miss cannot silently shrink the record. */
 const ALL_DEPENDENCIES: readonly PluginDependency[] = Object.freeze([
@@ -112,7 +88,7 @@ function isAvailable(plugins: unknown, dependency: PluginDependency): boolean {
 		return false;
 	}
 
-	return AVAILABILITY[dependency]((loaded as Readonly<Record<string, unknown>>)[PLUGIN_IDS[dependency]]);
+	return isUsable((loaded as Readonly<Record<string, unknown>>)[PLUGIN_IDS[dependency]], REQUIRED_PLUGINS[dependency].minVersion);
 }
 
 /**

@@ -18,11 +18,14 @@ Everything else is off until you switch it on in the plugin's settings, under **
 | --- | --- | --- |
 | Context assembly | Get a note together with parts of the notes linked with it, in one step | |
 | Open notes | See which notes you have open, and open one for you | |
-| Semantic search | Find notes by meaning, and related notes | The Smart Connections plugin |
+| Semantic search | Find notes by meaning, and related notes | [Smart Connections](https://community.obsidian.md/plugins/smart-connections) 4.7.2 or newer |
 | Change notes | Create, edit, and move notes | A `writer` or `lead` credential |
 | Delete notes | Delete notes | Change notes |
-| Templates | Create notes from your templates | Change notes, and the Templater plugin |
-| Dataview queries | Find tasks, and sort, compare, and add up the fields of your notes | The Dataview plugin |
+| Templates | Create notes from your templates | Change notes, and [Templater](https://community.obsidian.md/plugins/templater-obsidian) 2.25.0 or newer |
+| Dataview queries | Find tasks, and sort, compare, and add up the fields of your notes | [Dataview](https://community.obsidian.md/plugins/dataview) 0.5.68 or newer |
+
+When one of these plugins is missing, too old, or switched off, the settings show a row such as **Get Templater** below the switch. Click it to
+open the page where you can install it.
 
 **Command execution**, **Change events**, and **Legacy API adapter** are not built yet.
 
