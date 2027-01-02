@@ -199,8 +199,8 @@
     {
       "path": "src/adapters/http/middleware.ts",
       "layer": "adapters",
-      "code_lines": 451,
-      "total_lines": 1100,
+      "code_lines": 453,
+      "total_lines": 1104,
       "external_imports": [
         " +\n\t\t\t\t",
         "@hono/zod-openapi",
@@ -289,8 +289,8 @@
     {
       "path": "src/adapters/http/routes/capabilities.ts",
       "layer": "adapters",
-      "code_lines": 181,
-      "total_lines": 374,
+      "code_lines": 182,
+      "total_lines": 376,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -414,8 +414,8 @@
     {
       "path": "src/adapters/http/routes/links.ts",
       "layer": "adapters",
-      "code_lines": 315,
-      "total_lines": 583,
+      "code_lines": 318,
+      "total_lines": 585,
       "external_imports": [
         "@hono/zod-openapi"
       ],
@@ -840,8 +840,8 @@
     {
       "path": "src/adapters/mcp/tools.ts",
       "layer": "adapters",
-      "code_lines": 397,
-      "total_lines": 459,
+      "code_lines": 398,
+      "total_lines": 460,
       "external_imports": [
         "@modelcontextprotocol/server"
       ],
@@ -1554,8 +1554,8 @@
     {
       "path": "src/core/vault/markdown.ts",
       "layer": "core",
-      "code_lines": 522,
-      "total_lines": 1182,
+      "code_lines": 551,
+      "total_lines": 1227,
       "external_imports": [],
       "internal_imports": [
         "src/core/vault/yaml.ts"

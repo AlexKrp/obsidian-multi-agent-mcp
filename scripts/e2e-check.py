@@ -35,6 +35,29 @@ ODD = [
     "text <div>\n# c", "`a\n# c`", "> # c", "    # c", "* # c", "#tag", "a `<!--` b",
 ]
 
+# Ways to write a link, or something like one. The name says what it is, for the output.
+TEXT_LINKS = {
+    "percent": "[t](Beta%20Note.md)", "percent, no extension": "[t](Beta%20Note)", "percent slash": "[t](Notes%2FNested.md)",
+    "no-break space": "[[Beta\u00a0Note]] [t](Beta%C2%A0Note.md)",
+    "percent accent": "[t](Caf%C3%A9.md)", "relative": "[t](./Beta%20Note.md)", "fragment": "[t](Beta%20Note.md#Part%20one)",
+    "angle brackets": "[t](<Beta Note.md>)", "angle brackets, fragment": "[t](<Beta Note.md#Part>)",
+    "angle brackets, title": '[t](<Beta Note.md> "x")', "title": '[t](Beta%20Note.md "x")', "single quotes": "[t](README.md 'x')",
+    "percent, single quotes": "[t](Beta%20Note.md 'x')", "a bad percent": "[t](100%.md)", "missing, percent": "[t](No%20Such.md)",
+    "missing": "[[No Such]]", "web address": "[t](https://example.com/a%20b)", "embed": "![[Beta Note]] ![t](Beta%20Note.md)",
+    "pipe in a table": "| a | b |\n| - | - |\n| [[Beta Note\\|x]] | [[Beta Note#Part\\|y]] |", "escaped pipe": "x [[Beta Note\\|x]]",
+    "percent in a wikilink": "[[Beta%20Note]] [[100%]]", "code": "`[[Beta Note]]`\n\n```\n[[Beta Note]]\n```",
+}
+PROPERTY_LINKS = {
+    "wikilink": 'a: "[[Beta Note]]"', "alias": 'a: "[[Beta Note|x]]"', "heading": 'a: "[[Beta Note#Part]]"',
+    "escaped pipe": "a: '[[Beta Note\\|x]]'", "spaces in the brackets": 'a: "[[ Beta Note ]]"', "markdown": 'a: "[t](README.md)"',
+    "percent": 'a: "[t](Beta%20Note.md#Part)"', "angle brackets": 'a: "[t](<Beta Note.md>)"', "title": "a: '[t](Beta%20Note.md \"x\")'",
+    "a bad percent": 'a: "[t](100%.md)"', "missing": 'a: ["[[No Such]]", "[[No Such 2]]"]', "missing, percent": 'a: "[t](No%20Such.md)"', "web address": 'a: "[t](https://example.com)"',
+    "list": 'a:\n  - "[[Beta Note]]"\n  - "[[README]]"', "list in a list": 'a: [["[[Beta Note]]"]]', "nested": 'a:\n  b:\n    c: "[[Beta Note]]"',
+    "folded": "a: >-\n  [[Beta Note]]", "folded, line break kept": "a: >\n  [[Beta Note]]", "tags": 'tags: ["[[Beta Note]]"]', "aliases": 'aliases: ["[[Beta Note]]"]',
+    "inside a text": 'a: "see [[Beta Note]]"', "space around": 'a: " [[Beta Note]] "', "embed": 'a: "![[Beta Note]]"',
+    "as a name": '"[[Beta Note]]": 1', "no quotes": "a: [[Beta Note]]", "broken YAML": 'a: "[[Beta Note]]"\nb: [',
+}
+
 
 def main() -> int:
     found = load.evaluate("app.vault.getMarkdownFiles().map((f)=>f.path).sort()")
@@ -48,6 +71,7 @@ def main() -> int:
             sys.exit(f"e2e: the listener did not start: {status}")
         failed = ask(load.Client("mcp", status["port"], status["token"], "check"))
         failed += look(load.Client("mcp", status["port"], status["token"], "check"))
+        failed += links(load.Client("mcp", status["port"], status["token"], "check"))
         failed += change(status["port"])
         failed += borrow(status["port"])
         failed += dataview(status["port"])
@@ -168,6 +192,33 @@ def ask(client: load.Client) -> list[str]:
     hint = data("read_note", path="Old folder/Alpha Note.md")["recovery"]
     expect("a missing note, found by following the hint",
            "Alpha Note.md" in paths(hint["tool"], **hint["parameters"]), True)
+    return failed
+
+
+def links(client: load.Client) -> list[str]:
+    """Our own reading of links against Obsidian's index, which nothing else compares."""
+    failed: list[str] = []
+    cases = {f"in the text, {name}": text for name, text in TEXT_LINKS.items()}
+    cases |= {f"in a property, {name}": f"---\n{yaml}\n---" for name, yaml in PROPERTY_LINKS.items()}
+    cases["in a property, CRLF"] = '---\r\na: "[[Beta Note]]"\r\n---\r\n'
+    cases["in two properties and the text"] = '---\na: "[[Beta Note]]"\nb: ["[[Beta Note|x]]"]\n---\n[[Beta Note]]'
+    notes = {f"zz link {number}.md": text for number, text in enumerate(cases.values())}
+    table = "app.metadataCache.resolvedLinks"
+    try:
+        # A note is in the table once its links are looked up.
+        indexed = load.evaluate(
+            f"(async()=>{{const n={json.dumps(notes)};for(const p in n)await app.vault.create(p,n[p]+'\\n');"
+            f"for(let i=0;i<100&&!Object.keys(n).every((p)=>{table}[p]);i++)await sleep(100);await sleep(500);"
+            f"return Object.fromEntries(Object.keys(n).map((p)=>[p,[{table}[p],app.metadataCache.unresolvedLinks[p]]]))}})()")
+        for what, path in zip(cases, notes):
+            answer = client.call("read_note_links", {"path": path})[1]["data"]
+            ours = [{link["target"]: link["link_count"] for link in answer["outbound"]}, len(answer["unresolved"])]
+            wanted = [indexed[path][0], len(indexed[path][1])]
+            good = ours == wanted
+            print(f"{'ok  ' if good else 'FAIL'} a link {what}" + ("" if good else f": Obsidian has {indexed[path]}, got {answer['outbound']} and {answer['unresolved']}"))
+            failed += [] if good else [f"a link {what}"]
+    finally:
+        load.evaluate(f"(async()=>{{for(const p of {json.dumps(list(notes))}){{const f=app.vault.getFileByPath(p);if(f)await app.vault.delete(f)}}return true}})()")
     return failed
 
 

@@ -418,7 +418,8 @@ request is authenticated it additionally reports a `caller` block:
 ```
 
 A token this build does not recognise gets no `caller` block rather than a refusal, because
-discovery must always answer. `authentication_required` says whether that matters.
+discovery must always answer. `authentication_required` says whether that matters. The same holds over MCP for a `session` that is
+not live: no `caller`, and a warning that says how to open a new one. Without it the block would describe the role credential.
 
 An agent therefore learns what it may do and what things cost in **one round
 trip**, instead of discovering its own permissions by trial and error.

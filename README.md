@@ -108,8 +108,10 @@ To let an agent write, [switch on changes and create a `writer`](docs/guide/gett
 
 ## How it is tested
 
-Before a release, the plugin runs in a real Obsidian, versions 1.13.4 and 1.16.2, with the real Templater,
-Smart Connections, and Dataview, and with several clients at once. So far that is on macOS with Claude Code. Other MCP clients that connect over HTTP
+Before a release that changes how the plugin works, it runs in a real Obsidian 1.16.2 with the real Templater, Smart Connections, and
+Dataview. Version 0.5.3 also ran in Obsidian 1.13.4, one of the oldest versions it supports. One check does not always pass there: a Dataview
+query can miss a line that was written just before. Teams of up to five agents are
+tested from time to time, not before every release. So far all of that is on macOS with Claude Code. Other MCP clients that connect over HTTP
 should work, but are not tested, and neither are Windows and Linux.
 [Tell us](https://github.com/AlexKrp/obsidian-multi-agent-mcp/issues/new/choose) how it goes there.
 

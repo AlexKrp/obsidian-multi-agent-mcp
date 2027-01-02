@@ -38,6 +38,9 @@ claude --mcp-config ~/obsidian-mcp.json
 
 Keep Obsidian open. The agent can reach your notes only while it runs.
 
+Obsidian becomes much slower while its window is covered, hidden, or minimized. If agents should work fast while you use another app, switch on
+**Full speed in the background**, also under **Server**. It can use more battery.
+
 ## 3. Ask something
 
 - "What did I write about the relaunch?"

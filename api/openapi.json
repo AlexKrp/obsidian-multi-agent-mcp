@@ -1767,7 +1767,7 @@
             "items": {
               "$ref": "#/components/schemas/OutboundLink"
             },
-            "description": "What this note links to, parsed from the bytes this request read and resolved relative to this note, so each entry names a file in the vault. Empty when it links to nothing. Absent for direction=in, and when this page holds none of them."
+            "description": "What this note links to, in its text and its properties, parsed from the bytes this request read and resolved relative to this note, so each entry names a file in the vault. Empty when it links to nothing. Absent for direction=in, and when this page holds none of them."
           },
           "inbound": {
             "type": [
@@ -1784,7 +1784,7 @@
             "items": {
               "$ref": "#/components/schemas/UnresolvedLink"
             },
-            "description": "One entry per distinct target this note writes that resolves to no note, in first-appearance order. Absent for direction=in, with path_prefix, and when this page holds none of them."
+            "description": "One entry per distinct target this note writes, in its text or its properties, that resolves to no note, in first-appearance order. Absent for direction=in, with path_prefix, and when this page holds none of them."
           }
         },
         "required": [

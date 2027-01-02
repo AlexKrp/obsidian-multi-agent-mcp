@@ -9,6 +9,8 @@ agent, and when. Choose an entry that starts with **Undo:** to take that change 
 - **It is refused if the note changed since.** The newer text would be lost. If an agent changed one note several times, undo the
   newest change first.
 - **Older than the last 20?** An agent can undo a change with its change id. Ask agents to report the ids.
+- **A note that an agent created** is deleted by the undo. You can always do that here. An agent can do it only while
+  **Delete notes** is on, and a helper never can.
 - **You can undo an undo.**
 
 Only changes made through this plugin are here. For your own edits, use Obsidian's file recovery.

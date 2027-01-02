@@ -2,8 +2,8 @@
 
 Several agents can work in one vault at the same time. The plugin is tested with teams of up to five.
 
-If two agents change the same note, neither overwrites the other: the second one is told that the note changed, reads it again,
-and tries once more.
+If two agents change the same note, neither overwrites the other. The second one is told that the note changed, and what to do: read it again
+first, or, when its change cannot harm the new text, such as adding a line, send it once more.
 
 Questions to [Dataview](dataview.md) run one at a time, the agents in turn, so that Obsidian stays usable.
 

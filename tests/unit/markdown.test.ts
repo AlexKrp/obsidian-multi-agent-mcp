@@ -7,6 +7,7 @@ import {
 	readInlineTags,
 	readOutboundLinks,
 	readProperties,
+	readPropertyLinks,
 	splitFrontMatter,
 } from '../../src/core/vault/markdown.js';
 
@@ -496,10 +497,34 @@ describe('readOutboundLinks', () => {
 		expect(links.map((link) => link.target)).toEqual([
 			'Notes/My Note.md',
 			'Notes/Quoted.md',
-			// Percent-encoding is preserved: decoding it here would make this module the
-			// second place deciding what a markdown destination means.
 			'Notes/A%20B.md',
 		]);
+		// Obsidian looks up the decoded form, and the written one is what an agent finds in the note.
+		expect(links.map((link) => link.linkpath)).toEqual(['Notes/My Note.md', 'Notes/Quoted.md', 'Notes/A B.md']);
+	});
+
+	it.each([
+		['[t](My%20Note.md)', 'My%20Note.md', null],
+		['[t](<My Note.md#Part>)', 'My Note.md', 'Part'],
+		['[t](<My Note.md> "title")', 'My Note.md', null],
+		["[t](My%20Note.md 'title')", 'My%20Note.md', null],
+		['[t](My%20Note.md#Part%20one "title")', 'My%20Note.md', 'Part%20one'],
+		['| [[My Note.md\\|x]] |', 'My Note.md', null],
+		['| [[My Note.md#Part\\|x]] |', 'My Note.md', 'Part'],
+		['[[My\u00a0Note.md]]', 'My\u00a0Note.md', null],
+		['[t](My%C2%A0Note.md)', 'My%C2%A0Note.md', null],
+	])('looks up My Note.md for %s', (text, target, fragment) => {
+		expect(readOutboundLinks(note(text))).toMatchObject([{ target, fragment, linkpath: 'My Note.md' }]);
+	});
+
+	it('leaves an encoded / or # or & as it is, as Obsidian does', () => {
+		expect(readOutboundLinks(note('[t](A%2FB%23C%26D%20E.md)')).map((link) => link.linkpath)).toEqual(['A%2FB%23C%26D E.md']);
+	});
+
+	it('does not report a destination with a % that cannot be decoded, as Obsidian does not', () => {
+		expect(readOutboundLinks(note('[t](100%.md)'))).toEqual([]);
+		// In a wikilink a % is a character like any other.
+		expect(readOutboundLinks(note('[[100%]] [[A%20B]]')).map((link) => link.linkpath)).toEqual(['100%', 'A%20B']);
 	});
 
 	it('does not report an unclosed bracket, and does not let it swallow a later link', () => {
@@ -529,9 +554,7 @@ describe('readOutboundLinks', () => {
 		expect(readOutboundLinks(content).map((link) => link.target)).toEqual(['Gamma']);
 	});
 
-	it('does not report a link written in the properties block', () => {
-		// A `related: "[[Beta]]"` property is a property. Reporting it as a link would
-		// count the same reference in two vocabularies.
+	it('leaves a link written in the properties to readPropertyLinks', () => {
 		const content = note(FENCE, 'related: "[[Beta]]"', FENCE, 'body links [[Gamma]]');
 
 		expect(readOutboundLinks(content).map((link) => link.target)).toEqual(['Gamma']);
@@ -592,6 +615,62 @@ describe('readOutboundLinks', () => {
 
 	it('is safe on an empty note', () => {
 		expect(readOutboundLinks('')).toEqual([]);
+	});
+});
+
+describe('readPropertyLinks', () => {
+	const linkpaths = (...yaml: readonly string[]) =>
+		readPropertyLinks(parseNote(note(FENCE, ...yaml, FENCE, '[[In the text]]'))).map((link) => link.linkpath);
+
+	// What Obsidian 1.16.2 counts as a link. `task e2e:check` asks it again.
+	it.each([
+		['a wikilink', ['a: "[[Beta Note]]"']],
+		['an alias', ['a: "[[Beta Note|x]]"']],
+		['a heading', ['a: "[[Beta Note#Part]]"']],
+		['an escaped pipe', ["a: '[[Beta Note\\|x]]'"]],
+		['spaces inside the brackets', ['a: "[[ Beta Note ]]"']],
+		['a markdown link', ['a: "[t](Beta%20Note)"']],
+		['angle brackets', ['a: "[t](<Beta Note>)"']],
+		['a title', ["a: '[t](Beta%20Note \"x\")'"]],
+		['a markdown link with a heading', ['a: "[t](Beta%20Note#Part)"']],
+		['a list', ['a:', '  - "[[Beta Note]]"']],
+		['a list in a list', ['a: [["[[Beta Note]]"]]']],
+		['a nested property', ['a:', '  b:', '    c: "[[Beta Note]]"']],
+		['a folded text', ['a: >-', '  [[Beta Note]]']],
+		['tags', ['tags: ["[[Beta Note]]"]']],
+		['aliases', ['aliases: ["[[Beta Note]]"]']],
+		['CRLF', ['a: "[[Beta Note]]"\r']],
+	])('finds %s', (_, yaml) => {
+		expect(linkpaths(...yaml)).toEqual(['Beta Note']);
+	});
+
+	it.each([
+		['inside a longer text', ['a: "see [[Beta Note]]"']],
+		['with a space around it', ['a: "[[Beta Note]] "']],
+		['an embed', ['a: "![[Beta Note]]"']],
+		['the name of a property', ['"[[Beta Note]]": 1']],
+		['without quotes', ['a: [[Beta Note]]']],
+		['two in one value', ['a: "[[Beta Note]] and [[Gamma]]"']],
+		['a web address', ['a: "[t](https://example.com)"']],
+		['its own heading', ['a: "[[#Part]]"']],
+		['a number, a date, and nothing', ['a: 1', 'b: 2027-01-02', 'c:']],
+	])('finds none: %s', (_, yaml) => {
+		expect(linkpaths(...yaml)).toEqual([]);
+	});
+
+	it('finds none when the YAML is broken, although the value is still shown', () => {
+		const broken = parseNote(note(FENCE, 'a: "[[Beta Note]]"', 'b: [', FENCE));
+
+		expect(broken.properties).toEqual({ a: '[[Beta Note]]' });
+		expect(readPropertyLinks(broken)).toEqual([]);
+	});
+
+	it('takes a % that cannot be decoded as it is written, as Obsidian does only here', () => {
+		expect(linkpaths('a: "[t](100%.md)"')).toEqual(['100%.md']);
+	});
+
+	it('gives every link, in the order of the note', () => {
+		expect(linkpaths('b: "[[One]]"', 'a: ["[[Two]]", "[[One]]"]')).toEqual(['One', 'Two', 'One']);
 	});
 });
 

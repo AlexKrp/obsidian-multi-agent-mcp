@@ -31,10 +31,12 @@ None known.
 | A Dataview query over many tasks holds Obsidian still while it runs: about 0.3 to 0.7 seconds for 10,000 tasks. Several queries take turns. A pattern written to be slow can freeze it | Accepted, see [security.md](security.md#dataview-queries) |
 | Dataview gets several times slower when it is switched off and on again in one session. Restarting Obsidian helps | Not ours |
 | `task e2e:check` stopped once in four runs because Obsidian's command line did not answer while the script created a template. Again on 2027-01-01, in one run of three | Open, cause unknown |
+| In Obsidian 1.13.4, a Dataview query sent right after a change can miss the line just written. `task e2e:check` showed it on 2027-01-02 in two runs of three, and in one of three with 0.5.2. Not seen in 1.16.2. Whether the answer then says that a note is behind was not checked | Open, cause unknown |
 | Dataview leaves out a row whose calculation fails, and neither it nor the answer says so. The tool text does | Not ours |
 | `create_from_template` cannot use a template whose script writes files, such as one that takes the next number from a list | By design |
 | `meta.budget.returned_items` is 0 on a note read that returned the note, because it counts list entries | By design: the contract says so |
 | An agent cannot end its own session. It times out, or the user ends it | Open |
+| `read_note_links` reads some rare forms differently from Obsidian. A link in an HTML comment or a formula, and `[t](My Note.md)` with a bare space, is listed although it is none. A link whose text holds brackets or a picture is missed. A property that holds two links as one text is none, where Obsidian counts one broken link | Not planned: needs a full Markdown parser |
 | Moving a note does not rewrite links to it. The plan warns, with the number of notes | By design: undo could not take the rewrites back |
 | An edit made outside this API in the instant before a move or a delete can be missed. Obsidian has no single step for either | Open, unlikely |
 | Undoing a deleted note brings back its text, but not a byte order mark at its start | Open, harmless |

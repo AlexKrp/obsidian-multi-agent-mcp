@@ -488,7 +488,8 @@ agent what exists, what it may do, and what things cost:
 ```
 
 `caller` is **absent** when the request carries no usable token, not null: a `null` block
-would suggest a caller that exists but declined to identify itself. `last_used_at` is left
+would suggest a caller that exists but declined to identify itself. Over MCP it is also absent, with a warning, when the
+`session` named is not live. `last_used_at` is left
 out because, for a session, it is always the time of this very request.
 
 The transport ids are `rest` and `mcp`. `rest` rather than `http` so that one
@@ -638,6 +639,12 @@ The links come in pages, 100 at a time unless `max_results` says otherwise: `out
 `inbound`, with the rest behind `meta.next_cursor`. A list that the page holds nothing of is absent, and an empty
 one means the note has none. `path_prefix` keeps only the links to or from notes in one folder. It leaves out
 `unresolved`, because a target that does not exist is in no folder.
+
+`outbound` and `unresolved` cover the note's text and its properties, read from the bytes of this request, so an agent sees a
+link it has just written. What counts as a link is what Obsidian counts: in a property, only a value that is a link as a
+whole, also in a list or a nested property. Properties with broken YAML have none. `linktext` is the destination as written,
+with its percent-encoding, and the lookup uses the decoded form. A note's links to itself are not in `outbound`, but `inbound`
+has them. `task e2e:check` compares these lists with Obsidian's own index.
 
 `unresolved` is a first-class signal. Broken references are frequently exactly
 what an agent is looking for, and they are trivially cheap to expose.
